@@ -1,10 +1,9 @@
 'use client';
 
-import { Lock, UserRound } from 'lucide-react';
+import { Lock, UserRound, KeyRound } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import React from 'react';
-import { useMemo, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useCookies } from 'react-cookie';
 import { useTranslation } from 'react-i18next';
 import { useDispatch } from 'react-redux';
@@ -39,18 +38,26 @@ import { isApiError } from '@/utils/error';
 import { ISelect } from '@/types/common/components';
 import { ILoginType } from '@/types/model/auth';
 
+// Backend API URL - can be overridden by env var
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+
 export default function LoginPage() {
   const dispatch = useDispatch();
   const pathname = usePathname();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [cookies, setCookie] = useCookies(['userId', 'userRole', 'locale']);
   const { t, i18n } = useTranslation();
   const { changeLanguage, currentLocale } = useLocale();
 
+  // Check for SSO error from URL
+  const ssoError = searchParams.get('error');
+  const ssoToken = searchParams.get('token');
+  const ssoUserId = searchParams.get('userId');
+
   const [dataLogin, setDataLogin] = useState<ILoginType>({
     username: '',
     password: '',
-    //checkAgree: false,
   });
   const [dialogList, setDialogList] = useState({
     visible: false,
@@ -58,6 +65,7 @@ export default function LoginPage() {
     title: '',
     submitBtn: 'Submit',
   });
+  const [isSSOLoading, setIsSSOLoading] = useState(false);
 
   const [language, setLanguage] = useState(cookies.locale || 'en');
   const languageList = useMemo(
@@ -70,6 +78,34 @@ export default function LoginPage() {
   );
 
   const selectedStatus = languageList.find((item) => item.value === language);
+
+  // Handle SSO callback
+  useEffect(() => {
+    if (ssoToken && ssoUserId) {
+      // Store SSO token and userId
+      setCookie('userId', ssoUserId, { path: '/' });
+      setCookie('ssoToken', ssoToken, { path: '/' });
+      dispatch(login(ssoUserId));
+
+      // Clean URL and redirect
+      router.replace('/');
+    }
+  }, [ssoToken, ssoUserId, dispatch, router, setCookie]);
+
+  // Show SSO error if present
+  useEffect(() => {
+    if (ssoError === 'auth_failed') {
+      setDialogList((prev) => ({
+        ...prev,
+        visible: true,
+        message: t('pages.login.sso_error'),
+        title: 'Authentication Error',
+        submitBtn: 'OK',
+      }));
+      // Clean URL parameter
+      router.replace('/login');
+    }
+  }, [ssoError, t, router]);
 
   const handleChangeInput = (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -126,6 +162,13 @@ export default function LoginPage() {
     }
   };
 
+  // Handle SSO login
+  const handleSSOLogin = () => {
+    setIsSSOLoading(true);
+    // Redirect to backend OAuth endpoint
+    window.location.href = `${API_URL}/auth/authentik`;
+  };
+
   return (
     <div className="flex h-screen flex-1 flex-col justify-center px-6 py-12 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-sm">
@@ -177,6 +220,34 @@ export default function LoginPage() {
                 </Button>
               </div>
             </form>
+
+            {/* SSO Login Section */}
+            <div className="mt-6">
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-gray-300" />
+                </div>
+                <div className="relative flex justify-center text-sm">
+                  <span className="bg-white px-2 text-gray-500 dark:bg-gray-900">
+                    {t('pages.login.or_continue_with')}
+                  </span>
+                </div>
+              </div>
+              <div className="mt-6">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="full"
+                  onClick={handleSSOLogin}
+                  disabled={isSSOLoading}
+                  className="flex items-center justify-center gap-2 border-2 border-[var(--color-01)] hover:bg-[var(--color-01)]/10"
+                >
+                  <KeyRound className="h-4 w-4" />
+                  {isSSOLoading ? 'Redirecting...' : t('pages.login.sso_login')}
+                </Button>
+              </div>
+            </div>
+
             <div className="mt-6 flex items-center justify-center gap-4">
               <div className="mb-2 whitespace-nowrap text-sm text-[var(--color-01)]">
                 {t('pages.login.language')}

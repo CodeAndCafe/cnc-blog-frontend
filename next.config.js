@@ -3,17 +3,33 @@
 const path = require('path');
 
 const nextConfig = {
-  reactStrictMode: false, // Bắt bug sớm
-  swcMinify: true, // Dùng SWC minify (rất nhanh)
-  poweredByHeader: false, // Ẩn X-Powered-By: Next.js (tăng bảo mật)
+  reactStrictMode: false,
+  swcMinify: true,
+  poweredByHeader: false,
   sassOptions: {
     includePaths: [path.join(__dirname, 'styles')],
   },
   experimental: {
     typedRoutes: false,
   },
+  // Enable standalone output for Docker
+  output: 'standalone',
   env: {
-    baseApi: process.env.BASE_API || 'https://apitesting.cafencode.ddns.net',
+    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001',
+    NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000',
+  },
+  // Image domains for avatars
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'api.dicebear.com',
+      },
+      {
+        protocol: 'https',
+        hostname: '*.dicebear.com',
+      },
+    ],
   },
 };
 

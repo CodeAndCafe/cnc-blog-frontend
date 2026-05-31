@@ -18,7 +18,10 @@
       "password": "Mật khẩu",
       "forgot_password": "Quên mật khẩu",
       "no_account": "Chưa có tài khoản?",
-      "sign_up": "Đăng ký"
+      "sign_up": "Đăng ký",
+      "or_continue_with": "Hoặc tiếp tục với",
+      "sso_login": "Đăng nhập bằng Authentik",
+      "sso_error": "Đăng nhập SSO thất bại"
     }
   }
 }
