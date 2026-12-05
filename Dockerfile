@@ -11,8 +11,7 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-RUN apk add --no-cache libc6-compat \
-    && npm install --global yarn@1.22.22
+RUN apk add --no-cache libc6-compat
 
 COPY package.json yarn.lock ./
 RUN yarn install --frozen-lockfile --ignore-scripts
