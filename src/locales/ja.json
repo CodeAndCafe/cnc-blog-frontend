@@ -20,7 +20,8 @@
       "no_account": "まだ会員ではありませんか？",
       "sign_up": "サインアップ",
       "or_continue_with": "または",
-      "sso_login": "Authentikでサインイン",
+      "sso_login": "Rauthy SSOでサインイン",
+      "sso_account_portal": "Rauthy SSOアカウント管理",
       "sso_error": "SSO認証に失敗しました"
     }
   }

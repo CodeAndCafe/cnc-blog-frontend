@@ -14,6 +14,7 @@ services:
       HOSTNAME: "${HOSTNAME:?HOSTNAME is required}"
       NEXT_PUBLIC_API_URL: "${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL is required}"
       NEXT_PUBLIC_APP_URL: "${NEXT_PUBLIC_APP_URL:?NEXT_PUBLIC_APP_URL is required}"
+      NEXT_PUBLIC_SSO_ACCOUNT_URL: "${NEXT_PUBLIC_SSO_ACCOUNT_URL:-}"
     expose:
       - "${PORT:?PORT is required}"
     healthcheck:

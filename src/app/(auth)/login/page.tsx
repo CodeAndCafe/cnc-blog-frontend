@@ -10,7 +10,10 @@ import { useDispatch } from 'react-redux';
 
 import '@/styles/components/login-form.scss';
 
-import { getRuntimeApiUrl } from '@/lib/runtime-config';
+import {
+  getRuntimeApiUrl,
+  getRuntimeSsoAccountUrl,
+} from '@/lib/runtime-config';
 import { useLocale } from '@/hooks/useLocale';
 
 import BaseDialog from '@/components/base/BaseDialog';
@@ -209,10 +212,12 @@ export default function LoginPage() {
   // Handle SSO login
   const handleSSOLogin = () => {
     setIsSSOLoading(true);
-    // Redirect to backend OAuth endpoint resolved from runtime environment config
+    // Redirect to backend Rauthy OIDC endpoint resolved from runtime environment config
     const apiBaseUrl = getRuntimeApiUrl();
-    window.location.href = `${apiBaseUrl}/auth/authentik`;
+    window.location.href = `${apiBaseUrl}/auth/rauthy`;
   };
+
+  const ssoAccountUrl = getRuntimeSsoAccountUrl();
 
   return (
     <div className="flex min-h-screen flex-1 flex-col justify-center px-6 py-10 lg:px-8">
@@ -297,6 +302,18 @@ export default function LoginPage() {
                   <KeyRound className="h-4 w-4" />
                   {isSSOLoading ? 'Redirecting...' : t('pages.login.sso_login')}
                 </Button>
+                {ssoAccountUrl && (
+                  <div className="mt-2 text-center">
+                    <a
+                      href={ssoAccountUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-[var(--color-05)] underline-offset-4 hover:text-[var(--color-01)] hover:underline"
+                    >
+                      {t('pages.login.sso_account_portal')}
+                    </a>
+                  </div>
+                )}
               </div>
             </div>
 

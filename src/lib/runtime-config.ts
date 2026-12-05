@@ -1,6 +1,7 @@
 export interface IRuntimeConfig {
   apiUrl: string;
   appUrl: string;
+  ssoAccountUrl: string;
 }
 
 declare global {
@@ -53,4 +54,26 @@ export function getRuntimeAppUrl(): string {
   return stripTrailingSlashes(
     runtimeEnv['NEXT_PUBLIC_APP_URL'] || runtimeEnv['APP_URL'],
   );
+}
+
+/**
+ * Resolve optional Rauthy SSO account portal URL strictly from runtime environment configuration.
+ */
+export function getRuntimeSsoAccountUrl(): string {
+  if (typeof window !== 'undefined') {
+    const injected = (
+      window.__CNC_RUNTIME_CONFIG__?.ssoAccountUrl || ''
+    ).trim();
+    if (injected) {
+      return injected;
+    }
+    return (process.env.NEXT_PUBLIC_SSO_ACCOUNT_URL || '').trim();
+  }
+
+  const runtimeEnv = process.env;
+  return (
+    runtimeEnv['NEXT_PUBLIC_SSO_ACCOUNT_URL'] ||
+    runtimeEnv['SSO_ACCOUNT_URL'] ||
+    ''
+  ).trim();
 }

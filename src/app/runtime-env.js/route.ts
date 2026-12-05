@@ -14,6 +14,11 @@ export async function GET() {
     appUrl: stripTrailingSlashes(
       runtimeEnv['NEXT_PUBLIC_APP_URL'] || runtimeEnv['APP_URL'],
     ),
+    ssoAccountUrl: (
+      runtimeEnv['NEXT_PUBLIC_SSO_ACCOUNT_URL'] ||
+      runtimeEnv['SSO_ACCOUNT_URL'] ||
+      ''
+    ).trim(),
   };
 
   const serialized = JSON.stringify(payload)
