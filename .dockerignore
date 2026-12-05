@@ -1,36 +1,41 @@
-# Dependencies
+# Dependencies & Build Output
 node_modules
+.next
+out
+*.tsbuildinfo
 npm-debug.log
 yarn-error.log
 
-# Development files
+# Strictly exclude all env files, secrets & keys
 .env
-.env.local
-.env.*.local
-.git
-.gitignore
-README.md
+.env.*
+!.env.example
+*.key
+*.pem
+*.crt
+*.pfx
+*.p12
 
-# IDE
+# Git, CI & IDE metadata
+.git
+.github
+.gitignore
+.husky
 .vscode
 .idea
 *.swp
 *.swo
 
-# OS files
+# OS & Logs
 .DS_Store
 Thumbs.db
+logs
+*.log
 
-# Test files
+# Tests, docs & compose files
 test
 tests
 coverage
-
-# Documentation
 *.md
 docs
-
-# Docker files (to avoid confusion)
-Dockerfile
 docker-compose*.yml
-.dockerignore

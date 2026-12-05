@@ -10,6 +10,7 @@ import { useDispatch } from 'react-redux';
 
 import '@/styles/components/login-form.scss';
 
+import { getRuntimeApiUrl } from '@/lib/runtime-config';
 import { useLocale } from '@/hooks/useLocale';
 
 import BaseDialog from '@/components/base/BaseDialog';
@@ -37,9 +38,6 @@ import { isApiError } from '@/utils/error';
 
 import { ISelect } from '@/types/common/components';
 import { ILoginType } from '@/types/model/auth';
-
-// Backend API URL - can be overridden by env var
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
 export default function LoginPage() {
   const dispatch = useDispatch();
@@ -211,8 +209,9 @@ export default function LoginPage() {
   // Handle SSO login
   const handleSSOLogin = () => {
     setIsSSOLoading(true);
-    // Redirect to backend OAuth endpoint
-    window.location.href = `${API_URL}/auth/authentik`;
+    // Redirect to backend OAuth endpoint resolved from runtime environment config
+    const apiBaseUrl = getRuntimeApiUrl();
+    window.location.href = `${apiBaseUrl}/auth/authentik`;
   };
 
   return (
@@ -293,7 +292,7 @@ export default function LoginPage() {
                   size="full"
                   onClick={handleSSOLogin}
                   disabled={isSSOLoading}
-                  className="flex items-center justify-center gap-2 border-2 border-[var(--color-01)] hover:bg-[var(--color-01)]/10"
+                  className="hover:bg-[var(--color-01)]/10 flex items-center justify-center gap-2 border-2 border-[var(--color-01)]"
                 >
                   <KeyRound className="h-4 w-4" />
                   {isSSOLoading ? 'Redirecting...' : t('pages.login.sso_login')}

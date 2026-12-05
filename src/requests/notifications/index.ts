@@ -1,4 +1,5 @@
 import axios from '@/lib/axios';
+import { getRuntimeApiUrl } from '@/lib/runtime-config';
 
 import { API_URL } from '@/constants/api-config';
 
@@ -7,12 +8,6 @@ import type {
   IMarkNotificationReadResponse,
   INotificationListResponse,
 } from '@/types/model/notification';
-
-const getApiBaseUrl = (): string =>
-  (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(
-    /\/+$/,
-    '',
-  );
 
 export const getNotificationsRequest = (limit = 30) => {
   return axios
@@ -32,10 +27,12 @@ export const markNotificationReadRequest = (notificationId: string) => {
 
 export const markAllNotificationsReadRequest = () => {
   return axios
-    .post<IMarkAllNotificationsReadResponse>(`${API_URL.NOTIFICATIONS}/read-all`)
+    .post<IMarkAllNotificationsReadResponse>(
+      `${API_URL.NOTIFICATIONS}/read-all`,
+    )
     .then((res) => res.data);
 };
 
 export const getNotificationsStreamUrl = (token: string): string => {
-  return `${getApiBaseUrl()}${API_URL.NOTIFICATIONS}/stream?token=${encodeURIComponent(token)}`;
+  return `${getRuntimeApiUrl()}${API_URL.NOTIFICATIONS}/stream?token=${encodeURIComponent(token)}`;
 };

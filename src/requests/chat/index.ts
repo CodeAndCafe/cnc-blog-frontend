@@ -1,4 +1,5 @@
 import axios from '@/lib/axios';
+import { getRuntimeApiUrl } from '@/lib/runtime-config';
 
 import { API_URL } from '@/constants/api-config';
 
@@ -12,12 +13,6 @@ import type {
   IMarkConversationReadResponse,
   ISendChatMessageResponse,
 } from '@/types/model/chat';
-
-const getApiBaseUrl = (): string =>
-  (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(
-    /\/+$/,
-    '',
-  );
 
 export const searchChatUsersRequest = (q = '', limit = 20) => {
   return axios
@@ -103,5 +98,5 @@ export const markChatConversationReadRequest = (conversationId: string) => {
 };
 
 export const getChatStreamUrl = (token: string): string => {
-  return `${getApiBaseUrl()}${API_URL.CHAT}/stream?token=${encodeURIComponent(token)}`;
+  return `${getRuntimeApiUrl()}${API_URL.CHAT}/stream?token=${encodeURIComponent(token)}`;
 };

@@ -7,6 +7,8 @@ import type {
 import axios from 'axios';
 import { Cookies } from 'react-cookie';
 
+import { getRuntimeApiUrl } from '@/lib/runtime-config';
+
 import { API_URL } from '@/constants/api-config';
 import * as httpCode from '@/constants/enum/httpStatus';
 import { refreshRequest } from '@/requests/auth/loginRequest';
@@ -15,13 +17,15 @@ import { clearAuthCookies } from '@/utils/auth';
 import { IErrorResponse } from '@/types/error';
 
 const axiosInstance: AxiosInstance = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || process.env.baseApi,
   timeout: 60000,
   headers: { 'Content-Type': 'application/json' },
   withCredentials: true,
 });
 
 axiosInstance.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+  if (!config.baseURL) {
+    config.baseURL = getRuntimeApiUrl();
+  }
   if (typeof window !== 'undefined') {
     const cookies = new Cookies();
     const accessToken = cookies.get('accessToken') || cookies.get('ssoToken');
@@ -45,9 +49,14 @@ axiosInstance.interceptors.response.use(
       _retry?: boolean;
     };
     const hasRefreshToken =
-      typeof window !== 'undefined' && Boolean(new Cookies().get('refreshToken'));
+      typeof window !== 'undefined' &&
+      Boolean(new Cookies().get('refreshToken'));
 
-    if (status === httpCode.UNAUTHENTICATED && originalRequest && hasRefreshToken) {
+    if (
+      status === httpCode.UNAUTHENTICATED &&
+      originalRequest &&
+      hasRefreshToken
+    ) {
       // Prevent infinite loop (call back hell) if refresh_token request itself gets 401
       if (originalRequest.url === API_URL.REFRESH_TOKEN) {
         return Promise.reject(error);

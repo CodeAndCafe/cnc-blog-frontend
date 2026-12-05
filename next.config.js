@@ -12,22 +12,18 @@ const nextConfig = {
   experimental: {
     typedRoutes: false,
   },
-  // Enable standalone output for Docker
+  // Enable standalone output for Docker (all URLs resolved at container runtime via /runtime-env.js)
   output: 'standalone',
-  env: {
-    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001',
-    NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000',
-  },
-  // Image domains for avatars
+  // Image domains for avatars and API-hosted uploads
   images: {
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: 'api.dicebear.com',
+        hostname: '**',
       },
       {
-        protocol: 'https',
-        hostname: '*.dicebear.com',
+        protocol: 'http',
+        hostname: 'localhost',
       },
     ],
   },

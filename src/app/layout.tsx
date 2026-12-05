@@ -18,6 +18,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<IRootLayoutProps>) {
   return (
     <html suppressHydrationWarning>
+      <head>
+        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+        <script src="/runtime-env.js" />
+      </head>
       <body className={inter.className}>
         <AppProviders>
           <MainLayout>{children}</MainLayout>

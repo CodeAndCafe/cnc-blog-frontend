@@ -1,5 +1,15 @@
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+import { getRuntimeApiUrl } from '@/lib/runtime-config';
+
+function compactForProtocolCheck(value: string): string {
+  let out = '';
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code > 0x20 && code !== 0x7f) {
+      out += value[i];
+    }
+  }
+  return out.toLowerCase();
+}
 
 /**
  * Validate a user-supplied URL for anchor href / media src.
@@ -10,7 +20,7 @@ export function safeHref(raw?: string | null): string {
   const trimmed = raw.trim();
   if (!trimmed) return '';
 
-  const compact = trimmed.replace(/[\s\u0000-\u001F]+/g, '').toLowerCase();
+  const compact = compactForProtocolCheck(trimmed);
   if (
     compact.startsWith('javascript:') ||
     compact.startsWith('vbscript:') ||
@@ -62,7 +72,8 @@ export function resolveMediaUrl(raw?: string | null): string {
       return '';
     }
     if (trimmed.startsWith('/images/')) {
-      return `${API_BASE.replace(/\/+$/, '')}${trimmed}`;
+      const apiBase = getRuntimeApiUrl();
+      return apiBase ? `${apiBase}${trimmed}` : trimmed;
     }
     return trimmed;
   }
@@ -92,8 +103,14 @@ export function sanitizeCvHtml(html?: string | null): string {
 
   // Remove dangerous block tags
   let cleaned = html
-    .replace(/<(script|iframe|object|embed|style|form)[^>]*>[\s\S]*?<\/\1>/gi, '')
-    .replace(/<(script|iframe|object|embed|style|form|meta|link)[^>]*\/?>/gi, '');
+    .replace(
+      /<(script|iframe|object|embed|style|form)[^>]*>[\s\S]*?<\/\1>/gi,
+      '',
+    )
+    .replace(
+      /<(script|iframe|object|embed|style|form|meta|link)[^>]*\/?>/gi,
+      '',
+    );
 
   // Strip inline event handler attributes (onclick, onerror, onload, etc.)
   cleaned = cleaned

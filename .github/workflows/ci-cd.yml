@@ -1,0 +1,360 @@
+name: CI/CD — CNC Blog Web Frontend (Verify, GHCR & Coolify)
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+      - "fix/**"
+      - "chore/**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web-verify:
+    name: Typecheck, Lint, Next.js Standalone Build & Runtime Env Smoke Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout cnc-blog-frontend
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "yarn"
+
+      - name: Install dependencies (--frozen-lockfile)
+        run: HUSKY=0 yarn install --frozen-lockfile
+
+      - name: TypeScript check (tsc --noEmit)
+        run: npx tsc --noEmit
+
+      - name: ESLint check
+        run: yarn lint
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Next.js standalone Docker image (with BuildKit GHA layer cache)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          load: true
+          push: false
+          tags: |
+            cnc-blog-frontend:ci
+            ghcr.io/codeandcafe/cnc-blog-frontend:${{ github.sha }}
+            ghcr.io/codeandcafe/cnc-blog-frontend:main
+            ghcr.io/codeandcafe/cnc-blog-frontend:latest
+          build-args: |
+            CNC_RELEASE_TAG=${{ github.sha }}
+          cache-from: type=gha,scope=cnc-blog-frontend
+          cache-to: type=gha,mode=max,scope=cnc-blog-frontend
+
+      - name: Smoke-check image (non-root user, zero baked config, dynamic /runtime-env.js & fail-closed /api/health)
+        run: |
+          set -euo pipefail
+
+          img_user="$(docker image inspect cnc-blog-frontend:ci --format '{{.Config.User}}')"
+          if [ "${img_user}" != "nextjs" ]; then
+            echo "ERROR: Expected non-root image user 'nextjs', got '${img_user}'." >&2
+            exit 1
+          fi
+
+          if docker image inspect cnc-blog-frontend:ci --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -Eiq '(NEXT_PUBLIC_|API_URL|APP_URL|localhost|codeandcafe\.com|SECRET|TOKEN)'; then
+            echo "ERROR: Hidden URL or secret detected inside cnc-blog-frontend:ci image Config.Env!" >&2
+            exit 1
+          fi
+
+          trap 'docker rm -f cnc-web-ci-unhealthy cnc-web-ci-healthy >/dev/null 2>&1 || true' EXIT
+
+          # 1. Verify fail-closed /api/health HTTP 503 when runtime URLs are omitted
+          docker run -d --name cnc-web-ci-unhealthy \
+            -e PORT=3000 -e HOSTNAME=0.0.0.0 \
+            -p 127.0.0.1:13001:3000 \
+            cnc-blog-frontend:ci
+          unhealthy_ok=0
+          for _ in $(seq 1 20); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:13001/api/health || true)"
+            if [ "${code}" = "503" ]; then
+              unhealthy_ok=1
+              break
+            fi
+            sleep 1
+          done
+          docker rm -f cnc-web-ci-unhealthy >/dev/null 2>&1 || true
+          if [ "${unhealthy_ok}" -ne 1 ]; then
+            echo "ERROR: Expected HTTP 503 from /api/health when runtime env vars are missing." >&2
+            exit 1
+          fi
+
+          # 2. Verify live container /api/health HTTP 200 and dynamic /runtime-env.js injection
+          docker run -d --name cnc-web-ci-healthy \
+            -e PORT=3000 -e HOSTNAME=0.0.0.0 \
+            -e NEXT_PUBLIC_API_URL=https://api-smoke.example.com \
+            -e NEXT_PUBLIC_APP_URL=https://web-smoke.example.com \
+            -p 127.0.0.1:13000:3000 \
+            cnc-blog-frontend:ci
+          live_ok=0
+          for _ in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:13000/api/health | grep -Fq '"status":"ok"'; then
+              live_ok=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "${live_ok}" -ne 1 ]; then
+            docker logs cnc-web-ci-healthy >&2 || true
+            echo "ERROR: Container /api/health did not become healthy." >&2
+            exit 1
+          fi
+
+          runtime_js="$(curl -fsS http://127.0.0.1:13000/runtime-env.js)"
+          echo "Runtime env script: ${runtime_js}"
+          printf '%s' "${runtime_js}" | grep -Fq '"apiUrl":"https://api-smoke.example.com"'
+          printf '%s' "${runtime_js}" | grep -Fq '"appUrl":"https://web-smoke.example.com"'
+
+      - name: Export verified Web image archive for GHCR publish (main only)
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          docker save \
+            "ghcr.io/codeandcafe/cnc-blog-frontend:${GITHUB_SHA}" \
+            "ghcr.io/codeandcafe/cnc-blog-frontend:main" \
+            "ghcr.io/codeandcafe/cnc-blog-frontend:latest" \
+            | gzip -1 > /tmp/cnc-blog-frontend-image.tar.gz
+          ls -lh /tmp/cnc-blog-frontend-image.tar.gz
+
+      - name: Upload verified Web image archive artifact (main only)
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cnc-blog-frontend-image-${{ github.sha }}
+          path: /tmp/cnc-blog-frontend-image.tar.gz
+          retention-days: 1
+          compression-level: 0
+
+  publish-ghcr:
+    name: Publish Immutable Image to GHCR (Web)
+    needs: [web-verify]
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Download verified Web image archive
+        uses: actions/download-artifact@v4
+        with:
+          name: cnc-blog-frontend-image-${{ github.sha }}
+          path: /tmp
+
+      - name: Load verified Web image into Docker daemon
+        run: docker load -i /tmp/cnc-blog-frontend-image.tar.gz
+
+      - name: Log in to GitHub Container Registry (ghcr.io)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push immutable SHA tag and rolling main/latest tags to GHCR
+        run: |
+          set -euo pipefail
+          docker push "ghcr.io/codeandcafe/cnc-blog-frontend:${GITHUB_SHA}"
+          docker push "ghcr.io/codeandcafe/cnc-blog-frontend:main"
+          docker push "ghcr.io/codeandcafe/cnc-blog-frontend:latest"
+          echo "Published ghcr.io/codeandcafe/cnc-blog-frontend:${GITHUB_SHA}, :main, :latest" >> "${GITHUB_STEP_SUMMARY}"
+
+  deploy-coolify:
+    name: Trigger Coolify Rolling Deploy (Web)
+    needs: [publish-ghcr]
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.COOLIFY_AUTO_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: coolify-deploy-cnc-blog-frontend
+      cancel-in-progress: false
+
+    steps:
+      - name: Verify upstream API /health before Web rollout (when configured)
+        env:
+          API_HEALTH_URL: ${{ vars.API_HEALTH_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${API_HEALTH_URL}" ]; then
+            exit 0
+          fi
+          for attempt in $(seq 1 12); do
+            http_code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "${API_HEALTH_URL}" || true)"
+            if [ "${http_code}" = "200" ]; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "ERROR: Upstream API /health did not return 200." >&2
+          exit 1
+
+      - name: Resolve Coolify API coordinates
+        env:
+          COOLIFY_BASE_URL: ${{ vars.COOLIFY_BASE_URL }}
+          COOLIFY_APP_UUID: ${{ vars.COOLIFY_APP_UUID }}
+          COOLIFY_DEPLOY_WEBHOOK_URL: ${{ secrets.COOLIFY_DEPLOY_WEBHOOK_URL }}
+          COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${COOLIFY_API_TOKEN}" ]; then
+            echo "ERROR: secrets.COOLIFY_API_TOKEN must be configured when vars.COOLIFY_AUTO_DEPLOY_ENABLED == 'true'." >&2
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os, sys, urllib.parse
+
+          base = os.environ.get("COOLIFY_BASE_URL", "").strip().rstrip("/")
+          uuid = os.environ.get("COOLIFY_APP_UUID", "").strip()
+          webhook = os.environ.get("COOLIFY_DEPLOY_WEBHOOK_URL", "").strip()
+
+          if webhook and (not base or not uuid):
+              parsed = urllib.parse.urlsplit(webhook)
+              if not base and parsed.scheme and parsed.netloc:
+                  base = f"{parsed.scheme}://{parsed.netloc}"
+              if not uuid:
+                  qs = urllib.parse.parse_qs(parsed.query)
+                  vals = qs.get("uuid") or []
+                  if vals:
+                      uuid = vals[0].strip()
+
+          if not base or not uuid:
+              print("ERROR: Configure vars.COOLIFY_BASE_URL + vars.COOLIFY_APP_UUID (or secrets.COOLIFY_DEPLOY_WEBHOOK_URL).", file=sys.stderr)
+              sys.exit(1)
+
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as fh:
+              fh.write(f"RESOLVED_COOLIFY_BASE_URL={base}\n")
+              fh.write(f"RESOLVED_COOLIFY_APP_UUID={uuid}\n")
+          PY
+
+      - name: Pin Coolify image tag (when dockerimage) and trigger pull-only deploy
+        env:
+          COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          IMAGE_NAME="ghcr.io/codeandcafe/cnc-blog-frontend"
+          IMAGE_TAG="${GITHUB_SHA}"
+
+          app_status="$(
+            curl -sS -o /tmp/coolify-app.json -w '%{http_code}' \
+              --max-time 30 \
+              --header "Authorization: Bearer ${COOLIFY_API_TOKEN}" \
+              --header "Accept: application/json" \
+              "${RESOLVED_COOLIFY_BASE_URL}/api/v1/applications/${RESOLVED_COOLIFY_APP_UUID}"
+          )"
+          if [ "${app_status}" != "200" ]; then
+            echo "ERROR: Coolify GET /api/v1/applications/${RESOLVED_COOLIFY_APP_UUID} returned HTTP ${app_status}." >&2
+            exit 1
+          fi
+
+          current_pack="$(python3 -c 'import json; print(str(json.load(open("/tmp/coolify-app.json")).get("build_pack", "")).strip().lower())')"
+          if [ "${current_pack}" = "dockerimage" ]; then
+            patch_payload="$(python3 -c 'import json, sys; print(json.dumps({"docker_registry_image_name": sys.argv[1], "docker_registry_image_tag": sys.argv[2]}))' "${IMAGE_NAME}" "${IMAGE_TAG}")"
+            patch_status="$(
+              curl -sS -o /tmp/coolify-patch.json -w '%{http_code}' \
+                --request PATCH \
+                --max-time 30 \
+                --header "Authorization: Bearer ${COOLIFY_API_TOKEN}" \
+                --header "Content-Type: application/json" \
+                --header "Accept: application/json" \
+                --data "${patch_payload}" \
+                "${RESOLVED_COOLIFY_BASE_URL}/api/v1/applications/${RESOLVED_COOLIFY_APP_UUID}"
+            )"
+            if [ "${patch_status}" != "200" ]; then
+              echo "ERROR: Coolify PATCH returned HTTP ${patch_status}." >&2
+              cat /tmp/coolify-patch.json >&2 || true
+              exit 1
+            fi
+            echo "Pinned Coolify app ${RESOLVED_COOLIFY_APP_UUID} to ${IMAGE_NAME}:${IMAGE_TAG}."
+          else
+            echo "Coolify app uses build_pack='${current_pack}'; triggering pull deploy directly."
+          fi
+
+          deploy_status="$(
+            curl -sS -o /tmp/coolify-deploy.json -w '%{http_code}' \
+              --request POST \
+              --max-time 30 \
+              --header "Authorization: Bearer ${COOLIFY_API_TOKEN}" \
+              --header "Accept: application/json" \
+              "${RESOLVED_COOLIFY_BASE_URL}/api/v1/deploy?uuid=${RESOLVED_COOLIFY_APP_UUID}&force=false"
+          )"
+          case "${deploy_status}" in
+            200|201|202)
+              echo "Triggered Coolify deploy (HTTP ${deploy_status})."
+              ;;
+            *)
+              echo "ERROR: Coolify POST /api/v1/deploy returned HTTP ${deploy_status}." >&2
+              cat /tmp/coolify-deploy.json >&2 || true
+              exit 1
+              ;;
+          esac
+
+          deployment_uuid="$(python3 - <<'PY'
+          import json
+          try:
+              data = json.load(open("/tmp/coolify-deploy.json", encoding="utf-8"))
+          except Exception:
+              print("")
+              raise SystemExit(0)
+          deps = data.get("deployments") if isinstance(data, dict) else None
+          if isinstance(deps, list) and deps and isinstance(deps[0], dict):
+              print(deps[0].get("deployment_uuid", "") or "")
+          elif isinstance(data, dict):
+              print(data.get("deployment_uuid", "") or "")
+          else:
+              print("")
+          PY
+          )"
+
+          if [ -n "${deployment_uuid}" ]; then
+            for attempt in $(seq 1 60); do
+              poll_code="$(
+                curl -sS -o /tmp/coolify-status.json -w '%{http_code}' \
+                  --max-time 15 \
+                  --header "Authorization: Bearer ${COOLIFY_API_TOKEN}" \
+                  --header "Accept: application/json" \
+                  "${RESOLVED_COOLIFY_BASE_URL}/api/v1/deployments/${deployment_uuid}" || true
+              )"
+              dep_state="$(python3 -c 'import json; print(str(json.load(open("/tmp/coolify-status.json")).get("status", "")).lower())' 2>/dev/null || true)"
+              echo "Attempt ${attempt}/60: HTTP=${poll_code} status=${dep_state:-unknown}"
+              case "${dep_state}" in
+                finished) exit 0 ;;
+                failed|cancelled|cancelled-by-user|error) exit 1 ;;
+              esac
+              sleep 3
+            done
+            exit 1
+          fi
+
+      - name: Poll Web /api/health endpoint after deploy (when configured)
+        if: vars.WEB_HEALTH_URL != ''
+        env:
+          WEB_HEALTH_URL: ${{ vars.WEB_HEALTH_URL }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 24); do
+            status_code="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 5 "${WEB_HEALTH_URL}" || true)"
+            if [ "${status_code}" = "200" ]; then
+              echo "Web health probe returned HTTP 200 on attempt ${attempt}."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Timed out waiting for ${WEB_HEALTH_URL} to return HTTP 200." >&2
+          exit 1
