@@ -1,0 +1,966 @@
+'use client';
+
+import {
+  ArrowLeft,
+  Check,
+  Loader2,
+  Maximize2,
+  MessageCircle,
+  Minus,
+  Paperclip,
+  Plus,
+  Search,
+  SendHorizontal,
+  Smile,
+  Users,
+  X,
+} from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+
+import {
+  ChatConversationAvatar,
+  ChatUserAvatar,
+} from '@/components/chat/ChatAvatar';
+import {
+  formatUnreadBadge,
+  getConversationDisplayTitle,
+  getConversationSubtitle,
+} from '@/components/chat/chatHelpers';
+import SharedPostCard from '@/components/chat/SharedPostCard';
+import { Skeleton } from '@/components/ui/skeleton';
+
+import { useChat } from '@/providers/ChatProvider';
+import { searchChatUsersRequest } from '@/requests/chat';
+import { isApiError } from '@/utils/error';
+import { formatFullTimestampVi, formatRelativeTimeVi } from '@/utils/realtimeUi';
+
+import type { IChatUserDirectory } from '@/types/model/chat';
+
+type DockFilter = 'all' | 'group' | 'unread';
+
+export default function BlogChatRightDock() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const {
+    mounted,
+    isAuthenticated,
+    currentUserId,
+    conversations,
+    conversationsLoading,
+    totalUnread,
+    isConnected,
+    messagesByConversation,
+    loadingMessagesByConversation,
+    activeConversationId,
+    activeConversation,
+    dockOpen,
+    dockView,
+    chatNotice,
+    clearChatNotice,
+    setActiveConversationId,
+    setDockView,
+    loadMessages,
+    sendMessage,
+    markRead,
+    openDirectChat,
+    createGroup,
+    openDock,
+    closeDock,
+  } = useChat();
+
+  const [filter, setFilter] = useState<DockFilter>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [userSearchResults, setUserSearchResults] = useState<
+    IChatUserDirectory[]
+  >([]);
+  const [searchingUsers, setSearchingUsers] = useState(false);
+
+  // Inline "+ Tạo nhóm" form
+  const [showCreateGroup, setShowCreateGroup] = useState(false);
+  const [groupTitle, setGroupTitle] = useState('');
+  const [groupUserQuery, setGroupUserQuery] = useState('');
+  const [groupCandidateUsers, setGroupCandidateUsers] = useState<
+    IChatUserDirectory[]
+  >([]);
+  const [groupSelectedIds, setGroupSelectedIds] = useState<string[]>([]);
+  const [loadingGroupUsers, setLoadingGroupUsers] = useState(false);
+  const [creatingGroup, setCreatingGroup] = useState(false);
+  const [groupError, setGroupError] = useState('');
+
+  // Composer state
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState('');
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+
+  const isMessengerRoute =
+    pathname === '/messenger' || Boolean(pathname?.startsWith('/messenger/'));
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setNowMs(Date.now());
+    }, 60_000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Search directory users when searchQuery is non-empty in list view
+  useEffect(() => {
+    if (!dockOpen || dockView !== 'list' || !isAuthenticated) return;
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
+      setUserSearchResults([]);
+      setSearchingUsers(false);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setSearchingUsers(true);
+      try {
+        const res = await searchChatUsersRequest(trimmed, 15);
+        if (!cancelled) {
+          const users = Array.isArray(res?.users) ? res.users : [];
+          setUserSearchResults(users.filter((u) => u.id !== currentUserId));
+        }
+      } catch {
+        if (!cancelled) setUserSearchResults([]);
+      } finally {
+        if (!cancelled) setSearchingUsers(false);
+      }
+    }, 240);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [dockOpen, dockView, isAuthenticated, searchQuery, currentUserId]);
+
+  // Search users for "+ Tạo nhóm" inline form
+  useEffect(() => {
+    if (!dockOpen || !showCreateGroup || !isAuthenticated) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setLoadingGroupUsers(true);
+      try {
+        const res = await searchChatUsersRequest(groupUserQuery.trim(), 20);
+        if (!cancelled) {
+          const users = Array.isArray(res?.users) ? res.users : [];
+          setGroupCandidateUsers(users.filter((u) => u.id !== currentUserId));
+        }
+      } catch {
+        if (!cancelled) setGroupCandidateUsers([]);
+      } finally {
+        if (!cancelled) setLoadingGroupUsers(false);
+      }
+    }, 200);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [dockOpen, showCreateGroup, isAuthenticated, groupUserQuery, currentUserId]);
+
+  const activeMessages = useMemo(() => {
+    if (!activeConversationId) return [];
+    return messagesByConversation[activeConversationId] || [];
+  }, [messagesByConversation, activeConversationId]);
+
+  const isLoadingActiveMessages = Boolean(
+    activeConversationId &&
+      loadingMessagesByConversation[activeConversationId] &&
+      activeMessages.length === 0,
+  );
+
+  // Load messages when entering thread view
+  useEffect(() => {
+    if (dockOpen && dockView === 'thread' && activeConversationId) {
+      void loadMessages(activeConversationId);
+    }
+  }, [dockOpen, dockView, activeConversationId, loadMessages]);
+
+  // Auto-mark-read when thread is actively visible
+  useEffect(() => {
+    if (
+      dockOpen &&
+      dockView === 'thread' &&
+      activeConversationId &&
+      activeConversation &&
+      activeConversation.unreadCount > 0
+    ) {
+      void markRead(activeConversationId);
+    }
+  }, [
+    dockOpen,
+    dockView,
+    activeConversationId,
+    activeConversation,
+    activeMessages.length,
+    markRead,
+  ]);
+
+  // Auto-scroll to bottom on new message or thread change
+  useEffect(() => {
+    if (dockOpen && dockView === 'thread' && activeConversationId) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [dockOpen, dockView, activeConversationId, activeMessages.length]);
+
+  const filteredConversations = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return conversations.filter((conv) => {
+      if (filter === 'group' && conv.kind !== 'group') return false;
+      if (filter === 'unread' && (conv.unreadCount || 0) <= 0) return false;
+      if (!q) return true;
+      const title = getConversationDisplayTitle(conv).toLowerCase();
+      const username = (conv.peerUser?.username || '').toLowerCase();
+      const preview = (conv.lastMessagePreview || '').toLowerCase();
+      const memberMatch = (conv.members || []).some(
+        (m) =>
+          (m.fullName || '').toLowerCase().includes(q) ||
+          (m.username || '').toLowerCase().includes(q),
+      );
+      return (
+        title.includes(q) ||
+        username.includes(q) ||
+        preview.includes(q) ||
+        memberMatch
+      );
+    });
+  }, [conversations, filter, searchQuery]);
+
+  const handleOpenConversation = (conversationId: string) => {
+    setActiveConversationId(conversationId);
+    setDockView('thread');
+    setSendError('');
+    void loadMessages(conversationId);
+    void markRead(conversationId);
+  };
+
+  const handleStartDirectFromSearch = async (userId: string) => {
+    try {
+      const conv = await openDirectChat(userId, { openInDock: true });
+      if (conv?.id) {
+        setSearchQuery('');
+        setUserSearchResults([]);
+      }
+    } catch {
+      // Ignore transient error
+    }
+  };
+
+  const toggleGroupUser = (userId: string) => {
+    setGroupSelectedIds((prev) =>
+      prev.includes(userId)
+        ? prev.filter((id) => id !== userId)
+        : [...prev, userId],
+    );
+  };
+
+  const handleCreateGroupSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!groupTitle.trim() || groupSelectedIds.length === 0 || creatingGroup) {
+      return;
+    }
+
+    setCreatingGroup(true);
+    setGroupError('');
+    try {
+      const created = await createGroup(groupTitle.trim(), groupSelectedIds, {
+        openInDock: true,
+        select: true,
+      });
+      if (created?.id) {
+        setGroupTitle('');
+        setGroupUserQuery('');
+        setGroupSelectedIds([]);
+        setShowCreateGroup(false);
+      }
+    } catch (error: unknown) {
+      setGroupError(
+        isApiError(error)
+          ? error.message
+          : 'Không thể tạo nhóm. Vui lòng thử lại.',
+      );
+    } finally {
+      setCreatingGroup(false);
+    }
+  };
+
+  const handleSendMessage = async () => {
+    if (!activeConversationId || sending) return;
+    const content = draft.trim();
+    if (!content) return;
+
+    setSending(true);
+    setSendError('');
+    setDraft('');
+    try {
+      await sendMessage(activeConversationId, content);
+    } catch (error: unknown) {
+      setDraft(content);
+      setSendError(
+        isApiError(error) ? error.message : 'Gửi tin nhắn thất bại.',
+      );
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleComposerKeyDown = (
+    e: React.KeyboardEvent<HTMLTextAreaElement>,
+  ) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      void handleSendMessage();
+    }
+  };
+
+  const handleExpandMessenger = () => {
+    const targetUrl =
+      dockView === 'thread' && activeConversationId
+        ? `/messenger?c=${encodeURIComponent(activeConversationId)}`
+        : '/messenger';
+    closeDock();
+    router.push(targetUrl);
+  };
+
+  if (!mounted || isMessengerRoute) {
+    return null;
+  }
+
+  const unreadBadge = formatUnreadBadge(totalUnread);
+  const recentPreviewConversations = conversations.slice(0, 2);
+
+  return (
+    <div className="cv-no-print print:hidden">
+      {/* Brief non-intrusive notice toast */}
+      {chatNotice && (
+        <div
+          role="status"
+          className="fixed bottom-24 right-4 z-50 flex max-w-[320px] items-center gap-2 rounded-xl border border-[var(--color-02)]/30 bg-[var(--color-11)] px-3.5 py-2.5 text-xs text-[var(--color-01)] shadow-xl"
+        >
+          <span className="flex-1">{chatNotice}</span>
+          <button
+            type="button"
+            onClick={clearChatNotice}
+            aria-label="Đóng thông báo"
+            className="rounded-full p-0.5 text-[var(--color-05)] hover:text-[var(--color-01)]"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* COLLAPSED RIGHT-EDGE TAG ("tag nhỏ bên phải màn hình") */}
+      {!dockOpen && (
+        <button
+          type="button"
+          onClick={() => openDock()}
+          aria-label={
+            totalUnread > 0
+              ? `Mở hộp chat (${totalUnread} tin chưa đọc)`
+              : 'Mở hộp chat'
+          }
+          className="group fixed bottom-10 right-0 z-40 flex items-center gap-2 rounded-l-2xl border border-r-0 border-[var(--border-color-01)]/25 bg-[var(--color-11)]/95 py-2.5 pl-3 pr-3.5 text-[var(--color-01)] shadow-xl backdrop-blur-md transition-all hover:border-[var(--color-02)]/60 hover:pr-4"
+        >
+          <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-02)] text-white shadow-sm">
+            <MessageCircle className="h-4 w-4" />
+            {isAuthenticated && isConnected && (
+              <span
+                title="Đang kết nối trực tiếp"
+                className="absolute -bottom-0.5 -right-0.5 flex h-2.5 w-2.5"
+              >
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-[var(--color-11)]" />
+              </span>
+            )}
+          </span>
+
+          <div className="flex flex-col items-start leading-tight">
+            <span className="text-xs font-bold text-[var(--color-01)]">
+              Chat
+            </span>
+            <span className="text-[10px] text-[var(--color-05)]">
+              {isAuthenticated
+                ? totalUnread > 0
+                  ? `${unreadBadge} tin mới`
+                  : 'Messenger'
+                : 'Đăng nhập'}
+            </span>
+          </div>
+
+          {isAuthenticated && recentPreviewConversations.length > 0 && (
+            <div className="flex items-center -space-x-2 pl-0.5">
+              {recentPreviewConversations.map((conv) => (
+                <div
+                  key={conv.id}
+                  className="rounded-full ring-2 ring-[var(--color-11)]"
+                >
+                  <ChatConversationAvatar conversation={conv} size="xs" />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {isAuthenticated && totalUnread > 0 && (
+            <span className="inline-flex min-h-[19px] min-w-[19px] items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-bold leading-none text-white shadow-sm">
+              {unreadBadge}
+            </span>
+          )}
+        </button>
+      )}
+
+      {/* EXPANDED FLOATING FACEBOOK CHAT BOX */}
+      {dockOpen && isAuthenticated && (
+        <section
+          aria-label="Hộp chat CNC Blog"
+          className="fixed bottom-4 right-4 z-40 flex h-[520px] max-h-[calc(100vh-5.5rem)] w-[368px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl"
+        >
+          {/* Dock Header */}
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-color-01)]/15 bg-[var(--color-11)] px-3.5 py-2.5">
+            {dockView === 'thread' && activeConversation ? (
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDockView('list')}
+                  aria-label="Quay lại danh sách chat"
+                  className="rounded-full p-1 text-[var(--color-05)] transition-colors hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)]"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </button>
+                <ChatConversationAvatar
+                  conversation={activeConversation}
+                  size="sm"
+                  showOnlineDot={
+                    activeConversation.kind === 'direct' && isConnected
+                  }
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold leading-tight text-[var(--color-01)]">
+                    {getConversationDisplayTitle(activeConversation)}
+                  </p>
+                  <p className="truncate text-[11px] text-[var(--color-05)]">
+                    {getConversationSubtitle(activeConversation)}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-02)] text-white">
+                  <MessageCircle className="h-4 w-4" />
+                </span>
+                <span className="text-sm font-bold text-[var(--color-01)]">
+                  Chat
+                </span>
+                {isConnected && (
+                  <span
+                    title="Đang kết nối trực tiếp"
+                    className="h-2 w-2 rounded-full bg-emerald-500"
+                  />
+                )}
+                {totalUnread > 0 && (
+                  <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                    {unreadBadge}
+                  </span>
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={handleExpandMessenger}
+                title="Mở rộng Messenger"
+                aria-label="Mở rộng Messenger"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)]/10"
+              >
+                <Maximize2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Messenger</span>
+              </button>
+              <button
+                type="button"
+                onClick={closeDock}
+                title="Thu gọn hộp chat"
+                aria-label="Thu gọn hộp chat"
+                className="rounded-full p-1.5 text-[var(--color-05)] transition-colors hover:bg-[var(--border-color-01)]/15 hover:text-[var(--color-01)]"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* LIST VIEW */}
+          {dockView === 'list' && (
+            <div className="flex min-h-0 flex-1 flex-col">
+              {/* Search + Filters */}
+              <div className="space-y-2 border-b border-[var(--border-color-01)]/15 px-3 py-2.5">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--color-05)]" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Tìm cuộc trò chuyện hoặc người dùng..."
+                    className="w-full rounded-full border border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.05] py-1.5 pl-8 pr-3 text-xs text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)]"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1">
+                    {(
+                      [
+                        { id: 'all', label: 'Tất cả' },
+                        { id: 'group', label: 'Nhóm' },
+                        { id: 'unread', label: 'Chưa đọc' },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setFilter(tab.id)}
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                          filter === tab.id
+                            ? 'bg-[var(--color-02)]/15 text-[var(--color-02)]'
+                            : 'text-[var(--color-05)] hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)]'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateGroup((prev) => !prev)}
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                      showCreateGroup
+                        ? 'bg-[var(--color-02)] text-white'
+                        : 'border border-[var(--color-02)]/30 text-[var(--color-02)] hover:bg-[var(--color-02)]/10'
+                    }`}
+                  >
+                    <Plus className="h-3 w-3" />
+                    <span>Tạo nhóm</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Inline "+ Tạo nhóm" form */}
+              {showCreateGroup && (
+                <form
+                  onSubmit={handleCreateGroupSubmit}
+                  className="space-y-2 border-b border-[var(--border-color-01)]/15 bg-[var(--color-02)]/[0.04] px-3 py-2.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[var(--color-01)]">
+                      Tạo nhóm chat mới
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowCreateGroup(false)}
+                      className="text-[var(--color-05)] hover:text-[var(--color-01)]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <input
+                    type="text"
+                    value={groupTitle}
+                    onChange={(e) => setGroupTitle(e.target.value)}
+                    placeholder="Tên nhóm..."
+                    maxLength={80}
+                    className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-2.5 py-1.5 text-xs text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)]"
+                  />
+
+                  <input
+                    type="text"
+                    value={groupUserQuery}
+                    onChange={(e) => setGroupUserQuery(e.target.value)}
+                    placeholder="Tìm thành viên..."
+                    className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-2.5 py-1.5 text-xs text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)]"
+                  />
+
+                  <div className="max-h-28 space-y-1 overflow-y-auto pr-1">
+                    {loadingGroupUsers ? (
+                      <div className="flex items-center justify-center py-3 text-[11px] text-[var(--color-05)]">
+                        <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />
+                        <span>Đang tải...</span>
+                      </div>
+                    ) : groupCandidateUsers.length === 0 ? (
+                      <p className="py-2 text-center text-[11px] text-[var(--color-05)]">
+                        Không có thành viên phù hợp
+                      </p>
+                    ) : (
+                      groupCandidateUsers.map((user) => {
+                        const checked = groupSelectedIds.includes(user.id);
+                        return (
+                          <button
+                            key={user.id}
+                            type="button"
+                            onClick={() => toggleGroupUser(user.id)}
+                            className={`flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs ${
+                              checked
+                                ? 'bg-[var(--color-02)]/15'
+                                : 'hover:bg-[var(--border-color-01)]/10'
+                            }`}
+                          >
+                            <ChatUserAvatar user={user} size="xs" />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate font-medium text-[var(--color-01)]">
+                                {user.fullName || user.username}
+                              </p>
+                              <p className="truncate text-[10px] text-[var(--color-05)]">
+                                @{user.username}
+                              </p>
+                            </div>
+                            <span
+                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                                checked
+                                  ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
+                                  : 'border-[var(--border-color-01)]/40'
+                              }`}
+                            >
+                              {checked && <Check className="h-3 w-3" />}
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {groupError && (
+                    <p className="text-[11px] text-rose-500">{groupError}</p>
+                  )}
+
+                  <div className="flex items-center justify-between pt-0.5">
+                    <span className="text-[11px] text-[var(--color-05)]">
+                      Đã chọn {groupSelectedIds.length} người
+                    </span>
+                    <button
+                      type="submit"
+                      disabled={
+                        creatingGroup ||
+                        !groupTitle.trim() ||
+                        groupSelectedIds.length === 0
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-02)] px-3 py-1 text-xs font-semibold text-white disabled:opacity-50"
+                    >
+                      {creatingGroup && (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      )}
+                      <span>Tạo nhóm</span>
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Scrollable results & conversations */}
+              <div className="flex-1 overflow-y-auto p-2">
+                {/* User directory matches for starting new 1-on-1 DMs */}
+                {searchQuery.trim().length > 0 && (
+                  <div className="mb-2 border-b border-[var(--border-color-01)]/15 pb-2">
+                    <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-05)]">
+                      Mọi người (Nhắn tin 1-1)
+                    </p>
+                    {searchingUsers ? (
+                      <div className="flex items-center justify-center py-3 text-xs text-[var(--color-05)]">
+                        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                        <span>Đang tìm kiếm...</span>
+                      </div>
+                    ) : userSearchResults.length === 0 ? (
+                      <p className="px-2 py-1.5 text-xs text-[var(--color-05)]">
+                        Không tìm thấy người dùng nào
+                      </p>
+                    ) : (
+                      <div className="space-y-0.5">
+                        {userSearchResults.map((user) => (
+                          <button
+                            key={user.id}
+                            type="button"
+                            onClick={() => handleStartDirectFromSearch(user.id)}
+                            className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-[var(--border-color-01)]/10"
+                          >
+                            <ChatUserAvatar user={user} size="sm" />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-xs font-semibold text-[var(--color-01)]">
+                                {user.fullName || user.username}
+                              </p>
+                              <p className="truncate text-[11px] text-[var(--color-05)]">
+                                @{user.username}
+                              </p>
+                            </div>
+                            <span className="rounded-full bg-[var(--color-02)]/10 px-2 py-0.5 text-[10px] font-semibold text-[var(--color-02)]">
+                              Nhắn
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {conversationsLoading && conversations.length === 0 ? (
+                  <div className="space-y-2.5 p-2">
+                    {Array.from({ length: 4 }).map((_, idx) => (
+                      <div key={idx} className="flex items-center gap-2.5">
+                        <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+                        <div className="flex-1 space-y-1.5">
+                          <Skeleton className="h-3.5 w-3/5" />
+                          <Skeleton className="h-3 w-4/5" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : filteredConversations.length === 0 ? (
+                  <div className="px-4 py-10 text-center">
+                    <Users className="mx-auto mb-2 h-8 w-8 text-[var(--color-05)]/50" />
+                    <p className="text-xs font-semibold text-[var(--color-01)]">
+                      {filter === 'unread'
+                        ? 'Không có tin nhắn chưa đọc'
+                        : filter === 'group'
+                          ? 'Chưa có nhóm chat nào'
+                          : 'Chưa có cuộc trò chuyện nào'}
+                    </p>
+                    <p className="mt-1 text-[11px] text-[var(--color-05)]">
+                      Tìm thành viên ở ô trên hoặc nhấn &ldquo;+ Tạo nhóm&rdquo;
+                      để bắt đầu.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-0.5">
+                    {filteredConversations.map((conv) => {
+                      const hasUnread = (conv.unreadCount || 0) > 0;
+                      return (
+                        <button
+                          key={conv.id}
+                          type="button"
+                          onClick={() => handleOpenConversation(conv.id)}
+                          className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[var(--border-color-01)]/[0.08] ${
+                            hasUnread ? 'bg-[var(--color-02)]/[0.06]' : ''
+                          }`}
+                        >
+                          <ChatConversationAvatar
+                            conversation={conv}
+                            size="md"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <p
+                                className={`truncate text-[13px] ${
+                                  hasUnread
+                                    ? 'font-bold text-[var(--color-01)]'
+                                    : 'font-semibold text-[var(--color-01)]'
+                                }`}
+                              >
+                                {getConversationDisplayTitle(conv)}
+                              </p>
+                              {conv.lastMessageAt && (
+                                <time
+                                  dateTime={conv.lastMessageAt}
+                                  title={formatFullTimestampVi(
+                                    conv.lastMessageAt,
+                                  )}
+                                  className={`shrink-0 text-[10px] ${
+                                    hasUnread
+                                      ? 'font-semibold text-[var(--color-02)]'
+                                      : 'text-[var(--color-05)]'
+                                  }`}
+                                >
+                                  {formatRelativeTimeVi(
+                                    conv.lastMessageAt,
+                                    nowMs,
+                                  )}
+                                </time>
+                              )}
+                            </div>
+
+                            <div className="mt-0.5 flex items-center justify-between gap-2">
+                              <p
+                                className={`truncate text-xs ${
+                                  hasUnread
+                                    ? 'font-medium text-[var(--color-01)]'
+                                    : 'text-[var(--color-05)]'
+                                }`}
+                              >
+                                {conv.lastMessagePreview ||
+                                  'Bắt đầu cuộc trò chuyện'}
+                              </p>
+                              {hasUnread && (
+                                <span className="inline-flex min-h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] px-1 text-[10px] font-bold leading-none text-white">
+                                  {formatUnreadBadge(conv.unreadCount)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ACTIVE THREAD VIEW */}
+          {dockView === 'thread' && (
+            <div className="flex min-h-0 flex-1 flex-col">
+              {/* Message Feed */}
+              <div className="flex-1 space-y-2.5 overflow-y-auto px-3 py-3">
+                {isLoadingActiveMessages ? (
+                  <div className="space-y-3 py-4">
+                    <Skeleton className="h-10 w-3/4 rounded-2xl" />
+                    <Skeleton className="ml-auto h-10 w-2/3 rounded-2xl" />
+                    <Skeleton className="h-12 w-4/5 rounded-2xl" />
+                  </div>
+                ) : activeMessages.length === 0 ? (
+                  <div className="flex h-full flex-col items-center justify-center px-4 text-center">
+                    {activeConversation && (
+                      <ChatConversationAvatar
+                        conversation={activeConversation}
+                        size="lg"
+                      />
+                    )}
+                    <p className="mt-2.5 text-sm font-semibold text-[var(--color-01)]">
+                      {activeConversation
+                        ? getConversationDisplayTitle(activeConversation)
+                        : 'Cuộc trò chuyện'}
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--color-05)]">
+                      Hãy gửi tin nhắn đầu tiên để bắt đầu trò chuyện!
+                    </p>
+                  </div>
+                ) : (
+                  activeMessages.map((msg) => {
+                    const isOwn =
+                      Boolean(currentUserId) &&
+                      msg.sender?.id === currentUserId;
+                    const senderName =
+                      msg.sender?.fullName ||
+                      msg.sender?.username ||
+                      'Thành viên';
+                    return (
+                      <div
+                        key={msg.id}
+                        className={`flex flex-col gap-1 ${
+                          isOwn ? 'items-end' : 'items-start'
+                        }`}
+                      >
+                        {!isOwn && activeConversation?.kind === 'group' && (
+                          <span className="pl-9 text-[10px] font-medium text-[var(--color-05)]">
+                            {senderName}
+                          </span>
+                        )}
+
+                        <div
+                          className={`flex w-full items-start gap-2 ${
+                            isOwn ? 'justify-end' : 'justify-start'
+                          }`}
+                        >
+                          {!isOwn && (
+                            <ChatUserAvatar
+                              user={msg.sender}
+                              size="xs"
+                              className="mt-1.5"
+                            />
+                          )}
+                          <div
+                            className={`flex max-w-[80%] flex-col gap-1 ${
+                              isOwn ? 'items-end' : 'items-start'
+                            }`}
+                          >
+                            {msg.content && (
+                              <div
+                                className={`whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[13px] leading-relaxed ${
+                                  isOwn
+                                    ? 'rounded-tr-md bg-[var(--color-02)] text-white'
+                                    : 'rounded-tl-md bg-[var(--border-color-01)]/12 text-[var(--color-01)]'
+                                }`}
+                              >
+                                {msg.content}
+                              </div>
+                            )}
+
+                            {msg.sharedPost && (
+                              <SharedPostCard
+                                post={msg.sharedPost}
+                                isOwnMessage={isOwn}
+                                compact
+                              />
+                            )}
+
+                            <time
+                              dateTime={msg.createdAt}
+                              title={formatFullTimestampVi(msg.createdAt)}
+                              className="px-1 text-[10px] text-[var(--color-05)]"
+                            >
+                              {formatRelativeTimeVi(msg.createdAt, nowMs)}
+                            </time>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+                <div ref={messagesEndRef} />
+              </div>
+
+              {sendError && (
+                <div className="px-3 pb-1 text-[11px] text-rose-500">
+                  {sendError}
+                </div>
+              )}
+
+              {/* Composer */}
+              <div className="flex items-end gap-1.5 border-t border-[var(--border-color-01)]/15 bg-[var(--color-11)] px-2.5 py-2">
+                <button
+                  type="button"
+                  disabled
+                  title="Emoji và gửi tệp sẽ triển khai sau"
+                  aria-label="Gửi tệp (sẽ triển khai sau)"
+                  className="inline-flex h-8 w-8 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-[var(--color-05)]/50 opacity-60"
+                >
+                  <Paperclip className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled
+                  title="Emoji và gửi tệp sẽ triển khai sau"
+                  aria-label="Emoji (sẽ triển khai sau)"
+                  className="inline-flex h-8 w-8 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-[var(--color-05)]/50 opacity-60"
+                >
+                  <Smile className="h-4 w-4" />
+                </button>
+
+                <textarea
+                  rows={1}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={handleComposerKeyDown}
+                  placeholder="Aa"
+                  className="max-h-24 min-h-[34px] flex-1 resize-none rounded-2xl border border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.06] px-3 py-1.5 text-xs text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)]"
+                />
+
+                <button
+                  type="button"
+                  disabled={sending || !draft.trim() || !activeConversationId}
+                  onClick={() => void handleSendMessage()}
+                  aria-label="Gửi tin nhắn"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {sending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <SendHorizontal className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

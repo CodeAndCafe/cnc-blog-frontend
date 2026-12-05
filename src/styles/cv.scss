@@ -1,0 +1,443 @@
+/* Interactive Account-to-CV Renderer & Studio Styles
+ * Built strictly on CNC Blog's core CSS tokens (--color-01..14, --border-color-01)
+ * plus a per-CV --cv-accent custom property so light/dark modes stay cohesive.
+ */
+
+.cv-canvas {
+  --cv-accent: var(--color-02);
+  color: var(--color-01);
+  width: 100%;
+}
+
+.cv-shell {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+
+  @media (min-width: 768px) {
+    padding: 2.75rem 2.5rem 5rem;
+  }
+
+  &--editorial {
+    max-width: 960px;
+  }
+
+  &--minimal {
+    max-width: 880px;
+  }
+
+  &--compact {
+    padding-top: 1.5rem;
+    padding-bottom: 3rem;
+  }
+}
+
+.cv-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--border-color-01) 24%, transparent);
+  background: var(--color-11);
+  margin-bottom: 2rem;
+
+  &--minimal {
+    border-radius: 0.75rem;
+    border-top: 4px solid var(--cv-accent);
+  }
+}
+
+.cv-cover {
+  position: relative;
+  height: 148px;
+  width: 100%;
+  overflow: hidden;
+
+  @media (min-width: 768px) {
+    height: 184px;
+  }
+
+  &--aurora {
+    background:
+      radial-gradient(
+        circle at 15% 25%,
+        color-mix(in srgb, var(--cv-accent) 42%, transparent),
+        transparent 58%
+      ),
+      radial-gradient(
+        circle at 82% 20%,
+        color-mix(in srgb, var(--color-04) 28%, transparent),
+        transparent 55%
+      ),
+      linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--cv-accent) 18%, var(--color-11)),
+        color-mix(in srgb, var(--color-03) 14%, var(--color-11))
+      );
+  }
+
+  &--grid {
+    background-color: color-mix(in srgb, var(--cv-accent) 9%, var(--color-11));
+    background-image:
+      linear-gradient(
+        to right,
+        color-mix(in srgb, var(--cv-accent) 18%, transparent) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--cv-accent) 18%, transparent) 1px,
+        transparent 1px
+      );
+    background-size: 28px 28px;
+  }
+
+  &--editorial {
+    height: 92px;
+    background: linear-gradient(
+      90deg,
+      var(--cv-accent),
+      color-mix(in srgb, var(--cv-accent) 45%, var(--color-11))
+    );
+  }
+
+  &--minimal {
+    height: 0;
+    display: none;
+  }
+
+  &__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+}
+
+.cv-hero-body {
+  padding: 1.5rem;
+
+  @media (min-width: 768px) {
+    padding: 2rem 2.25rem 2.25rem;
+  }
+}
+
+.cv-avatar-ring {
+  width: 96px;
+  height: 96px;
+  border-radius: 9999px;
+  border: 4px solid var(--color-11);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--cv-accent) 16%, var(--color-11));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  @media (min-width: 768px) {
+    width: 112px;
+    height: 112px;
+  }
+
+  &--pulled {
+    margin-top: -4.25rem;
+    position: relative;
+    z-index: 2;
+  }
+}
+
+.cv-availability-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.28rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  background: color-mix(in srgb, var(--cv-accent) 14%, transparent);
+  color: var(--cv-accent);
+  border: 1px solid color-mix(in srgb, var(--cv-accent) 30%, transparent);
+}
+
+.cv-availability-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--cv-accent);
+}
+
+.cv-accent-text {
+  color: var(--cv-accent);
+}
+
+.cv-accent-badge {
+  background: color-mix(in srgb, var(--cv-accent) 12%, transparent);
+  color: var(--cv-accent);
+  border: 1px solid color-mix(in srgb, var(--cv-accent) 26%, transparent);
+}
+
+.cv-accent-btn {
+  background: var(--cv-accent);
+  color: #ffffff;
+  border-color: var(--cv-accent);
+
+  &:hover {
+    opacity: 0.92;
+  }
+}
+
+/* Block grid & variants */
+.cv-blocks-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cv-block {
+  border-radius: 1rem;
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+
+  &--full {
+    grid-column: 1 / -1;
+  }
+
+  &--half {
+    grid-column: span 1;
+  }
+
+  &--card {
+    padding: 1.5rem;
+    border: 1px solid color-mix(in srgb, var(--border-color-01) 20%, transparent);
+    background: color-mix(in srgb, var(--color-01) 2.5%, var(--color-11));
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+
+    @media (min-width: 768px) {
+      padding: 1.75rem;
+    }
+  }
+
+  &--bordered {
+    padding: 1.5rem;
+    border: 1.5px solid color-mix(in srgb, var(--border-color-01) 30%, transparent);
+    background: transparent;
+
+    @media (min-width: 768px) {
+      padding: 1.75rem;
+    }
+  }
+
+  &--accent {
+    padding: 1.5rem;
+    border: 1px solid color-mix(in srgb, var(--cv-accent) 34%, transparent);
+    background: linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--cv-accent) 12%, var(--color-11)),
+      color-mix(in srgb, var(--cv-accent) 4%, var(--color-11))
+    );
+
+    @media (min-width: 768px) {
+      padding: 1.75rem;
+    }
+  }
+
+  &--default {
+    padding: 1.25rem 0;
+    border-top: 1px solid color-mix(in srgb, var(--border-color-01) 20%, transparent);
+    border-radius: 0;
+  }
+
+  &--minimal {
+    padding: 0.75rem 0;
+    border-radius: 0;
+  }
+}
+
+/* Split layout */
+.cv-split-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2rem;
+
+  @media (min-width: 1024px) {
+    grid-template-columns: 330px minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.cv-split-rail {
+  @media (min-width: 1024px) {
+    position: sticky;
+    top: 5.5rem;
+  }
+}
+
+/* Timeline styling */
+.cv-timeline {
+  position: relative;
+  padding-left: 1.5rem;
+  border-left: 2px solid color-mix(in srgb, var(--cv-accent) 32%, transparent);
+}
+
+.cv-timeline-dot {
+  position: absolute;
+  left: -1.94rem;
+  top: 0.35rem;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--cv-accent);
+  border: 2px solid var(--color-11);
+}
+
+/* Rich Canvas Typography (matching Quill + CNC Blog editorial style) */
+.cv-rich-html {
+  color: var(--color-01);
+  line-height: 1.8;
+  font-size: 1rem;
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--color-01);
+    font-weight: 700;
+    margin-top: 1rem;
+    margin-bottom: 0.5rem;
+  }
+
+  p {
+    margin-bottom: 0.75rem;
+  }
+
+  a {
+    color: var(--cv-accent);
+    text-decoration: underline;
+  }
+
+  blockquote {
+    border-left: 3px solid var(--cv-accent);
+    padding-left: 1rem;
+    margin: 1rem 0;
+    font-style: italic;
+    color: var(--color-05);
+  }
+
+  ul,
+  ol {
+    padding-left: 1.4rem;
+    margin: 0.65rem 0;
+  }
+
+  ul {
+    list-style-type: disc;
+  }
+
+  ol {
+    list-style-type: decimal;
+  }
+
+  img {
+    max-width: 100%;
+    border-radius: 0.75rem;
+    margin: 0.85rem 0;
+  }
+
+  pre {
+    padding: 0.9rem 1rem;
+    border-radius: 0.65rem;
+    overflow-x: auto;
+    background: color-mix(in srgb, var(--color-01) 6%, var(--color-11));
+    font-size: 0.88rem;
+  }
+}
+
+/* CV Studio Quill overrides */
+.cv-studio-quill {
+  .ql-toolbar.ql-snow {
+    border-color: color-mix(in srgb, var(--border-color-01) 28%, transparent);
+    border-radius: 0.5rem 0.5rem 0 0;
+    background: color-mix(in srgb, var(--color-01) 3%, var(--color-11));
+  }
+
+  .ql-container.ql-snow {
+    border-color: color-mix(in srgb, var(--border-color-01) 28%, transparent);
+    border-radius: 0 0 0.5rem 0.5rem;
+    min-height: 170px;
+    font-family: inherit;
+    font-size: 0.95rem;
+  }
+
+  .ql-editor {
+    min-height: 170px;
+    color: var(--color-01);
+  }
+
+  .ql-stroke {
+    stroke: var(--color-01);
+  }
+
+  .ql-fill {
+    fill: var(--color-01);
+  }
+
+  .ql-picker {
+    color: var(--color-01);
+  }
+}
+
+/* Published blog posts grid on public CV page */
+.cv-posts-grid {
+  .post {
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--border-color-01) 18%, transparent);
+    background: color-mix(in srgb, var(--color-01) 2%, var(--color-11));
+
+    .post-image {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 10;
+    }
+
+    .post-title {
+      font-size: 18px;
+      line-height: 1.4;
+    }
+
+    .post-description {
+      font-size: 14px;
+    }
+  }
+}
+
+/* Print / Export PDF Optimization */
+@media print {
+  header,
+  footer,
+  .cv-no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+
+  .cv-shell {
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+
+  .cv-hero,
+  .cv-block {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+}

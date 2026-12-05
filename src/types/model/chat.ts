@@ -1,0 +1,140 @@
+export type ChatConversationKind = 'direct' | 'group';
+
+export interface IChatUserDirectory {
+  id: string;
+  username: string;
+  fullName: string;
+  avatarUrl: string;
+}
+
+export interface IChatParticipant {
+  id: string;
+  username: string;
+  fullName: string;
+  avatarUrl: string;
+  role: string;
+}
+
+export interface ISharedPostPreview {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  image: string;
+  categories: string[];
+  authorUsername: string;
+  authorFullName: string;
+}
+
+export interface IChatMessage {
+  id: string;
+  conversationId: string;
+  sender: IChatUserDirectory;
+  content: string;
+  sharedPost?: ISharedPostPreview;
+  createdAt: string;
+}
+
+export interface IChatConversation {
+  id: string;
+  kind: ChatConversationKind;
+  title: string;
+  peerUser?: IChatUserDirectory;
+  members: IChatParticipant[];
+  memberCount: number;
+  unreadCount: number;
+  lastMessagePreview: string;
+  lastMessageSenderId?: string;
+  lastMessageAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface IChatUsersResponse {
+  users: IChatUserDirectory[];
+}
+
+export interface IChatConversationsResponse {
+  totalUnread: number;
+  conversations: IChatConversation[];
+}
+
+export interface IChatConversationResponse {
+  conversation: IChatConversation;
+}
+
+export interface IChatMessagesResponse {
+  conversation: IChatConversation;
+  messages: IChatMessage[];
+}
+
+export interface ISendChatMessageResponse {
+  message: IChatMessage;
+  conversation: IChatConversation;
+}
+
+export interface IForwardPostPayload {
+  postRef: string;
+  conversationIds?: string[];
+  dmAuthor?: boolean;
+  recipientUserIds?: string[];
+  content?: string;
+}
+
+export interface IForwardPostResponse {
+  forwardedCount: number;
+  conversations: IChatConversation[];
+  messages: IChatMessage[];
+}
+
+export interface IMarkConversationReadResponse {
+  conversationId: string;
+  unreadCount: number;
+  totalUnread: number;
+}
+
+export type ChatStreamEventKind =
+  | 'message_created'
+  | 'conversation_created'
+  | 'conversation_updated'
+  | 'conversation_read';
+
+export interface IChatStreamConnectedEvent {
+  totalUnread: number;
+}
+
+export interface IChatStreamEvent {
+  kind: ChatStreamEventKind;
+  totalUnread: number;
+  conversation?: IChatConversation;
+  message?: IChatMessage;
+  conversationId?: string;
+  readerUserId?: string;
+  lastReadAt?: string;
+}
+
+export interface IChatPostAuthorPreview {
+  id: string;
+  username: string;
+  fullName: string;
+  avatarUrl: string;
+}
+
+export interface IChatPostShareTarget {
+  id?: number | string;
+  _id?: string;
+  post_id?: string;
+  slug?: string;
+  user_id?: string;
+  title?: string;
+  description?: string;
+  image?: string;
+  categories?: string[];
+  author?: string;
+  authorProfile?: IChatPostAuthorPreview;
+}
+
+export interface IForwardModalOptions {
+  isOwnPost?: boolean;
+  hint?: string;
+}

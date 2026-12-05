@@ -21,8 +21,15 @@ export interface ILoginType {
 }
 
 export interface ILoginResponse {
-  userId: number;
-  userRole: string;
+  token?: string;
+  userId: string;
+  userRole?: string;
+}
+
+export interface IUserProfile {
+  id: string;
+  username: string;
+  email: string;
 }
 
 export interface ILogoutResponse {

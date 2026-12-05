@@ -4,27 +4,32 @@ interface TabType {
   name: string;
 }
 
+const TAG_PALETTE = [
+  '#6941C6',
+  '#3538CD',
+  '#C11574',
+  '#026AA2',
+  '#C4320A',
+  '#027A48',
+  '#C01048',
+  '#363F72',
+];
+
+function getDeterministicColor(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  }
+  return TAG_PALETTE[hash % TAG_PALETTE.length];
+}
+
 export default function BaseTab({ name }: TabType) {
-  const getRandomColor = () => {
-    const letters = '0123456789ABCDEF';
-    let color = '#';
-    for (let i = 0; i < 6; i++) {
-      color += letters[Math.floor(Math.random() * 16)];
-    }
-    return color;
-  };
-
-  const RandomColorBox = () => {
-    const randomColor = getRandomColor();
-    const rgbaBackgroundColor = `${randomColor}2A`;
-    return { color: randomColor, background: rgbaBackgroundColor };
-  };
-
-  const style = RandomColorBox();
+  const color = getDeterministicColor(name);
+  const background = `${color}2A`;
 
   return (
     <div
-      style={{ color: style.color, backgroundColor: style.background }}
+      style={{ color, backgroundColor: background }}
       className="rounded-full px-[10px] py-[2px] text-sm font-medium leading-5"
     >
       {name}

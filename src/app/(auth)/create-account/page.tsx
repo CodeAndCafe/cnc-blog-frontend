@@ -2,6 +2,7 @@
 
 import dayjs from 'dayjs';
 import {
+  ArrowLeft,
   Calendar,
   Lock,
   Mail,
@@ -9,6 +10,7 @@ import {
   UserRoundPlus,
   Users,
 } from 'lucide-react';
+import Link from 'next/link';
 import React from 'react';
 import { useState } from 'react';
 
@@ -16,7 +18,12 @@ import axios from '@/lib/axios';
 
 import BaseDialog from '@/components/base/BaseDialog';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+} from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -33,6 +40,30 @@ import { DATE_FORMAT } from '@/constants/date-format';
 import { isApiError } from '@/utils/error';
 
 import { ICreateAccountType, IGenderType } from '@/types/model/auth';
+
+const RESERVED_USERNAMES = new Set([
+  'login',
+  'create-account',
+  'forgot-password',
+  'about',
+  'new-post',
+  'blogs',
+  'cv-studio',
+  'interviews',
+  'profile',
+  'settings',
+  'api',
+  'auth',
+  'images',
+  'health',
+  'me',
+  '_next',
+  'favicon.ico',
+  'robots.txt',
+  'sitemap.xml',
+]);
+
+const USERNAME_PATTERN = /^[a-zA-Z0-9._-]{2,32}$/;
 
 export default function CreateAccountPage() {
   const [dialogList, setDialogList] = useState({
@@ -81,16 +112,50 @@ export default function CreateAccountPage() {
 
   const handleCreateAccount = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const trimmedUsername = dataCreateAccount.username.trim();
+    if (!USERNAME_PATTERN.test(trimmedUsername)) {
+      setDialogList((prev) => ({
+        ...prev,
+        visible: true,
+        message:
+          'Username must be 2–32 characters and only contain letters, numbers, dots, underscores, or hyphens.',
+        title: 'Invalid Username',
+        submitBtn: 'OK',
+      }));
+      return;
+    }
+    if (RESERVED_USERNAMES.has(trimmedUsername.toLowerCase())) {
+      setDialogList((prev) => ({
+        ...prev,
+        visible: true,
+        message: `"${trimmedUsername}" is a reserved route name. Please choose a different username for your personal CV URL.`,
+        title: 'Reserved Username',
+        submitBtn: 'OK',
+      }));
+      return;
+    }
+    if (dataCreateAccount.password !== dataCreateAccount.confirmPassword) {
+      setDialogList((prev) => ({
+        ...prev,
+        visible: true,
+        message: 'Passwords do not match.',
+        title: 'Error',
+        submitBtn: 'OK',
+      }));
+      return;
+    }
+
+    const fallbackAvatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(trimmedUsername)}`;
     const payload = {
-      username: dataCreateAccount.username,
+      username: trimmedUsername,
       password: dataCreateAccount.password,
       confirmPassword: dataCreateAccount.confirmPassword,
-      fullName: dataCreateAccount.fullName,
-      email: dataCreateAccount.email,
+      fullName: dataCreateAccount.fullName.trim(),
+      email: dataCreateAccount.email.trim(),
       dateOfBirth: dayjs(dataCreateAccount.dateOfBirth).format(
         DATE_FORMAT.SERVER_DATE,
       ),
-      avatarImageUrl: dataCreateAccount.avatarImageUrl,
+      avatarImageUrl: dataCreateAccount.avatarImageUrl || fallbackAvatar,
     };
     try {
       await axios.post(API_URL.CREATE_USER, payload);
@@ -105,8 +170,8 @@ export default function CreateAccountPage() {
         avatarImageUrl: '',
       });
     } catch (error: unknown) {
-      let message = '';
-      if (isApiError(error)) {
+      let message = 'Unable to create account. Please check your details.';
+      if (isApiError(error) && error.message) {
         message = error.message;
       }
       setDialogList((prev) => ({
@@ -120,44 +185,59 @@ export default function CreateAccountPage() {
   };
 
   return (
-    <div className="flex h-full flex-1 flex-col justify-center px-6 py-12 sm:h-screen lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-sm">
+    <div className="flex min-h-screen flex-1 flex-col justify-center px-6 py-10 lg:px-8">
+      <div className="mx-auto w-full max-w-sm">
+        <Link
+          href="/"
+          className="mb-6 inline-flex items-center gap-2 text-sm text-[var(--color-05)] transition-colors hover:text-[var(--color-01)]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Back to Blog</span>
+        </Link>
         <h1 className="text-center text-4xl font-bold text-[var(--color-01)]">
           CNC BLOG
         </h1>
       </div>
-      <div className="mt-10 sm:mx-auto sm:w-full sm:max-w-sm">
-        <Card>
-          <CardHeader>
+      <div className="mx-auto mt-8 w-full max-w-sm">
+        <Card className="shadow-2xl backdrop-blur-md">
+          <CardHeader className="pb-4">
             <h2 className="text-center text-xl font-bold leading-9 tracking-tight text-[var(--color-01)]">
               Create new account
             </h2>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleCreateAccount} className="space-y-6">
+            <form onSubmit={handleCreateAccount} className="space-y-4">
               <div className="relative">
                 <UploadImage
                   isAvatar
-                  classCustom="h-[80px] w-[80px] rounded-[50%] mb-[30px] mx-auto"
+                  classCustom="h-[80px] w-[80px] rounded-[50%] mb-4 mx-auto"
                   onChange={handleUploadImage}
                 />
               </div>
-              <div className="relative">
-                <UserRound className="absolute inset-y-2 left-2" />
-                <Input
-                  id="username"
-                  name="username"
-                  type="text"
-                  required
-                  placeholder="Username"
-                  autoComplete="username"
-                  value={dataCreateAccount.username}
-                  onChange={(e) => handleChangeInput(e, 'username')}
-                  className="pl-10"
-                />
+              <div className="space-y-1.5">
+                <div className="relative">
+                  <UserRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-70" />
+                  <Input
+                    id="username"
+                    name="username"
+                    type="text"
+                    required
+                    placeholder="Username (e.g. hieulm)"
+                    autoComplete="username"
+                    value={dataCreateAccount.username}
+                    onChange={(e) => handleChangeInput(e, 'username')}
+                    className="pl-10"
+                  />
+                </div>
+                <p className="px-1 text-xs text-[var(--color-05)]">
+                  Your personal CV page:{' '}
+                  <span className="font-medium text-[var(--color-02)]">
+                    /{dataCreateAccount.username.trim() || 'your-username'}
+                  </span>
+                </p>
               </div>
               <div className="relative">
-                <Users className="absolute inset-y-2 left-2" />
+                <Users className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 opacity-70" />
                 <Select>
                   <SelectTrigger className="w-full pl-10">
                     <SelectValue placeholder="Select a gender" />
@@ -174,7 +254,7 @@ export default function CreateAccountPage() {
                 </Select>
               </div>
               <div className="relative">
-                <UserRoundPlus className="absolute inset-y-2 left-2" />
+                <UserRoundPlus className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-70" />
                 <Input
                   id="fullName"
                   name="fullName"
@@ -188,7 +268,7 @@ export default function CreateAccountPage() {
                 />
               </div>
               <div className="relative">
-                <Mail className="absolute inset-y-2 left-2" />
+                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-70" />
                 <Input
                   id="email"
                   name="email"
@@ -202,7 +282,7 @@ export default function CreateAccountPage() {
                 />
               </div>
               <div className="relative">
-                <Calendar className="absolute inset-y-2 left-2" />
+                <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-70" />
                 <Input
                   id="dateOfBirth"
                   name="dateOfBirth"
@@ -216,7 +296,7 @@ export default function CreateAccountPage() {
                 />
               </div>
               <div className="relative">
-                <Lock className="absolute inset-y-2 left-2" />
+                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-70" />
                 <Input
                   id="password"
                   name="password"
@@ -230,7 +310,7 @@ export default function CreateAccountPage() {
                 />
               </div>
               <div className="relative">
-                <Lock className="absolute inset-y-2 left-2" />
+                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-70" />
                 <Input
                   id="confirmPassword"
                   name="confirmPassword"
@@ -243,13 +323,24 @@ export default function CreateAccountPage() {
                   className="pl-10"
                 />
               </div>
-              <div>
+              <div className="pt-1">
                 <Button type="submit" size="full">
                   Create Account
                 </Button>
               </div>
             </form>
           </CardContent>
+          <CardFooter className="flex w-full justify-center pt-2 text-center">
+            <p className="text-sm text-[var(--color-05)]">
+              Already have an account?{' '}
+              <Link
+                href="/login"
+                className="font-medium text-primary hover:underline"
+              >
+                Sign in
+              </Link>
+            </p>
+          </CardFooter>
         </Card>
       </div>
       <BaseDialog dialogList={dialogList} onSubmit={handleSubmit} />

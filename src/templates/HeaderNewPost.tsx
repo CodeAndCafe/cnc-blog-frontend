@@ -87,65 +87,81 @@ export default function HeaderNewPost({
     setTheme(mode);
   }, [mode, setTheme]);
   return (
-    <div className="sticky top-0 z-10 flex items-center justify-between gap-8 bg-[var(--color-11)] p-5">
-      <div className="cursor-pointer text-3xl" onClick={() => router.push('/')}>
-        Cnc Blog
-      </div>
-      <div className="hidden flex-1 gap-5 md:flex">
-        {menuList.map((item: IPathType, index: number) => (
-          <div
-            key={index}
-            className="group cursor-pointer p-2 text-[var(--color-01)]"
-            onClick={() => router.push(item.path)}
-          >
+    <header className="sticky top-0 z-30 w-full border-b border-[var(--border-color-01)]/20 bg-[var(--color-11)]/95 backdrop-blur-sm">
+      <div className="mx-auto flex w-full max-w-[1280px] items-center justify-between gap-8 px-5 py-4 md:px-10 lg:px-12">
+        <div
+          className="cursor-pointer text-2xl font-semibold tracking-tight md:text-3xl"
+          onClick={() => router.push('/')}
+        >
+          Cnc Blog
+        </div>
+        <div className="hidden items-center gap-6 md:flex">
+          {menuList.map((item: IPathType, index: number) => (
             <div
-              className={`relative inline-block before:absolute before:left-0 before:top-[4px] before:h-full before:w-0 before:border-b before:border-[var(--color-01)] before:transition-all before:duration-500 before:content-[''] group-hover:before:w-full ${activeLink === item.path ? 'before:!w-full' : ''} `}
+              key={index}
+              className="group cursor-pointer px-2 py-1 text-[var(--color-01)]"
+              onClick={() => router.push(item.path)}
             >
-              {item.name}
+              <div
+                className={`relative inline-block before:absolute before:left-0 before:top-[4px] before:h-full before:w-0 before:border-b before:border-[var(--color-01)] before:transition-all before:duration-500 before:content-[''] group-hover:before:w-full ${activeLink === item.path ? 'before:!w-full' : ''} `}
+              >
+                {item.name}
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
-      <div className="hidden flex-1 justify-end gap-5 md:flex">
-        <Button
-          variant={disabledPublish ? 'disabled' : 'default'}
-          onClick={onPost}
-        >
-          Publish
-        </Button>
-        {cookies.isLoggedIn ? (
-          <Button variant="outline" onClick={onLogout}>
-            Log out
+          ))}
+        </div>
+        <div className="hidden flex-1 items-center justify-end gap-5 md:flex">
+          <Button
+            variant={disabledPublish ? 'disabled' : 'default'}
+            onClick={onPost}
+          >
+            Publish
           </Button>
-        ) : (
-          <Button variant="outline" onClick={onLogin}>
-            Log In
+          {cookies.isLoggedIn ? (
+            <Button variant="outline" onClick={onLogout}>
+              Log out
+            </Button>
+          ) : (
+            <Button variant="outline" onClick={onLogin}>
+              Log In
+            </Button>
+          )}
+          <ToggleMode value={mode} onChange={onToggle} />
+        </div>
+        {/* menu nav */}
+        <div className="flex flex-1 items-center justify-end gap-4 md:hidden">
+          <Button
+            variant={disabledPublish ? 'disabled' : 'default'}
+            onClick={onPost}
+          >
+            Publish
           </Button>
-        )}
-        <ToggleMode value={mode} onChange={onToggle} />
-      </div>
-      {/* menu nav */}
-      <div className="flex flex-1 justify-end gap-5 md:hidden">
-        <Button
-          variant={disabledPublish ? 'disabled' : 'default'}
-          onClick={onPost}
-        >
-          Publish
-        </Button>
-        <img
-          className="cursor-pointer brightness-[--brightness-03]"
-          src="/images/icon/menu-nav.svg"
-          alt=""
-          onClick={handleOpenMenu}
-        />
+          <img
+            className="cursor-pointer brightness-[--brightness-03]"
+            src="/images/icon/menu-nav.svg"
+            alt="Open menu"
+            onClick={handleOpenMenu}
+          />
+        </div>
       </div>
       {showMenu && (
-        <div className="fixed left-0 top-0 flex h-screen w-screen flex-col items-center justify-center gap-[30px] bg-[var(--color-11)] transition-all duration-100 ease-linear md:hidden">
-          <div className="text-3xl text-[var(--color-12)]">Cnc Blog</div>
+        <div className="fixed inset-0 z-50 flex h-screen w-screen flex-col items-center justify-center gap-[30px] bg-[var(--color-11)] transition-all duration-100 ease-linear md:hidden">
+          <img
+            className="absolute right-6 top-6 cursor-pointer brightness-[--brightness-03]"
+            src="/images/icon/close.svg"
+            alt="Close menu"
+            onClick={handleCloseMenu}
+          />
+          <div
+            className="cursor-pointer text-3xl text-[var(--color-12)]"
+            onClick={() => router.push('/')}
+          >
+            Cnc Blog
+          </div>
           {menuMobileList.map((item: IPathType, index: number) => (
             <div
               key={index}
-              className="text-[color: var(--color-12)] group text-lg font-normal"
+              className="group cursor-pointer text-lg font-normal text-[var(--color-12)]"
               onClick={() => router.push(item.path)}
             >
               <div
@@ -165,15 +181,9 @@ export default function HeaderNewPost({
             </Button>
           )}
           <ToggleMode value={mode} onChange={onToggle} />
-          <img
-            className="brightness-[--brightness-03]"
-            src="/images/icon/close.svg"
-            alt=""
-            onClick={handleCloseMenu}
-          />
         </div>
       )}
       {/* menu nav */}
-    </div>
+    </header>
   );
 }

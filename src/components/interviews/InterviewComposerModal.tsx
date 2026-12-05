@@ -1,0 +1,584 @@
+'use client';
+
+import {
+  BriefcaseBusiness,
+  EyeOff,
+  HelpCircle,
+  Loader2,
+  Lock,
+  Plus,
+  Send,
+  Trash2,
+  X,
+} from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+
+import {
+  createInterviewRequest,
+  updateInterviewRequest,
+} from '@/requests/interviews';
+import { isApiError } from '@/utils/error';
+
+import {
+  INTERVIEW_DIFFICULTIES,
+  INTERVIEW_LEVELS,
+  INTERVIEW_OUTCOMES,
+  type ICreateInterviewPayload,
+  type IInterviewItem,
+  type IInterviewQuestion,
+  type InterviewDifficulty,
+  type InterviewOutcome,
+} from '@/types/model/interview';
+
+interface InterviewComposerModalProps {
+  open: boolean;
+  initialData?: IInterviewItem | null;
+  onClose: () => void;
+  onSaved: (saved: IInterviewItem, isEdit: boolean) => void;
+}
+
+const DEFAULT_QUESTION: IInterviewQuestion = {
+  question: '',
+  answerHint: '',
+};
+
+export default function InterviewComposerModal({
+  open,
+  initialData,
+  onClose,
+  onSaved,
+}: InterviewComposerModalProps) {
+  const isEdit = Boolean(initialData);
+
+  const [company, setCompany] = useState('');
+  const [role, setRole] = useState('');
+  const [level, setLevel] = useState('Mid-Level');
+  const [location, setLocation] = useState('TP. Hồ Chí Minh');
+  const [interviewDate, setInterviewDate] = useState('');
+  const [salaryRange, setSalaryRange] = useState('');
+  const [difficulty, setDifficulty] = useState<InterviewDifficulty>('Medium');
+  const [outcome, setOutcome] = useState<InterviewOutcome>('Offer');
+  const [roundsSummary, setRoundsSummary] = useState('');
+  const [questions, setQuestions] = useState<IInterviewQuestion[]>([
+    { ...DEFAULT_QUESTION },
+  ]);
+  const [content, setContent] = useState('');
+  const [tips, setTips] = useState('');
+  const [tagsInput, setTagsInput] = useState('');
+  const [isAnonymous, setIsAnonymous] = useState(false);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    setErrorMessage('');
+    if (initialData) {
+      setCompany(initialData.company);
+      setRole(initialData.role);
+      setLevel(initialData.level || 'Mid-Level');
+      setLocation(initialData.location || '');
+      setInterviewDate(initialData.interviewDate || '');
+      setSalaryRange(initialData.salaryRange || '');
+      setDifficulty(initialData.difficulty || 'Medium');
+      setOutcome(initialData.outcome || 'Pending');
+      setRoundsSummary(initialData.roundsSummary || '');
+      setQuestions(
+        initialData.questions.length > 0
+          ? initialData.questions.map((q) => ({ ...q }))
+          : [{ ...DEFAULT_QUESTION }],
+      );
+      setContent(initialData.content || '');
+      setTips(initialData.tips || '');
+      setTagsInput(initialData.tags.join(', '));
+      setIsAnonymous(Boolean(initialData.author?.isAnonymous));
+    } else {
+      const now = new Date();
+      const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      setCompany('');
+      setRole('');
+      setLevel('Senior');
+      setLocation('TP. Hồ Chí Minh');
+      setInterviewDate(defaultMonth);
+      setSalaryRange('');
+      setDifficulty('Medium');
+      setOutcome('Offer');
+      setRoundsSummary('');
+      setQuestions([{ ...DEFAULT_QUESTION }]);
+      setContent('');
+      setTips('');
+      setTagsInput('');
+      setIsAnonymous(false);
+    }
+  }, [open, initialData]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !submitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, submitting, onClose]);
+
+  if (!open) return null;
+
+  const handleQuestionChange = (
+    index: number,
+    field: keyof IInterviewQuestion,
+    value: string,
+  ) => {
+    setQuestions((prev) =>
+      prev.map((item, idx) =>
+        idx === index ? { ...item, [field]: value } : item,
+      ),
+    );
+  };
+
+  const handleAddQuestion = () => {
+    if (questions.length >= 30) return;
+    setQuestions((prev) => [...prev, { ...DEFAULT_QUESTION }]);
+  };
+
+  const handleRemoveQuestion = (index: number) => {
+    setQuestions((prev) => {
+      if (prev.length <= 1) return [{ ...DEFAULT_QUESTION }];
+      return prev.filter((_, idx) => idx !== index);
+    });
+  };
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setErrorMessage('');
+
+    const cleanCompany = company.trim();
+    const cleanRole = role.trim();
+    if (!cleanCompany || !cleanRole) {
+      setErrorMessage('Vui lòng nhập đầy đủ Tên công ty và Vị trí ứng tuyển.');
+      return;
+    }
+
+    const cleanedQuestions = questions
+      .map((item) => ({
+        question: item.question.trim(),
+        answerHint: item.answerHint.trim(),
+      }))
+      .filter((item) => item.question.length > 0);
+
+    const parsedTags = tagsInput
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .slice(0, 12);
+
+    const payload: ICreateInterviewPayload = {
+      company: cleanCompany,
+      role: cleanRole,
+      level,
+      location: location.trim(),
+      interviewDate: interviewDate.trim(),
+      difficulty,
+      outcome,
+      roundsSummary: roundsSummary.trim(),
+      questions: cleanedQuestions,
+      content: content.trim(),
+      tips: tips.trim(),
+      salaryRange: salaryRange.trim(),
+      tags: parsedTags,
+      isAnonymous,
+    };
+
+    try {
+      setSubmitting(true);
+      const response =
+        isEdit && initialData
+          ? await updateInterviewRequest(initialData.id, payload)
+          : await createInterviewRequest(payload);
+      onSaved(response.interview, isEdit);
+      onClose();
+    } catch (error: unknown) {
+      if (isApiError(error) && error.message) {
+        setErrorMessage(error.message);
+      } else {
+        setErrorMessage(
+          'Không thể lưu kinh nghiệm phỏng vấn. Vui lòng thử lại.',
+        );
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="interview-composer-title"
+    >
+      <div className="relative flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl">
+        {/* Modal Header */}
+        <div className="flex items-start justify-between gap-4 border-b border-[var(--border-color-01)]/20 px-6 py-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-02)]/30 bg-[var(--color-02)]/10 px-2.5 py-0.5 text-xs font-medium text-[var(--color-02)]">
+              <Lock className="h-3 w-3" />
+              <span>Chỉ thành viên đăng nhập mới xem được</span>
+            </div>
+            <h2
+              id="interview-composer-title"
+              className="flex items-center gap-2 text-xl font-semibold tracking-tight"
+            >
+              <BriefcaseBusiness className="h-5 w-5 text-[var(--color-02)]" />
+              <span>
+                {isEdit
+                  ? 'Chỉnh sửa kinh nghiệm phỏng vấn'
+                  : 'Chia sẻ kinh nghiệm phỏng vấn'}
+              </span>
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={submitting}
+            aria-label="Đóng"
+            className="rounded-lg p-1.5 text-[var(--color-05)] transition-colors hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)]"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Modal Form */}
+        <form
+          onSubmit={handleSubmit}
+          className="flex-1 space-y-5 overflow-y-auto px-6 py-5"
+        >
+          {errorMessage && (
+            <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
+              {errorMessage}
+            </div>
+          )}
+
+          {/* Core Identity Row */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="interview-company"
+                className="text-sm font-medium text-[var(--color-01)]"
+              >
+                Công ty <span className="text-rose-500">*</span>
+              </label>
+              <Input
+                id="interview-company"
+                required
+                placeholder="VD: Shopee Vietnam, VNG, NAB..."
+                value={company}
+                onChange={(e) => setCompany(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="interview-role"
+                className="text-sm font-medium text-[var(--color-01)]"
+              >
+                Vị trí ứng tuyển <span className="text-rose-500">*</span>
+              </label>
+              <Input
+                id="interview-role"
+                required
+                placeholder="VD: Senior Backend Engineer (Rust / Go)"
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {/* Metadata Row */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="interview-level"
+                className="text-sm font-medium text-[var(--color-01)]"
+              >
+                Cấp bậc
+              </label>
+              <select
+                id="interview-level"
+                value={level}
+                onChange={(e) => setLevel(e.target.value)}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-[var(--color-01)] ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {INTERVIEW_LEVELS.map((lv) => (
+                  <option key={lv} value={lv}>
+                    {lv}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="interview-location"
+                className="text-sm font-medium text-[var(--color-01)]"
+              >
+                Địa điểm
+              </label>
+              <Input
+                id="interview-location"
+                placeholder="TP. HCM / Hà Nội / Remote"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="interview-date"
+                className="text-sm font-medium text-[var(--color-01)]"
+              >
+                Thời điểm PV
+              </label>
+              <Input
+                id="interview-date"
+                placeholder="VD: 2026-11"
+                value={interviewDate}
+                onChange={(e) => setInterviewDate(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="interview-salary"
+                className="text-sm font-medium text-[var(--color-01)]"
+              >
+                Mức lương (tuỳ chọn)
+              </label>
+              <Input
+                id="interview-salary"
+                placeholder="VD: $2,800 - $3,500"
+                value={salaryRange}
+                onChange={(e) => setSalaryRange(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {/* Difficulty & Outcome Pills */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <span className="text-sm font-medium text-[var(--color-01)]">
+                Độ khó
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {INTERVIEW_DIFFICULTIES.map((item) => (
+                  <button
+                    key={item.value}
+                    type="button"
+                    onClick={() => setDifficulty(item.value)}
+                    className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                      difficulty === item.value
+                        ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
+                        : 'border-[var(--border-color-01)]/30 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <span className="text-sm font-medium text-[var(--color-01)]">
+                Kết quả phỏng vấn
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {INTERVIEW_OUTCOMES.map((item) => (
+                  <button
+                    key={item.value}
+                    type="button"
+                    onClick={() => setOutcome(item.value)}
+                    className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                      outcome === item.value
+                        ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
+                        : 'border-[var(--border-color-01)]/30 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Rounds Summary */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="interview-rounds"
+              className="text-sm font-medium text-[var(--color-01)]"
+            >
+              Tóm tắt các vòng phỏng vấn
+            </label>
+            <Input
+              id="interview-rounds"
+              placeholder="VD: 4 vòng: HR Screening → Live Coding (60p) → System Design → Engineering Manager"
+              value={roundsSummary}
+              onChange={(e) => setRoundsSummary(e.target.value)}
+            />
+          </div>
+
+          {/* Real Q&A Section */}
+          <div className="space-y-3 rounded-xl border border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.03] p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-01)]">
+                <HelpCircle className="h-4 w-4 text-[var(--color-02)]" />
+                <span>Câu hỏi phỏng vấn thực tế ({questions.length})</span>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleAddQuestion}
+                className="gap-1 text-xs"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Thêm câu hỏi</span>
+              </Button>
+            </div>
+            <div className="space-y-3">
+              {questions.map((item, index) => (
+                <div
+                  key={index}
+                  className="space-y-2 rounded-lg border border-[var(--border-color-01)]/20 bg-[var(--color-11)] p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-02)]">
+                      Câu hỏi #{index + 1}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveQuestion(index)}
+                      className="inline-flex items-center gap-1 text-xs text-[var(--color-05)] transition-colors hover:text-rose-500"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Xoá</span>
+                    </button>
+                  </div>
+                  <Input
+                    placeholder="Nội dung câu hỏi được hỏi trong buổi phỏng vấn..."
+                    value={item.question}
+                    onChange={(e) =>
+                      handleQuestionChange(index, 'question', e.target.value)
+                    }
+                  />
+                  <Textarea
+                    rows={2}
+                    placeholder="Gợi ý hướng trả lời / bài học rút ra (tuỳ chọn)..."
+                    value={item.answerHint}
+                    onChange={(e) =>
+                      handleQuestionChange(index, 'answerHint', e.target.value)
+                    }
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Detailed Experience */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="interview-content"
+              className="text-sm font-medium text-[var(--color-01)]"
+            >
+              Trải nghiệm & Chi tiết buổi phỏng vấn
+            </label>
+            <Textarea
+              id="interview-content"
+              rows={5}
+              placeholder="Mô tả không khí buổi phỏng vấn, độ sâu kỹ thuật từng vòng, cách interviewer đánh giá..."
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+            />
+          </div>
+
+          {/* Tips & Tags */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="interview-tips"
+                className="text-sm font-medium text-[var(--color-01)]"
+              >
+                Lời khuyên / Tips ôn tập
+              </label>
+              <Textarea
+                id="interview-tips"
+                rows={3}
+                placeholder="Nên ôn gì trước khi thi? Những điểm cần lưu ý..."
+                value={tips}
+                onChange={(e) => setTips(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="interview-tags"
+                className="text-sm font-medium text-[var(--color-01)]"
+              >
+                Chủ đề / Tags (cách nhau bằng dấu phẩy)
+              </label>
+              <Input
+                id="interview-tags"
+                placeholder="Rust, PostgreSQL, System Design, Backend"
+                value={tagsInput}
+                onChange={(e) => setTagsInput(e.target.value)}
+              />
+              <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--border-color-01)]/25 p-3 transition-colors hover:border-[var(--color-02)]/60">
+                <input
+                  id="interview-anonymous"
+                  type="checkbox"
+                  checked={isAnonymous}
+                  onChange={(e) => setIsAnonymous(e.target.checked)}
+                  className="mt-1 h-4 w-4 rounded border-gray-300 accent-[var(--color-02)]"
+                />
+                <span className="space-y-0.5 text-xs">
+                  <span className="flex items-center gap-1.5 text-sm font-medium text-[var(--color-01)]">
+                    <EyeOff className="h-3.5 w-3.5 text-[var(--color-02)]" />
+                    <span>Chia sẻ ẩn danh</span>
+                  </span>
+                  <span className="block leading-relaxed text-[var(--color-05)]">
+                    Ẩn tên và @username của bạn với các thành viên khác. Bạn vẫn
+                    có quyền sửa hoặc xoá bài này.
+                  </span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          {/* Footer Actions */}
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[var(--border-color-01)]/20 pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              disabled={submitting}
+            >
+              Huỷ
+            </Button>
+            <Button type="submit" disabled={submitting} className="gap-2">
+              {submitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+              <span>
+                {submitting
+                  ? 'Đang lưu...'
+                  : isEdit
+                    ? 'Lưu thay đổi'
+                    : 'Đăng chia sẻ'}
+              </span>
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

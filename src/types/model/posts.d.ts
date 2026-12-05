@@ -1,5 +1,17 @@
+export interface IPostAuthorProfile {
+  id: string;
+  username: string;
+  fullName: string;
+  avatarUrl: string;
+}
+
 export interface IPostItem {
-  id: number;
+  id: string;
+  _id?: string;
+  post_id?: string;
+  slug?: string;
+  user_id?: string;
+  authorProfile?: IPostAuthorProfile;
   createdAt: string;
   title: string;
   description: string;
@@ -8,8 +20,13 @@ export interface IPostItem {
 }
 
 export interface IPostItemDetail {
-  id: number;
+  id: string;
+  _id?: string;
+  post_id?: string;
+  slug?: string;
+  user_id?: string;
   author: string;
+  authorProfile?: IPostAuthorProfile;
   createdAt: string;
   title: string;
   description: string;
@@ -21,6 +38,11 @@ export interface IPostItemDetail {
 export interface IPostType {
   postItems: {
     id?: number | string;
+    _id?: string;
+    post_id?: string;
+    slug?: string;
+    user_id?: string;
+    authorProfile?: IPostAuthorProfile;
     createdAt?: string;
     title?: string;
     description?: string;
@@ -44,6 +66,6 @@ export interface ICreatePostPayload {
   image: string;
   categories: string[];
   content: string;
-  user_id: number;
+  user_id?: string;
   status: number;
 }

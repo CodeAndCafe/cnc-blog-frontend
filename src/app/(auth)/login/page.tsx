@@ -1,6 +1,6 @@
 'use client';
 
-import { Lock, UserRound, KeyRound } from 'lucide-react';
+import { ArrowLeft, KeyRound, Lock, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -30,9 +30,9 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
-import { login } from '@/store/auth.store';
+import { login, setUsername } from '@/store/auth.store';
 
-import { loginRequest } from '@/requests/auth/loginRequest';
+import { getProfileRequest, loginRequest } from '@/requests/auth/loginRequest';
 import { isApiError } from '@/utils/error';
 
 import { ISelect } from '@/types/common/components';
@@ -46,7 +46,15 @@ export default function LoginPage() {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [cookies, setCookie] = useCookies(['userId', 'userRole', 'locale']);
+  const [cookies, setCookie] = useCookies([
+    'userId',
+    'userRole',
+    'locale',
+    'ssoToken',
+    'accessToken',
+    'isLoggedIn',
+    'username',
+  ]);
   const { t, i18n } = useTranslation();
   const { changeLanguage, currentLocale } = useLocale();
 
@@ -54,6 +62,13 @@ export default function LoginPage() {
   const ssoError = searchParams.get('error');
   const ssoToken = searchParams.get('token');
   const ssoUserId = searchParams.get('userId');
+  const redirectParam = searchParams.get('redirect');
+  const safeRedirectPath =
+    redirectParam &&
+    redirectParam.startsWith('/') &&
+    !redirectParam.startsWith('//')
+      ? redirectParam
+      : '/';
 
   const [dataLogin, setDataLogin] = useState<ILoginType>({
     username: '',
@@ -82,15 +97,27 @@ export default function LoginPage() {
   // Handle SSO callback
   useEffect(() => {
     if (ssoToken && ssoUserId) {
+      const cookieOpts = { path: '/', maxAge: 30 * 24 * 60 * 60 };
       // Store SSO token and userId
-      setCookie('userId', ssoUserId, { path: '/' });
-      setCookie('ssoToken', ssoToken, { path: '/' });
+      setCookie('userId', ssoUserId, cookieOpts);
+      setCookie('ssoToken', ssoToken, cookieOpts);
+      setCookie('accessToken', ssoToken, cookieOpts);
+      setCookie('isLoggedIn', true, cookieOpts);
       dispatch(login(ssoUserId));
 
-      // Clean URL and redirect
-      router.replace('/');
+      getProfileRequest(ssoToken)
+        .then((profile) => {
+          if (profile?.username) {
+            setCookie('username', profile.username, cookieOpts);
+            dispatch(setUsername(profile.username));
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          router.replace(safeRedirectPath);
+        });
     }
-  }, [ssoToken, ssoUserId, dispatch, router, setCookie]);
+  }, [ssoToken, ssoUserId, dispatch, router, setCookie, safeRedirectPath]);
 
   // Show SSO error if present
   useEffect(() => {
@@ -129,27 +156,46 @@ export default function LoginPage() {
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const payload = {
-      username: dataLogin.username,
+      username: dataLogin.username.trim(),
       password: dataLogin.password,
     };
     try {
       const response = await loginRequest(payload);
       const userId = response.userId;
       const userRole = response.userRole;
+      const token = response.token;
+      const cookieOpts = { path: '/', maxAge: 30 * 24 * 60 * 60 };
 
-      setCookie('userId', userId, { path: '/' });
-      setCookie('userRole', userRole, { path: '/' });
+      let canonicalUsername = payload.username;
+      if (token) {
+        setCookie('accessToken', token, cookieOpts);
+        try {
+          const profile = await getProfileRequest(token);
+          if (profile?.username) {
+            canonicalUsername = profile.username;
+          }
+        } catch {
+          // Fallback to submitted username if profile fetch fails
+        }
+      }
 
-      window.location.href = '/';
+      setCookie('userId', userId, cookieOpts);
+      if (userRole) {
+        setCookie('userRole', userRole, cookieOpts);
+      }
+      setCookie('username', canonicalUsername, cookieOpts);
+      setCookie('isLoggedIn', true, cookieOpts);
+
+      dispatch(login(userId));
+      dispatch(setUsername(canonicalUsername));
       setDataLogin({
         username: '',
         password: '',
       });
-
-      dispatch(login(userId));
+      window.location.href = safeRedirectPath;
     } catch (error: unknown) {
-      let message = '';
-      if (isApiError(error)) {
+      let message = 'Login failed. Please check your credentials.';
+      if (isApiError(error) && error.message) {
         message = error.message;
       }
       setDialogList((prev) => ({
@@ -170,24 +216,31 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex h-screen flex-1 flex-col justify-center px-6 py-12 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-sm">
+    <div className="flex min-h-screen flex-1 flex-col justify-center px-6 py-10 lg:px-8">
+      <div className="mx-auto w-full max-w-sm">
+        <Link
+          href="/"
+          className="mb-6 inline-flex items-center gap-2 text-sm text-[var(--color-05)] transition-colors hover:text-[var(--color-01)]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Back to Blog</span>
+        </Link>
         <h1 className="text-center text-4xl font-bold text-[var(--color-01)]">
           CNC BLOG
         </h1>
       </div>
 
-      <div className="mt-10 sm:mx-auto sm:w-full sm:max-w-sm">
+      <div className="mx-auto mt-8 w-full max-w-sm">
         <Card className="shadow-2xl backdrop-blur-md">
-          <CardHeader>
+          <CardHeader className="pb-4">
             <h2 className="text-center text-xl font-bold leading-9 tracking-tight text-[var(--color-01)]">
               {t('pages.login.title')}
             </h2>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleLogin} className="space-y-6">
+            <form onSubmit={handleLogin} className="space-y-5">
               <div className="relative">
-                <UserRound className="absolute inset-y-2 left-2" />
+                <UserRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-70" />
                 <Input
                   id="username"
                   name="username"
@@ -201,7 +254,7 @@ export default function LoginPage() {
                 />
               </div>
               <div className="relative">
-                <Lock className="absolute inset-y-2 left-2" />
+                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-70" />
                 <Input
                   id="password"
                   name="password"
@@ -225,15 +278,15 @@ export default function LoginPage() {
             <div className="mt-6">
               <div className="relative">
                 <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-gray-300" />
+                  <div className="w-full border-t border-gray-300 dark:border-gray-700" />
                 </div>
                 <div className="relative flex justify-center text-sm">
-                  <span className="bg-white px-2 text-gray-500 dark:bg-gray-900">
+                  <span className="bg-card px-2 text-gray-500">
                     {t('pages.login.or_continue_with')}
                   </span>
                 </div>
               </div>
-              <div className="mt-6">
+              <div className="mt-5">
                 <Button
                   type="button"
                   variant="outline"
@@ -248,8 +301,8 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <div className="mt-6 flex items-center justify-center gap-4">
-              <div className="mb-2 whitespace-nowrap text-sm text-[var(--color-01)]">
+            <div className="mt-6 flex items-center justify-between gap-4">
+              <div className="whitespace-nowrap text-sm text-[var(--color-01)]">
                 {t('pages.login.language')}
               </div>
               <Select value={language} onValueChange={onChangeLanguage}>
@@ -274,24 +327,22 @@ export default function LoginPage() {
               </Select>
             </div>
           </CardContent>
-          <CardFooter>
-            <div>
+          <CardFooter className="flex w-full flex-col items-center gap-2 pt-2 text-center">
+            <Link
+              href={{ pathname: '/forgot-password' }}
+              className="text-sm text-[var(--color-01)] hover:underline"
+            >
+              {t('pages.login.forgot_password')}
+            </Link>
+            <p className="text-sm text-[var(--color-05)]">
+              <span className="pr-1">{t('pages.login.no_account')}</span>
               <Link
-                href={{ pathname: '/forgot-password' }}
-                className="mt-10 text-center text-sm text-[var(--color-01)] hover:underline"
+                href={{ pathname: '/create-account' }}
+                className="font-medium text-primary hover:underline"
               >
-                {t('pages.login.forgot_password')}
+                {t('pages.login.sign_up')}
               </Link>
-              <p className="dark:text-dark-6 text-sm text-gray-500">
-                <span className="pr-0.5">{t('pages.login.no_account')}</span>
-                <Link
-                  href={{ pathname: '/create-account' }}
-                  className="text-primary hover:underline"
-                >
-                  {t('pages.login.sign_up')}
-                </Link>
-              </p>
-            </div>
+            </p>
           </CardFooter>
         </Card>
       </div>

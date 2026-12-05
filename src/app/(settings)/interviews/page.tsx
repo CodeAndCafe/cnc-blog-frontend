@@ -1,0 +1,814 @@
+'use client';
+
+import {
+  ArrowRight,
+  BriefcaseBusiness,
+  Building2,
+  Calendar,
+  Check,
+  Copy,
+  EyeOff,
+  HelpCircle,
+  Layers,
+  Lock,
+  MapPin,
+  Pencil,
+  Plus,
+  Search,
+  Share2,
+  ShieldCheck,
+  ThumbsUp,
+  Trash2,
+  TrendingUp,
+  UserCircle2,
+  Wallet,
+  X,
+} from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCookies } from 'react-cookie';
+
+import InterviewComposerModal from '@/components/interviews/InterviewComposerModal';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+
+import {
+  deleteInterviewRequest,
+  getInterviewsRequest,
+  toggleInterviewHelpfulRequest,
+} from '@/requests/interviews';
+import { isApiError } from '@/utils/error';
+import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
+
+import {
+  INTERVIEW_DIFFICULTIES,
+  INTERVIEW_OUTCOMES,
+  type IInterviewItem,
+  type IInterviewStats,
+  type InterviewSortMode,
+  getDifficultyBadgeClasses,
+  getDifficultyLabel,
+  getOutcomeBadgeClasses,
+  getOutcomeLabel,
+  isAuthFailureMessage,
+} from '@/types/model/interview';
+
+function stripHtmlForPreview(raw: string): string {
+  return raw
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export default function InterviewsHubPage() {
+  const router = useRouter();
+  const [cookies, , removeCookie] = useCookies([
+    'accessToken',
+    'ssoToken',
+    'refreshToken',
+    'isLoggedIn',
+  ]);
+
+  const [mounted, setMounted] = useState(false);
+  const [interviews, setInterviews] = useState<IInterviewItem[]>([]);
+  const [stats, setStats] = useState<IInterviewStats>({
+    total: 0,
+    companiesCount: 0,
+    offerRate: 0,
+  });
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  // Filters & sorting
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [difficultyFilter, setDifficultyFilter] = useState('all');
+  const [outcomeFilter, setOutcomeFilter] = useState('all');
+  const [tagFilter, setTagFilter] = useState('');
+  const [sortMode, setSortMode] = useState<InterviewSortMode>('newest');
+
+  // Composer modal state
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<IInterviewItem | null>(null);
+
+  // Action feedback states
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [helpfulBusyId, setHelpfulBusyId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [toastText, setToastText] = useState('');
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const hasToken = Boolean(cookies.accessToken || cookies.ssoToken);
+
+  const redirectToLogin = useCallback(() => {
+    removeCookie('accessToken', { path: '/' });
+    removeCookie('ssoToken', { path: '/' });
+    removeCookie('isLoggedIn', { path: '/' });
+    router.replace(`/login?redirect=${encodeURIComponent('/interviews')}`);
+  }, [removeCookie, router]);
+
+  useEffect(() => {
+    if (!mounted) return;
+    if (!hasToken) {
+      redirectToLogin();
+    }
+  }, [mounted, hasToken, redirectToLogin]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  const showToast = useCallback((msg: string) => {
+    setToastText(msg);
+  }, []);
+
+  useEffect(() => {
+    if (!toastText) return;
+    const timer = setTimeout(() => setToastText(''), 2800);
+    return () => clearTimeout(timer);
+  }, [toastText]);
+
+  const fetchInterviews = useCallback(async () => {
+    if (!hasToken) return;
+    try {
+      setLoading(true);
+      setErrorMessage('');
+      const data = await getInterviewsRequest({
+        search: debouncedSearch,
+        difficulty: difficultyFilter,
+        outcome: outcomeFilter,
+        tag: tagFilter || undefined,
+        sort: sortMode,
+      });
+      setInterviews(data.interviews || []);
+      setStats(
+        data.stats || {
+          total: 0,
+          companiesCount: 0,
+          offerRate: 0,
+        },
+      );
+    } catch (error: unknown) {
+      const msg = isApiError(error) ? error.message : '';
+      if (isAuthFailureMessage(msg)) {
+        redirectToLogin();
+        return;
+      }
+      setErrorMessage(
+        msg || 'Không thể tải danh sách kinh nghiệm phỏng vấn. Vui lòng thử lại.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [
+    hasToken,
+    debouncedSearch,
+    difficultyFilter,
+    outcomeFilter,
+    tagFilter,
+    sortMode,
+    redirectToLogin,
+  ]);
+
+  useEffect(() => {
+    if (mounted && hasToken) {
+      fetchInterviews();
+    }
+  }, [mounted, hasToken, fetchInterviews]);
+
+  const handleCopyLink = async (key: string, path: string, label: string) => {
+    const fullUrl =
+      typeof window !== 'undefined' ? `${window.location.origin}${path}` : path;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(fullUrl);
+      } else {
+        const temp = document.createElement('textarea');
+        temp.value = fullUrl;
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+      }
+      setCopiedKey(key);
+      showToast(label);
+      setTimeout(() => {
+        setCopiedKey((current) => (current === key ? null : current));
+      }, 2200);
+    } catch {
+      showToast(`Link chia sẻ: ${fullUrl}`);
+    }
+  };
+
+  const handleToggleHelpful = async (item: IInterviewItem) => {
+    if (helpfulBusyId === item.id) return;
+    try {
+      setHelpfulBusyId(item.id);
+      const result = await toggleInterviewHelpfulRequest(item.id);
+      setInterviews((prev) =>
+        prev.map((row) =>
+          row.id === item.id
+            ? {
+                ...row,
+                helpfulCount: result.helpfulCount,
+                hasMarkedHelpful: result.hasMarkedHelpful,
+              }
+            : row,
+        ),
+      );
+    } catch (error: unknown) {
+      const msg = isApiError(error) ? error.message : '';
+      if (isAuthFailureMessage(msg)) {
+        redirectToLogin();
+        return;
+      }
+      showToast(msg || 'Không thể cập nhật đánh giá hữu ích.');
+    } finally {
+      setHelpfulBusyId(null);
+    }
+  };
+
+  const handleDelete = async (item: IInterviewItem) => {
+    if (deletingId === item.id) return;
+    const confirmed = window.confirm(
+      `Bạn có chắc muốn xoá chia sẻ phỏng vấn tại "${item.company} — ${item.role}"?`,
+    );
+    if (!confirmed) return;
+
+    try {
+      setDeletingId(item.id);
+      await deleteInterviewRequest(item.id);
+      showToast('Đã xoá bài chia sẻ kinh nghiệm phỏng vấn.');
+      fetchInterviews();
+    } catch (error: unknown) {
+      const msg = isApiError(error) ? error.message : '';
+      if (isAuthFailureMessage(msg)) {
+        redirectToLogin();
+        return;
+      }
+      showToast(msg || 'Không thể xoá bài viết.');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleSaved = (saved: IInterviewItem, isEdit: boolean) => {
+    showToast(
+      isEdit
+        ? `Đã cập nhật bài chia sẻ tại ${saved.company}.`
+        : `Đã đăng chia sẻ phỏng vấn tại ${saved.company}!`,
+    );
+    fetchInterviews();
+  };
+
+  const hasActiveFilters = useMemo(
+    () =>
+      Boolean(
+        debouncedSearch ||
+          difficultyFilter !== 'all' ||
+          outcomeFilter !== 'all' ||
+          tagFilter ||
+          sortMode === 'mine',
+      ),
+    [debouncedSearch, difficultyFilter, outcomeFilter, tagFilter, sortMode],
+  );
+
+  const resetFilters = () => {
+    setSearchInput('');
+    setDebouncedSearch('');
+    setDifficultyFilter('all');
+    setOutcomeFilter('all');
+    setTagFilter('');
+    setSortMode('newest');
+  };
+
+  if (!mounted || !hasToken) {
+    return (
+      <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-6 px-5 py-12 md:px-10 lg:px-12">
+        <Skeleton className="h-32 w-full rounded-2xl" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <Skeleton className="h-64 w-full rounded-2xl" />
+          <Skeleton className="h-64 w-full rounded-2xl" />
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-8 px-5 py-8 md:px-10 md:py-10 lg:px-12">
+      {/* Toast Notification */}
+      {toastText && (
+        <div
+          role="status"
+          className="fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-xl border border-[var(--color-02)]/40 bg-[var(--color-11)] px-4 py-3 text-sm font-medium text-[var(--color-01)] shadow-xl"
+        >
+          <Check className="h-4 w-4 text-emerald-500" />
+          <span>{toastText}</span>
+        </div>
+      )}
+
+      {/* Hero & Members-Only Header */}
+      <section className="relative overflow-hidden rounded-2xl border border-[var(--border-color-01)]/25 bg-gradient-to-br from-[var(--color-02)]/[0.08] via-[var(--color-11)] to-[var(--color-06)]/[0.06] p-6 md:p-8">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl space-y-3">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--color-02)]/35 bg-[var(--color-02)]/10 px-3 py-1 text-xs font-semibold text-[var(--color-02)]">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>Không gian nội bộ — Chỉ thành viên đã đăng nhập</span>
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight text-[var(--color-01)] md:text-4xl">
+              Kinh nghiệm Phỏng vấn
+            </h1>
+            <p className="text-sm leading-relaxed text-[var(--color-05)] md:text-base">
+              Kho chia sẻ đề thi thực tế, cấu trúc các vòng phỏng vấn, mức lương
+              tham khảo và mẹo vượt qua vòng kỹ thuật dành riêng cho thành viên
+              CNC Blog. Mọi đường dẫn chia sẻ đều yêu cầu đăng nhập để bảo vệ
+              quyền riêng tư.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              variant="outline"
+              onClick={() =>
+                handleCopyLink(
+                  'hub-page',
+                  '/interviews',
+                  'Đã sao chép link trang Kinh nghiệm PV (chỉ thành viên đăng nhập mới xem được)!',
+                )
+              }
+              className="gap-2"
+            >
+              {copiedKey === 'hub-page' ? (
+                <Check className="h-4 w-4 text-emerald-500" />
+              ) : (
+                <Copy className="h-4 w-4" />
+              )}
+              <span>
+                {copiedKey === 'hub-page'
+                  ? 'Đã chép link nội bộ'
+                  : 'Sao chép link trang'}
+              </span>
+            </Button>
+            <Button
+              onClick={() => {
+                setEditingItem(null);
+                setComposerOpen(true);
+              }}
+              className="gap-2 bg-[var(--color-02)] text-white hover:bg-[var(--color-02)]/90"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Chia sẻ kinh nghiệm</span>
+            </Button>
+          </div>
+        </div>
+
+        {/* Stats Strip */}
+        <div className="mt-6 grid grid-cols-1 gap-3 border-t border-[var(--border-color-01)]/15 pt-6 sm:grid-cols-3">
+          <div className="flex items-center gap-3 rounded-xl border border-[var(--border-color-01)]/15 bg-[var(--color-11)]/80 px-4 py-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--color-02)]/15 text-[var(--color-02)]">
+              <BriefcaseBusiness className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-xl font-bold text-[var(--color-01)]">
+                {stats.total}
+              </div>
+              <div className="text-xs text-[var(--color-05)]">
+                Bài chia sẻ nội bộ
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 rounded-xl border border-[var(--border-color-01)]/15 bg-[var(--color-11)]/80 px-4 py-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-400">
+              <Building2 className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-xl font-bold text-[var(--color-01)]">
+                {stats.companiesCount}
+              </div>
+              <div className="text-xs text-[var(--color-05)]">
+                Công ty công nghệ
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 rounded-xl border border-[var(--border-color-01)]/15 bg-[var(--color-11)]/80 px-4 py-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              <TrendingUp className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-xl font-bold text-[var(--color-01)]">
+                {stats.offerRate}%
+              </div>
+              <div className="text-xs text-[var(--color-05)]">
+                Tỷ lệ đậu / nhận Offer
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Search, Filter & Sort Controls */}
+      <section className="flex flex-col gap-4 rounded-2xl border border-[var(--border-color-01)]/20 bg-[var(--color-11)] p-4">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+          <div className="relative md:col-span-6">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-05)]" />
+            <Input
+              type="text"
+              placeholder="Tìm theo công ty, vị trí, câu hỏi hoặc kỹ năng (VD: Shopee, Rust, System Design)..."
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+
+          <div className="md:col-span-3">
+            <select
+              aria-label="Lọc theo kết quả"
+              value={outcomeFilter}
+              onChange={(e) => setOutcomeFilter(e.target.value)}
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-[var(--color-01)] ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="all">Tất cả kết quả</option>
+              {INTERVIEW_OUTCOMES.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-3">
+            <select
+              aria-label="Lọc theo độ khó"
+              value={difficultyFilter}
+              onChange={(e) => setDifficultyFilter(e.target.value)}
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-[var(--color-01)] ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="all">Tất cả độ khó</option>
+              {INTERVIEW_DIFFICULTIES.map((item) => (
+                <option key={item.value} value={item.value}>
+                  Độ khó: {item.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-color-01)]/15 pt-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { value: 'newest', label: 'Mới nhất' },
+                { value: 'helpful', label: 'Hữu ích nhất' },
+                { value: 'mine', label: 'Bài của tôi' },
+              ] as { value: InterviewSortMode; label: string }[]
+            ).map((tab) => (
+              <button
+                key={tab.value}
+                type="button"
+                onClick={() => setSortMode(tab.value)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                  sortMode === tab.value
+                    ? 'bg-[var(--color-02)] text-white'
+                    : 'border border-[var(--border-color-01)]/25 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+
+            {tagFilter && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--color-02)]/40 bg-[var(--color-02)]/10 px-3 py-1 text-xs font-medium text-[var(--color-02)]">
+                <span>#{tagFilter}</span>
+                <button
+                  type="button"
+                  onClick={() => setTagFilter('')}
+                  aria-label="Xoá bộ lọc thẻ"
+                  className="hover:opacity-75"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </span>
+            )}
+          </div>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="text-xs font-medium text-[var(--color-02)] hover:underline"
+            >
+              Xoá bộ lọc
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* Error State */}
+      {errorMessage && (
+        <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
+          {errorMessage}
+        </div>
+      )}
+
+      {/* List Grid */}
+      {loading ? (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {[1, 2, 3, 4].map((idx) => (
+            <Skeleton key={idx} className="h-72 w-full rounded-2xl" />
+          ))}
+        </div>
+      ) : interviews.length === 0 ? (
+        <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-[var(--border-color-01)]/35 px-6 py-16 text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-02)]/10 text-[var(--color-02)]">
+            <BriefcaseBusiness className="h-7 w-7" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="text-lg font-semibold text-[var(--color-01)]">
+              Chưa tìm thấy kinh nghiệm phỏng vấn phù hợp
+            </h2>
+            <p className="max-w-md text-sm text-[var(--color-05)]">
+              {hasActiveFilters
+                ? 'Thử bỏ bớt điều kiện lọc hoặc tìm với từ khoá khác.'
+                : 'Hãy là người đầu tiên chia sẻ trải nghiệm phỏng vấn của bạn cho cộng đồng thành viên!'}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {hasActiveFilters && (
+              <Button variant="outline" onClick={resetFilters}>
+                Xem tất cả bài chia sẻ
+              </Button>
+            )}
+            <Button
+              onClick={() => {
+                setEditingItem(null);
+                setComposerOpen(true);
+              }}
+              className="gap-2 bg-[var(--color-02)] text-white hover:bg-[var(--color-02)]/90"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Chia sẻ kinh nghiệm ngay</span>
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {interviews.map((item) => {
+            const previewText = stripHtmlForPreview(item.content);
+            const sharePath = `/interviews/${item.slug}`;
+            const isCopied = copiedKey === item.id;
+            const resolvedAvatar = resolveMediaUrl(item.author.avatarUrl);
+
+            return (
+              <article
+                key={item.id}
+                className="flex flex-col justify-between gap-4 rounded-2xl border border-[var(--border-color-01)]/20 bg-[var(--color-11)] p-6 transition-all duration-200 hover:border-[var(--color-02)]/50 hover:shadow-lg"
+              >
+                <div className="space-y-4">
+                  {/* Top Badges Row */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-02)]/10 px-2.5 py-1 text-xs font-semibold text-[var(--color-02)]">
+                        <Building2 className="h-3.5 w-3.5" />
+                        <span>{item.company}</span>
+                      </span>
+                      {item.level && (
+                        <span className="rounded-lg border border-[var(--border-color-01)]/20 px-2.5 py-1 text-xs font-medium text-[var(--color-05)]">
+                          {item.level}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getOutcomeBadgeClasses(item.outcome)}`}
+                      >
+                        {getOutcomeLabel(item.outcome)}
+                      </span>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${getDifficultyBadgeClasses(item.difficulty)}`}
+                      >
+                        {getDifficultyLabel(item.difficulty)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Role Title & Meta */}
+                  <div className="space-y-2">
+                    <Link
+                      href={sharePath}
+                      className="block text-xl font-semibold leading-snug text-[var(--color-01)] transition-colors hover:text-[var(--color-02)]"
+                    >
+                      {item.role}
+                    </Link>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--color-05)]">
+                      {item.location && (
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="h-3.5 w-3.5" />
+                          <span>{item.location}</span>
+                        </span>
+                      )}
+                      {item.interviewDate && (
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="h-3.5 w-3.5" />
+                          <span>{item.interviewDate}</span>
+                        </span>
+                      )}
+                      {item.salaryRange && (
+                        <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-300">
+                          <Wallet className="h-3.5 w-3.5" />
+                          <span>{item.salaryRange}</span>
+                        </span>
+                      )}
+                      {item.questions.length > 0 && (
+                        <span className="inline-flex items-center gap-1 font-medium text-[var(--color-02)]">
+                          <HelpCircle className="h-3.5 w-3.5" />
+                          <span>{item.questions.length} câu hỏi thực tế</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Rounds Preview */}
+                  {item.roundsSummary && (
+                    <div className="flex items-start gap-2 rounded-xl border border-[var(--border-color-01)]/15 bg-[var(--border-color-01)]/[0.03] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--color-01)]">
+                      <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-02)]" />
+                      <span className="line-clamp-2">{item.roundsSummary}</span>
+                    </div>
+                  )}
+
+                  {/* Excerpt */}
+                  {previewText && (
+                    <p className="line-clamp-3 text-sm leading-relaxed text-[var(--color-05)]">
+                      {previewText}
+                    </p>
+                  )}
+
+                  {/* Tags */}
+                  {item.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {item.tags.map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => setTagFilter(tag)}
+                          className="rounded-md border border-[var(--border-color-01)]/20 px-2 py-0.5 text-xs text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)]"
+                        >
+                          #{tag}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Card Footer: Author + Actions */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-color-01)]/15 pt-4">
+                  <div className="flex items-center gap-2 text-xs text-[var(--color-05)]">
+                    {item.author.isAnonymous ? (
+                      <>
+                        <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--border-color-01)]/15 text-[var(--color-05)]">
+                          <EyeOff className="h-3.5 w-3.5" />
+                        </div>
+                        <span className="font-medium text-[var(--color-01)]">
+                          Thành viên ẩn danh
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        {resolvedAvatar ? (
+                          <img
+                            src={resolvedAvatar}
+                            alt={item.author.fullName}
+                            className="h-7 w-7 rounded-full border border-[var(--border-color-01)]/20 object-cover"
+                          />
+                        ) : (
+                          <UserCircle2 className="h-6 w-6 text-[var(--color-02)]" />
+                        )}
+                        <div className="leading-tight">
+                          <div className="font-medium text-[var(--color-01)]">
+                            {item.author.fullName || item.author.username}
+                          </div>
+                          {item.author.username && (
+                            <Link
+                              href={`/${encodeURIComponent(item.author.username)}`}
+                              className="text-[11px] text-[var(--color-02)] hover:underline"
+                            >
+                              @{item.author.username}
+                            </Link>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={helpfulBusyId === item.id}
+                      onClick={() => handleToggleHelpful(item)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                        item.hasMarkedHelpful
+                          ? 'border-[var(--color-02)] bg-[var(--color-02)]/15 text-[var(--color-02)]'
+                          : 'border-[var(--border-color-01)]/25 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
+                      }`}
+                    >
+                      <ThumbsUp className="h-3.5 w-3.5" />
+                      <span>Hữu ích ({item.helpfulCount})</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopyLink(
+                          item.id,
+                          sharePath,
+                          `Đã sao chép link chia sẻ nội bộ cho "${item.company} — ${item.role}"!`,
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-color-01)]/25 px-2.5 py-1.5 text-xs font-medium text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)]"
+                      title="Sao chép link chia sẻ (chỉ thành viên đăng nhập mới xem được)"
+                    >
+                      {isCopied ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-500" />
+                      ) : (
+                        <Share2 className="h-3.5 w-3.5" />
+                      )}
+                      <span>{isCopied ? 'Đã chép' : 'Chia sẻ'}</span>
+                    </button>
+
+                    {item.isOwner && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingItem(item);
+                            setComposerOpen(true);
+                          }}
+                          className="rounded-lg border border-[var(--border-color-01)]/25 p-1.5 text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)]"
+                          aria-label="Chỉnh sửa bài chia sẻ"
+                          title="Chỉnh sửa"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingId === item.id}
+                          onClick={() => handleDelete(item)}
+                          className="rounded-lg border border-[var(--border-color-01)]/25 p-1.5 text-[var(--color-05)] transition-colors hover:border-rose-500 hover:text-rose-500"
+                          aria-label="Xoá bài chia sẻ"
+                          title="Xoá bài"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </>
+                    )}
+
+                    <Link
+                      href={sharePath}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-02)]/10 px-3 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
+                    >
+                      <span>Đọc chi tiết</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
+      {/* Privacy Footnote */}
+      <footer className="flex items-center justify-center gap-2 pt-2 text-center text-xs text-[var(--color-05)]">
+        <Lock className="h-3.5 w-3.5 text-[var(--color-02)]" />
+        <span>
+          Mọi nội dung trên trang này chỉ hiển thị cho thành viên đã đăng nhập
+          và không được lập chỉ mục công khai.
+        </span>
+      </footer>
+
+      {/* Create / Edit Modal */}
+      <InterviewComposerModal
+        open={composerOpen}
+        initialData={editingItem}
+        onClose={() => {
+          setComposerOpen(false);
+          setEditingItem(null);
+        }}
+        onSaved={handleSaved}
+      />
+    </main>
+  );
+}

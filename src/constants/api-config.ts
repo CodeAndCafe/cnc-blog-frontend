@@ -1,9 +1,17 @@
 export const API_URL = {
   LOGIN: '/api/users/login',
   LOG_OUT: '/api/users/log-out',
+  AUTH_LOGOUT: '/auth/logout',
+  USER_PROFILE: '/api/users/profile',
   REFRESH_TOKEN: '/api/users/refresh-token',
   POSTS: '/api/posts',
   CREATE_USER: '/api/users',
   UPLOAD_IMAGE: '/api/upload/images',
   CATEGORIES: '/api/categories',
+  MY_CV: '/api/me/cv',
+  PUBLIC_CV: '/api/cv',
+  INTERVIEWS: '/api/interviews',
+  COMMENTS: '/api/comments',
+  NOTIFICATIONS: '/api/notifications',
+  CHAT: '/api/chat',
 };

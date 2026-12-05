@@ -4,9 +4,11 @@ export interface IUserState {
 
 export interface IUser {
   postId: IPost;
-  userId: number;
+  userId: string | null;
+  username?: string | null;
 }
 
 export interface IPost {
-  name: string;
+  id?: string | null;
+  name: string | null;
 }

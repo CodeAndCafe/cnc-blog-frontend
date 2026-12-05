@@ -1,0 +1,110 @@
+'use client';
+
+import { ArrowUpRight, FileText } from 'lucide-react';
+import Link from 'next/link';
+import React, { useEffect, useState } from 'react';
+
+import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
+
+import type { ISharedPostPreview } from '@/types/model/chat';
+
+export interface SharedPostCardProps {
+  post: ISharedPostPreview;
+  isOwnMessage?: boolean;
+  compact?: boolean;
+}
+
+export default function SharedPostCard({
+  post,
+  isOwnMessage = false,
+  compact = false,
+}: SharedPostCardProps) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const resolvedImage = resolveMediaUrl(post?.image);
+  const href = `/blogs/${encodeURIComponent(post.slug || post.id)}`;
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [resolvedImage]);
+
+  const categories = Array.isArray(post.categories)
+    ? post.categories.filter(Boolean).slice(0, compact ? 2 : 3)
+    : [];
+
+  return (
+    <Link
+      href={href}
+      onClick={(e) => e.stopPropagation()}
+      className={`group block overflow-hidden rounded-xl border text-left transition-all ${
+        isOwnMessage
+          ? 'border-white/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-sm hover:border-[var(--color-02)]'
+          : 'border-[var(--border-color-01)]/20 bg-[var(--color-11)] text-[var(--color-01)] shadow-sm hover:border-[var(--color-02)]'
+      } ${compact ? 'max-w-[260px]' : 'max-w-[320px]'}`}
+    >
+      <div className="flex items-center gap-1.5 border-b border-[var(--border-color-01)]/15 bg-[var(--color-02)]/10 px-3 py-1.5 text-[11px] font-semibold text-[var(--color-02)]">
+        <FileText className="h-3.5 w-3.5 shrink-0" />
+        <span>Bài viết được chia sẻ</span>
+      </div>
+
+      {resolvedImage && !imgFailed && (
+        <div
+          className={`w-full overflow-hidden bg-[var(--border-color-01)]/10 ${
+            compact ? 'h-28' : 'h-36'
+          }`}
+        >
+          <img
+            src={resolvedImage}
+            alt={post.title || 'Bài viết được chia sẻ'}
+            onError={() => setImgFailed(true)}
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          />
+        </div>
+      )}
+
+      <div className="space-y-1.5 p-3">
+        <h4
+          className={`line-clamp-2 font-semibold leading-snug text-[var(--color-01)] group-hover:text-[var(--color-02)] ${
+            compact ? 'text-[13px]' : 'text-sm'
+          }`}
+        >
+          {post.title}
+        </h4>
+
+        {post.description && (
+          <p className="line-clamp-2 text-xs leading-relaxed text-[var(--color-05)]">
+            {post.description}
+          </p>
+        )}
+
+        {(post.authorFullName || post.authorUsername) && (
+          <div className="flex flex-wrap items-center gap-1 text-[11px] text-[var(--color-05)]">
+            {post.authorFullName && (
+              <span className="font-medium text-[var(--color-01)]">
+                {post.authorFullName}
+              </span>
+            )}
+            {post.authorUsername && <span>@{post.authorUsername}</span>}
+          </div>
+        )}
+
+        {categories.length > 0 && (
+          <div className="flex flex-wrap gap-1 pt-0.5">
+            {categories.map((cat, idx) => (
+              <span
+                key={`${cat}-${idx}`}
+                className="rounded-full bg-[var(--color-02)]/10 px-2 py-0.5 text-[10px] font-medium text-[var(--color-02)]"
+              >
+                {cat}
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="flex items-center justify-end gap-1 pt-1 text-xs font-semibold text-[var(--color-02)]">
+          <span>Đọc bài viết ↗</span>
+          <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+        </div>
+      </div>
+    </Link>
+  );
+}

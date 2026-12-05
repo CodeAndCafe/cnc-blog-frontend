@@ -337,29 +337,35 @@ export default function NewsLetter() {
   return (
     <div className="new-post">
       <HeaderNewPost disabledPublish={disabledPublish} onPost={submitHandler} />
-      <div className="editor-newsletter">
-        <div className="edit-post">
-          <ReactQuill
-            id="quillId"
-            value={content}
-            onChange={handleContentChange}
-            modules={quillModules}
-            scrollingContainer="html"
-            theme="snow"
-          />
-          <div className="ql-snow editor-content">
-            <div
-              className="ql-editor w-full"
-              dangerouslySetInnerHTML={{ __html: content }}
-            ></div>
+      <main className="new-post-container">
+        <div className="editor-newsletter">
+          <div className="edit-post">
+            <div className="editor-pane">
+              <div className="pane-label">Editor</div>
+              <ReactQuill
+                id="quillId"
+                value={content}
+                onChange={handleContentChange}
+                modules={quillModules}
+                scrollingContainer="html"
+                theme="snow"
+              />
+            </div>
+            <div className="ql-snow editor-content">
+              <div className="pane-label">Live Preview</div>
+              <div
+                className="ql-editor w-full"
+                dangerouslySetInnerHTML={{ __html: content }}
+              ></div>
+            </div>
           </div>
         </div>
-      </div>
+      </main>
       <BaseDialog
         dialogList={modalList}
         onSubmit={handleSubmitModal}
         onCancel={handleCancelModal}
-        customClass="w-[80%] h-[80%]"
+        customClass="w-[92vw] max-w-2xl max-h-[88vh]"
       >
         <div className="new-post-modal">
           <div className="content">
@@ -412,7 +418,7 @@ export default function NewsLetter() {
                   <div className="category-item" key={index}>
                     <span>{item}</span>
                     <X
-                      className="h-4 w-4 rounded-full bg-[var(--color-13)] text-[var(--color-04)]"
+                      className="h-4 w-4 cursor-pointer rounded-full bg-[var(--color-13)] text-[var(--color-04)]"
                       onClick={() => deleteCategory(index)}
                     />
                   </div>
@@ -423,7 +429,7 @@ export default function NewsLetter() {
           <div className="content">
             <div className="title">Blog Image</div>
             <UploadImage
-              classCustom="w-[400px] h-[250px]"
+              classCustom="w-full max-w-[400px] h-[220px]"
               onChange={handleUploadImage}
             />
           </div>

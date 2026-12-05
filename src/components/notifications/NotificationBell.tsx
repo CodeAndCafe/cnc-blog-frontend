@@ -1,0 +1,714 @@
+'use client';
+
+import {
+  AtSign,
+  Bell,
+  CheckCheck,
+  Heart,
+  Loader2,
+  MessageCircle,
+  Reply,
+  X,
+} from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCookies } from 'react-cookie';
+import { createPortal } from 'react-dom';
+
+import { Skeleton } from '@/components/ui/skeleton';
+
+import {
+  getNotificationsRequest,
+  getNotificationsStreamUrl,
+  markAllNotificationsReadRequest,
+  markNotificationReadRequest,
+} from '@/requests/notifications';
+import {
+  dispatchFocusCommentEvent,
+  formatFullTimestampVi,
+  formatRelativeTimeVi,
+  getAvatarInitials,
+} from '@/utils/realtimeUi';
+import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
+
+import type {
+  INotificationActor,
+  INotificationItem,
+  INotificationStreamConnectedEvent,
+  INotificationStreamEvent,
+  NotificationKind,
+} from '@/types/model/notification';
+
+type FilterTab = 'all' | 'unread';
+
+const TOAST_TTL_MS = 6000;
+const MAX_VISIBLE_TOASTS = 3;
+const MAX_STORED_NOTIFICATIONS = 50;
+
+function getNotificationActionText(kind: NotificationKind): string {
+  switch (kind) {
+    case 'reply':
+      return 'đã phản hồi bình luận của bạn';
+    case 'mention':
+      return 'đã gắn thẻ bạn';
+    case 'post_comment':
+      return 'đã bình luận về bài viết của bạn';
+    case 'comment_like':
+      return 'đã thích bình luận của bạn';
+    default:
+      return 'đã tương tác với bình luận của bạn';
+  }
+}
+
+function NotificationKindBadge({ kind }: { kind: NotificationKind }) {
+  switch (kind) {
+    case 'reply':
+      return (
+        <span
+          aria-hidden="true"
+          className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[var(--color-11)] bg-sky-500 text-white"
+        >
+          <Reply className="h-2.5 w-2.5" />
+        </span>
+      );
+    case 'mention':
+      return (
+        <span
+          aria-hidden="true"
+          className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[var(--color-11)] bg-[var(--color-02)] text-white"
+        >
+          <AtSign className="h-2.5 w-2.5" />
+        </span>
+      );
+    case 'comment_like':
+      return (
+        <span
+          aria-hidden="true"
+          className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[var(--color-11)] bg-rose-500 text-white"
+        >
+          <Heart className="h-2.5 w-2.5 fill-current" />
+        </span>
+      );
+    case 'post_comment':
+    default:
+      return (
+        <span
+          aria-hidden="true"
+          className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[var(--color-11)] bg-emerald-500 text-white"
+        >
+          <MessageCircle className="h-2.5 w-2.5" />
+        </span>
+      );
+  }
+}
+
+function NotificationAvatar({
+  actor,
+  kind,
+}: {
+  actor: INotificationActor;
+  kind: NotificationKind;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const resolvedUrl = resolveMediaUrl(actor?.avatarUrl);
+  const displayName = actor?.fullName || actor?.username || 'Người dùng';
+  const initials = getAvatarInitials(displayName);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [resolvedUrl]);
+
+  return (
+    <div className="relative h-10 w-10 shrink-0">
+      {resolvedUrl && !imgFailed ? (
+        <img
+          src={resolvedUrl}
+          alt={displayName}
+          onError={() => setImgFailed(true)}
+          className="h-10 w-10 rounded-full border border-[var(--border-color-01)]/20 object-cover"
+        />
+      ) : (
+        <span
+          aria-hidden="true"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--color-02)]/25 bg-[var(--color-02)]/15 text-xs font-bold text-[var(--color-02)]"
+        >
+          {initials}
+        </span>
+      )}
+      <NotificationKindBadge kind={kind} />
+    </div>
+  );
+}
+
+export default function NotificationBell() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [cookies] = useCookies(['accessToken', 'ssoToken', 'isLoggedIn']);
+
+  const [mounted, setMounted] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<FilterTab>('all');
+  const [notifications, setNotifications] = useState<INotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isMarkingAll, setIsMarkingAll] = useState(false);
+  const [sseConnected, setSseConnected] = useState(false);
+  const [toasts, setToasts] = useState<INotificationItem[]>([]);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const toastTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
+    new Map(),
+  );
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Periodic clock tick for relative times
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setNowMs(Date.now());
+    }, 60_000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const token = useMemo(() => {
+    if (!mounted) return '';
+    const raw = cookies.accessToken || cookies.ssoToken;
+    return typeof raw === 'string' ? raw.trim() : '';
+  }, [mounted, cookies.accessToken, cookies.ssoToken]);
+
+  const dismissToast = useCallback((id: string) => {
+    const existingTimer = toastTimersRef.current.get(id);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      toastTimersRef.current.delete(id);
+    }
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const clearAllToasts = useCallback(() => {
+    toastTimersRef.current.forEach((timer) => clearTimeout(timer));
+    toastTimersRef.current.clear();
+    setToasts([]);
+  }, []);
+
+  const pushToast = useCallback(
+    (item: INotificationItem) => {
+      const existingTimer = toastTimersRef.current.get(item.id);
+      if (existingTimer) {
+        clearTimeout(existingTimer);
+      }
+
+      setToasts((prev) => {
+        const withoutDup = prev.filter((t) => t.id !== item.id);
+        return [item, ...withoutDup].slice(0, MAX_VISIBLE_TOASTS);
+      });
+
+      const timer = setTimeout(() => {
+        toastTimersRef.current.delete(item.id);
+        setToasts((prev) => prev.filter((t) => t.id !== item.id));
+      }, TOAST_TTL_MS);
+      toastTimersRef.current.set(item.id, timer);
+    },
+    [],
+  );
+
+  // Clean up all toast timers on unmount
+  useEffect(() => {
+    const timers = toastTimersRef.current;
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
+
+  // Fetch initial notifications whenever auth token is available
+  const fetchNotifications = useCallback(async () => {
+    if (!token) return;
+    setIsLoading(true);
+    try {
+      const res = await getNotificationsRequest(30);
+      setNotifications(Array.isArray(res?.notifications) ? res.notifications : []);
+      setUnreadCount(
+        typeof res?.unreadCount === 'number' ? res.unreadCount : 0,
+      );
+    } catch {
+      // Fail silently in header bell so navigation isn't disrupted
+    } finally {
+      setIsLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (!token) {
+      setNotifications([]);
+      setUnreadCount(0);
+      setIsOpen(false);
+      setSseConnected(false);
+      clearAllToasts();
+      return;
+    }
+
+    fetchNotifications();
+  }, [token, fetchNotifications, clearAllToasts]);
+
+  // Live SSE subscription to /api/notifications/stream?token=...
+  useEffect(() => {
+    if (
+      !token ||
+      typeof window === 'undefined' ||
+      typeof EventSource === 'undefined'
+    ) {
+      return;
+    }
+
+    const es = new EventSource(getNotificationsStreamUrl(token));
+
+    const handleConnected = (event: MessageEvent<string>) => {
+      setSseConnected(true);
+      try {
+        const data = JSON.parse(
+          event.data,
+        ) as INotificationStreamConnectedEvent;
+        if (typeof data?.unreadCount === 'number') {
+          setUnreadCount(data.unreadCount);
+        }
+      } catch {
+        // Ignore malformed connected frame
+      }
+    };
+
+    const handleNotification = (event: MessageEvent<string>) => {
+      try {
+        const payload = JSON.parse(event.data) as INotificationStreamEvent;
+        if (!payload || !payload.kind) return;
+
+        if (typeof payload.unreadCount === 'number') {
+          setUnreadCount(payload.unreadCount);
+        }
+
+        switch (payload.kind) {
+          case 'notification_created': {
+            if (!payload.notification) return;
+            const created = payload.notification;
+            setNotifications((prev) => {
+              const filtered = prev.filter((item) => item.id !== created.id);
+              return [created, ...filtered].slice(0, MAX_STORED_NOTIFICATIONS);
+            });
+            pushToast(created);
+            break;
+          }
+          case 'notification_read': {
+            if (payload.notificationId) {
+              const targetId = payload.notificationId;
+              setNotifications((prev) =>
+                prev.map((item) =>
+                  item.id === targetId ? { ...item, isRead: true } : item,
+                ),
+              );
+            }
+            break;
+          }
+          case 'notifications_read_all': {
+            setNotifications((prev) =>
+              prev.map((item) => ({ ...item, isRead: true })),
+            );
+            setUnreadCount(0);
+            break;
+          }
+          default:
+            break;
+        }
+      } catch {
+        // Ignore malformed SSE frames gracefully
+      }
+    };
+
+    const handleError = () => {
+      setSseConnected(false);
+    };
+
+    es.addEventListener('connected', handleConnected as EventListener);
+    es.addEventListener('notification', handleNotification as EventListener);
+    es.onerror = handleError;
+
+    return () => {
+      es.removeEventListener('connected', handleConnected as EventListener);
+      es.removeEventListener(
+        'notification',
+        handleNotification as EventListener,
+      );
+      es.close();
+      setSseConnected(false);
+    };
+  }, [token, pushToast]);
+
+  // Close dropdown on click outside & Escape key
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleMouseDown = (event: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setIsOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
+
+  const handleToggleDropdown = () => {
+    setIsOpen((prev) => {
+      const next = !prev;
+      if (next && token) {
+        fetchNotifications();
+      }
+      return next;
+    });
+  };
+
+  const handleNotificationClick = async (item: INotificationItem) => {
+    setIsOpen(false);
+    dismissToast(item.id);
+
+    if (!item.isRead) {
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === item.id ? { ...n, isRead: true } : n)),
+      );
+      setUnreadCount((prev) => Math.max(0, prev - 1));
+
+      try {
+        const res = await markNotificationReadRequest(item.id);
+        if (typeof res?.unreadCount === 'number') {
+          setUnreadCount(res.unreadCount);
+        }
+      } catch {
+        // Keep navigation responsive even if mark-read fails transiently
+      }
+    }
+
+    const postSegment = encodeURIComponent(item.postSlug || item.postId);
+    const targetPath = `/blogs/${postSegment}`;
+    const hashFragment = item.commentId ? `#comment-${item.commentId}` : '';
+    const targetUrl = `${targetPath}${hashFragment}`;
+
+    const isSameBlogPage = (() => {
+      if (!pathname) return false;
+      try {
+        return decodeURIComponent(pathname) === decodeURIComponent(targetPath);
+      } catch {
+        return pathname === targetPath;
+      }
+    })();
+
+    if (isSameBlogPage && item.commentId && typeof window !== 'undefined') {
+      window.location.hash = `comment-${item.commentId}`;
+      dispatchFocusCommentEvent(item.commentId);
+    } else {
+      router.push(targetUrl);
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    if (isMarkingAll || unreadCount === 0) return;
+    setIsMarkingAll(true);
+
+    const prevNotifications = notifications;
+    const prevUnread = unreadCount;
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    setUnreadCount(0);
+
+    try {
+      const res = await markAllNotificationsReadRequest();
+      setUnreadCount(typeof res?.unreadCount === 'number' ? res.unreadCount : 0);
+    } catch {
+      setNotifications(prevNotifications);
+      setUnreadCount(prevUnread);
+    } finally {
+      setIsMarkingAll(false);
+    }
+  };
+
+  const filteredNotifications = useMemo(() => {
+    if (activeTab === 'unread') {
+      return notifications.filter((item) => !item.isRead);
+    }
+    return notifications;
+  }, [notifications, activeTab]);
+
+  if (!mounted || !token) return null;
+
+  const badgeText = unreadCount > 99 ? '99+' : String(unreadCount);
+
+  return (
+    <div ref={containerRef} className="relative">
+      {/* Bell Trigger Button */}
+      <button
+        type="button"
+        onClick={handleToggleDropdown}
+        aria-label={
+          unreadCount > 0
+            ? `Thông báo (${unreadCount} chưa đọc)`
+            : 'Thông báo'
+        }
+        aria-expanded={isOpen}
+        aria-haspopup="true"
+        className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors ${
+          isOpen
+            ? 'border-[var(--color-02)] bg-[var(--color-02)]/15 text-[var(--color-02)]'
+            : 'border-[var(--border-color-01)]/30 text-[var(--color-01)] hover:border-[var(--color-02)] hover:text-[var(--color-02)]'
+        }`}
+      >
+        <Bell className="h-[18px] w-[18px]" />
+        {unreadCount > 0 && (
+          <span className="absolute -right-1 -top-1 inline-flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-none text-white shadow-sm ring-2 ring-[var(--color-11)]">
+            {badgeText}
+          </span>
+        )}
+      </button>
+
+      {/* Dropdown Panel */}
+      {isOpen && (
+        <div
+          role="dialog"
+          aria-label="Danh sách thông báo"
+          className="absolute right-0 z-50 mt-2.5 w-[min(92vw,390px)] overflow-hidden rounded-2xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] shadow-2xl"
+        >
+          {/* Panel Header */}
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-color-01)]/15 px-4 py-3">
+            <div className="flex items-center gap-2">
+              <h3 className="text-base font-bold text-[var(--color-01)]">
+                Thông báo
+              </h3>
+              {sseConnected && (
+                <span
+                  title="Đang nhận thông báo trực tiếp"
+                  className="inline-flex h-2 w-2 rounded-full bg-emerald-500"
+                />
+              )}
+            </div>
+
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                disabled={isMarkingAll}
+                onClick={handleMarkAllRead}
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)]/10 disabled:opacity-50"
+              >
+                {isMarkingAll ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <CheckCheck className="h-3.5 w-3.5" />
+                )}
+                <span>Đánh dấu tất cả đã đọc</span>
+              </button>
+            )}
+          </div>
+
+          {/* Filter Tabs */}
+          <div className="flex items-center gap-1.5 border-b border-[var(--border-color-01)]/15 px-4 py-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab('all')}
+              className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                activeTab === 'all'
+                  ? 'bg-[var(--color-02)]/15 text-[var(--color-02)]'
+                  : 'text-[var(--color-05)] hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)]'
+              }`}
+            >
+              Tất cả
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('unread')}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                activeTab === 'unread'
+                  ? 'bg-[var(--color-02)]/15 text-[var(--color-02)]'
+                  : 'text-[var(--color-05)] hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)]'
+              }`}
+            >
+              <span>Chưa đọc</span>
+              {unreadCount > 0 && (
+                <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                  {badgeText}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {/* Notification Items List */}
+          <div className="max-h-[420px] overflow-y-auto divide-y divide-[var(--border-color-01)]/10">
+            {isLoading && notifications.length === 0 ? (
+              <div className="space-y-3 p-4">
+                {Array.from({ length: 3 }).map((_, idx) => (
+                  <div key={idx} className="flex items-start gap-3">
+                    <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+                    <div className="flex-1 space-y-2">
+                      <Skeleton className="h-3.5 w-4/5" />
+                      <Skeleton className="h-3 w-3/5" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : filteredNotifications.length === 0 ? (
+              <div className="px-6 py-10 text-center">
+                <Bell className="mx-auto mb-2 h-8 w-8 text-[var(--color-05)]/50" />
+                <p className="text-sm font-medium text-[var(--color-01)]">
+                  {activeTab === 'unread'
+                    ? 'Không có thông báo chưa đọc'
+                    : 'Bạn chưa có thông báo nào'}
+                </p>
+                <p className="mt-1 text-xs text-[var(--color-05)]">
+                  Khi có người phản hồi, gắn thẻ hoặc thích bình luận của bạn, thông báo sẽ hiện tại đây.
+                </p>
+              </div>
+            ) : (
+              filteredNotifications.map((item) => {
+                const actorName =
+                  item.actor?.fullName ||
+                  item.actor?.username ||
+                  'Ai đó';
+
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleNotificationClick(item)}
+                    className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--border-color-01)]/[0.06] ${
+                      !item.isRead ? 'bg-[var(--color-02)]/[0.06]' : ''
+                    }`}
+                  >
+                    <NotificationAvatar actor={item.actor} kind={item.kind} />
+
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13px] leading-snug text-[var(--color-01)]">
+                        <span className="font-bold">{actorName}</span>{' '}
+                        <span>{getNotificationActionText(item.kind)}</span>
+                      </p>
+
+                      {item.preview && (
+                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--color-05)]">
+                          &ldquo;{item.preview}&rdquo;
+                        </p>
+                      )}
+
+                      <div className="mt-1.5 flex items-center gap-2 text-[11px]">
+                        <time
+                          dateTime={item.createdAt}
+                          title={formatFullTimestampVi(item.createdAt)}
+                          className={
+                            !item.isRead
+                              ? 'font-semibold text-[var(--color-02)]'
+                              : 'text-[var(--color-05)]'
+                          }
+                        >
+                          {formatRelativeTimeVi(item.createdAt, nowMs)}
+                        </time>
+                        {item.postTitle && (
+                          <span className="truncate text-[var(--color-05)]">
+                            · {item.postTitle}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Blue unread dot */}
+                    {!item.isRead && (
+                      <span
+                        aria-label="Chưa đọc"
+                        className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-blue-500"
+                      />
+                    )}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Facebook-Style Live Toast Stack (portaled to document.body to escape sticky header backdrop-blur) */}
+      {mounted &&
+        toasts.length > 0 &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            aria-live="polite"
+            aria-label="Thông báo mới"
+            className="fixed bottom-5 left-5 z-50 flex w-[min(92vw,360px)] flex-col gap-2.5"
+          >
+            {toasts.map((toastItem) => {
+              const actorName =
+                toastItem.actor?.fullName ||
+                toastItem.actor?.username ||
+                'Ai đó';
+
+              return (
+                <div
+                  key={toastItem.id}
+                  role="status"
+                  onClick={() => handleNotificationClick(toastItem)}
+                  className="group cursor-pointer rounded-2xl border border-[var(--color-02)]/30 bg-[var(--color-11)] p-3.5 shadow-2xl transition-all hover:border-[var(--color-02)]"
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-02)]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-02)]" />
+                      Thông báo mới
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        dismissToast(toastItem.id);
+                      }}
+                      aria-label="Đóng thông báo"
+                      className="rounded-full p-1 text-[var(--color-05)] transition-colors hover:bg-[var(--border-color-01)]/15 hover:text-[var(--color-01)]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    <NotificationAvatar
+                      actor={toastItem.actor}
+                      kind={toastItem.kind}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13px] leading-snug text-[var(--color-01)]">
+                        <span className="font-bold">{actorName}</span>{' '}
+                        <span>{getNotificationActionText(toastItem.kind)}</span>
+                      </p>
+                      {toastItem.preview && (
+                        <p className="mt-1 line-clamp-2 text-xs text-[var(--color-05)]">
+                          &ldquo;{toastItem.preview}&rdquo;
+                        </p>
+                      )}
+                      <span className="mt-1 block text-[11px] font-semibold text-[var(--color-02)]">
+                        {formatRelativeTimeVi(toastItem.createdAt, nowMs)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+}

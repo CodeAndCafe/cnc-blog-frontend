@@ -43,18 +43,23 @@ const persistConfig = {
 const userSlice = createSlice({
   name: 'user',
   initialState: {
-    userId: null,
+    userId: null as string | null,
+    username: null as string | null,
     postId: {
-      id: null,
-      name: null,
+      id: null as string | null,
+      name: null as string | null,
     },
   },
   reducers: {
     login: (state, action) => {
       state.userId = action.payload;
     },
+    setUsername: (state, action) => {
+      state.username = action.payload;
+    },
     logout: (state) => {
       state.userId = null;
+      state.username = null;
     },
     updatePostId: (state, action) => {
       state.postId = action.payload;
@@ -63,7 +68,7 @@ const userSlice = createSlice({
 });
 
 // Xuất actions và reducer
-export const { login, logout, updatePostId } = userSlice.actions;
+export const { login, setUsername, logout, updatePostId } = userSlice.actions;
 const persistedReducer = persistReducer(persistConfig, userSlice.reducer);
 
 export const store = configureStore({

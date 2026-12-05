@@ -7,30 +7,31 @@ export async function middleware(req: NextRequest) {
   // Kiểm tra accessToken hoặc thông tin xác thực
   const accessToken = req.cookies.get('accessToken');
   const refreshToken = req.cookies.get('refreshToken');
+  const ssoToken = req.cookies.get('ssoToken');
+  const hasAuth = Boolean(
+    accessToken?.value || refreshToken?.value || ssoToken?.value,
+  );
 
   const authScreens = ['/login', '/create-account', '/forgot-password'];
-  const noAlowAccess = ['/new-post'];
+  const protectedRoutes = ['/new-post', '/cv-studio'];
   const { pathname } = req.nextUrl;
+  const isProtectedRoute =
+    protectedRoutes.includes(pathname) ||
+    pathname === '/interviews' ||
+    pathname.startsWith('/interviews/');
 
-  // Nếu không có accessToken và người dùng đang cố truy cập vào các trang không phải trang auth
-  if (
-    !refreshToken?.value &&
-    !authScreens.includes(pathname) &&
-    noAlowAccess.includes(pathname)
-  ) {
-    // Chuyển hướng về trang đăng nhập
-    return NextResponse.redirect(new URL('/login', req.url));
+  // Nếu chưa đăng nhập và người dùng truy cập trang cần xác thực
+  if (!hasAuth && isProtectedRoute) {
+    const loginUrl = new URL('/login', req.url);
+    loginUrl.searchParams.set('redirect', `${pathname}${req.nextUrl.search}`);
+    return NextResponse.redirect(loginUrl);
   }
 
-  if (
-    refreshToken?.value &&
-    authScreens.includes(pathname) &&
-    !noAlowAccess.includes(pathname)
-  ) {
+  if (hasAuth && authScreens.includes(pathname)) {
     return NextResponse.redirect(new URL('/', req.url)); // Chuyển hướng về trang chính
   }
 
-  // Nếu đã xác thực, cho phép tiếp tục
+  // Cho phép các route public (bao gồm /<username> CV pages)
   return NextResponse.next();
 }
 
