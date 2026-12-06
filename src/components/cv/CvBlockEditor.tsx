@@ -1,8 +1,22 @@
 'use client';
 
-import { Plus, Trash2, Upload } from 'lucide-react';
+import {
+  Award,
+  Cloud,
+  Code2,
+  Compass,
+  Cpu,
+  Globe,
+  Layers,
+  Plus,
+  Shield,
+  Sparkles,
+  Trash2,
+  Upload,
+  Zap,
+} from 'lucide-react';
 import dynamic from 'next/dynamic';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import 'react-quill/dist/quill.snow.css';
 
@@ -15,7 +29,15 @@ import { uploadImageRequest } from '@/requests/common/uploadImg';
 import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
 
 import {
+  type AppleBentoIcon,
+  type AppleBentoSize,
+  type AppleBentoTone,
+  type CredentialKind,
+  type IAppleBentoData,
+  type IAppleBentoItem,
   type ICalloutData,
+  type ICredentialItem,
+  type ICredentialsBarData,
   type ICustomCardItem,
   type ICustomCardsData,
   type ICvBlock,
@@ -25,27 +47,104 @@ import {
   type IExperienceItem,
   type IGalleryData,
   type IGalleryItem,
+  type IImpactMetric,
+  type IImpactSpotlightData,
+  type IImpactSpotlightItem,
   type ILinkCardItem,
   type ILinksData,
   type IMetricItem,
   type IMetricsData,
   type IProjectItem,
   type IProjectsData,
+  type IQuoteManifestoData,
   type IRichCanvasData,
   type ISkillGroup,
   type ISkillsData,
+  type ITechStackData,
+  type ITechStackGroup,
+  type ITechStackItem,
+  type TechStackTier,
   uid,
 } from '@/types/model/cv';
+
+const APPLE_BENTO_ICON_OPTIONS: Array<{
+  id: AppleBentoIcon;
+  label: string;
+  Icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'cpu', label: 'CPU', Icon: Cpu },
+  { id: 'layers', label: 'Layers', Icon: Layers },
+  { id: 'shield', label: 'Shield', Icon: Shield },
+  { id: 'globe', label: 'Globe', Icon: Globe },
+  { id: 'sparkles', label: 'Sparkles', Icon: Sparkles },
+  { id: 'code', label: 'Code', Icon: Code2 },
+  { id: 'cloud', label: 'Cloud', Icon: Cloud },
+  { id: 'award', label: 'Award', Icon: Award },
+  { id: 'zap', label: 'Zap', Icon: Zap },
+  { id: 'compass', label: 'Compass', Icon: Compass },
+];
 
 const ReactQuill = dynamic(() => import('react-quill'), {
   ssr: false,
   loading: () => (
-    <div className="flex items-center justify-center gap-2 rounded-lg border border-[var(--border-color-01)]/20 p-6 text-sm text-[var(--color-05)]">
+    <div className="border-[var(--border-color-01)]/20 flex items-center justify-center gap-2 rounded-lg border p-6 text-sm text-[var(--color-05)]">
       <Spinner />
       <span>Đang tải trình soạn thảo...</span>
     </div>
   ),
 });
+
+interface CommaListInputProps {
+  value: string[];
+  onChange: (next: string[]) => void;
+  placeholder?: string;
+  className?: string;
+}
+
+function parseCommaList(raw: string): string[] {
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function CommaListInput({
+  value,
+  onChange,
+  placeholder,
+  className,
+}: CommaListInputProps) {
+  const normalizedExternal = (value || []).join(', ');
+  const [draft, setDraft] = useState(normalizedExternal);
+
+  useEffect(() => {
+    const parsedDraft = parseCommaList(draft).join('\u0000');
+    const parsedExternal = (value || [])
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join('\u0000');
+    if (parsedDraft !== parsedExternal) {
+      setDraft(normalizedExternal);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [normalizedExternal]);
+
+  return (
+    <Input
+      value={draft}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setDraft(raw);
+        onChange(parseCommaList(raw));
+      }}
+      onBlur={() => {
+        setDraft(parseCommaList(draft).join(', '));
+      }}
+      placeholder={placeholder}
+      className={className}
+    />
+  );
+}
 
 interface InlineImageFieldProps {
   label: string;
@@ -124,7 +223,7 @@ export function InlineImageField({
           <img
             src={previewUrl}
             alt="Preview"
-            className="h-12 w-20 rounded-md border border-[var(--border-color-01)]/20 object-cover"
+            className="border-[var(--border-color-01)]/20 h-12 w-20 rounded-md border object-cover"
           />
           <button
             type="button"
@@ -166,6 +265,874 @@ export default function CvBlockEditor({
   const data = (block.data || {}) as Record<string, unknown>;
 
   switch (block.type) {
+    case 'apple_bento': {
+      const bento = data as Partial<IAppleBentoData>;
+      const items = Array.isArray(bento.items) ? bento.items : [];
+
+      const updateItem = (idx: number, patch: Partial<IAppleBentoItem>) => {
+        onChangeData({
+          ...data,
+          items: items.map((it, i) => (i === idx ? { ...it, ...patch } : it)),
+        });
+      };
+
+      const addItem = () => {
+        onChangeData({
+          ...data,
+          items: [
+            ...items,
+            {
+              id: uid('bt'),
+              eyebrow: 'Highlight',
+              title: '',
+              metric: '',
+              description: '',
+              size: 'third' as AppleBentoSize,
+              tone: 'surface' as AppleBentoTone,
+              icon: 'sparkles' as AppleBentoIcon,
+              badge: '',
+            },
+          ],
+        });
+      };
+
+      return (
+        <div className="space-y-4">
+          {items.map((item, idx) => (
+            <div
+              key={item.id || idx}
+              className="border-[var(--border-color-01)]/20 space-y-3 rounded-xl border p-3.5"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[var(--color-05)]">
+                  Ô Bento #{idx + 1}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeData({
+                      ...data,
+                      items: items.filter((_, i) => i !== idx),
+                    })
+                  }
+                  className="text-xs text-[var(--color-05)] hover:text-red-500"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              {/* Size & Tone controls */}
+              <div className="flex flex-wrap items-center gap-3 text-xs">
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="text-[var(--color-05)]">Kích thước:</span>
+                  {(
+                    [
+                      { id: 'wide', label: 'Wide (7/12)' },
+                      { id: 'square', label: 'Square (5/12)' },
+                      { id: 'third', label: 'Third (4/12)' },
+                    ] as Array<{ id: AppleBentoSize; label: string }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateItem(idx, { size: opt.id })}
+                      className={`rounded-md border px-2 py-0.5 font-medium transition-colors ${
+                        item.size === opt.id
+                          ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
+                          : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="text-[var(--color-05)]">Bề mặt:</span>
+                  {(
+                    [
+                      { id: 'surface', label: 'Surface' },
+                      { id: 'elevated', label: 'Elevated' },
+                      { id: 'accent', label: 'Accent Glow' },
+                    ] as Array<{ id: AppleBentoTone; label: string }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateItem(idx, { tone: opt.id })}
+                      className={`rounded-md border px-2 py-0.5 font-medium transition-colors ${
+                        item.tone === opt.id
+                          ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
+                          : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Icon selector */}
+              <div className="space-y-1">
+                <span className="text-xs text-[var(--color-05)]">
+                  Biểu tượng:
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {APPLE_BENTO_ICON_OPTIONS.map(({ id, label, Icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      title={label}
+                      onClick={() => updateItem(idx, { icon: id })}
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
+                        item.icon === id
+                          ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
+                          : 'border-[var(--border-color-01)]/25 text-[var(--color-05)] hover:text-[var(--color-01)]'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      <span>{label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <Input
+                  value={item.eyebrow || ''}
+                  onChange={(e) => updateItem(idx, { eyebrow: e.target.value })}
+                  placeholder="Eyebrow (VD: Architecture)"
+                  className="h-9 text-sm"
+                />
+                <Input
+                  value={item.metric || ''}
+                  onChange={(e) => updateItem(idx, { metric: e.target.value })}
+                  placeholder="Chỉ số lớn (VD: 99.98%)"
+                  className="h-9 text-sm"
+                />
+                <Input
+                  value={item.badge || ''}
+                  onChange={(e) => updateItem(idx, { badge: e.target.value })}
+                  placeholder="Badge nhỏ (VD: Flagship)"
+                  className="h-9 text-sm"
+                />
+              </div>
+
+              <Input
+                value={item.title || ''}
+                onChange={(e) => updateItem(idx, { title: e.target.value })}
+                placeholder="Tiêu đề thẻ Bento"
+                className="h-9 text-sm"
+              />
+              <Textarea
+                value={item.description || ''}
+                onChange={(e) =>
+                  updateItem(idx, { description: e.target.value })
+                }
+                placeholder="Mô tả ngắn gọn giá trị kỹ thuật / sản phẩm..."
+                rows={2}
+                className="text-sm"
+              />
+            </div>
+          ))}
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={addItem}
+            className="gap-1.5"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Thêm ô Apple Bento</span>
+          </Button>
+        </div>
+      );
+    }
+
+    case 'impact_spotlight': {
+      const spotlight = data as Partial<IImpactSpotlightData>;
+      const items = Array.isArray(spotlight.items) ? spotlight.items : [];
+
+      const updateItem = (
+        idx: number,
+        patch: Partial<IImpactSpotlightItem>,
+      ) => {
+        onChangeData({
+          ...data,
+          items: items.map((it, i) => (i === idx ? { ...it, ...patch } : it)),
+        });
+      };
+
+      const addItem = () => {
+        onChangeData({
+          ...data,
+          items: [
+            ...items,
+            {
+              id: uid('sp'),
+              eyebrow: 'Case Study',
+              title: '',
+              subtitle: '',
+              role: '',
+              period: '',
+              challenge: '',
+              architecture: '',
+              outcome: '',
+              metrics: [{ value: '', label: '' }],
+              techStack: [],
+              liveUrl: '',
+              repoUrl: '',
+            },
+          ],
+        });
+      };
+
+      return (
+        <div className="space-y-4">
+          {items.map((item, idx) => {
+            const metrics: IImpactMetric[] = Array.isArray(item.metrics)
+              ? item.metrics
+              : [];
+
+            return (
+              <div
+                key={item.id || idx}
+                className="border-[var(--border-color-01)]/20 space-y-3 rounded-xl border p-3.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[var(--color-05)]">
+                    Case Study #{idx + 1}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChangeData({
+                        ...data,
+                        items: items.filter((_, i) => i !== idx),
+                      })
+                    }
+                    className="text-xs text-[var(--color-05)] hover:text-red-500"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <Input
+                    value={item.eyebrow || ''}
+                    onChange={(e) =>
+                      updateItem(idx, { eyebrow: e.target.value })
+                    }
+                    placeholder="Eyebrow (VD: Flagship)"
+                    className="h-9 text-sm"
+                  />
+                  <Input
+                    value={item.role || ''}
+                    onChange={(e) => updateItem(idx, { role: e.target.value })}
+                    placeholder="Vai trò (VD: Staff Engineer)"
+                    className="h-9 text-sm"
+                  />
+                  <Input
+                    value={item.period || ''}
+                    onChange={(e) =>
+                      updateItem(idx, { period: e.target.value })
+                    }
+                    placeholder="Thời gian (VD: 2024 — Present)"
+                    className="h-9 text-sm"
+                  />
+                </div>
+
+                <Input
+                  value={item.title || ''}
+                  onChange={(e) => updateItem(idx, { title: e.target.value })}
+                  placeholder="Tên dự án Case Study"
+                  className="h-9 text-sm"
+                />
+                <Input
+                  value={item.subtitle || ''}
+                  onChange={(e) =>
+                    updateItem(idx, { subtitle: e.target.value })
+                  }
+                  placeholder="Tóm tắt 1 dòng về sản phẩm / hệ thống"
+                  className="h-9 text-sm"
+                />
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-[var(--color-05)]">
+                      01 · Challenge
+                    </label>
+                    <Textarea
+                      value={item.challenge || ''}
+                      onChange={(e) =>
+                        updateItem(idx, { challenge: e.target.value })
+                      }
+                      placeholder="Bài toán cần giải quyết..."
+                      rows={3}
+                      className="text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-[var(--color-05)]">
+                      02 · Architecture
+                    </label>
+                    <Textarea
+                      value={item.architecture || ''}
+                      onChange={(e) =>
+                        updateItem(idx, { architecture: e.target.value })
+                      }
+                      placeholder="Giải pháp & kiến trúc kỹ thuật..."
+                      rows={3}
+                      className="text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-[var(--color-05)]">
+                      03 · Outcome / Impact
+                    </label>
+                    <Textarea
+                      value={item.outcome || ''}
+                      onChange={(e) =>
+                        updateItem(idx, { outcome: e.target.value })
+                      }
+                      placeholder="Kết quả đo lường được..."
+                      rows={3}
+                      className="text-sm"
+                    />
+                  </div>
+                </div>
+
+                {/* KPI Metrics */}
+                <div className="bg-[var(--color-01)]/[0.02] space-y-2 rounded-lg p-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-[var(--color-05)]">
+                      Chỉ số KPI nổi bật
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        updateItem(idx, {
+                          metrics: [...metrics, { value: '', label: '' }],
+                        })
+                      }
+                      className="h-7 gap-1 text-xs"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>Thêm KPI</span>
+                    </Button>
+                  </div>
+                  {metrics.map((metric, mIdx) => (
+                    <div key={mIdx} className="flex items-center gap-2">
+                      <Input
+                        value={metric.value || ''}
+                        onChange={(e) => {
+                          const next = metrics.map((m, i) =>
+                            i === mIdx ? { ...m, value: e.target.value } : m,
+                          );
+                          updateItem(idx, { metrics: next });
+                        }}
+                        placeholder="-72%"
+                        className="h-8 w-28 text-sm"
+                      />
+                      <Input
+                        value={metric.label || ''}
+                        onChange={(e) => {
+                          const next = metrics.map((m, i) =>
+                            i === mIdx ? { ...m, label: e.target.value } : m,
+                          );
+                          updateItem(idx, { metrics: next });
+                        }}
+                        placeholder="p95 API Latency"
+                        className="h-8 flex-1 text-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateItem(idx, {
+                            metrics: metrics.filter((_, i) => i !== mIdx),
+                          })
+                        }
+                        className="text-[var(--color-05)] hover:text-red-500"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <CommaListInput
+                  value={item.techStack || []}
+                  onChange={(nextStack) =>
+                    updateItem(idx, { techStack: nextStack })
+                  }
+                  placeholder="Tech stack (phân cách dấu phẩy: Rust, Axum, Next.js, Redis)"
+                  className="h-9 text-sm"
+                />
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <Input
+                    value={item.liveUrl || ''}
+                    onChange={(e) =>
+                      updateItem(idx, { liveUrl: e.target.value })
+                    }
+                    placeholder="Link Live Demo (https://...)"
+                    className="h-9 text-sm"
+                  />
+                  <Input
+                    value={item.repoUrl || ''}
+                    onChange={(e) =>
+                      updateItem(idx, { repoUrl: e.target.value })
+                    }
+                    placeholder="Link Source Code / GitHub"
+                    className="h-9 text-sm"
+                  />
+                </div>
+              </div>
+            );
+          })}
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={addItem}
+            className="gap-1.5"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Thêm Impact Case Study</span>
+          </Button>
+        </div>
+      );
+    }
+
+    case 'tech_stack': {
+      const stack = data as Partial<ITechStackData>;
+      const columns: 2 | 3 = stack.columns === 2 ? 2 : 3;
+      const groups = Array.isArray(stack.groups) ? stack.groups : [];
+
+      const updateGroup = (idx: number, patch: Partial<ITechStackGroup>) => {
+        onChangeData({
+          ...data,
+          columns,
+          groups: groups.map((g, i) => (i === idx ? { ...g, ...patch } : g)),
+        });
+      };
+
+      const addGroup = () => {
+        onChangeData({
+          ...data,
+          columns,
+          groups: [
+            ...groups,
+            {
+              id: uid('ts'),
+              category: 'New Category',
+              summary: '',
+              items: [{ name: 'Technology', tier: 'core' as TechStackTier }],
+            },
+          ],
+        });
+      };
+
+      return (
+        <div className="space-y-4">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-[var(--color-05)]">
+              Số cột Spec Sheet:
+            </span>
+            {([2, 3] as const).map((col) => (
+              <button
+                key={col}
+                type="button"
+                onClick={() => onChangeData({ ...data, columns: col, groups })}
+                className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
+                  columns === col
+                    ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
+                    : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
+                }`}
+              >
+                {col} cột
+              </button>
+            ))}
+          </div>
+
+          {groups.map((group, gIdx) => {
+            const entries: ITechStackItem[] = Array.isArray(group.items)
+              ? group.items
+              : [];
+
+            return (
+              <div
+                key={group.id || gIdx}
+                className="border-[var(--border-color-01)]/20 space-y-2.5 rounded-xl border p-3.5"
+              >
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={group.category || ''}
+                    onChange={(e) =>
+                      updateGroup(gIdx, { category: e.target.value })
+                    }
+                    placeholder="Tên nhóm (VD: Languages & Runtime)"
+                    className="h-9 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChangeData({
+                        ...data,
+                        columns,
+                        groups: groups.filter((_, i) => i !== gIdx),
+                      })
+                    }
+                    className="p-1.5 text-[var(--color-05)] hover:text-red-500"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <Input
+                  value={group.summary || ''}
+                  onChange={(e) =>
+                    updateGroup(gIdx, { summary: e.target.value })
+                  }
+                  placeholder="Mô tả 1 dòng về nhóm công nghệ (tuỳ chọn)"
+                  className="h-8 text-xs"
+                />
+
+                <div className="space-y-2">
+                  {entries.map((entry, sIdx) => (
+                    <div
+                      key={sIdx}
+                      className="flex flex-wrap items-center gap-1.5"
+                    >
+                      <Input
+                        value={entry.name || ''}
+                        onChange={(e) => {
+                          const nextItems = entries.map((s, i) =>
+                            i === sIdx ? { ...s, name: e.target.value } : s,
+                          );
+                          updateGroup(gIdx, { items: nextItems });
+                        }}
+                        placeholder="Tên công nghệ"
+                        className="h-8 min-w-[120px] flex-1 text-sm"
+                      />
+                      <div className="flex items-center gap-1">
+                        {(
+                          [
+                            { id: 'core', label: 'Core' },
+                            { id: 'proficient', label: 'Prof' },
+                            { id: 'familiar', label: 'Fam' },
+                          ] as Array<{ id: TechStackTier; label: string }>
+                        ).map((t) => (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() => {
+                              const nextItems = entries.map((s, i) =>
+                                i === sIdx ? { ...s, tier: t.id } : s,
+                              );
+                              updateGroup(gIdx, { items: nextItems });
+                            }}
+                            className={`rounded border px-2 py-1 text-[11px] font-medium ${
+                              entry.tier === t.id
+                                ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
+                                : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
+                            }`}
+                          >
+                            {t.label}
+                          </button>
+                        ))}
+                      </div>
+                      <Input
+                        value={entry.note || ''}
+                        onChange={(e) => {
+                          const nextItems = entries.map((s, i) =>
+                            i === sIdx ? { ...s, note: e.target.value } : s,
+                          );
+                          updateGroup(gIdx, { items: nextItems });
+                        }}
+                        placeholder="Ghi chú (tuỳ chọn)"
+                        className="h-8 w-28 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateGroup(gIdx, {
+                            items: entries.filter((_, i) => i !== sIdx),
+                          })
+                        }
+                        className="text-[var(--color-05)] hover:text-red-500"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      updateGroup(gIdx, {
+                        items: [
+                          ...entries,
+                          { name: '', tier: 'proficient', note: '' },
+                        ],
+                      })
+                    }
+                    className="h-7 gap-1 text-xs"
+                  >
+                    <Plus className="h-3 w-3" />
+                    <span>Thêm công nghệ</span>
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={addGroup}
+            className="gap-1.5"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Thêm nhóm Tech Specs</span>
+          </Button>
+        </div>
+      );
+    }
+
+    case 'quote_manifesto': {
+      const manifesto = data as Partial<IQuoteManifestoData>;
+      const align = manifesto.align === 'left' ? 'left' : 'center';
+
+      return (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-[var(--color-05)]">
+              Căn lề:
+            </span>
+            {(
+              [
+                { id: 'center', label: 'Căn giữa (Keynote)' },
+                { id: 'left', label: 'Căn trái (Editorial)' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onChangeData({ ...data, align: opt.id })}
+                className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
+                  align === opt.id
+                    ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
+                    : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <Input
+            value={manifesto.eyebrow || ''}
+            onChange={(e) => onChangeData({ ...data, eyebrow: e.target.value })}
+            placeholder="Eyebrow (VD: Engineering Philosophy)"
+            className="h-9 text-sm"
+          />
+          <Textarea
+            value={manifesto.quote || ''}
+            onChange={(e) => onChangeData({ ...data, quote: e.target.value })}
+            placeholder="Trích dẫn tuyên ngôn hoặc triết lý làm việc của bạn..."
+            rows={3}
+            className="text-sm"
+          />
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <Input
+              value={manifesto.author || ''}
+              onChange={(e) =>
+                onChangeData({ ...data, author: e.target.value })
+              }
+              placeholder="Tên tác giả / tên bạn"
+              className="h-9 text-sm"
+            />
+            <Input
+              value={manifesto.role || ''}
+              onChange={(e) => onChangeData({ ...data, role: e.target.value })}
+              placeholder="Vai trò / chức danh"
+              className="h-9 text-sm"
+            />
+          </div>
+        </div>
+      );
+    }
+
+    case 'credentials_bar': {
+      const creds = data as Partial<ICredentialsBarData>;
+      const items = Array.isArray(creds.items) ? creds.items : [];
+
+      const updateItem = (idx: number, patch: Partial<ICredentialItem>) => {
+        onChangeData({
+          ...data,
+          items: items.map((it, i) => (i === idx ? { ...it, ...patch } : it)),
+        });
+      };
+
+      const addItem = () => {
+        onChangeData({
+          ...data,
+          items: [
+            ...items,
+            {
+              id: uid('cr'),
+              kind: 'education' as CredentialKind,
+              title: '',
+              organization: '',
+              period: '',
+              detail: '',
+            },
+          ],
+        });
+      };
+
+      return (
+        <div className="space-y-3.5">
+          {items.map((item, idx) => {
+            const currentProf =
+              typeof item.proficiency === 'number'
+                ? item.proficiency
+                : Number(item.proficiency) || 0;
+
+            return (
+              <div
+                key={item.id || idx}
+                className="border-[var(--border-color-01)]/20 space-y-2.5 rounded-xl border p-3.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[var(--color-05)]">
+                    Mục Credentials #{idx + 1}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChangeData({
+                        ...data,
+                        items: items.filter((_, i) => i !== idx),
+                      })
+                    }
+                    className="text-[var(--color-05)] hover:text-red-500"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'education', label: 'Học vấn' },
+                      { id: 'language', label: 'Ngôn ngữ' },
+                      { id: 'certification', label: 'Chứng chỉ' },
+                      { id: 'award', label: 'Giải thưởng' },
+                    ] as Array<{ id: CredentialKind; label: string }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateItem(idx, { kind: opt.id })}
+                      className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
+                        item.kind === opt.id
+                          ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
+                          : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <Input
+                    value={item.title || ''}
+                    onChange={(e) => updateItem(idx, { title: e.target.value })}
+                    placeholder="Tiêu đề (VD: B.S. Computer Science / English)"
+                    className="h-9 text-sm"
+                  />
+                  <Input
+                    value={item.organization || ''}
+                    onChange={(e) =>
+                      updateItem(idx, { organization: e.target.value })
+                    }
+                    placeholder="Trường / Tổ chức / Trình độ"
+                    className="h-9 text-sm"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <Input
+                    value={item.period || ''}
+                    onChange={(e) =>
+                      updateItem(idx, { period: e.target.value })
+                    }
+                    placeholder="Thời gian / Điểm (VD: 2024)"
+                    className="h-9 text-sm"
+                  />
+                  <Input
+                    value={item.detail || ''}
+                    onChange={(e) =>
+                      updateItem(idx, { detail: e.target.value })
+                    }
+                    placeholder="Mô tả chi tiết ngắn"
+                    className="h-9 text-sm sm:col-span-2"
+                  />
+                </div>
+
+                {/* 5-segment proficiency meter control */}
+                <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs">
+                  <span className="text-[var(--color-05)]">
+                    Thước mức độ (tuỳ chọn — ngôn ngữ):
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {([0, 1, 2, 3, 4, 5] as const).map((lvl) => (
+                      <button
+                        key={lvl}
+                        type="button"
+                        onClick={() =>
+                          updateItem(idx, {
+                            proficiency: lvl === 0 ? undefined : lvl,
+                          })
+                        }
+                        className={`rounded border px-2 py-0.5 text-[11px] font-medium ${
+                          currentProf === lvl
+                            ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
+                            : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
+                        }`}
+                      >
+                        {lvl === 0 ? 'Ẩn' : `${lvl}/5`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={addItem}
+            className="gap-1.5"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Thêm mục Credentials</span>
+          </Button>
+        </div>
+      );
+    }
+
     case 'rich_canvas': {
       const rich = data as Partial<IRichCanvasData>;
       const html = rich.html || '';
@@ -209,7 +1176,9 @@ export default function CvBlockEditor({
       const items = Array.isArray(exp.items) ? exp.items : [];
 
       const updateItem = (idx: number, patch: Partial<IExperienceItem>) => {
-        const next = items.map((it, i) => (i === idx ? { ...it, ...patch } : it));
+        const next = items.map((it, i) =>
+          i === idx ? { ...it, ...patch } : it,
+        );
         onChangeData({ ...data, items: next });
       };
 
@@ -241,7 +1210,7 @@ export default function CvBlockEditor({
           {items.map((item, idx) => (
             <div
               key={item.id || idx}
-              className="space-y-3 rounded-lg border border-[var(--border-color-01)]/20 p-3.5"
+              className="border-[var(--border-color-01)]/20 space-y-3 rounded-lg border p-3.5"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[var(--color-05)]">
@@ -335,7 +1304,9 @@ export default function CvBlockEditor({
       const items = Array.isArray(proj.items) ? proj.items : [];
 
       const updateItem = (idx: number, patch: Partial<IProjectItem>) => {
-        const next = items.map((it, i) => (i === idx ? { ...it, ...patch } : it));
+        const next = items.map((it, i) =>
+          i === idx ? { ...it, ...patch } : it,
+        );
         onChangeData({ ...data, items: next });
       };
 
@@ -369,7 +1340,7 @@ export default function CvBlockEditor({
           {items.map((item, idx) => (
             <div
               key={item.id || idx}
-              className="space-y-3 rounded-lg border border-[var(--border-color-01)]/20 p-3.5"
+              className="border-[var(--border-color-01)]/20 space-y-3 rounded-lg border p-3.5"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[var(--color-05)]">
@@ -424,15 +1395,10 @@ export default function CvBlockEditor({
                 rows={2}
                 className="text-sm"
               />
-              <Input
-                value={(item.techStack || []).join(', ')}
-                onChange={(e) =>
-                  updateItem(idx, {
-                    techStack: e.target.value
-                      .split(',')
-                      .map((s) => s.trim())
-                      .filter(Boolean),
-                  })
+              <CommaListInput
+                value={item.techStack || []}
+                onChange={(nextStack) =>
+                  updateItem(idx, { techStack: nextStack })
                 }
                 placeholder="Tech stack (phân cách bởi dấu phẩy: Rust, Next.js, MongoDB)"
                 className="h-9 text-sm"
@@ -526,7 +1492,7 @@ export default function CvBlockEditor({
                 }
                 className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                   displayMode === opt.id
-                    ? 'border-[var(--color-02)] bg-[var(--color-02)]/15 text-[var(--color-02)]'
+                    ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
                     : 'border-[var(--border-color-01)]/25 text-[var(--color-05)] hover:text-[var(--color-01)]'
                 }`}
               >
@@ -538,7 +1504,7 @@ export default function CvBlockEditor({
           {groups.map((group, gIdx) => (
             <div
               key={group.id || gIdx}
-              className="space-y-2.5 rounded-lg border border-[var(--border-color-01)]/20 p-3.5"
+              className="border-[var(--border-color-01)]/20 space-y-2.5 rounded-lg border p-3.5"
             >
               <div className="flex items-center gap-2">
                 <Input
@@ -654,7 +1620,7 @@ export default function CvBlockEditor({
           {items.map((item, idx) => (
             <div
               key={item.id || idx}
-              className="space-y-2.5 rounded-lg border border-[var(--border-color-01)]/20 p-3.5"
+              className="border-[var(--border-color-01)]/20 space-y-2.5 rounded-lg border p-3.5"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[var(--color-05)]">
@@ -755,7 +1721,7 @@ export default function CvBlockEditor({
           {items.map((item, idx) => (
             <div
               key={item.id || idx}
-              className="grid grid-cols-1 gap-2 rounded-lg border border-[var(--border-color-01)]/20 p-3 sm:grid-cols-12"
+              className="border-[var(--border-color-01)]/20 grid grid-cols-1 gap-2 rounded-lg border p-3 sm:grid-cols-12"
             >
               <Input
                 value={item.value || ''}
@@ -835,7 +1801,7 @@ export default function CvBlockEditor({
                 onClick={() => onChangeData({ ...data, columns: col, items })}
                 className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
                   columns === col
-                    ? 'border-[var(--color-02)] bg-[var(--color-02)]/15 text-[var(--color-02)]'
+                    ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
                     : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
                 }`}
               >
@@ -846,7 +1812,7 @@ export default function CvBlockEditor({
           {items.map((item, idx) => (
             <div
               key={item.id || idx}
-              className="space-y-2.5 rounded-lg border border-[var(--border-color-01)]/20 p-3.5"
+              className="border-[var(--border-color-01)]/20 space-y-2.5 rounded-lg border p-3.5"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[var(--color-05)]">
@@ -917,9 +1883,7 @@ export default function CvBlockEditor({
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-6">
             <Input
               value={callout.emoji || ''}
-              onChange={(e) =>
-                onChangeData({ ...data, emoji: e.target.value })
-              }
+              onChange={(e) => onChangeData({ ...data, emoji: e.target.value })}
               placeholder="✨"
               className="h-9 text-sm sm:col-span-1"
             />
@@ -977,7 +1941,7 @@ export default function CvBlockEditor({
           {items.map((item, idx) => (
             <div
               key={item.id || idx}
-              className="space-y-2 rounded-lg border border-[var(--border-color-01)]/20 p-3"
+              className="border-[var(--border-color-01)]/20 space-y-2 rounded-lg border p-3"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[var(--color-05)]">
@@ -1054,8 +2018,7 @@ export default function CvBlockEditor({
 
     case 'custom_cards': {
       const custom = data as Partial<ICustomCardsData>;
-      const columns =
-        custom.columns === 1 ? 1 : custom.columns === 2 ? 2 : 3;
+      const columns = custom.columns === 1 ? 1 : custom.columns === 2 ? 2 : 3;
       const items = Array.isArray(custom.items) ? custom.items : [];
 
       const updateItem = (idx: number, patch: Partial<ICustomCardItem>) => {
@@ -1077,7 +2040,7 @@ export default function CvBlockEditor({
                 onClick={() => onChangeData({ ...data, columns: col, items })}
                 className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
                   columns === col
-                    ? 'border-[var(--color-02)] bg-[var(--color-02)]/15 text-[var(--color-02)]'
+                    ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
                     : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
                 }`}
               >
@@ -1088,7 +2051,7 @@ export default function CvBlockEditor({
           {items.map((item, idx) => (
             <div
               key={item.id || idx}
-              className="space-y-2 rounded-lg border border-[var(--border-color-01)]/20 p-3.5"
+              className="border-[var(--border-color-01)]/20 space-y-2 rounded-lg border p-3.5"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[var(--color-05)]">

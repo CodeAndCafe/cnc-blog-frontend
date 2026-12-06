@@ -31,9 +31,7 @@ import { useCookies } from 'react-cookie';
 
 import '@/styles/cv.scss';
 
-import CvBlockEditor, {
-  InlineImageField,
-} from '@/components/cv/CvBlockEditor';
+import CvBlockEditor, { InlineImageField } from '@/components/cv/CvBlockEditor';
 import CvRenderer from '@/components/cv/CvRenderer';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -44,9 +42,6 @@ import { getMyCvRequest, saveMyCvRequest } from '@/requests/cv';
 import { isApiError } from '@/utils/error';
 
 import {
-  CV_ACCENT_PRESETS,
-  CV_BLOCK_CATALOG,
-  CV_TEMPLATES,
   type CvBlockSpan,
   type CvBlockStyleVariant,
   type CvBlockType,
@@ -56,6 +51,9 @@ import {
   type ICvProfile,
   type IPublicUserSummary,
   createDefaultBlock,
+  CV_ACCENT_PRESETS,
+  CV_BLOCK_CATALOG,
+  CV_TEMPLATES,
   uid,
 } from '@/types/model/cv';
 import type { IPostItem } from '@/types/model/posts';
@@ -212,7 +210,9 @@ export default function CvStudioPage() {
   const handleUpdateBlock = (blockId: string, patch: Partial<ICvBlock>) => {
     updateCv((prev) => ({
       ...prev,
-      blocks: prev.blocks.map((b) => (b.id === blockId ? { ...b, ...patch } : b)),
+      blocks: prev.blocks.map((b) =>
+        b.id === blockId ? { ...b, ...patch } : b,
+      ),
     }));
   };
 
@@ -291,11 +291,11 @@ export default function CvStudioPage() {
   return (
     <main className="flex flex-1 flex-col">
       {/* Sticky Studio Command Bar */}
-      <div className="sticky top-[68px] z-20 border-b border-[var(--border-color-01)]/20 bg-[var(--color-11)]/95 backdrop-blur-md">
+      <div className="border-[var(--border-color-01)]/20 bg-[var(--color-11)]/95 sticky top-[68px] z-20 border-b backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-[1520px] flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--color-02)]/15 text-[var(--color-02)]">
+              <div className="bg-[var(--color-02)]/15 flex h-8 w-8 items-center justify-center rounded-lg text-[var(--color-02)]">
                 <Sparkles className="h-4 w-4" />
               </div>
               <div>
@@ -365,7 +365,7 @@ export default function CvStudioPage() {
                 <span>Mẫu CV</span>
               </Button>
               {showTemplateMenu && (
-                <div className="absolute right-0 mt-2 w-72 rounded-xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] p-2 shadow-2xl">
+                <div className="border-[var(--border-color-01)]/25 absolute right-0 mt-2 w-80 rounded-xl border bg-[var(--color-11)] p-2 shadow-2xl">
                   <div className="px-2.5 py-1.5 text-xs font-semibold text-[var(--color-05)]">
                     Chọn mẫu khởi tạo nhanh
                   </div>
@@ -374,10 +374,17 @@ export default function CvStudioPage() {
                       key={tpl.id}
                       type="button"
                       onClick={() => handleApplyTemplate(tpl.id)}
-                      className="w-full rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-[var(--color-01)]/5"
+                      className="hover:bg-[var(--color-01)]/5 w-full rounded-lg px-2.5 py-2 text-left transition-colors"
                     >
-                      <div className="text-sm font-semibold text-[var(--color-01)]">
-                        {tpl.name}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-[var(--color-01)]">
+                          {tpl.name}
+                        </span>
+                        {tpl.id === 'apple-keynote' && (
+                          <span className="rounded-full bg-[#0071e3]/15 px-2 py-0.5 text-[10px] font-semibold text-[#0071e3] dark:text-[#60a5fa]">
+                            Apple HIG
+                          </span>
+                        )}
                       </div>
                       <div className="mt-0.5 text-xs text-[var(--color-05)]">
                         {tpl.description}
@@ -389,7 +396,7 @@ export default function CvStudioPage() {
             </div>
 
             {/* View mode toggle */}
-            <div className="hidden items-center rounded-lg border border-[var(--border-color-01)]/25 p-0.5 md:flex">
+            <div className="border-[var(--border-color-01)]/25 hidden items-center rounded-lg border p-0.5 md:flex">
               {(
                 [
                   { id: 'editor', icon: PanelLeft, label: 'Soạn' },
@@ -433,15 +440,11 @@ export default function CvStudioPage() {
               size="sm"
               disabled={saving}
               onClick={handleSave}
-              className="gap-1.5 bg-[var(--color-02)] text-white hover:bg-[var(--color-02)]/90"
+              className="hover:bg-[var(--color-02)]/90 gap-1.5 bg-[var(--color-02)] text-white"
             >
               <Save className="h-3.5 w-3.5" />
               <span>
-                {saving
-                  ? 'Đang lưu...'
-                  : dirty
-                    ? 'Lưu CV *'
-                    : 'Lưu CV'}
+                {saving ? 'Đang lưu...' : dirty ? 'Lưu CV *' : 'Lưu CV'}
               </span>
             </Button>
           </div>
@@ -459,10 +462,7 @@ export default function CvStudioPage() {
         >
           <span>{statusBanner.text}</span>
           {statusBanner.kind === 'success' && (
-            <Link
-              href={publicPath}
-              className="ml-2 font-semibold underline"
-            >
+            <Link href={publicPath} className="ml-2 font-semibold underline">
               Mở trang CV ngay ↗
             </Link>
           )}
@@ -470,7 +470,7 @@ export default function CvStudioPage() {
       )}
 
       {/* Main Split Workspace */}
-      <div className="mx-auto grid w-full max-w-[1520px] flex-1 grid-cols-1 gap-6 px-4 py-6 lg:grid-cols-12 md:px-6">
+      <div className="mx-auto grid w-full max-w-[1520px] flex-1 grid-cols-1 gap-6 px-4 py-6 md:px-6 lg:grid-cols-12">
         {/* Left Editor Panel */}
         {viewMode !== 'preview' && (
           <section
@@ -481,7 +481,7 @@ export default function CvStudioPage() {
             }`}
           >
             {/* 3 Studio Tabs */}
-            <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border-color-01)]/20 bg-[var(--color-01)]/[0.03] p-1">
+            <div className="border-[var(--border-color-01)]/20 bg-[var(--color-01)]/[0.03] grid grid-cols-3 gap-1.5 rounded-xl border p-1">
               {(
                 [
                   { id: 'identity', label: 'Hồ sơ', icon: UserRound },
@@ -515,7 +515,7 @@ export default function CvStudioPage() {
 
             {/* TAB 1: IDENTITY & CONTACT */}
             {activeTab === 'identity' && (
-              <div className="space-y-5 rounded-2xl border border-[var(--border-color-01)]/20 p-5">
+              <div className="border-[var(--border-color-01)]/20 space-y-5 rounded-2xl border p-5">
                 <div className="space-y-3">
                   <h2 className="text-base font-bold text-[var(--color-01)]">
                     Thông tin cá nhân & Danh tính
@@ -543,7 +543,7 @@ export default function CvStudioPage() {
                               avatarUrl: presetUrl,
                             }))
                           }
-                          className="rounded-full border border-[var(--border-color-01)]/25 px-2.5 py-0.5 text-xs capitalize text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-02)]"
+                          className="border-[var(--border-color-01)]/25 rounded-full border px-2.5 py-0.5 text-xs capitalize text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-02)]"
                         >
                           {seed}
                         </button>
@@ -642,7 +642,7 @@ export default function CvStudioPage() {
                   </label>
                 </div>
 
-                <div className="space-y-3 border-t border-[var(--border-color-01)]/15 pt-4">
+                <div className="border-[var(--border-color-01)]/15 space-y-3 border-t pt-4">
                   <h3 className="text-sm font-bold text-[var(--color-01)]">
                     Thông tin liên hệ công khai
                   </h3>
@@ -698,7 +698,7 @@ export default function CvStudioPage() {
                 </div>
 
                 {/* Social Links */}
-                <div className="space-y-3 border-t border-[var(--border-color-01)]/15 pt-4">
+                <div className="border-[var(--border-color-01)]/15 space-y-3 border-t pt-4">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-bold text-[var(--color-01)]">
                       Mạng xã hội & Hồ sơ
@@ -789,7 +789,7 @@ export default function CvStudioPage() {
             {/* TAB 2: CREATIVE BLOCKS CANVAS */}
             {activeTab === 'blocks' && (
               <div className="space-y-4">
-                <div className="rounded-2xl border border-[var(--border-color-01)]/20 p-4">
+                <div className="border-[var(--border-color-01)]/20 rounded-2xl border p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h2 className="text-base font-bold text-[var(--color-01)]">
@@ -804,7 +804,7 @@ export default function CvStudioPage() {
                       type="button"
                       size="sm"
                       onClick={() => setShowAddPalette((v) => !v)}
-                      className="gap-1.5 bg-[var(--color-02)] text-white hover:bg-[var(--color-02)]/90"
+                      className="hover:bg-[var(--color-02)]/90 gap-1.5 bg-[var(--color-02)] text-white"
                     >
                       <Plus className="h-4 w-4" />
                       <span>Thêm khối sáng chế</span>
@@ -812,16 +812,23 @@ export default function CvStudioPage() {
                   </div>
 
                   {showAddPalette && (
-                    <div className="mt-4 grid grid-cols-1 gap-2 border-t border-[var(--border-color-01)]/15 pt-4 sm:grid-cols-2">
+                    <div className="border-[var(--border-color-01)]/15 mt-4 grid grid-cols-1 gap-2 border-t pt-4 sm:grid-cols-2">
                       {CV_BLOCK_CATALOG.map((item) => (
                         <button
                           key={item.type}
                           type="button"
                           onClick={() => handleAddBlock(item.type)}
-                          className="rounded-xl border border-[var(--border-color-01)]/20 p-3 text-left transition-all hover:border-[var(--color-02)] hover:bg-[var(--color-02)]/5"
+                          className="border-[var(--border-color-01)]/20 hover:bg-[var(--color-02)]/5 rounded-xl border p-3 text-left transition-all hover:border-[var(--color-02)]"
                         >
-                          <div className="text-sm font-semibold text-[var(--color-01)]">
-                            {item.label}
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-semibold text-[var(--color-01)]">
+                              {item.label}
+                            </span>
+                            {item.badge && (
+                              <span className="shrink-0 rounded-full bg-[#0071e3]/15 px-2 py-0.5 text-[10px] font-semibold text-[#0071e3] dark:text-[#60a5fa]">
+                                {item.badge}
+                              </span>
+                            )}
                           </div>
                           <div className="mt-0.5 text-xs text-[var(--color-05)]">
                             {item.shortDesc}
@@ -869,7 +876,7 @@ export default function CvStudioPage() {
                                     catalogEntry?.label ||
                                     block.type}
                                 </span>
-                                <span className="shrink-0 rounded bg-[var(--color-01)]/5 px-1.5 py-0.5 text-[10px] font-medium uppercase text-[var(--color-05)]">
+                                <span className="bg-[var(--color-01)]/5 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium uppercase text-[var(--color-05)]">
                                   {block.span === 'half' ? '1/2' : 'Full'}
                                 </span>
                               </div>
@@ -885,7 +892,7 @@ export default function CvStudioPage() {
                               disabled={idx === 0}
                               onClick={() => handleMoveBlock(idx, -1)}
                               title="Đưa lên trên"
-                              className="rounded p-1.5 text-[var(--color-05)] hover:bg-[var(--color-01)]/5 hover:text-[var(--color-01)] disabled:opacity-30"
+                              className="hover:bg-[var(--color-01)]/5 rounded p-1.5 text-[var(--color-05)] hover:text-[var(--color-01)] disabled:opacity-30"
                             >
                               <ArrowUp className="h-3.5 w-3.5" />
                             </button>
@@ -894,7 +901,7 @@ export default function CvStudioPage() {
                               disabled={idx === cv.blocks.length - 1}
                               onClick={() => handleMoveBlock(idx, 1)}
                               title="Đưa xuống dưới"
-                              className="rounded p-1.5 text-[var(--color-05)] hover:bg-[var(--color-01)]/5 hover:text-[var(--color-01)] disabled:opacity-30"
+                              className="hover:bg-[var(--color-01)]/5 rounded p-1.5 text-[var(--color-05)] hover:text-[var(--color-01)] disabled:opacity-30"
                             >
                               <ArrowDown className="h-3.5 w-3.5" />
                             </button>
@@ -906,7 +913,7 @@ export default function CvStudioPage() {
                                 })
                               }
                               title={block.visible ? 'Ẩn khối' : 'Hiện khối'}
-                              className="rounded p-1.5 text-[var(--color-05)] hover:bg-[var(--color-01)]/5 hover:text-[var(--color-01)]"
+                              className="hover:bg-[var(--color-01)]/5 rounded p-1.5 text-[var(--color-05)] hover:text-[var(--color-01)]"
                             >
                               {block.visible ? (
                                 <Eye className="h-3.5 w-3.5" />
@@ -918,7 +925,7 @@ export default function CvStudioPage() {
                               type="button"
                               onClick={() => handleDuplicateBlock(idx)}
                               title="Nhân bản khối"
-                              className="rounded p-1.5 text-[var(--color-05)] hover:bg-[var(--color-01)]/5 hover:text-[var(--color-01)]"
+                              className="hover:bg-[var(--color-01)]/5 rounded p-1.5 text-[var(--color-05)] hover:text-[var(--color-01)]"
                             >
                               <Copy className="h-3.5 w-3.5" />
                             </button>
@@ -934,7 +941,7 @@ export default function CvStudioPage() {
                         </div>
 
                         {isExpanded && (
-                          <div className="space-y-4 border-t border-[var(--border-color-01)]/15 p-4">
+                          <div className="border-[var(--border-color-01)]/15 space-y-4 border-t p-4">
                             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                               <div className="space-y-1">
                                 <label className="text-xs font-medium text-[var(--color-05)]">
@@ -969,7 +976,7 @@ export default function CvStudioPage() {
                             </div>
 
                             {/* Span & Style controls */}
-                            <div className="flex flex-wrap items-center gap-4 rounded-lg bg-[var(--color-01)]/[0.03] px-3 py-2 text-xs">
+                            <div className="bg-[var(--color-01)]/[0.03] flex flex-wrap items-center gap-4 rounded-lg px-3 py-2 text-xs">
                               <div className="flex items-center gap-1.5">
                                 <span className="font-medium text-[var(--color-05)]">
                                   Độ rộng:
@@ -1055,7 +1062,7 @@ export default function CvStudioPage() {
 
             {/* TAB 3: LAYOUT & THEME */}
             {activeTab === 'theme' && (
-              <div className="space-y-6 rounded-2xl border border-[var(--border-color-01)]/20 p-5">
+              <div className="border-[var(--border-color-01)]/20 space-y-6 rounded-2xl border p-5">
                 <div className="space-y-3">
                   <h2 className="flex items-center gap-2 text-base font-bold text-[var(--color-01)]">
                     <LayoutGrid className="h-4 w-4 text-[var(--color-02)]" />
@@ -1064,6 +1071,12 @@ export default function CvStudioPage() {
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     {(
                       [
+                        {
+                          id: 'apple',
+                          title: 'Apple Showcase',
+                          desc: 'Keynote Hero, thanh Liquid Glass nổi, chữ SF Pro & tương phản chuẩn Apple HIG',
+                          badge: 'Apple HIG',
+                        },
                         {
                           id: 'editorial',
                           title: 'Editorial',
@@ -1088,6 +1101,7 @@ export default function CvStudioPage() {
                         id: CvLayoutPreset;
                         title: string;
                         desc: string;
+                        badge?: string;
                       }>
                     ).map((opt) => (
                       <button
@@ -1100,13 +1114,22 @@ export default function CvStudioPage() {
                           }))
                         }
                         className={`rounded-xl border p-3.5 text-left transition-all ${
+                          opt.id === 'apple' ? 'sm:col-span-2' : ''
+                        } ${
                           cv.theme.layout === opt.id
-                            ? 'border-[var(--color-02)] bg-[var(--color-02)]/10'
+                            ? 'bg-[var(--color-02)]/10 border-[var(--color-02)]'
                             : 'border-[var(--border-color-01)]/25 hover:border-[var(--color-02)]/50'
                         }`}
                       >
-                        <div className="text-sm font-bold text-[var(--color-01)]">
-                          {opt.title}
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-[var(--color-01)]">
+                            {opt.title}
+                          </span>
+                          {opt.badge && (
+                            <span className="rounded-full bg-[#0071e3]/15 px-2 py-0.5 text-[10px] font-semibold text-[#0071e3] dark:text-[#60a5fa]">
+                              {opt.badge}
+                            </span>
+                          )}
                         </div>
                         <div className="mt-0.5 text-xs text-[var(--color-05)]">
                           {opt.desc}
@@ -1117,13 +1140,14 @@ export default function CvStudioPage() {
                 </div>
 
                 {/* Cover Banner Style */}
-                <div className="space-y-3 border-t border-[var(--border-color-01)]/15 pt-4">
+                <div className="border-[var(--border-color-01)]/15 space-y-3 border-t pt-4">
                   <h3 className="text-sm font-bold text-[var(--color-01)]">
                     Phong cách ảnh bìa (Cover)
                   </h3>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {(
                       [
+                        { id: 'apple_mesh', label: 'Apple Keynote Glow' },
                         { id: 'aurora', label: 'Aurora Glow' },
                         { id: 'grid', label: 'Blueprint Grid' },
                         { id: 'editorial', label: 'Editorial Bar' },
@@ -1141,7 +1165,7 @@ export default function CvStudioPage() {
                         }
                         className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
                           cv.theme.coverStyle === opt.id
-                            ? 'border-[var(--color-02)] bg-[var(--color-02)]/15 text-[var(--color-02)]'
+                            ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
                             : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
                         }`}
                       >
@@ -1162,7 +1186,7 @@ export default function CvStudioPage() {
                 </div>
 
                 {/* Accent Color */}
-                <div className="space-y-3 border-t border-[var(--border-color-01)]/15 pt-4">
+                <div className="border-[var(--border-color-01)]/15 space-y-3 border-t pt-4">
                   <h3 className="text-sm font-bold text-[var(--color-01)]">
                     Màu nhấn thương hiệu cá nhân (Accent Color)
                   </h3>
@@ -1191,7 +1215,7 @@ export default function CvStudioPage() {
                         <span>{preset.name}</span>
                       </button>
                     ))}
-                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[var(--border-color-01)]/25 px-3 py-1 text-xs font-medium">
+                    <label className="border-[var(--border-color-01)]/25 inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium">
                       <input
                         type="color"
                         value={cv.theme.accentColor}
@@ -1212,8 +1236,8 @@ export default function CvStudioPage() {
                 </div>
 
                 {/* Display switches */}
-                <div className="space-y-3 border-t border-[var(--border-color-01)]/15 pt-4">
-                  <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--border-color-01)]/20 p-3.5">
+                <div className="border-[var(--border-color-01)]/15 space-y-3 border-t pt-4">
+                  <label className="border-[var(--border-color-01)]/20 flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5">
                     <div>
                       <div className="text-sm font-semibold text-[var(--color-01)]">
                         Hiển thị bài viết CNC Blog của tôi trên CV
@@ -1236,7 +1260,7 @@ export default function CvStudioPage() {
                     />
                   </label>
 
-                  <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--border-color-01)]/20 p-3.5">
+                  <label className="border-[var(--border-color-01)]/20 flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5">
                     <div>
                       <div className="text-sm font-semibold text-[var(--color-01)]">
                         Chế độ thu gọn (Compact Mode)
@@ -1274,8 +1298,8 @@ export default function CvStudioPage() {
               viewMode === 'preview' ? 'lg:col-span-12' : 'lg:col-span-7'
             }`}
           >
-            <div className="overflow-hidden rounded-2xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] shadow-sm">
-              <div className="flex items-center justify-between border-b border-[var(--border-color-01)]/15 bg-[var(--color-01)]/[0.03] px-4 py-2.5 text-xs text-[var(--color-05)]">
+            <div className="border-[var(--border-color-01)]/25 overflow-hidden rounded-2xl border bg-[var(--color-11)] shadow-sm">
+              <div className="border-[var(--border-color-01)]/15 bg-[var(--color-01)]/[0.03] flex items-center justify-between border-b px-4 py-2.5 text-xs text-[var(--color-05)]">
                 <div className="flex items-center gap-2">
                   <span className="h-2.5 w-2.5 rounded-full bg-red-400/80" />
                   <span className="h-2.5 w-2.5 rounded-full bg-amber-400/80" />
@@ -1284,8 +1308,10 @@ export default function CvStudioPage() {
                     Live Preview — {fullPublicUrl}
                   </span>
                 </div>
-                <span className="rounded-full bg-[var(--color-02)]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-02)]">
-                  {cv.theme.layout}
+                <span className="bg-[var(--color-02)]/15 rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-02)]">
+                  {cv.theme.layout === 'apple'
+                    ? 'Apple Showcase'
+                    : cv.theme.layout}
                 </span>
               </div>
               <div className="max-h-[calc(100vh-175px)] overflow-y-auto">

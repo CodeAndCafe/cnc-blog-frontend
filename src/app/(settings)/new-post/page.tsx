@@ -1,6 +1,6 @@
 'use client';
 
-import { X } from 'lucide-react';
+import { Eye, PenLine, Send, X } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Cookies } from 'react-cookie';
@@ -19,7 +19,6 @@ import UploadImage from '@/components/uploadImage';
 import { getCategoriesRequest } from '@/requests/common/categories';
 import { uploadImageRequest } from '@/requests/common/uploadImg';
 import { createPostRequest } from '@/requests/posts';
-import HeaderNewPost from '@/templates/HeaderNewPost';
 import { isApiError } from '@/utils/error';
 const ReactQuill = dynamic(() => import('react-quill'), {
   ssr: false,
@@ -131,6 +130,7 @@ export default function NewsLetter() {
   const categoryRef = useRef<HTMLInputElement>(null);
 
   const submitHandler = async () => {
+    if (disabledPublish) return;
     setModalList((prev) => ({
       ...prev,
       visible: true,
@@ -334,29 +334,102 @@ export default function NewsLetter() {
     }
   }, [category, itemModal.categoryList]);
 
+  const hasContent = content.trim().length > 0;
+
+  const wordCount = useMemo(() => {
+    if (!content) return 0;
+    const plainText = content
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!plainText) return 0;
+    return plainText.split(' ').filter(Boolean).length;
+  }, [content]);
+
+  const wordCountLabel = `${wordCount} ${wordCount === 1 ? 'word' : 'words'}`;
+
   return (
     <div className="new-post">
-      <HeaderNewPost disabledPublish={disabledPublish} onPost={submitHandler} />
       <main className="new-post-container">
         <div className="editor-newsletter">
+          <div className="workspace-header">
+            <div className="workspace-header-editor">
+              <div className="pane-heading">
+                <PenLine className="pane-icon" aria-hidden="true" />
+                <span className="pane-title">Editor</span>
+              </div>
+              <div className="editor-meta" aria-live="polite">
+                <span className="word-count">{wordCountLabel}</span>
+                <span
+                  className={`status-badge ${
+                    hasContent ? 'status-badge--ready' : 'status-badge--draft'
+                  }`}
+                >
+                  <span className="status-dot" aria-hidden="true" />
+                  {hasContent ? 'Ready to publish' : 'Draft'}
+                </span>
+              </div>
+            </div>
+            <div className="workspace-header-preview">
+              <div className="pane-heading preview-heading-desktop">
+                <Eye className="pane-icon" aria-hidden="true" />
+                <span className="pane-title">Live Preview</span>
+              </div>
+              <button
+                type="button"
+                className="publish-btn"
+                disabled={disabledPublish}
+                onClick={submitHandler}
+                title={
+                  disabledPublish
+                    ? 'Write some content to publish'
+                    : 'Publish post'
+                }
+              >
+                <Send className="publish-btn-icon" aria-hidden="true" />
+                <span>Publish</span>
+              </button>
+            </div>
+          </div>
           <div className="edit-post">
             <div className="editor-pane">
-              <div className="pane-label">Editor</div>
               <ReactQuill
                 id="quillId"
                 value={content}
                 onChange={handleContentChange}
                 modules={quillModules}
-                scrollingContainer="html"
+                bounds="#quillId"
+                placeholder="Write your story..."
                 theme="snow"
               />
             </div>
             <div className="ql-snow editor-content">
-              <div className="pane-label">Live Preview</div>
-              <div
-                className="ql-editor w-full"
-                dangerouslySetInnerHTML={{ __html: content }}
-              ></div>
+              <div className="mobile-preview-header">
+                <div className="pane-heading">
+                  <Eye className="pane-icon" aria-hidden="true" />
+                  <span className="pane-title">Live Preview</span>
+                </div>
+              </div>
+              {hasContent ? (
+                <div
+                  className="ql-editor preview-body w-full"
+                  dangerouslySetInnerHTML={{ __html: content }}
+                />
+              ) : (
+                <div className="ql-editor preview-body preview-empty w-full">
+                  <div className="preview-empty-card">
+                    <Eye className="preview-empty-icon" aria-hidden="true" />
+                    <p className="preview-empty-title">
+                      Live preview appears here
+                    </p>
+                    <p className="preview-empty-hint">
+                      Start writing in the editor to see your formatted post in
+                      real time before publishing.
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -1,16 +1,19 @@
 import type { IPostItem } from './posts';
 
-export type CvLayoutPreset = 'editorial' | 'split' | 'bento' | 'minimal';
-export type CvCoverStyle = 'editorial' | 'aurora' | 'grid' | 'minimal';
+export type CvLayoutPreset =
+  'apple' | 'editorial' | 'split' | 'bento' | 'minimal';
+export type CvCoverStyle =
+  'apple_mesh' | 'editorial' | 'aurora' | 'grid' | 'minimal';
 export type CvBlockSpan = 'full' | 'half';
 export type CvBlockStyleVariant =
-  | 'default'
-  | 'card'
-  | 'bordered'
-  | 'accent'
-  | 'minimal';
+  'default' | 'card' | 'bordered' | 'accent' | 'minimal';
 
 export type CvBlockType =
+  | 'apple_bento'
+  | 'impact_spotlight'
+  | 'tech_stack'
+  | 'quote_manifesto'
+  | 'credentials_bar'
   | 'rich_canvas'
   | 'experience'
   | 'projects'
@@ -161,6 +164,106 @@ export interface ICustomCardsData {
   items: ICustomCardItem[];
 }
 
+export type AppleBentoSize = 'wide' | 'square' | 'third';
+export type AppleBentoTone = 'surface' | 'elevated' | 'accent';
+export type AppleBentoIcon =
+  | 'cpu'
+  | 'layers'
+  | 'shield'
+  | 'globe'
+  | 'sparkles'
+  | 'code'
+  | 'cloud'
+  | 'award'
+  | 'zap'
+  | 'compass';
+
+export interface IAppleBentoItem {
+  id: string;
+  eyebrow: string;
+  title: string;
+  metric: string;
+  description: string;
+  size: AppleBentoSize;
+  tone: AppleBentoTone;
+  icon: AppleBentoIcon;
+  badge: string;
+}
+
+export interface IAppleBentoData {
+  items: IAppleBentoItem[];
+}
+
+export interface IImpactMetric {
+  value: string;
+  label: string;
+}
+
+export interface IImpactSpotlightItem {
+  id: string;
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  role: string;
+  period: string;
+  challenge: string;
+  architecture: string;
+  outcome: string;
+  metrics: IImpactMetric[];
+  techStack: string[];
+  liveUrl: string;
+  repoUrl: string;
+}
+
+export interface IImpactSpotlightData {
+  items: IImpactSpotlightItem[];
+}
+
+export type TechStackTier = 'core' | 'proficient' | 'familiar';
+
+export interface ITechStackItem {
+  name: string;
+  tier: TechStackTier;
+  note?: string;
+}
+
+export interface ITechStackGroup {
+  id: string;
+  category: string;
+  summary: string;
+  items: ITechStackItem[];
+}
+
+export interface ITechStackData {
+  columns: 2 | 3;
+  groups: ITechStackGroup[];
+}
+
+export interface IQuoteManifestoData {
+  quote: string;
+  author: string;
+  role: string;
+  eyebrow: string;
+  align: 'center' | 'left';
+}
+
+export type CredentialKind =
+  'education' | 'language' | 'certification' | 'award';
+
+export interface ICredentialItem {
+  id: string;
+  kind: CredentialKind;
+  title: string;
+  organization: string;
+  period: string;
+  detail: string;
+  proficiency?: number | string;
+}
+
+export interface ICredentialsBarData {
+  items: ICredentialItem[];
+}
+
 export interface ICvBlock {
   id: string;
   type: CvBlockType;
@@ -216,6 +319,8 @@ export interface ICvUpdatePayload extends ICvProfile {
 }
 
 export const CV_ACCENT_PRESETS = [
+  { name: 'Apple Blue', hex: '#0071e3' },
+  { name: 'Graphite Titanium', hex: '#4b5563' },
   { name: 'Royal Purple', hex: '#6941c6' },
   { name: 'Indigo Code', hex: '#3538cd' },
   { name: 'Editorial Rose', hex: '#c11574' },
@@ -228,7 +333,40 @@ export const CV_BLOCK_CATALOG: Array<{
   type: CvBlockType;
   label: string;
   shortDesc: string;
+  badge?: string;
 }> = [
+  {
+    type: 'apple_bento',
+    label: 'Apple Bento Grid',
+    shortDesc: 'Lưới Bento 12 cột bất đối xứng chuẩn Keynote với chỉ số & icon',
+    badge: 'Apple',
+  },
+  {
+    type: 'impact_spotlight',
+    label: 'Impact Case Study',
+    shortDesc:
+      'Thẻ dự án flagship theo cấu trúc Challenge → Architecture → Impact',
+    badge: 'Apple',
+  },
+  {
+    type: 'tech_stack',
+    label: 'Tech Specs Ecosystem',
+    shortDesc:
+      'Ma trận năng lực chuẩn Apple Spec Sheet (Core / Proficient / Familiar)',
+    badge: 'Apple',
+  },
+  {
+    type: 'quote_manifesto',
+    label: 'Keynote Quote / Philosophy',
+    shortDesc: 'Tuyên ngôn & triết lý làm việc tối giản, giàu khoảng thở',
+    badge: 'Apple',
+  },
+  {
+    type: 'credentials_bar',
+    label: 'Credentials & Spec Strip',
+    shortDesc: 'Học vấn, ngoại ngữ (thang 5 nấc), chứng chỉ & giải thưởng',
+    badge: 'Apple',
+  },
   {
     type: 'rich_canvas',
     label: 'Khối Tự Do (Rich Canvas)',
@@ -287,12 +425,256 @@ export function uid(prefix = 'id'): string {
 
 export function createDefaultBlock(type: CvBlockType): ICvBlock {
   switch (type) {
+    case 'apple_bento':
+      return {
+        id: uid('bento'),
+        type: 'apple_bento',
+        title: 'Engineering Highlights',
+        subtitle: 'Key impact pillars distilled into a Keynote-style overview',
+        visible: true,
+        span: 'full',
+        styleVariant: 'minimal',
+        data: {
+          items: [
+            {
+              id: uid('bt-1'),
+              eyebrow: 'Systems Architecture',
+              title: 'Sub-20ms Core APIs at Scale',
+              metric: '99.98%',
+              description:
+                'Designed resilient distributed services with predictable tail latency, automated failover, and zero-downtime rollouts.',
+              size: 'wide',
+              tone: 'accent',
+              icon: 'cpu',
+              badge: 'Flagship',
+            },
+            {
+              id: uid('bt-2'),
+              eyebrow: 'Delivery Velocity',
+              title: 'Production Launches',
+              metric: '30+',
+              description:
+                'Shipped web, API, and mobile initiatives from architecture spec through global rollout.',
+              size: 'square',
+              tone: 'elevated',
+              icon: 'zap',
+              badge: 'End-to-End',
+            },
+            {
+              id: uid('bt-3'),
+              eyebrow: 'Design Systems',
+              title: 'Cross-Platform UI Craft',
+              metric: '60 fps',
+              description:
+                'Built accessible component libraries spanning Light and Dark appearances with strict typography discipline.',
+              size: 'third',
+              tone: 'surface',
+              icon: 'layers',
+              badge: 'UI / UX',
+            },
+            {
+              id: uid('bt-4'),
+              eyebrow: 'Security & Quality',
+              title: 'Zero Critical CVEs',
+              metric: '100%',
+              description:
+                'Enforced strict typing, automated contract tests, and defense-in-depth input validation across services.',
+              size: 'third',
+              tone: 'surface',
+              icon: 'shield',
+              badge: 'Hardened',
+            },
+            {
+              id: uid('bt-5'),
+              eyebrow: 'Leadership',
+              title: 'Cross-Functional Mentorship',
+              metric: '8+',
+              description:
+                'Partnered with product, design, and platform squads to raise code review and architecture standards.',
+              size: 'third',
+              tone: 'surface',
+              icon: 'compass',
+              badge: 'Mentoring',
+            },
+          ],
+        },
+      };
+    case 'impact_spotlight':
+      return {
+        id: uid('spotlight'),
+        type: 'impact_spotlight',
+        title: 'Selected Case Studies',
+        subtitle:
+          'Deep dives into problem framing, architecture, and measurable outcomes',
+        visible: true,
+        span: 'full',
+        styleVariant: 'minimal',
+        data: {
+          items: [
+            {
+              id: uid('sp-1'),
+              eyebrow: 'Flagship Platform',
+              title: 'Realtime Collaboration & Publishing Engine',
+              subtitle:
+                'Unified web and edge publishing pipeline engineered for instant authoring and zero-jank reading.',
+              role: 'Staff Software Engineer',
+              period: '2024 — Present',
+              challenge:
+                'Legacy services suffered from 450ms p95 API spikes and fragmented UI patterns across desktop and mobile clients.',
+              architecture:
+                'Re-architected the API tier in Rust (Axum) with typed DTO contracts, edge caching, and a token-driven Next.js design system.',
+              outcome:
+                'Cut p95 latency by 72%, improved Core Web Vitals to 98/100, and doubled weekly publishing throughput.',
+              metrics: [
+                { value: '-72%', label: 'p95 API Latency' },
+                { value: '98/100', label: 'Performance Score' },
+                { value: '2.1x', label: 'Publishing Velocity' },
+              ],
+              techStack: [
+                'Rust',
+                'Axum',
+                'TypeScript',
+                'Next.js',
+                'PostgreSQL',
+                'Redis',
+              ],
+              liveUrl: 'https://example.com',
+              repoUrl: 'https://github.com/example/platform',
+            },
+          ],
+        },
+      };
+    case 'tech_stack':
+      return {
+        id: uid('specs'),
+        type: 'tech_stack',
+        title: 'Technical Specifications',
+        subtitle: 'Core competencies and daily production ecosystem',
+        visible: true,
+        span: 'full',
+        styleVariant: 'minimal',
+        data: {
+          columns: 3,
+          groups: [
+            {
+              id: uid('ts-1'),
+              category: 'Languages & Runtime',
+              summary: 'Strongly typed systems and modern web foundations',
+              items: [
+                { name: 'TypeScript', tier: 'core', note: '5+ yrs' },
+                { name: 'Rust', tier: 'core', note: 'Systems & APIs' },
+                { name: 'Go', tier: 'proficient' },
+                { name: 'Python', tier: 'proficient' },
+                { name: 'SQL', tier: 'core' },
+                { name: 'Swift', tier: 'familiar' },
+              ],
+            },
+            {
+              id: uid('ts-2'),
+              category: 'Product & Interface',
+              summary: 'Accessible interfaces with native-level polish',
+              items: [
+                { name: 'React / Next.js', tier: 'core' },
+                { name: 'Design Systems', tier: 'core' },
+                { name: 'Tailwind & SCSS', tier: 'core' },
+                { name: 'Web Performance', tier: 'proficient' },
+                { name: 'Accessibility (WCAG)', tier: 'proficient' },
+                { name: 'WebGL / Motion', tier: 'familiar' },
+              ],
+            },
+            {
+              id: uid('ts-3'),
+              category: 'Infrastructure & Data',
+              summary: 'Observable, resilient cloud deployments',
+              items: [
+                { name: 'PostgreSQL', tier: 'core' },
+                { name: 'MongoDB', tier: 'proficient' },
+                { name: 'Docker & CI/CD', tier: 'core' },
+                { name: 'Redis', tier: 'proficient' },
+                { name: 'OpenTelemetry', tier: 'proficient' },
+                { name: 'Kubernetes', tier: 'familiar' },
+              ],
+            },
+          ],
+        },
+      };
+    case 'quote_manifesto':
+      return {
+        id: uid('quote'),
+        type: 'quote_manifesto',
+        title: '',
+        subtitle: '',
+        visible: true,
+        span: 'full',
+        styleVariant: 'minimal',
+        data: {
+          eyebrow: 'Engineering Philosophy',
+          quote:
+            'Simplicity is earned through ruthless clarity in architecture and deep empathy for the person using what we build.',
+          author: 'Alex Morgan',
+          role: 'Principal Product Engineer',
+          align: 'center',
+        },
+      };
+    case 'credentials_bar':
+      return {
+        id: uid('creds'),
+        type: 'credentials_bar',
+        title: 'Credentials & Specs',
+        subtitle:
+          'Academic foundation, languages, certifications, and recognition',
+        visible: true,
+        span: 'full',
+        styleVariant: 'minimal',
+        data: {
+          items: [
+            {
+              id: uid('cr-1'),
+              kind: 'education',
+              title: 'B.S. in Computer Science',
+              organization: 'State University of Technology',
+              period: '2016 — 2020',
+              detail:
+                'Distributed Systems & Human-Computer Interaction · First Class Honours',
+            },
+            {
+              id: uid('cr-2'),
+              kind: 'language',
+              title: 'English',
+              organization: 'Full Professional Proficiency',
+              period: 'C1 / IELTS 7.5',
+              detail:
+                'Technical writing, architecture reviews, and keynote presentations',
+              proficiency: 5,
+            },
+            {
+              id: uid('cr-3'),
+              kind: 'certification',
+              title: 'Cloud Solutions Architect',
+              organization: 'Cloud Native Certification Board',
+              period: '2024',
+              detail:
+                'High-availability systems, zero-trust security, and FinOps',
+            },
+            {
+              id: uid('cr-4'),
+              kind: 'award',
+              title: 'Engineering Excellence Award',
+              organization: 'Annual Product Summit',
+              period: '2025',
+              detail:
+                'Recognized for cross-platform latency reduction and UX craft',
+            },
+          ],
+        },
+      };
     case 'rich_canvas':
       return {
         id: uid('rich'),
         type: 'rich_canvas',
         title: 'Góc Sáng Chế Tự Do',
-        subtitle: 'Viết bất kỳ điều gì bạn muốn chia sẻ với nhà tuyển dụng hoặc cộng đồng',
+        subtitle:
+          'Viết bất kỳ điều gì bạn muốn chia sẻ với nhà tuyển dụng hoặc cộng đồng',
         visible: true,
         span: 'full',
         styleVariant: 'card',
@@ -404,7 +786,8 @@ export function createDefaultBlock(type: CvBlockType): ICvBlock {
               school: 'Đại học Bách Khoa',
               degree: 'Kỹ sư Khoa học Máy tính',
               period: '2016 — 2021',
-              description: 'Chuyên ngành Hệ thống phân tán & Kỹ thuật phần mềm.',
+              description:
+                'Chuyên ngành Hệ thống phân tán & Kỹ thuật phần mềm.',
               gpa: '3.6 / 4.0',
             },
           ],
@@ -521,7 +904,8 @@ export function createDefaultBlock(type: CvBlockType): ICvBlock {
         id: uid('cards'),
         type: 'custom_cards',
         title: 'Góc Tự Chế: Giải Thưởng & Sở Thích',
-        subtitle: 'Tự do biến tấu thành danh sách dịch vụ, thành tích, sách yêu thích hoặc gear setup',
+        subtitle:
+          'Tự do biến tấu thành danh sách dịch vụ, thành tích, sách yêu thích hoặc gear setup',
         visible: true,
         span: 'full',
         styleVariant: 'card',
@@ -570,9 +954,94 @@ export interface ICvTemplatePreset {
 
 export const CV_TEMPLATES: ICvTemplatePreset[] = [
   {
+    id: 'apple-keynote',
+    name: 'Apple Keynote Engineer',
+    description:
+      'Bố cục Apple Showcase với Keynote Hero, Floating Liquid Glass bar, Bento Grid, Case Study & Tech Specs',
+    build: (current) => ({
+      ...current,
+      headline: current.headline || 'Staff Software & Product Engineer',
+      tagline:
+        current.tagline ||
+        'Crafting fast, resilient systems and unmistakable user experiences.',
+      bio:
+        current.bio ||
+        'Systems-minded product engineer focused on sub-20ms backend architectures, refined design systems, and end-to-end delivery from first sketch to production telemetry.',
+      availability:
+        current.availability || 'Open to Staff / Principal roles & advisory',
+      theme: {
+        ...current.theme,
+        layout: 'apple',
+        accentColor: '#0071e3',
+        coverStyle: 'apple_mesh',
+        showPosts: true,
+        compactMode: false,
+      },
+      blocks: [
+        createDefaultBlock('apple_bento'),
+        createDefaultBlock('impact_spotlight'),
+        {
+          ...createDefaultBlock('experience'),
+          title: 'Experience',
+          subtitle: 'Leadership roles and technical milestones',
+          styleVariant: 'card',
+          data: {
+            items: [
+              {
+                id: uid('exp-apple-1'),
+                role: 'Staff Full-Stack Engineer',
+                company: 'Northstar Systems',
+                period: '2023 — Present',
+                location: 'Remote / Global',
+                description:
+                  'Lead architecture across high-throughput APIs and unified cross-platform UI foundations.',
+                highlights: [
+                  'Reduced p95 API latency by 72% after migrating core hot paths to Rust (Axum).',
+                  'Established an Apple-HIG-inspired semantic token system supporting Light, Dark, and High Contrast modes.',
+                ],
+                link: 'https://example.com',
+              },
+              {
+                id: uid('exp-apple-2'),
+                role: 'Senior Product Engineer',
+                company: 'Meridian Labs',
+                period: '2020 — 2023',
+                location: 'San Francisco / Hybrid',
+                description:
+                  'Owned collaborative authoring tools and real-time analytics dashboards for 120k+ monthly creators.',
+                highlights: [
+                  'Designed modular block studio architecture adopted across 4 product surfaces.',
+                  'Mentored 6 engineers on TypeScript rigor, performance profiling, and automated testing.',
+                ],
+                link: '',
+              },
+            ],
+          },
+        },
+        createDefaultBlock('tech_stack'),
+        createDefaultBlock('quote_manifesto'),
+        createDefaultBlock('credentials_bar'),
+        {
+          ...createDefaultBlock('callout'),
+          title: '',
+          subtitle: '',
+          styleVariant: 'accent',
+          data: {
+            emoji: '✦',
+            heading: 'Let’s build something remarkable together',
+            text: 'Available for staff engineering roles, technical architecture reviews, and select product collaborations.',
+            buttonLabel: 'Get in touch',
+            buttonUrl: 'mailto:hello@example.com',
+          },
+        },
+      ],
+    }),
+  },
+  {
     id: 'software-engineer',
     name: 'Software Engineer',
-    description: 'Bố cục Split hiện đại với Metrics, Kinh nghiệm, Dự án, Kỹ năng & Học vấn',
+    description:
+      'Bố cục Split hiện đại với Metrics, Kinh nghiệm, Dự án, Kỹ năng & Học vấn',
     build: (current) => ({
       ...current,
       headline: current.headline || 'Full-Stack Rust & TypeScript Engineer',
@@ -600,14 +1069,16 @@ export const CV_TEMPLATES: ICvTemplatePreset[] = [
   {
     id: 'creative-bento',
     name: 'Creative Builder (Bento)',
-    description: 'Lưới Bento mô-đun đầy sáng tạo với Rich Canvas, Dự án, Ảnh & Link-in-Bio',
+    description:
+      'Lưới Bento mô-đun đầy sáng tạo với Rich Canvas, Dự án, Ảnh & Link-in-Bio',
     build: (current) => ({
       ...current,
       headline: current.headline || 'Product Designer & Creative Technologist',
       tagline:
         current.tagline ||
         'Crafting expressive digital products at the intersection of design and code.',
-      availability: current.availability || 'Available for select collaborations',
+      availability:
+        current.availability || 'Available for select collaborations',
       theme: {
         ...current.theme,
         layout: 'bento',
@@ -629,7 +1100,8 @@ export const CV_TEMPLATES: ICvTemplatePreset[] = [
   {
     id: 'editorial-writer',
     name: 'Editorial & Minimal CV',
-    description: 'Phong cách báo chí tối giản, chuẩn in ấn PDF và tôn vinh bài viết cá nhân',
+    description:
+      'Phong cách báo chí tối giản, chuẩn in ấn PDF và tôn vinh bài viết cá nhân',
     build: (current) => ({
       ...current,
       headline: current.headline || 'Technical Writer & Software Architect',
@@ -656,7 +1128,8 @@ export const CV_TEMPLATES: ICvTemplatePreset[] = [
   {
     id: 'blank-canvas',
     name: 'Trang Trắng Tự Do',
-    description: 'Bắt đầu với một khung Rich Canvas trắng để bạn hoàn toàn tự sáng chế từ đầu',
+    description:
+      'Bắt đầu với một khung Rich Canvas trắng để bạn hoàn toàn tự sáng chế từ đầu',
     build: (current) => ({
       ...current,
       theme: {

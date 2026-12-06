@@ -1,26 +1,138 @@
 /* Interactive Account-to-CV Renderer & Studio Styles
- * Built strictly on CNC Blog's core CSS tokens (--color-01..14, --border-color-01)
- * plus a per-CV --cv-accent custom property so light/dark modes stay cohesive.
+ * Apple HIG Adaptive Semantic System (Light & Dark Mode)
+ * - Content layer: crisp opaque semantic surfaces, zero glass blur
+ * - Functional layer: Liquid Glass strictly reserved for floating Apple nav bar
+ * - Automatic Dark Mode accent legibility via --cv-accent-ink
  */
 
 .cv-canvas {
   --cv-accent: var(--color-02);
-  color: var(--color-01);
+  --cv-accent-ink: color-mix(in srgb, var(--cv-accent) 85%, #000000);
+  --cv-accent-soft: color-mix(in srgb, var(--cv-accent) 10%, transparent);
+  --cv-accent-border: color-mix(in srgb, var(--cv-accent) 26%, transparent);
+
+  /* Apple Light Semantic Surfaces & Inks */
+  --cv-bg: #ffffff;
+  --cv-surface: #f5f5f7;
+  --cv-surface-elevated: #ffffff;
+  --cv-surface-subtle: #fbfbfd;
+  --cv-ink: #1d1d1f;
+  --cv-ink-secondary: #6e6e73;
+  --cv-ink-tertiary: #86868b;
+  --cv-hairline: rgba(0, 0, 0, 0.08);
+  --cv-hairline-strong: rgba(0, 0, 0, 0.14);
+  --cv-card-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.03);
+  --cv-card-shadow-hover:
+    0 2px 8px rgba(0, 0, 0, 0.06), 0 18px 38px rgba(0, 0, 0, 0.06);
+
+  /* Liquid Glass Functional Layer Tokens (Light) */
+  --cv-glass-bg: rgba(255, 255, 255, 0.74);
+  --cv-glass-bg-opaque: #f5f5f7;
+  --cv-glass-border: rgba(0, 0, 0, 0.09);
+  --cv-glass-hover: rgba(0, 0, 0, 0.06);
+  --cv-glass-shadow:
+    0 10px 32px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+
+  --cv-font-apple:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter',
+    'Segoe UI', sans-serif;
+
+  color: var(--cv-ink);
+  background: var(--cv-bg);
   width: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.dark .cv-canvas {
+  /* Auto-brightened accent ink so ANY user accent stays crisp (>= 4.9:1) on dark navy */
+  --cv-accent-ink: color-mix(in srgb, var(--cv-accent) 55%, #ffffff);
+  --cv-accent-soft: color-mix(in srgb, var(--cv-accent-ink) 15%, transparent);
+  --cv-accent-border: color-mix(in srgb, var(--cv-accent-ink) 30%, transparent);
+
+  /* Apple Dark Mode Semantic Surfaces & Inks on CNC Blog's #090d1f canvas */
+  --cv-bg: #090d1f;
+  --cv-surface: #12182d;
+  --cv-surface-elevated: rgba(255, 255, 255, 0.045);
+  --cv-surface-subtle: rgba(255, 255, 255, 0.025);
+  --cv-ink: #f5f5f7;
+  --cv-ink-secondary: #a1a1aa;
+  --cv-ink-tertiary: #71717a;
+  --cv-hairline: rgba(255, 255, 255, 0.1);
+  --cv-hairline-strong: rgba(255, 255, 255, 0.18);
+  --cv-card-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.28), 0 12px 32px rgba(0, 0, 0, 0.24);
+  --cv-card-shadow-hover:
+    0 4px 12px rgba(0, 0, 0, 0.34), 0 22px 48px rgba(0, 0, 0, 0.36);
+
+  /* Liquid Glass Functional Layer Tokens (Dark) */
+  --cv-glass-bg: rgba(18, 24, 45, 0.74);
+  --cv-glass-bg-opaque: #12182d;
+  --cv-glass-border: rgba(255, 255, 255, 0.14);
+  --cv-glass-hover: rgba(255, 255, 255, 0.1);
+  --cv-glass-shadow:
+    0 12px 36px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.cv-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.cv-measure {
+  max-width: 68ch;
 }
 
 .cv-shell {
   width: 100%;
   max-width: 1120px;
   margin: 0 auto;
-  padding: 2rem 1.25rem 4rem;
+  padding: 2rem 1.25rem 4.5rem;
+  font-family: var(--cv-font-apple);
 
   @media (min-width: 768px) {
-    padding: 2.75rem 2.5rem 5rem;
+    padding: 2.75rem 2.5rem 5.5rem;
+  }
+
+  &--apple {
+    max-width: 1040px;
+    padding: 2rem 1.25rem 5.5rem;
+
+    @media (min-width: 768px) {
+      padding: 3rem 2rem 6.5rem;
+    }
+
+    .cv-blocks-grid {
+      gap: 2.25rem;
+
+      @media (min-width: 768px) {
+        gap: 2.75rem;
+      }
+    }
+
+    .cv-block {
+      border-radius: 1.5rem;
+    }
+
+    .cv-block-title {
+      font-size: clamp(1.375rem, 2.2vw, 1.75rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.18;
+      color: var(--cv-ink);
+    }
+
+    .cv-block-subtitle {
+      font-size: 0.9375rem;
+      line-height: 1.55;
+      color: var(--cv-ink-secondary);
+      max-width: 68ch;
+    }
   }
 
   &--editorial {
     max-width: 960px;
+    font-family: inherit;
   }
 
   &--minimal {
@@ -30,20 +142,329 @@
   &--compact {
     padding-top: 1.5rem;
     padding-bottom: 3rem;
+
+    .cv-blocks-grid {
+      gap: 1.25rem;
+    }
+
+    .cv-apple-hero {
+      padding-top: 1.5rem;
+      padding-bottom: 1.75rem;
+    }
   }
 }
+
+/* ============================================================================
+ * Apple Showcase Hero & Ambient Mesh
+ * ========================================================================== */
+
+.cv-apple-hero {
+  position: relative;
+  padding: 2.25rem 0 2.5rem;
+  margin-bottom: 1.5rem;
+
+  @media (min-width: 768px) {
+    padding: 3rem 0 3.25rem;
+  }
+
+  &__mesh {
+    position: absolute;
+    inset: -2rem -1.5rem auto -1.5rem;
+    height: 360px;
+    pointer-events: none;
+    border-radius: 2rem;
+    z-index: 0;
+    background:
+      radial-gradient(
+        60% 70% at 18% 12%,
+        color-mix(in srgb, var(--cv-accent) 13%, transparent),
+        transparent 68%
+      ),
+      radial-gradient(
+        48% 60% at 86% 18%,
+        color-mix(in srgb, var(--cv-accent) 8%, transparent),
+        transparent 70%
+      );
+  }
+
+  &__content {
+    position: relative;
+    z-index: 1;
+  }
+
+  &__banner {
+    width: 100%;
+    height: 180px;
+    border-radius: 1.5rem;
+    overflow: hidden;
+    border: 1px solid var(--cv-hairline);
+    margin-bottom: 2rem;
+
+    @media (min-width: 768px) {
+      height: 220px;
+    }
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+  }
+}
+
+.dark .cv-canvas .cv-apple-hero__mesh {
+  background:
+    radial-gradient(
+      58% 68% at 18% 10%,
+      color-mix(in srgb, var(--cv-accent) 26%, transparent),
+      transparent 68%
+    ),
+    radial-gradient(
+      46% 58% at 84% 16%,
+      color-mix(in srgb, var(--cv-accent-ink) 14%, transparent),
+      transparent 72%
+    );
+}
+
+.cv-apple-avatar {
+  width: 88px;
+  height: 88px;
+  border-radius: 9999px;
+  border: 1px solid var(--cv-hairline-strong);
+  background: var(--cv-surface);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.06),
+    0 12px 28px rgba(0, 0, 0, 0.09);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  @media (min-width: 768px) {
+    width: 108px;
+    height: 108px;
+  }
+}
+
+.dark .cv-canvas .cv-apple-avatar {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 16px 36px rgba(0, 0, 0, 0.45);
+}
+
+.cv-apple-name {
+  font-size: clamp(2.25rem, 4.5vw, 3.5rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.07;
+  color: var(--cv-ink);
+}
+
+.cv-apple-headline {
+  font-size: clamp(1.125rem, 2.1vw, 1.45rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: var(--cv-accent-ink);
+}
+
+.cv-apple-tagline {
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--cv-ink-secondary);
+  max-width: 64ch;
+}
+
+.cv-apple-bio {
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  color: var(--cv-ink-secondary);
+  max-width: 68ch;
+}
+
+.cv-apple-link-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 9999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--cv-ink);
+  background: var(--cv-surface);
+  border: 1px solid var(--cv-hairline);
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    transform 0.2s ease;
+
+  &:hover {
+    border-color: var(--cv-hairline-strong);
+    background: var(--cv-surface-elevated);
+    transform: translateY(-1px);
+  }
+}
+
+/* ============================================================================
+ * Liquid Glass Floating Functional Bar (ONLY element with glass blur per HIG)
+ * ========================================================================== */
+
+.cv-apple-floatbar {
+  position: sticky;
+  top: 78px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  margin: 0 auto 2.5rem;
+  padding: 0.4rem 0.5rem 0.4rem 0.7rem;
+  border-radius: 9999px;
+  background: var(--cv-glass-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  border: 1px solid var(--cv-glass-border);
+  box-shadow: var(--cv-glass-shadow);
+  transition:
+    box-shadow 0.22s ease,
+    border-color 0.22s ease;
+
+  &--preview {
+    top: 12px;
+  }
+
+  &__nav {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    min-width: 0;
+    flex: 1;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  &__link {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    min-height: 44px;
+    padding: 0.35rem 0.85rem;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--cv-ink);
+    opacity: 0.8;
+    transition:
+      background-color 0.18s ease,
+      opacity 0.18s ease;
+
+    @media (min-width: 768px) {
+      min-height: 36px;
+    }
+
+    &:hover {
+      opacity: 1;
+      background: var(--cv-glass-hover);
+    }
+
+    &:focus-visible {
+      opacity: 1;
+      background: var(--cv-glass-hover);
+      outline: 2px solid var(--cv-accent-ink);
+      outline-offset: -2px;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+    padding-left: 0.5rem;
+    border-left: 1px solid var(--cv-glass-border);
+  }
+
+  &__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0.35rem 0.8rem;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--cv-ink);
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+      background-color 0.18s ease,
+      border-color 0.18s ease,
+      opacity 0.18s ease;
+
+    @media (min-width: 768px) {
+      min-height: 36px;
+      min-width: 36px;
+    }
+
+    &:hover {
+      background: var(--cv-glass-hover);
+    }
+
+    &:focus-visible {
+      background: var(--cv-glass-hover);
+      outline: 2px solid var(--cv-accent-ink);
+      outline-offset: 2px;
+    }
+
+    /* Single prominent tinted action per Apple Liquid Glass HIG */
+    &--primary {
+      background: var(--cv-accent);
+      color: #ffffff;
+      border-color: var(--cv-accent);
+      font-weight: 600;
+
+      &:hover {
+        background: var(--cv-accent);
+        opacity: 0.92;
+      }
+
+      &:focus-visible {
+        background: var(--cv-accent);
+        outline: 2px solid var(--cv-ink);
+        outline-offset: 2px;
+      }
+    }
+  }
+}
+
+/* ============================================================================
+ * Classic / Split / Bento / Editorial / Minimal Hero & Covers
+ * ========================================================================== */
 
 .cv-hero {
   position: relative;
   overflow: hidden;
-  border-radius: 1.25rem;
-  border: 1px solid color-mix(in srgb, var(--border-color-01) 24%, transparent);
-  background: var(--color-11);
+  border-radius: 1.375rem;
+  border: 1px solid var(--cv-hairline);
+  background: var(--cv-surface-elevated);
+  box-shadow: var(--cv-card-shadow);
   margin-bottom: 2rem;
 
   &--minimal {
-    border-radius: 0.75rem;
-    border-top: 4px solid var(--cv-accent);
+    border-radius: 0.875rem;
+    border-top: 3px solid var(--cv-accent);
+    box-shadow: none;
   }
 }
 
@@ -55,6 +476,30 @@
 
   @media (min-width: 768px) {
     height: 184px;
+  }
+
+  &--apple_mesh {
+    background:
+      radial-gradient(
+        circle at 14% 24%,
+        color-mix(in srgb, var(--cv-accent) 28%, transparent),
+        transparent 58%
+      ),
+      radial-gradient(
+        circle at 82% 20%,
+        color-mix(in srgb, var(--cv-accent) 16%, transparent),
+        transparent 54%
+      ),
+      radial-gradient(
+        circle at 52% 95%,
+        color-mix(in srgb, var(--cv-accent) 12%, transparent),
+        transparent 62%
+      ),
+      linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--cv-accent) 8%, var(--cv-surface)),
+        var(--cv-bg)
+      );
   }
 
   &--aurora {
@@ -71,13 +516,13 @@
       ),
       linear-gradient(
         135deg,
-        color-mix(in srgb, var(--cv-accent) 18%, var(--color-11)),
-        color-mix(in srgb, var(--color-03) 14%, var(--color-11))
+        color-mix(in srgb, var(--cv-accent) 18%, var(--cv-bg)),
+        color-mix(in srgb, var(--color-03) 14%, var(--cv-bg))
       );
   }
 
   &--grid {
-    background-color: color-mix(in srgb, var(--cv-accent) 9%, var(--color-11));
+    background-color: color-mix(in srgb, var(--cv-accent) 9%, var(--cv-bg));
     background-image:
       linear-gradient(
         to right,
@@ -97,7 +542,7 @@
     background: linear-gradient(
       90deg,
       var(--cv-accent),
-      color-mix(in srgb, var(--cv-accent) 45%, var(--color-11))
+      color-mix(in srgb, var(--cv-accent) 45%, var(--cv-bg))
     );
   }
 
@@ -114,6 +559,25 @@
   }
 }
 
+.dark .cv-canvas .cv-cover--apple_mesh {
+  background:
+    radial-gradient(
+      circle at 16% 24%,
+      color-mix(in srgb, var(--cv-accent) 44%, transparent),
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 84% 20%,
+      color-mix(in srgb, var(--cv-accent-ink) 24%, transparent),
+      transparent 55%
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--cv-accent) 16%, #12182d),
+      #090d1f
+    );
+}
+
 .cv-hero-body {
   padding: 1.5rem;
 
@@ -126,10 +590,10 @@
   width: 96px;
   height: 96px;
   border-radius: 9999px;
-  border: 4px solid var(--color-11);
+  border: 4px solid var(--cv-bg);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
   overflow: hidden;
-  background: color-mix(in srgb, var(--cv-accent) 16%, var(--color-11));
+  background: color-mix(in srgb, var(--cv-accent) 14%, var(--cv-surface));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -147,34 +611,39 @@
   }
 }
 
+/* ============================================================================
+ * Adaptive Semantic Accent & Pill Utilities
+ * ========================================================================== */
+
 .cv-availability-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.28rem 0.75rem;
+  padding: 0.28rem 0.78rem;
   border-radius: 9999px;
   font-size: 0.78rem;
   font-weight: 500;
-  background: color-mix(in srgb, var(--cv-accent) 14%, transparent);
-  color: var(--cv-accent);
-  border: 1px solid color-mix(in srgb, var(--cv-accent) 30%, transparent);
+  background: var(--cv-accent-soft);
+  color: var(--cv-accent-ink);
+  border: 1px solid var(--cv-accent-border);
 }
 
 .cv-availability-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 9999px;
-  background: var(--cv-accent);
+  background: var(--cv-accent-ink);
+  flex-shrink: 0;
 }
 
 .cv-accent-text {
-  color: var(--cv-accent);
+  color: var(--cv-accent-ink);
 }
 
 .cv-accent-badge {
-  background: color-mix(in srgb, var(--cv-accent) 12%, transparent);
-  color: var(--cv-accent);
-  border: 1px solid color-mix(in srgb, var(--cv-accent) 26%, transparent);
+  background: var(--cv-accent-soft);
+  color: var(--cv-accent-ink);
+  border: 1px solid var(--cv-accent-border);
 }
 
 .cv-accent-btn {
@@ -187,7 +656,22 @@
   }
 }
 
-/* Block grid & variants */
+.cv-neutral-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  background: var(--cv-surface);
+  color: var(--cv-ink-secondary);
+  border: 1px solid var(--cv-hairline);
+}
+
+/* ============================================================================
+ * Block Grid & Style Variants (Content Layer: Zero Glass)
+ * ========================================================================== */
+
 .cv-blocks-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -199,8 +683,11 @@
 }
 
 .cv-block {
-  border-radius: 1rem;
-  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  border-radius: 1.25rem;
+  scroll-margin-top: 9.5rem;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 
   &--full {
     grid-column: 1 / -1;
@@ -212,52 +699,540 @@
 
   &--card {
     padding: 1.5rem;
-    border: 1px solid color-mix(in srgb, var(--border-color-01) 20%, transparent);
-    background: color-mix(in srgb, var(--color-01) 2.5%, var(--color-11));
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+    border: 1px solid var(--cv-hairline);
+    background: var(--cv-surface);
+    box-shadow: var(--cv-card-shadow);
 
     @media (min-width: 768px) {
-      padding: 1.75rem;
+      padding: 1.85rem;
     }
   }
 
   &--bordered {
     padding: 1.5rem;
-    border: 1.5px solid color-mix(in srgb, var(--border-color-01) 30%, transparent);
-    background: transparent;
+    border: 1px solid var(--cv-hairline-strong);
+    background: var(--cv-surface-elevated);
 
     @media (min-width: 768px) {
-      padding: 1.75rem;
+      padding: 1.85rem;
     }
   }
 
   &--accent {
     padding: 1.5rem;
-    border: 1px solid color-mix(in srgb, var(--cv-accent) 34%, transparent);
-    background: linear-gradient(
-      145deg,
-      color-mix(in srgb, var(--cv-accent) 12%, var(--color-11)),
-      color-mix(in srgb, var(--cv-accent) 4%, var(--color-11))
-    );
+    border: 1px solid var(--cv-accent-border);
+    background:
+      radial-gradient(
+        circle at 90% 10%,
+        color-mix(in srgb, var(--cv-accent) 8%, transparent),
+        transparent 58%
+      ),
+      linear-gradient(
+        145deg,
+        color-mix(in srgb, var(--cv-accent) 6%, #ffffff),
+        color-mix(in srgb, var(--cv-accent) 2%, #ffffff)
+      );
 
     @media (min-width: 768px) {
-      padding: 1.75rem;
+      padding: 1.85rem;
     }
   }
 
   &--default {
-    padding: 1.25rem 0;
-    border-top: 1px solid color-mix(in srgb, var(--border-color-01) 20%, transparent);
+    padding: 1.5rem 0;
+    border-top: 1px solid var(--cv-hairline);
     border-radius: 0;
   }
 
   &--minimal {
-    padding: 0.75rem 0;
+    padding: 0.5rem 0;
     border-radius: 0;
   }
 }
 
-/* Split layout */
+.dark .cv-canvas .cv-block--accent {
+  background:
+    radial-gradient(
+      circle at 90% 12%,
+      color-mix(in srgb, var(--cv-accent) 26%, transparent),
+      transparent 60%
+    ),
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--cv-accent) 14%, #12182d),
+      rgba(18, 24, 45, 0.94)
+    );
+}
+
+.cv-block-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  color: var(--cv-ink);
+}
+
+.cv-block-subtitle {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--cv-ink-secondary);
+  max-width: 68ch;
+}
+
+/* ============================================================================
+ * 1) Apple Bento Grid (12-Column Asymmetrical Keynote Matrix)
+ * ========================================================================== */
+
+.cv-bento-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+
+  @media (min-width: 640px) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 1.125rem;
+  }
+
+  @media (min-width: 960px) {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+}
+
+.cv-bento-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
+  border-radius: 1.375rem;
+  padding: 1.5rem;
+  border: 1px solid var(--cv-hairline);
+  transition:
+    transform 0.22s ease,
+    box-shadow 0.22s ease,
+    border-color 0.22s ease;
+  grid-column: span 1;
+
+  @media (min-width: 768px) {
+    padding: 1.75rem;
+  }
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--cv-card-shadow-hover);
+    border-color: var(--cv-hairline-strong);
+  }
+
+  &--wide {
+    @media (min-width: 640px) {
+      grid-column: span 6;
+    }
+    @media (min-width: 960px) {
+      grid-column: span 7;
+    }
+  }
+
+  &--square {
+    @media (min-width: 640px) {
+      grid-column: span 3;
+    }
+    @media (min-width: 960px) {
+      grid-column: span 5;
+    }
+  }
+
+  &--third {
+    @media (min-width: 640px) {
+      grid-column: span 3;
+    }
+    @media (min-width: 960px) {
+      grid-column: span 4;
+    }
+  }
+
+  &--surface {
+    background: var(--cv-surface);
+  }
+
+  &--elevated {
+    background: var(--cv-surface-elevated);
+    box-shadow: var(--cv-card-shadow);
+  }
+
+  &--accent {
+    border-color: var(--cv-accent-border);
+    background:
+      radial-gradient(
+        circle at 88% 12%,
+        color-mix(in srgb, var(--cv-accent) 8%, transparent),
+        transparent 62%
+      ),
+      linear-gradient(
+        145deg,
+        color-mix(in srgb, var(--cv-accent) 6%, #ffffff),
+        color-mix(in srgb, var(--cv-accent) 2%, #ffffff)
+      );
+
+    &:hover {
+      border-color: color-mix(in srgb, var(--cv-accent-ink) 45%, transparent);
+    }
+  }
+}
+
+.dark .cv-canvas .cv-bento-tile--accent {
+  background:
+    radial-gradient(
+      circle at 88% 14%,
+      color-mix(in srgb, var(--cv-accent) 28%, transparent),
+      transparent 60%
+    ),
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--cv-accent) 16%, #12182d),
+      rgba(18, 24, 45, 0.94)
+    );
+}
+
+.cv-bento-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 0.75rem;
+  background: var(--cv-surface-elevated);
+  border: 1px solid var(--cv-hairline);
+  color: var(--cv-ink);
+
+  &--accent {
+    background: var(--cv-accent-soft);
+    border-color: var(--cv-accent-border);
+    color: var(--cv-accent-ink);
+  }
+}
+
+.cv-bento-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cv-ink-secondary);
+}
+
+.cv-bento-metric {
+  font-size: clamp(2rem, 3.6vw, 2.85rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.04;
+  font-variant-numeric: tabular-nums;
+  color: var(--cv-ink);
+
+  &--accent {
+    color: var(--cv-accent-ink);
+  }
+}
+
+.cv-bento-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: var(--cv-ink);
+}
+
+.cv-bento-desc {
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--cv-ink-secondary);
+}
+
+/* ============================================================================
+ * 2) Impact Case Study Spotlight
+ * ========================================================================== */
+
+.cv-spotlight-card {
+  border-radius: 1.5rem;
+  border: 1px solid var(--cv-hairline);
+  background: var(--cv-surface);
+  padding: 1.5rem;
+  box-shadow: var(--cv-card-shadow);
+  transition:
+    border-color 0.22s ease,
+    box-shadow 0.22s ease,
+    transform 0.22s ease;
+
+  @media (min-width: 768px) {
+    padding: 2rem;
+  }
+
+  &:hover {
+    border-color: var(--cv-hairline-strong);
+    box-shadow: var(--cv-card-shadow-hover);
+  }
+}
+
+.cv-spotlight-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 1rem;
+  padding: 1.25rem 0;
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--cv-hairline);
+  border-bottom: 1px solid var(--cv-hairline);
+}
+
+.cv-spotlight-kpi-val {
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--cv-accent-ink);
+}
+
+.cv-spotlight-kpi-label {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--cv-ink-secondary);
+}
+
+.cv-spotlight-trio {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.9rem;
+  margin-top: 1.25rem;
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+  }
+}
+
+.cv-spotlight-pillar {
+  border-radius: 1rem;
+  border: 1px solid var(--cv-hairline);
+  background: var(--cv-surface-elevated);
+  padding: 1.1rem 1.2rem;
+}
+
+.cv-spotlight-pillar__kicker {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cv-ink-secondary);
+  margin-bottom: 0.45rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.cv-tech-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--cv-ink-secondary);
+  background: var(--cv-surface-elevated);
+  border: 1px solid var(--cv-hairline);
+}
+
+/* ============================================================================
+ * 3) Tech Specs Ecosystem Matrix
+ * ========================================================================== */
+
+.cv-specs-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+
+  &--cols-2 {
+    @media (min-width: 768px) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+  }
+
+  &--cols-3 {
+    @media (min-width: 768px) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    @media (min-width: 1024px) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+  }
+}
+
+.cv-specs-group {
+  border-radius: 1.25rem;
+  border: 1px solid var(--cv-hairline);
+  background: var(--cv-surface);
+  padding: 1.35rem 1.45rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.cv-spec-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  border-radius: 9999px;
+  padding: 0.3rem 0.78rem;
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  transition: border-color 0.15s ease;
+
+  &--core {
+    background: var(--cv-surface-elevated);
+    border: 1px solid var(--cv-hairline-strong);
+    color: var(--cv-ink);
+    font-weight: 600;
+  }
+
+  &--proficient {
+    background: var(--cv-surface-elevated);
+    border: 1px solid var(--cv-hairline);
+    color: var(--cv-ink);
+    font-weight: 500;
+  }
+
+  &--familiar {
+    background: transparent;
+    border: 1px solid var(--cv-hairline);
+    color: var(--cv-ink-secondary);
+    font-weight: 400;
+  }
+}
+
+.cv-spec-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--cv-accent-ink);
+  flex-shrink: 0;
+}
+
+/* ============================================================================
+ * 4) Keynote Quote / Manifesto
+ * ========================================================================== */
+
+.cv-manifesto {
+  padding: 2rem 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+
+  @media (min-width: 768px) {
+    padding: 3rem 1.5rem;
+  }
+
+  &--center {
+    align-items: center;
+    text-align: center;
+  }
+
+  &--left {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  &__quote {
+    font-size: clamp(1.375rem, 2.8vw, 2.15rem);
+    font-weight: 600;
+    letter-spacing: -0.028em;
+    line-height: 1.3;
+    color: var(--cv-ink);
+    max-width: 34ch;
+    text-wrap: balance;
+  }
+
+  &__rule {
+    width: 2.5rem;
+    height: 2px;
+    border-radius: 9999px;
+    background: var(--cv-accent-ink);
+    opacity: 0.65;
+  }
+}
+
+/* ============================================================================
+ * 5) Credentials & Spec Strip (Education, Languages, Certifications, Awards)
+ * ========================================================================== */
+
+.cv-credentials-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+
+  @media (min-width: 640px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  &--wide {
+    @media (min-width: 1024px) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.2rem;
+    }
+  }
+
+  &--three {
+    @media (min-width: 1024px) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.2rem;
+    }
+  }
+}
+
+.cv-credential-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.85rem;
+  border-radius: 1.15rem;
+  border: 1px solid var(--cv-hairline);
+  background: var(--cv-surface);
+  padding: 1.25rem 1.35rem;
+}
+
+.cv-credential-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 0.65rem;
+  background: var(--cv-surface-elevated);
+  border: 1px solid var(--cv-hairline);
+  color: var(--cv-accent-ink);
+  flex-shrink: 0;
+}
+
+.cv-proficiency-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.cv-proficiency-seg {
+  width: 1.45rem;
+  height: 0.32rem;
+  border-radius: 9999px;
+  background: var(--cv-hairline-strong);
+
+  &--filled {
+    background: var(--cv-accent-ink);
+  }
+}
+
+/* ============================================================================
+ * Split Layout, Timeline, Rich HTML, Studio Quill, Posts
+ * ========================================================================== */
+
 .cv-split-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -280,57 +1255,64 @@
 .cv-timeline {
   position: relative;
   padding-left: 1.5rem;
-  border-left: 2px solid color-mix(in srgb, var(--cv-accent) 32%, transparent);
+  border-left: 1.5px solid var(--cv-hairline-strong);
 }
 
 .cv-timeline-dot {
   position: absolute;
-  left: -1.94rem;
-  top: 0.35rem;
-  width: 12px;
-  height: 12px;
+  left: -1.86rem;
+  top: 0.4rem;
+  width: 10px;
+  height: 10px;
   border-radius: 9999px;
-  background: var(--cv-accent);
-  border: 2px solid var(--color-11);
+  background: var(--cv-accent-ink);
+  box-shadow: 0 0 0 3px var(--cv-bg);
 }
 
-/* Rich Canvas Typography (matching Quill + CNC Blog editorial style) */
+.cv-block--card .cv-timeline-dot {
+  box-shadow: 0 0 0 3px var(--cv-surface);
+}
+
+/* Rich Canvas Typography */
 .cv-rich-html {
-  color: var(--color-01);
-  line-height: 1.8;
+  color: var(--cv-ink);
+  line-height: 1.75;
   font-size: 1rem;
+  max-width: 68ch;
 
   h1,
   h2,
   h3,
   h4 {
-    color: var(--color-01);
+    color: var(--cv-ink);
     font-weight: 700;
-    margin-top: 1rem;
+    letter-spacing: -0.02em;
+    margin-top: 1.15rem;
     margin-bottom: 0.5rem;
   }
 
   p {
-    margin-bottom: 0.75rem;
+    margin-bottom: 0.8rem;
   }
 
   a {
-    color: var(--cv-accent);
+    color: var(--cv-accent-ink);
     text-decoration: underline;
+    text-underline-offset: 2px;
   }
 
   blockquote {
-    border-left: 3px solid var(--cv-accent);
-    padding-left: 1rem;
-    margin: 1rem 0;
+    border-left: 2.5px solid var(--cv-accent-ink);
+    padding-left: 1.1rem;
+    margin: 1.15rem 0;
     font-style: italic;
-    color: var(--color-05);
+    color: var(--cv-ink-secondary);
   }
 
   ul,
   ol {
     padding-left: 1.4rem;
-    margin: 0.65rem 0;
+    margin: 0.7rem 0;
   }
 
   ul {
@@ -343,15 +1325,16 @@
 
   img {
     max-width: 100%;
-    border-radius: 0.75rem;
-    margin: 0.85rem 0;
+    border-radius: 0.875rem;
+    margin: 0.9rem 0;
   }
 
   pre {
-    padding: 0.9rem 1rem;
-    border-radius: 0.65rem;
+    padding: 0.95rem 1.1rem;
+    border-radius: 0.75rem;
     overflow-x: auto;
-    background: color-mix(in srgb, var(--color-01) 6%, var(--color-11));
+    background: var(--cv-surface);
+    border: 1px solid var(--cv-hairline);
     font-size: 0.88rem;
   }
 }
@@ -397,8 +1380,9 @@
     height: 100%;
     min-width: 0;
     overflow: hidden;
-    border: 1px solid color-mix(in srgb, var(--border-color-01) 18%, transparent);
-    background: color-mix(in srgb, var(--color-01) 2%, var(--color-11));
+    border-radius: 1.15rem;
+    border: 1px solid var(--cv-hairline);
+    background: var(--cv-surface);
 
     .post-image {
       width: 100%;
@@ -409,23 +1393,88 @@
     .post-title {
       font-size: 18px;
       line-height: 1.4;
+      color: var(--cv-ink);
     }
 
     .post-description {
       font-size: 14px;
+      color: var(--cv-ink-secondary);
     }
   }
 }
 
-/* Print / Export PDF Optimization */
+/* ============================================================================
+ * Apple HIG Accessibility Preferences
+ * ========================================================================== */
+
+@media (prefers-reduced-transparency: reduce) {
+  .cv-apple-floatbar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--cv-glass-bg-opaque);
+  }
+}
+
+@media (prefers-contrast: more) {
+  .cv-canvas {
+    --cv-hairline: rgba(0, 0, 0, 0.22);
+    --cv-hairline-strong: rgba(0, 0, 0, 0.36);
+    --cv-ink-secondary: #3a3a3c;
+  }
+
+  .dark .cv-canvas {
+    --cv-hairline: rgba(255, 255, 255, 0.24);
+    --cv-hairline-strong: rgba(255, 255, 255, 0.4);
+    --cv-ink-secondary: #d4d4d8;
+  }
+
+  .cv-apple-floatbar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--cv-glass-bg-opaque);
+    border-color: var(--cv-hairline-strong);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-canvas *,
+  .cv-canvas *::before,
+  .cv-canvas *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .cv-bento-tile:hover,
+  .cv-spotlight-card:hover,
+  .cv-apple-link-pill:hover,
+  .cv-block:hover {
+    transform: none !important;
+  }
+}
+
+/* ============================================================================
+ * Print / Export PDF Optimization
+ * ========================================================================== */
+
 @media print {
   header,
   footer,
-  .cv-no-print {
+  .cv-no-print,
+  .cv-apple-floatbar {
     display: none !important;
   }
 
-  body {
+  body,
+  .cv-canvas,
+  .dark .cv-canvas {
+    --cv-bg: #ffffff;
+    --cv-surface: #f8f8fa;
+    --cv-surface-elevated: #ffffff;
+    --cv-ink: #111111;
+    --cv-ink-secondary: #4a4a4f;
+    --cv-hairline: rgba(0, 0, 0, 0.14);
+    --cv-accent-ink: var(--cv-accent);
     background: #ffffff !important;
     color: #111111 !important;
   }
@@ -436,7 +1485,10 @@
   }
 
   .cv-hero,
-  .cv-block {
+  .cv-block,
+  .cv-bento-tile,
+  .cv-spotlight-card,
+  .cv-credential-card {
     break-inside: avoid;
     box-shadow: none !important;
   }
