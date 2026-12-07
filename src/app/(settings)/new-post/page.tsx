@@ -103,7 +103,7 @@ export default function NewsLetter() {
         container: [
           ['bold', 'italic', 'underline', 'strike'],
           ['blockquote', 'code-block'],
-          [{ header: [1, 2, 3, 4, 5, 6, false] }],
+          [{ header: [2, 3, 4, false] }],
           [{ list: 'ordered' }, { list: 'bullet' }, { list: 'check' }],
           ['link', 'image', 'video', 'formula'],
           [{ script: 'sub' }, { script: 'super' }],

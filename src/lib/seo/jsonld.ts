@@ -1,0 +1,350 @@
+import {
+  DEFAULT_SITE_URL,
+  isReservedUsername,
+  resolveAbsoluteMediaUrl,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  stripHtml,
+  truncateDescription,
+} from '@/lib/seo/site';
+
+import type {
+  ICvEnvelopeResponse,
+  ISkillsData,
+  ITechStackData,
+} from '@/types/model/cv';
+import type { IPostItemDetail } from '@/types/model/posts';
+
+export type JsonLdNode = Record<string, unknown>;
+
+function normalizeSiteOrigin(siteUrl: string): string {
+  const trimmed = (siteUrl || '').trim().replace(/\/+$/, '');
+  if (!trimmed) {
+    return DEFAULT_SITE_URL;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return trimmed;
+    }
+  } catch {
+    // Fall back to default canonical origin
+  }
+  return DEFAULT_SITE_URL;
+}
+
+function toSafeHttpUrl(raw?: string | null): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || !/^https?:\/\//i.test(trimmed)) {
+    return undefined;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+/**
+ * Build root `@graph` JSON-LD combining `Organization` and `WebSite` for Code & Cafe.
+ */
+export function buildWebSiteOrganizationJsonLd(siteUrl: string): JsonLdNode {
+  const base = normalizeSiteOrigin(siteUrl);
+  const logoUrl = `${base}/brand/logo-mark-512.png`;
+
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        '@id': `${base}/#organization`,
+        name: SITE_NAME,
+        alternateName: 'CNC Blog',
+        url: `${base}/`,
+        description: SITE_DESCRIPTION,
+        logo: {
+          '@type': 'ImageObject',
+          '@id': `${base}/#logo`,
+          url: logoUrl,
+          contentUrl: logoUrl,
+          width: 512,
+          height: 512,
+          caption: SITE_NAME,
+        },
+        image: {
+          '@id': `${base}/#logo`,
+        },
+      },
+      {
+        '@type': 'WebSite',
+        '@id': `${base}/#website`,
+        url: `${base}/`,
+        name: SITE_NAME,
+        description: SITE_DESCRIPTION,
+        inLanguage: ['vi-VN', 'en-US'],
+        publisher: {
+          '@id': `${base}/#organization`,
+        },
+      },
+    ],
+  };
+}
+
+/**
+ * Build Schema.org `BlogPosting` JSON-LD for a blog post detail page.
+ */
+export function buildBlogPostingJsonLd(
+  post: IPostItemDetail,
+  siteUrl: string,
+): JsonLdNode {
+  const base = normalizeSiteOrigin(siteUrl);
+  const slugSegment = encodeURIComponent(post.slug || post.id);
+  const postUrl = `${base}/blogs/${slugSegment}`;
+  const postWithDates = post as IPostItemDetail & { updatedAt?: string };
+
+  const plainContent = stripHtml(post.content);
+  const description = truncateDescription(
+    stripHtml(post.description) || plainContent || SITE_DESCRIPTION,
+    200,
+  );
+  const imageUrl =
+    resolveAbsoluteMediaUrl(post.image) || `${base}/brand/og-default.png`;
+  const wordCount = plainContent
+    ? plainContent.split(/\s+/).filter(Boolean).length
+    : undefined;
+
+  const categories = Array.isArray(post.categories)
+    ? post.categories.map((cat) => cat.trim()).filter(Boolean)
+    : [];
+
+  let author: JsonLdNode;
+  if (post.authorProfile) {
+    const authorName =
+      post.authorProfile.fullName?.trim() ||
+      post.authorProfile.username?.trim() ||
+      post.author?.trim() ||
+      SITE_NAME;
+    const authorUsername = post.authorProfile.username?.trim() || '';
+    const authorAvatar = resolveAbsoluteMediaUrl(post.authorProfile.avatarUrl);
+
+    author = {
+      '@type': 'Person',
+      name: authorName,
+      ...(authorUsername && !isReservedUsername(authorUsername)
+        ? { url: `${base}/${encodeURIComponent(authorUsername)}` }
+        : {}),
+      ...(authorAvatar ? { image: authorAvatar } : {}),
+    };
+  } else if (post.author?.trim()) {
+    author = {
+      '@type': 'Person',
+      name: post.author.trim(),
+    };
+  } else {
+    author = {
+      '@type': 'Organization',
+      '@id': `${base}/#organization`,
+      name: SITE_NAME,
+    };
+  }
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    '@id': `${postUrl}#article`,
+    mainEntityOfPage: {
+      '@type': 'WebPage',
+      '@id': postUrl,
+    },
+    url: postUrl,
+    headline: post.title,
+    description,
+    image: [imageUrl],
+    ...(post.createdAt ? { datePublished: post.createdAt } : {}),
+    ...(postWithDates.updatedAt || post.createdAt
+      ? { dateModified: postWithDates.updatedAt || post.createdAt }
+      : {}),
+    author,
+    publisher: {
+      '@type': 'Organization',
+      '@id': `${base}/#organization`,
+      name: SITE_NAME,
+      logo: {
+        '@type': 'ImageObject',
+        url: `${base}/brand/logo-mark-512.png`,
+        width: 512,
+        height: 512,
+      },
+    },
+    isPartOf: {
+      '@id': `${base}/#website`,
+    },
+    ...(categories.length > 0
+      ? {
+          articleSection: categories[0],
+          keywords: categories.join(', '),
+        }
+      : {}),
+    ...(wordCount && wordCount > 0 ? { wordCount } : {}),
+  };
+}
+
+function extractCvSkills(cvData: ICvEnvelopeResponse): string[] {
+  const skills = new Set<string>();
+  const blocks = Array.isArray(cvData.cv?.blocks) ? cvData.cv.blocks : [];
+
+  for (const block of blocks) {
+    if (!block?.visible || !block.data) {
+      continue;
+    }
+
+    if (block.type === 'skills') {
+      const data = block.data as Partial<ISkillsData>;
+      if (Array.isArray(data.groups)) {
+        for (const group of data.groups) {
+          if (!Array.isArray(group?.items)) continue;
+          for (const item of group.items) {
+            const name = typeof item?.name === 'string' ? item.name.trim() : '';
+            if (name) {
+              skills.add(name);
+            }
+          }
+        }
+      }
+    } else if (block.type === 'tech_stack') {
+      const data = block.data as Partial<ITechStackData>;
+      if (Array.isArray(data.groups)) {
+        for (const group of data.groups) {
+          if (!Array.isArray(group?.items)) continue;
+          for (const item of group.items) {
+            const name = typeof item?.name === 'string' ? item.name.trim() : '';
+            if (name) {
+              skills.add(name);
+            }
+          }
+        }
+      }
+    }
+
+    if (skills.size >= 25) {
+      break;
+    }
+  }
+
+  return Array.from(skills).slice(0, 25);
+}
+
+/**
+ * Build Schema.org `ProfilePage` + `Person` JSON-LD for a public developer CV page (`/<username>`).
+ */
+export function buildProfilePageJsonLd(
+  cvData: ICvEnvelopeResponse,
+  siteUrl: string,
+): JsonLdNode {
+  const base = normalizeSiteOrigin(siteUrl);
+  const username = cvData.user.username.trim();
+  const profileUrl = `${base}/${encodeURIComponent(username)}`;
+
+  const fullName =
+    cvData.cv.fullName?.trim() || cvData.user.fullName?.trim() || username;
+  const headline = cvData.cv.headline?.trim() || '';
+  const description = truncateDescription(
+    stripHtml(cvData.cv.bio) || stripHtml(cvData.cv.tagline) || headline,
+    200,
+  );
+  const avatarUrl = resolveAbsoluteMediaUrl(
+    cvData.cv.avatarUrl || cvData.user.avatarImageUrl,
+  );
+
+  const sameAsSet = new Set<string>();
+  const websiteUrl = toSafeHttpUrl(cvData.cv.website);
+  if (websiteUrl) {
+    sameAsSet.add(websiteUrl);
+  }
+  if (Array.isArray(cvData.cv.socialLinks)) {
+    for (const link of cvData.cv.socialLinks) {
+      const safeUrl = toSafeHttpUrl(link?.url);
+      if (safeUrl) {
+        sameAsSet.add(safeUrl);
+      }
+    }
+  }
+  const sameAs = Array.from(sameAsSet);
+  const knowsAbout = extractCvSkills(cvData);
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ProfilePage',
+    '@id': `${profileUrl}#profilepage`,
+    url: profileUrl,
+    name: `${fullName} (@${username})`,
+    ...(description ? { description } : {}),
+    ...(cvData.user.createdAt ? { dateCreated: cvData.user.createdAt } : {}),
+    ...(cvData.updatedAt ? { dateModified: cvData.updatedAt } : {}),
+    isPartOf: {
+      '@id': `${base}/#website`,
+    },
+    mainEntity: {
+      '@type': 'Person',
+      '@id': `${profileUrl}#person`,
+      name: fullName,
+      alternateName: `@${username}`,
+      identifier: username,
+      url: profileUrl,
+      ...(headline ? { jobTitle: headline } : {}),
+      ...(description ? { description } : {}),
+      ...(avatarUrl ? { image: avatarUrl } : {}),
+      ...(sameAs.length > 0 ? { sameAs } : {}),
+      ...(knowsAbout.length > 0 ? { knowsAbout } : {}),
+    },
+  };
+}
+
+/**
+ * Build Schema.org `AboutPage` JSON-LD for `/about`.
+ */
+export function buildAboutPageJsonLd(siteUrl: string): JsonLdNode {
+  const base = normalizeSiteOrigin(siteUrl);
+  const aboutUrl = `${base}/about`;
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'AboutPage',
+    '@id': `${aboutUrl}#aboutpage`,
+    url: aboutUrl,
+    name: `About ${SITE_NAME}`,
+    description: SITE_DESCRIPTION,
+    isPartOf: {
+      '@id': `${base}/#website`,
+    },
+    about: {
+      '@id': `${base}/#organization`,
+    },
+    mainEntity: {
+      '@id': `${base}/#organization`,
+    },
+  };
+}
+
+/**
+ * Build Schema.org `BreadcrumbList` JSON-LD for hierarchical navigation trails.
+ */
+export function buildBreadcrumbJsonLd(
+  items: Array<{ name: string; url: string }>,
+): JsonLdNode {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: item.name,
+      item: item.url,
+    })),
+  };
+}

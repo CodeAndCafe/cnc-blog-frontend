@@ -5,6 +5,8 @@ import React, { Suspense, useEffect } from 'react';
 import { useCookies } from 'react-cookie';
 import { useDispatch } from 'react-redux';
 
+import BrandLogo from '@/components/brand/BrandLogo';
+
 import { login, setUsername } from '@/store/auth.store';
 
 import { getProfileRequest } from '@/requests/auth/loginRequest';
@@ -59,11 +61,15 @@ function SsoCallbackHandler() {
   }, [token, userId, error, safeRedirectPath, dispatch, router, setCookie]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-6">
-      <div className="text-center text-sm text-[var(--color-05)]">
-        Signing you in with Rauthy SSO...
-      </div>
-    </div>
+    <main className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
+      <BrandLogo variant="mark" size="lg" />
+      <h1 className="text-lg font-semibold tracking-tight text-[var(--color-01)]">
+        Signing you in to Code &amp; Cafe
+      </h1>
+      <p className="text-sm text-[var(--color-05)]">
+        Completing Rauthy SSO authentication...
+      </p>
+    </main>
   );
 }
 
@@ -71,11 +77,15 @@ export default function SsoCallbackPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center px-6">
-          <div className="text-center text-sm text-[var(--color-05)]">
-            Completing sign-in...
-          </div>
-        </div>
+        <main className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
+          <BrandLogo variant="mark" size="lg" />
+          <h1 className="text-lg font-semibold tracking-tight text-[var(--color-01)]">
+            Completing sign-in
+          </h1>
+          <p className="text-sm text-[var(--color-05)]">
+            Preparing your Code &amp; Cafe session...
+          </p>
+        </main>
       }
     >
       <SsoCallbackHandler />

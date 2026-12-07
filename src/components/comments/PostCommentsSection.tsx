@@ -88,7 +88,8 @@ function isEditedComment(createdAt: string, updatedAt: string): boolean {
 
 function countTreeComments(list: ICommentItem[]): number {
   return list.reduce(
-    (sum, item) => sum + 1 + (Array.isArray(item.replies) ? item.replies.length : 0),
+    (sum, item) =>
+      sum + 1 + (Array.isArray(item.replies) ? item.replies.length : 0),
     0,
   );
 }
@@ -124,8 +125,7 @@ function normalizeIncomingComment(
     isOwner: fromSse
       ? Boolean(currentUserId && item.author?.id === currentUserId)
       : Boolean(
-          item.isOwner ||
-            (currentUserId && item.author?.id === currentUserId),
+          item.isOwner || (currentUserId && item.author?.id === currentUserId),
         ),
     replies: normalizedReplies,
   };
@@ -145,7 +145,9 @@ function upsertCommentInTree(
           ...item,
           ...incoming,
           hasLiked: fromSse ? item.hasLiked : incoming.hasLiked,
-          isOwner: fromSse ? item.isOwner || incoming.isOwner : incoming.isOwner,
+          isOwner: fromSse
+            ? item.isOwner || incoming.isOwner
+            : incoming.isOwner,
           replies:
             item.replies.length > 0 && incoming.replies.length === 0
               ? item.replies
@@ -182,7 +184,10 @@ function upsertCommentInTree(
     }
     return {
       ...root,
-      replies: sortRepliesChronological([...root.replies, { ...incoming, replies: [] }]),
+      replies: sortRepliesChronological([
+        ...root.replies,
+        { ...incoming, replies: [] },
+      ]),
     };
   });
 
@@ -339,7 +344,7 @@ function renderCommentContentWithMentions(content: string): React.ReactNode[] {
       <Link
         key={`mention-${keyCounter++}`}
         href={`/${encodeURIComponent(cleanUsername)}`}
-        className="inline-flex items-center rounded-md bg-[var(--color-02)]/[0.12] px-1.5 py-0.5 font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)]/20 hover:underline"
+        className="bg-[var(--color-02)]/[0.12] hover:bg-[var(--color-02)]/20 inline-flex items-center rounded-md px-1.5 py-0.5 font-semibold text-[var(--color-02)] transition-colors hover:underline"
       >
         @{cleanUsername}
       </Link>,
@@ -379,8 +384,7 @@ function CommentAvatar({
   const resolvedUrl = resolveMediaUrl(author.avatarUrl);
   const displayName = author.fullName || author.username || 'User';
   const initials = getAvatarInitials(displayName);
-  const sizeClass =
-    size === 'sm' ? 'h-7 w-7 text-[11px]' : 'h-9 w-9 text-xs';
+  const sizeClass = size === 'sm' ? 'h-7 w-7 text-[11px]' : 'h-9 w-9 text-xs';
 
   useEffect(() => {
     setImgFailed(false);
@@ -391,13 +395,15 @@ function CommentAvatar({
       <img
         src={resolvedUrl}
         alt={displayName}
+        loading="lazy"
+        decoding="async"
         onError={() => setImgFailed(true)}
-        className={`${sizeClass} shrink-0 rounded-full border border-[var(--border-color-01)]/20 object-cover`}
+        className={`${sizeClass} border-[var(--border-color-01)]/20 shrink-0 rounded-full border object-cover`}
       />
     ) : (
       <span
         aria-hidden="true"
-        className={`${sizeClass} inline-flex shrink-0 items-center justify-center rounded-full border border-[var(--color-02)]/25 bg-[var(--color-02)]/15 font-bold text-[var(--color-02)]`}
+        className={`${sizeClass} border-[var(--color-02)]/25 bg-[var(--color-02)]/15 inline-flex shrink-0 items-center justify-center rounded-full border font-bold text-[var(--color-02)]`}
       >
         {initials}
       </span>
@@ -650,10 +656,7 @@ export default function PostCommentsSection({
             break;
           }
           case 'comment_liked': {
-            if (
-              payload.commentId &&
-              typeof payload.likeCount === 'number'
-            ) {
+            if (payload.commentId && typeof payload.likeCount === 'number') {
               const nextLikeCount = payload.likeCount;
               setComments((prev) =>
                 updateCommentLikeInTree(prev, payload.commentId, nextLikeCount),
@@ -901,7 +904,12 @@ export default function PostCommentsSection({
     try {
       const res = await toggleCommentLikeRequest(comment.id);
       setComments((prev) =>
-        updateCommentLikeInTree(prev, res.commentId, res.likeCount, res.hasLiked),
+        updateCommentLikeInTree(
+          prev,
+          res.commentId,
+          res.likeCount,
+          res.hasLiked,
+        ),
       );
     } catch (error: unknown) {
       // Revert optimistic state on failure
@@ -1019,12 +1027,13 @@ export default function PostCommentsSection({
     );
     const canEdit = Boolean(
       isAuthenticated &&
-        (comment.isOwner ||
-          (currentUserId && comment.author?.id === currentUserId)),
+      (comment.isOwner ||
+        (currentUserId && comment.author?.id === currentUserId)),
     );
     const canDelete = Boolean(
       isAuthenticated &&
-        (canEdit || (currentUserId && postAuthorId && currentUserId === postAuthorId)),
+      (canEdit ||
+        (currentUserId && postAuthorId && currentUserId === postAuthorId)),
     );
     const isEditing = editingCommentId === comment.id;
     const isHighlighted = highlightedCommentId === comment.id;
@@ -1045,7 +1054,7 @@ export default function PostCommentsSection({
 
         <div className="min-w-0 flex-1">
           {isEditing ? (
-            <div className="rounded-2xl border border-[var(--color-02)]/40 bg-[var(--color-11)] p-3 shadow-sm">
+            <div className="border-[var(--color-02)]/40 rounded-2xl border bg-[var(--color-11)] p-3 shadow-sm">
               <textarea
                 ref={editTextareaRef}
                 value={editText}
@@ -1064,7 +1073,7 @@ export default function PostCommentsSection({
                 placeholder="Chỉnh sửa bình luận..."
                 className="w-full resize-none bg-transparent text-sm leading-relaxed text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)]"
               />
-              <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--border-color-01)]/15 pt-2">
+              <div className="border-[var(--border-color-01)]/15 mt-2 flex items-center justify-between gap-2 border-t pt-2">
                 <span className="text-[11px] text-[var(--color-05)]">
                   Enter để lưu · Esc để huỷ
                 </span>
@@ -1084,7 +1093,7 @@ export default function PostCommentsSection({
                     size="sm"
                     onClick={() => handleSaveEdit(comment.id)}
                     disabled={isSavingEdit || !editText.trim()}
-                    className="h-7 gap-1 bg-[var(--color-02)] px-3 text-xs text-white hover:bg-[var(--color-02)]/90"
+                    className="hover:bg-[var(--color-02)]/90 h-7 gap-1 bg-[var(--color-02)] px-3 text-xs text-white"
                   >
                     {isSavingEdit ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1098,7 +1107,7 @@ export default function PostCommentsSection({
             </div>
           ) : (
             <div className="relative inline-block max-w-full">
-              <div className="rounded-2xl border border-[var(--border-color-01)]/15 bg-[var(--border-color-01)]/[0.06] px-3.5 py-2.5 dark:bg-white/[0.07]">
+              <div className="border-[var(--border-color-01)]/15 bg-[var(--border-color-01)]/[0.06] rounded-2xl border px-3.5 py-2.5 dark:bg-white/[0.07]">
                 <div className="mb-1 flex flex-wrap items-center gap-1.5">
                   {authorUsername ? (
                     <Link
@@ -1114,14 +1123,15 @@ export default function PostCommentsSection({
                   )}
 
                   {authorUsername &&
-                    authorName.toLowerCase() !== authorUsername.toLowerCase() && (
+                    authorName.toLowerCase() !==
+                      authorUsername.toLowerCase() && (
                       <span className="text-[11px] text-[var(--color-05)]">
                         @{authorUsername}
                       </span>
                     )}
 
                   {isPostAuthor && (
-                    <span className="inline-flex items-center rounded-full bg-[var(--color-02)]/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-02)]">
+                    <span className="bg-[var(--color-02)]/15 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-02)]">
                       Tác giả
                     </span>
                   )}
@@ -1138,7 +1148,7 @@ export default function PostCommentsSection({
                   type="button"
                   onClick={() => handleToggleLike(comment)}
                   title={`${comment.likeCount} lượt thích`}
-                  className="absolute -bottom-2.5 right-2 inline-flex items-center gap-1 rounded-full border border-[var(--border-color-01)]/20 bg-[var(--color-11)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-01)] shadow-sm transition-transform hover:scale-105"
+                  className="border-[var(--border-color-01)]/20 absolute -bottom-2.5 right-2 inline-flex items-center gap-1 rounded-full border bg-[var(--color-11)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-01)] shadow-sm transition-transform hover:scale-105"
                 >
                   <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-white">
                     <Heart className="h-2.5 w-2.5 fill-current" />
@@ -1237,7 +1247,7 @@ export default function PostCommentsSection({
   return (
     <section
       aria-label="Bình luận bài viết"
-      className="mt-10 border-t border-[var(--border-color-01)]/20 pt-8"
+      className="border-[var(--border-color-01)]/20 mt-10 border-t pt-8"
     >
       {/* Section Header */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -1245,7 +1255,7 @@ export default function PostCommentsSection({
           <h2 className="flex items-center gap-2 text-xl font-bold text-[var(--color-01)]">
             <MessageCircle className="h-5 w-5 text-[var(--color-02)]" />
             <span>Bình luận</span>
-            <span className="rounded-full border border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.06] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-05)]">
+            <span className="border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.06] rounded-full border px-2.5 py-0.5 text-xs font-semibold text-[var(--color-05)]">
               {totalCount}
             </span>
           </h2>
@@ -1263,7 +1273,7 @@ export default function PostCommentsSection({
               <span>Trực tiếp</span>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-color-01)]/20 px-2.5 py-0.5 text-xs font-medium text-[var(--color-05)]">
+            <span className="border-[var(--border-color-01)]/20 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium text-[var(--color-05)]">
               <span className="h-2 w-2 rounded-full bg-amber-400" />
               <span>
                 {sseStatus === 'connecting' ? 'Đang kết nối...' : 'Ngoại tuyến'}
@@ -1274,7 +1284,7 @@ export default function PostCommentsSection({
 
         {/* Sort selector */}
         {comments.length > 1 && (
-          <div className="inline-flex items-center rounded-full border border-[var(--border-color-01)]/20 bg-[var(--color-11)] p-0.5 text-xs">
+          <div className="border-[var(--border-color-01)]/20 inline-flex items-center rounded-full border bg-[var(--color-11)] p-0.5 text-xs">
             <button
               type="button"
               onClick={() => setSortMode('newest')}
@@ -1331,7 +1341,7 @@ export default function PostCommentsSection({
               }}
               size="md"
             />
-            <div className="flex-1 rounded-2xl border border-[var(--border-color-01)]/25 bg-[var(--border-color-01)]/[0.04] px-3.5 py-2.5 transition-colors focus-within:border-[var(--color-02)] focus-within:bg-[var(--color-11)] dark:bg-white/[0.04]">
+            <div className="border-[var(--border-color-01)]/25 bg-[var(--border-color-01)]/[0.04] flex-1 rounded-2xl border px-3.5 py-2.5 transition-colors focus-within:border-[var(--color-02)] focus-within:bg-[var(--color-11)] dark:bg-white/[0.04]">
               <textarea
                 value={newCommentText}
                 onChange={(e) => setNewCommentText(e.target.value)}
@@ -1346,7 +1356,7 @@ export default function PostCommentsSection({
                 placeholder="Viết bình luận công khai... (nhập @username để gắn thẻ)"
                 className="w-full resize-none bg-transparent text-sm leading-relaxed text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)]"
               />
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-color-01)]/15 pt-2">
+              <div className="border-[var(--border-color-01)]/15 mt-2 flex flex-wrap items-center justify-between gap-2 border-t pt-2">
                 <span className="text-[11px] text-[var(--color-05)]">
                   Enter để gửi · Shift+Enter xuống dòng
                   {newCommentText.length > 1500 &&
@@ -1357,7 +1367,7 @@ export default function PostCommentsSection({
                   size="sm"
                   disabled={isSubmittingMain || !newCommentText.trim()}
                   onClick={handleSubmitMainComment}
-                  className="h-8 gap-1.5 rounded-full bg-[var(--color-02)] px-4 text-xs font-semibold text-white hover:bg-[var(--color-02)]/90"
+                  className="hover:bg-[var(--color-02)]/90 h-8 gap-1.5 rounded-full bg-[var(--color-02)] px-4 text-xs font-semibold text-white"
                 >
                   {isSubmittingMain ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1370,24 +1380,25 @@ export default function PostCommentsSection({
             </div>
           </div>
         ) : (
-          <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.04] p-5 sm:flex-row sm:items-center">
+          <div className="border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.04] flex flex-col items-start justify-between gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center">
             <div>
               <p className="text-sm font-semibold text-[var(--color-01)]">
                 Tham gia thảo luận cùng cộng đồng CNC Blog
               </p>
               <p className="mt-0.5 text-xs text-[var(--color-05)]">
-                Đăng nhập để bình luận, thả thích, phản hồi và nhận thông báo trực tiếp.
+                Đăng nhập để bình luận, thả thích, phản hồi và nhận thông báo
+                trực tiếp.
               </p>
             </div>
-            <Link href={loginHref}>
-              <Button
-                type="button"
-                className="gap-2 rounded-full bg-[var(--color-02)] text-white hover:bg-[var(--color-02)]/90"
-              >
+            <Button
+              asChild
+              className="hover:bg-[var(--color-02)]/90 gap-2 rounded-full bg-[var(--color-02)] text-white"
+            >
+              <Link href={loginHref}>
                 <LogIn className="h-4 w-4" />
                 <span>Đăng nhập để bình luận</span>
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </div>
         )}
       </div>
@@ -1406,8 +1417,8 @@ export default function PostCommentsSection({
           ))}
         </div>
       ) : displayedComments.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[var(--border-color-01)]/25 px-6 py-10 text-center">
-          <MessageCircle className="mx-auto mb-2.5 h-8 w-8 text-[var(--color-05)]/60" />
+        <div className="border-[var(--border-color-01)]/25 rounded-2xl border border-dashed px-6 py-10 text-center">
+          <MessageCircle className="text-[var(--color-05)]/60 mx-auto mb-2.5 h-8 w-8" />
           <p className="text-sm font-medium text-[var(--color-01)]">
             Chưa có bình luận nào
           </p>
@@ -1428,7 +1439,7 @@ export default function PostCommentsSection({
 
                 {/* Nested 2nd-level replies + inline reply composer */}
                 {(rootComment.replies.length > 0 || isReplyingToThisRoot) && (
-                  <div className="ml-6 space-y-2.5 border-l-2 border-[var(--border-color-01)]/20 pl-3.5 sm:ml-11 sm:pl-4">
+                  <div className="border-[var(--border-color-01)]/20 ml-6 space-y-2.5 border-l-2 pl-3.5 sm:ml-11 sm:pl-4">
                     {rootComment.replies.map((reply) =>
                       renderCommentNode(reply, rootComment, true),
                     )}
@@ -1436,7 +1447,7 @@ export default function PostCommentsSection({
                     {/* Inline Facebook Reply Composer */}
                     {isReplyingToThisRoot && replyTarget && (
                       <div className="pt-1.5">
-                        <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-[var(--color-02)]/25 bg-[var(--color-02)]/[0.08] px-3 py-1.5 text-xs">
+                        <div className="border-[var(--color-02)]/25 bg-[var(--color-02)]/[0.08] mb-2 flex items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-xs">
                           <span className="flex items-center gap-1.5 text-[var(--color-01)]">
                             <CornerDownRight className="h-3.5 w-3.5 shrink-0 text-[var(--color-02)]" />
                             <span>
@@ -1455,7 +1466,7 @@ export default function PostCommentsSection({
                             type="button"
                             onClick={handleCancelReply}
                             aria-label="Huỷ phản hồi"
-                            className="rounded-full p-0.5 text-[var(--color-05)] transition-colors hover:bg-[var(--border-color-01)]/15 hover:text-[var(--color-01)]"
+                            className="hover:bg-[var(--border-color-01)]/15 rounded-full p-0.5 text-[var(--color-05)] transition-colors hover:text-[var(--color-01)]"
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>
@@ -1470,7 +1481,7 @@ export default function PostCommentsSection({
                             }}
                             size="sm"
                           />
-                          <div className="flex-1 rounded-2xl border border-[var(--color-02)]/40 bg-[var(--color-11)] px-3 py-2 shadow-sm">
+                          <div className="border-[var(--color-02)]/40 flex-1 rounded-2xl border bg-[var(--color-11)] px-3 py-2 shadow-sm">
                             <textarea
                               ref={replyTextareaRef}
                               value={replyText}
@@ -1489,7 +1500,7 @@ export default function PostCommentsSection({
                               placeholder={`Phản hồi ${replyTarget.targetUser.fullName}...`}
                               className="w-full resize-none bg-transparent text-sm leading-relaxed text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)]"
                             />
-                            <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[var(--border-color-01)]/15 pt-1.5">
+                            <div className="border-[var(--border-color-01)]/15 mt-1.5 flex items-center justify-between gap-2 border-t pt-1.5">
                               <span className="text-[11px] text-[var(--color-05)]">
                                 Enter gửi · Esc huỷ
                               </span>
@@ -1507,9 +1518,11 @@ export default function PostCommentsSection({
                                 <Button
                                   type="button"
                                   size="sm"
-                                  disabled={isSubmittingReply || !replyText.trim()}
+                                  disabled={
+                                    isSubmittingReply || !replyText.trim()
+                                  }
                                   onClick={handleSubmitReply}
-                                  className="h-7 gap-1 rounded-full bg-[var(--color-02)] px-3 text-xs font-semibold text-white hover:bg-[var(--color-02)]/90"
+                                  className="hover:bg-[var(--color-02)]/90 h-7 gap-1 rounded-full bg-[var(--color-02)] px-3 text-xs font-semibold text-white"
                                 >
                                   {isSubmittingReply ? (
                                     <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -1,7 +1,7 @@
 'use client';
 
+import { useEffect } from 'react';
 import { Provider } from 'react-redux';
-import { PersistGate } from 'redux-persist/integration/react';
 
 import { persistor, store } from '@/store/auth.store';
 
@@ -10,6 +10,13 @@ import { I18nProviders } from '@/providers/i18n-provider';
 import { ThemeProvider } from '@/providers/theme-provider';
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
+  useEffect(() => {
+    const state = persistor.getState();
+    if (!state.bootstrapped && state.registry.length === 0) {
+      persistor.persist();
+    }
+  }, []);
+
   return (
     <ThemeProvider
       attribute="class"
@@ -18,11 +25,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       disableTransitionOnChange
     >
       <Provider store={store}>
-        <PersistGate persistor={persistor} loading={null}>
-          <I18nProviders>
-            <ChatProvider>{children}</ChatProvider>
-          </I18nProviders>
-        </PersistGate>
+        <I18nProviders>
+          <ChatProvider>{children}</ChatProvider>
+        </I18nProviders>
       </Provider>
     </ThemeProvider>
   );

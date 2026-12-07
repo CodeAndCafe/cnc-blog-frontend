@@ -1,8 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
-import { i18nConfig } from './i18n/config';
-
 export async function middleware(req: NextRequest) {
   // Kiểm tra accessToken hoặc thông tin xác thực
   const accessToken = req.cookies.get('accessToken');
@@ -13,6 +11,8 @@ export async function middleware(req: NextRequest) {
   );
 
   const authScreens = ['/login', '/create-account', '/forgot-password'];
+  // Keep /messenger accessible so unauthenticated visitors see its built-in auth gate screen
+  // while /messenger remains noindexed via next.config.js headers and robots.ts.
   const protectedRoutes = ['/new-post', '/cv-studio'];
   const { pathname } = req.nextUrl;
   const isProtectedRoute =
@@ -38,6 +38,6 @@ export async function middleware(req: NextRequest) {
 // Định nghĩa các route mà middleware sẽ áp dụng
 export const config = {
   matcher: [
-    '/((?!api|_next/static|.*\svg|.*\png|.*\jpg|.*\jpeg|.*\gif|.*\webp|_next/image|favicon.ico).*)',
+    '/((?!api(?:/|$)|_next/static|_next/image|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|manifest\\.webmanifest$|runtime-env\\.js$|(?:.*/)?opengraph-image(?:/|$)|(?:.*/)?twitter-image(?:/|$)|icon\\.png$|apple-icon\\.png$|brand/|icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
   ],
 };

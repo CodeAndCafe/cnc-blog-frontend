@@ -18,6 +18,15 @@
   --filter-01: unset;
   --brightness-02: 100;
   --brightness-03: 0;
+
+  /* Semantic surfaces & Code & Cafe WCAG AA/AAA brand tokens (Light) */
+  --surface-glass: rgba(255, 255, 255, 0.88);
+  --border-subtle: rgba(9, 13, 31, 0.12);
+  --brand-code-start: #6941c6;
+  --brand-code-end: #3538cd;
+  --brand-cafe-start: #c4320a;
+  --brand-cafe-end: #d97706;
+  --brand-accent-ink: #6941c6;
 }
 
 .dark {
@@ -40,4 +49,13 @@
   --filter-01: brightness(100);
   --brightness-02: 0;
   --brightness-03: 100;
+
+  /* Semantic surfaces & Code & Cafe WCAG AA/AAA brand tokens (Dark) */
+  --surface-glass: rgba(9, 13, 31, 0.86);
+  --border-subtle: rgba(245, 245, 247, 0.14);
+  --brand-code-start: #9e77ed;
+  --brand-code-end: #818cf8;
+  --brand-cafe-start: #f59e0b;
+  --brand-cafe-end: #fbbf24;
+  --brand-accent-ink: #a78bfa;
 }

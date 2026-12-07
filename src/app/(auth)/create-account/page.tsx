@@ -17,6 +17,7 @@ import { useState } from 'react';
 import axios from '@/lib/axios';
 
 import BaseDialog from '@/components/base/BaseDialog';
+import BrandLogo from '@/components/brand/BrandLogo';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -50,10 +51,13 @@ const RESERVED_USERNAMES = new Set([
   'blogs',
   'cv-studio',
   'interviews',
+  'messenger',
   'profile',
   'settings',
   'api',
   'auth',
+  'brand',
+  'icons',
   'images',
   'health',
   'me',
@@ -61,6 +65,13 @@ const RESERVED_USERNAMES = new Set([
   'favicon.ico',
   'robots.txt',
   'sitemap.xml',
+  'manifest.webmanifest',
+  'manifest.json',
+  'icon.png',
+  'apple-icon.png',
+  'opengraph-image',
+  'twitter-image',
+  'runtime-env.js',
 ]);
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9._-]{2,32}$/;
@@ -185,25 +196,31 @@ export default function CreateAccountPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-1 flex-col justify-center px-6 py-10 lg:px-8">
+    <main className="flex min-h-screen flex-1 flex-col justify-center px-6 py-10 lg:px-8">
       <div className="mx-auto w-full max-w-sm">
         <Link
           href="/"
           className="mb-6 inline-flex items-center gap-2 text-sm text-[var(--color-05)] transition-colors hover:text-[var(--color-01)]"
         >
-          <ArrowLeft className="h-4 w-4" />
-          <span>Back to Blog</span>
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span>Back to Code &amp; Cafe</span>
         </Link>
-        <h1 className="text-center text-4xl font-bold text-[var(--color-01)]">
-          CNC BLOG
-        </h1>
+        <div className="flex justify-center">
+          <Link
+            href="/"
+            aria-label="Code & Cafe — Home"
+            className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
+          >
+            <BrandLogo variant="lockup" size="md" showTagline />
+          </Link>
+        </div>
       </div>
       <div className="mx-auto mt-8 w-full max-w-sm">
         <Card className="shadow-2xl backdrop-blur-md">
           <CardHeader className="pb-4">
-            <h2 className="text-center text-xl font-bold leading-9 tracking-tight text-[var(--color-01)]">
+            <h1 className="text-center text-xl font-bold leading-9 tracking-tight text-[var(--color-01)]">
               Create new account
-            </h2>
+            </h1>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleCreateAccount} className="space-y-4">
@@ -222,7 +239,7 @@ export default function CreateAccountPage() {
                     name="username"
                     type="text"
                     required
-                    placeholder="Username (e.g. hieulm)"
+                    placeholder="Username (e.g. alexdev)"
                     autoComplete="username"
                     value={dataCreateAccount.username}
                     onChange={(e) => handleChangeInput(e, 'username')}
@@ -231,7 +248,7 @@ export default function CreateAccountPage() {
                 </div>
                 <p className="px-1 text-xs text-[var(--color-05)]">
                   Your personal CV page:{' '}
-                  <span className="font-medium text-[var(--color-02)]">
+                  <span className="font-medium text-[var(--brand-accent-ink)]">
                     /{dataCreateAccount.username.trim() || 'your-username'}
                   </span>
                 </p>
@@ -344,6 +361,6 @@ export default function CreateAccountPage() {
         </Card>
       </div>
       <BaseDialog dialogList={dialogList} onSubmit={handleSubmit} />
-    </div>
+    </main>
   );
 }

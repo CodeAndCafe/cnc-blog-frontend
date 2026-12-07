@@ -91,7 +91,8 @@ const config = {
       // => @media (min-width: 1536px) { ... }
     },
     fontFamily: {
-      sans: ['"Inter"', ...defaultTheme.fontFamily.sans],
+      sans: ['var(--font-sans)', ...defaultTheme.fontFamily.sans],
+      serif: ['var(--font-serif)', ...defaultTheme.fontFamily.serif],
     },
   },
   plugins: [require('tailwindcss-animate')],

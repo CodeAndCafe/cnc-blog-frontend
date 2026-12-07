@@ -43,8 +43,6 @@ import { isApiError } from '@/utils/error';
 import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
 
 import {
-  INTERVIEW_DIFFICULTIES,
-  INTERVIEW_OUTCOMES,
   type IInterviewItem,
   type IInterviewStats,
   type InterviewSortMode,
@@ -52,6 +50,8 @@ import {
   getDifficultyLabel,
   getOutcomeBadgeClasses,
   getOutcomeLabel,
+  INTERVIEW_DIFFICULTIES,
+  INTERVIEW_OUTCOMES,
   isAuthFailureMessage,
 } from '@/types/model/interview';
 
@@ -60,6 +60,24 @@ function stripHtmlForPreview(raw: string): string {
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function toDateTimeAttr(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (/^\d{4}-\d{2}(-\d{2})?$/.test(trimmed)) {
+    return trimmed;
+  }
+  const mmYyyy = /^(\d{1,2})\/(\d{4})$/.exec(trimmed);
+  if (mmYyyy) {
+    return `${mmYyyy[2]}-${mmYyyy[1].padStart(2, '0')}`;
+  }
+  const parsedMs = Date.parse(trimmed);
+  if (!Number.isNaN(parsedMs)) {
+    return new Date(parsedMs).toISOString();
+  }
+  return undefined;
 }
 
 export default function InterviewsHubPage() {
@@ -163,7 +181,8 @@ export default function InterviewsHubPage() {
         return;
       }
       setErrorMessage(
-        msg || 'Không thể tải danh sách kinh nghiệm phỏng vấn. Vui lòng thử lại.',
+        msg ||
+          'Không thể tải danh sách kinh nghiệm phỏng vấn. Vui lòng thử lại.',
       );
     } finally {
       setLoading(false);
@@ -275,10 +294,10 @@ export default function InterviewsHubPage() {
     () =>
       Boolean(
         debouncedSearch ||
-          difficultyFilter !== 'all' ||
-          outcomeFilter !== 'all' ||
-          tagFilter ||
-          sortMode === 'mine',
+        difficultyFilter !== 'all' ||
+        outcomeFilter !== 'all' ||
+        tagFilter ||
+        sortMode === 'mine',
       ),
     [debouncedSearch, difficultyFilter, outcomeFilter, tagFilter, sortMode],
   );
@@ -310,7 +329,7 @@ export default function InterviewsHubPage() {
       {toastText && (
         <div
           role="status"
-          className="fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-xl border border-[var(--color-02)]/40 bg-[var(--color-11)] px-4 py-3 text-sm font-medium text-[var(--color-01)] shadow-xl"
+          className="border-[var(--color-02)]/40 fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-xl border bg-[var(--color-11)] px-4 py-3 text-sm font-medium text-[var(--color-01)] shadow-xl"
         >
           <Check className="h-4 w-4 text-emerald-500" />
           <span>{toastText}</span>
@@ -318,10 +337,10 @@ export default function InterviewsHubPage() {
       )}
 
       {/* Hero & Members-Only Header */}
-      <section className="relative overflow-hidden rounded-2xl border border-[var(--border-color-01)]/25 bg-gradient-to-br from-[var(--color-02)]/[0.08] via-[var(--color-11)] to-[var(--color-06)]/[0.06] p-6 md:p-8">
+      <section className="border-[var(--border-color-01)]/25 from-[var(--color-02)]/[0.08] to-[var(--color-06)]/[0.06] relative overflow-hidden rounded-2xl border bg-gradient-to-br via-[var(--color-11)] p-6 md:p-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--color-02)]/35 bg-[var(--color-02)]/10 px-3 py-1 text-xs font-semibold text-[var(--color-02)]">
+            <div className="border-[var(--color-02)]/35 bg-[var(--color-02)]/10 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold text-[var(--color-02)]">
               <ShieldCheck className="h-3.5 w-3.5" />
               <span>Không gian nội bộ — Chỉ thành viên đã đăng nhập</span>
             </div>
@@ -364,7 +383,7 @@ export default function InterviewsHubPage() {
                 setEditingItem(null);
                 setComposerOpen(true);
               }}
-              className="gap-2 bg-[var(--color-02)] text-white hover:bg-[var(--color-02)]/90"
+              className="hover:bg-[var(--color-02)]/90 gap-2 bg-[var(--color-02)] text-white"
             >
               <Plus className="h-4 w-4" />
               <span>Chia sẻ kinh nghiệm</span>
@@ -373,9 +392,9 @@ export default function InterviewsHubPage() {
         </div>
 
         {/* Stats Strip */}
-        <div className="mt-6 grid grid-cols-1 gap-3 border-t border-[var(--border-color-01)]/15 pt-6 sm:grid-cols-3">
-          <div className="flex items-center gap-3 rounded-xl border border-[var(--border-color-01)]/15 bg-[var(--color-11)]/80 px-4 py-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--color-02)]/15 text-[var(--color-02)]">
+        <div className="border-[var(--border-color-01)]/15 mt-6 grid grid-cols-1 gap-3 border-t pt-6 sm:grid-cols-3">
+          <div className="border-[var(--border-color-01)]/15 bg-[var(--color-11)]/80 flex items-center gap-3 rounded-xl border px-4 py-3">
+            <div className="bg-[var(--color-02)]/15 flex h-10 w-10 items-center justify-center rounded-lg text-[var(--color-02)]">
               <BriefcaseBusiness className="h-5 w-5" />
             </div>
             <div>
@@ -388,7 +407,7 @@ export default function InterviewsHubPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 rounded-xl border border-[var(--border-color-01)]/15 bg-[var(--color-11)]/80 px-4 py-3">
+          <div className="border-[var(--border-color-01)]/15 bg-[var(--color-11)]/80 flex items-center gap-3 rounded-xl border px-4 py-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-400">
               <Building2 className="h-5 w-5" />
             </div>
@@ -402,7 +421,7 @@ export default function InterviewsHubPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 rounded-xl border border-[var(--border-color-01)]/15 bg-[var(--color-11)]/80 px-4 py-3">
+          <div className="border-[var(--border-color-01)]/15 bg-[var(--color-11)]/80 flex items-center gap-3 rounded-xl border px-4 py-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
               <TrendingUp className="h-5 w-5" />
             </div>
@@ -419,7 +438,7 @@ export default function InterviewsHubPage() {
       </section>
 
       {/* Search, Filter & Sort Controls */}
-      <section className="flex flex-col gap-4 rounded-2xl border border-[var(--border-color-01)]/20 bg-[var(--color-11)] p-4">
+      <section className="border-[var(--border-color-01)]/20 flex flex-col gap-4 rounded-2xl border bg-[var(--color-11)] p-4">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
           <div className="relative md:col-span-6">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-05)]" />
@@ -465,7 +484,7 @@ export default function InterviewsHubPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-color-01)]/15 pt-3">
+        <div className="border-[var(--border-color-01)]/15 flex flex-wrap items-center justify-between gap-3 border-t pt-3">
           <div className="flex flex-wrap items-center gap-2">
             {(
               [
@@ -481,7 +500,7 @@ export default function InterviewsHubPage() {
                 className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
                   sortMode === tab.value
                     ? 'bg-[var(--color-02)] text-white'
-                    : 'border border-[var(--border-color-01)]/25 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
+                    : 'border-[var(--border-color-01)]/25 border text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
                 }`}
               >
                 {tab.label}
@@ -489,7 +508,7 @@ export default function InterviewsHubPage() {
             ))}
 
             {tagFilter && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--color-02)]/40 bg-[var(--color-02)]/10 px-3 py-1 text-xs font-medium text-[var(--color-02)]">
+              <span className="border-[var(--color-02)]/40 bg-[var(--color-02)]/10 inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium text-[var(--color-02)]">
                 <span>#{tagFilter}</span>
                 <button
                   type="button"
@@ -530,8 +549,8 @@ export default function InterviewsHubPage() {
           ))}
         </div>
       ) : interviews.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-[var(--border-color-01)]/35 px-6 py-16 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-02)]/10 text-[var(--color-02)]">
+        <div className="border-[var(--border-color-01)]/35 flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed px-6 py-16 text-center">
+          <div className="bg-[var(--color-02)]/10 flex h-14 w-14 items-center justify-center rounded-2xl text-[var(--color-02)]">
             <BriefcaseBusiness className="h-7 w-7" />
           </div>
           <div className="space-y-1">
@@ -555,7 +574,7 @@ export default function InterviewsHubPage() {
                 setEditingItem(null);
                 setComposerOpen(true);
               }}
-              className="gap-2 bg-[var(--color-02)] text-white hover:bg-[var(--color-02)]/90"
+              className="hover:bg-[var(--color-02)]/90 gap-2 bg-[var(--color-02)] text-white"
             >
               <Plus className="h-4 w-4" />
               <span>Chia sẻ kinh nghiệm ngay</span>
@@ -573,18 +592,18 @@ export default function InterviewsHubPage() {
             return (
               <article
                 key={item.id}
-                className="flex flex-col justify-between gap-4 rounded-2xl border border-[var(--border-color-01)]/20 bg-[var(--color-11)] p-6 transition-all duration-200 hover:border-[var(--color-02)]/50 hover:shadow-lg"
+                className="border-[var(--border-color-01)]/20 hover:border-[var(--color-02)]/50 flex flex-col justify-between gap-4 rounded-2xl border bg-[var(--color-11)] p-6 transition-all duration-200 hover:shadow-lg"
               >
                 <div className="space-y-4">
                   {/* Top Badges Row */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-02)]/10 px-2.5 py-1 text-xs font-semibold text-[var(--color-02)]">
+                      <span className="bg-[var(--color-02)]/10 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold text-[var(--color-02)]">
                         <Building2 className="h-3.5 w-3.5" />
                         <span>{item.company}</span>
                       </span>
                       {item.level && (
-                        <span className="rounded-lg border border-[var(--border-color-01)]/20 px-2.5 py-1 text-xs font-medium text-[var(--color-05)]">
+                        <span className="border-[var(--border-color-01)]/20 rounded-lg border px-2.5 py-1 text-xs font-medium text-[var(--color-05)]">
                           {item.level}
                         </span>
                       )}
@@ -606,12 +625,14 @@ export default function InterviewsHubPage() {
 
                   {/* Role Title & Meta */}
                   <div className="space-y-2">
-                    <Link
-                      href={sharePath}
-                      className="block text-xl font-semibold leading-snug text-[var(--color-01)] transition-colors hover:text-[var(--color-02)]"
-                    >
-                      {item.role}
-                    </Link>
+                    <h2 className="text-xl font-semibold leading-snug text-[var(--color-01)]">
+                      <Link
+                        href={sharePath}
+                        className="block transition-colors hover:text-[var(--color-02)]"
+                      >
+                        {item.role}
+                      </Link>
+                    </h2>
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--color-05)]">
                       {item.location && (
@@ -623,7 +644,9 @@ export default function InterviewsHubPage() {
                       {item.interviewDate && (
                         <span className="inline-flex items-center gap-1">
                           <Calendar className="h-3.5 w-3.5" />
-                          <span>{item.interviewDate}</span>
+                          <time dateTime={toDateTimeAttr(item.interviewDate)}>
+                            {item.interviewDate}
+                          </time>
                         </span>
                       )}
                       {item.salaryRange && (
@@ -643,7 +666,7 @@ export default function InterviewsHubPage() {
 
                   {/* Rounds Preview */}
                   {item.roundsSummary && (
-                    <div className="flex items-start gap-2 rounded-xl border border-[var(--border-color-01)]/15 bg-[var(--border-color-01)]/[0.03] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--color-01)]">
+                    <div className="border-[var(--border-color-01)]/15 bg-[var(--border-color-01)]/[0.03] flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed text-[var(--color-01)]">
                       <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-02)]" />
                       <span className="line-clamp-2">{item.roundsSummary}</span>
                     </div>
@@ -664,7 +687,7 @@ export default function InterviewsHubPage() {
                           key={tag}
                           type="button"
                           onClick={() => setTagFilter(tag)}
-                          className="rounded-md border border-[var(--border-color-01)]/20 px-2 py-0.5 text-xs text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)]"
+                          className="border-[var(--border-color-01)]/20 rounded-md border px-2 py-0.5 text-xs text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)]"
                         >
                           #{tag}
                         </button>
@@ -674,11 +697,11 @@ export default function InterviewsHubPage() {
                 </div>
 
                 {/* Card Footer: Author + Actions */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-color-01)]/15 pt-4">
+                <div className="border-[var(--border-color-01)]/15 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
                   <div className="flex items-center gap-2 text-xs text-[var(--color-05)]">
                     {item.author.isAnonymous ? (
                       <>
-                        <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--border-color-01)]/15 text-[var(--color-05)]">
+                        <div className="bg-[var(--border-color-01)]/15 flex h-7 w-7 items-center justify-center rounded-full text-[var(--color-05)]">
                           <EyeOff className="h-3.5 w-3.5" />
                         </div>
                         <span className="font-medium text-[var(--color-01)]">
@@ -690,8 +713,14 @@ export default function InterviewsHubPage() {
                         {resolvedAvatar ? (
                           <img
                             src={resolvedAvatar}
-                            alt={item.author.fullName}
-                            className="h-7 w-7 rounded-full border border-[var(--border-color-01)]/20 object-cover"
+                            alt={
+                              item.author.fullName ||
+                              item.author.username ||
+                              'Member avatar'
+                            }
+                            loading="lazy"
+                            decoding="async"
+                            className="border-[var(--border-color-01)]/20 h-7 w-7 rounded-full border object-cover"
                           />
                         ) : (
                           <UserCircle2 className="h-6 w-6 text-[var(--color-02)]" />
@@ -720,7 +749,7 @@ export default function InterviewsHubPage() {
                       onClick={() => handleToggleHelpful(item)}
                       className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                         item.hasMarkedHelpful
-                          ? 'border-[var(--color-02)] bg-[var(--color-02)]/15 text-[var(--color-02)]'
+                          ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
                           : 'border-[var(--border-color-01)]/25 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
                       }`}
                     >
@@ -737,7 +766,7 @@ export default function InterviewsHubPage() {
                           `Đã sao chép link chia sẻ nội bộ cho "${item.company} — ${item.role}"!`,
                         )
                       }
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-color-01)]/25 px-2.5 py-1.5 text-xs font-medium text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)]"
+                      className="border-[var(--border-color-01)]/25 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)]"
                       title="Sao chép link chia sẻ (chỉ thành viên đăng nhập mới xem được)"
                     >
                       {isCopied ? (
@@ -756,7 +785,7 @@ export default function InterviewsHubPage() {
                             setEditingItem(item);
                             setComposerOpen(true);
                           }}
-                          className="rounded-lg border border-[var(--border-color-01)]/25 p-1.5 text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)]"
+                          className="border-[var(--border-color-01)]/25 rounded-lg border p-1.5 text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)]"
                           aria-label="Chỉnh sửa bài chia sẻ"
                           title="Chỉnh sửa"
                         >
@@ -766,7 +795,7 @@ export default function InterviewsHubPage() {
                           type="button"
                           disabled={deletingId === item.id}
                           onClick={() => handleDelete(item)}
-                          className="rounded-lg border border-[var(--border-color-01)]/25 p-1.5 text-[var(--color-05)] transition-colors hover:border-rose-500 hover:text-rose-500"
+                          className="border-[var(--border-color-01)]/25 rounded-lg border p-1.5 text-[var(--color-05)] transition-colors hover:border-rose-500 hover:text-rose-500"
                           aria-label="Xoá bài chia sẻ"
                           title="Xoá bài"
                         >
@@ -777,7 +806,7 @@ export default function InterviewsHubPage() {
 
                     <Link
                       href={sharePath}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-02)]/10 px-3 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
+                      className="bg-[var(--color-02)]/10 inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
                     >
                       <span>Đọc chi tiết</span>
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -791,13 +820,13 @@ export default function InterviewsHubPage() {
       )}
 
       {/* Privacy Footnote */}
-      <footer className="flex items-center justify-center gap-2 pt-2 text-center text-xs text-[var(--color-05)]">
+      <aside className="flex items-center justify-center gap-2 pt-2 text-center text-xs text-[var(--color-05)]">
         <Lock className="h-3.5 w-3.5 text-[var(--color-02)]" />
         <span>
           Mọi nội dung trên trang này chỉ hiển thị cho thành viên đã đăng nhập
           và không được lập chỉ mục công khai.
         </span>
-      </footer>
+      </aside>
 
       {/* Create / Edit Modal */}
       <InterviewComposerModal

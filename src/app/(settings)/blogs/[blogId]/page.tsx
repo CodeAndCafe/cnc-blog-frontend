@@ -1,202 +1,182 @@
-'use client';
-import dayjs from 'dayjs';
-import { ArrowLeft } from 'lucide-react';
-import { useParams, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
-import { useDispatch } from 'react-redux';
+import type { Metadata } from 'next';
+import { notFound, permanentRedirect } from 'next/navigation';
 
-import '@/styles/components/blog-detail.scss';
+import {
+  buildBlogPostingJsonLd,
+  buildBreadcrumbJsonLd,
+} from '@/lib/seo/jsonld';
+import {
+  fetchPostBySlugServer,
+  fetchRecentPostsServer,
+} from '@/lib/seo/server-fetch';
+import {
+  getSiteUrl,
+  isReservedUsername,
+  resolveAbsoluteMediaUrl,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  stripHtml,
+  toAbsoluteUrl,
+  truncateDescription,
+} from '@/lib/seo/site';
 
-import BaseTab from '@/components/base/BaseTab';
-import PostShareActions from '@/components/chat/PostShareActions';
-import PostCommentsSection from '@/components/comments/PostCommentsSection';
-import PostBlog from '@/components/post-blog';
-import { Skeleton } from '@/components/ui/skeleton';
+import { JsonLd } from '@/components/seo/JsonLd';
 
-import { updatePostId } from '@/store/auth.store';
+import BlogDetailClient from './BlogDetailClient';
 
-import { getPostDetailRequest, getPostsRequest } from '@/requests/posts';
-import { isApiError } from '@/utils/error';
+import type { IPostItemDetail } from '@/types/model/posts';
 
-import { IPostItem, IPostItemDetail } from '@/types/model/posts';
+export const dynamic = 'force-dynamic';
 
-export default function BlogDetail() {
-  const router = useRouter();
-  const parrams = useParams();
-  const dispatch = useDispatch();
-  const [listPost, setListPost] = useState<IPostItem[]>([]);
-  const [listPostDetail, setListPostDetail] = useState<IPostItemDetail>();
-  const [isDetailLoading, setIsDetailLoading] = useState(true);
-  const [isRecentLoading, setIsRecentLoading] = useState(true);
-  const [dialogList, setDialogList] = useState({
-    visible: false,
-    message: '',
-    title: '',
-    submitBtn: 'OK',
-    cancelBtn: 'Cancel',
-  });
-
-  const formatDate = (date: string) => {
-    return dayjs(date).format('dddd, D MMM YYYY');
+interface BlogDetailPageProps {
+  params: {
+    blogId: string;
   };
+}
 
-  const getPosts = async () => {
-    setIsRecentLoading(true);
-    try {
-      const response = await getPostsRequest(1, 3);
-      setListPost(response?.posts || []);
-    } catch (error: unknown) {
-      setDialogList((prev) => ({
-        ...prev,
-        visible: false,
-      }));
-      let message = '';
-      if (isApiError(error)) {
-        message = error.message;
-      }
-      setDialogList((prev) => ({
-        ...prev,
-        title: 'Error',
-        visible: true,
-        message,
-      }));
-    } finally {
-      setIsRecentLoading(false);
-    }
-  };
+function decodeRouteParam(raw: string): string {
+  try {
+    return decodeURIComponent(raw || '').trim();
+  } catch {
+    return (raw || '').trim();
+  }
+}
 
-  const getPostDetail = useCallback(async () => {
-    const rawBlogId = Array.isArray(parrams?.blogId)
-      ? parrams.blogId[0]
-      : parrams?.blogId;
-    if (!rawBlogId) return;
-
-    setIsDetailLoading(true);
-    try {
-      const response = await getPostDetailRequest(rawBlogId);
-      setListPostDetail(response);
-    } catch (error: unknown) {
-      setDialogList((prev) => ({
-        ...prev,
-        visible: false,
-      }));
-      let message = '';
-      if (isApiError(error)) {
-        message = error.message;
-      }
-      setDialogList((prev) => ({
-        ...prev,
-        title: 'Error',
-        visible: true,
-        message,
-      }));
-    } finally {
-      setIsDetailLoading(false);
-    }
-  }, [parrams?.blogId]);
-
-  const handleBlogDetail = (item: IPostItem) => {
-    const slugOrTitle = item.slug || item.title;
-    const updatedUserInfo = {
-      id: item.id || item._id || '',
-      name: slugOrTitle,
+export async function generateMetadata({
+  params,
+}: BlogDetailPageProps): Promise<Metadata> {
+  const decodedSlug = decodeRouteParam(params.blogId);
+  if (!decodedSlug) {
+    return {
+      title: 'Article Not Found',
+      robots: { index: false, follow: false },
     };
-    dispatch(updatePostId({ ...updatedUserInfo }));
-    router.push(`/blogs/${encodeURIComponent(slugOrTitle)}`);
+  }
+
+  const { status, data: post } = await fetchPostBySlugServer(decodedSlug);
+  if (status === 404 || !post) {
+    return {
+      title: status === 404 ? 'Article Not Found' : 'Article',
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const canonicalSlug = (post.slug || decodedSlug).trim();
+  const canonicalPath = `/blogs/${encodeURIComponent(canonicalSlug)}`;
+  const canonicalUrl = toAbsoluteUrl(canonicalPath);
+
+  const description = truncateDescription(
+    stripHtml(post.description) || stripHtml(post.content) || SITE_DESCRIPTION,
+    160,
+  );
+  const coverUrl = resolveAbsoluteMediaUrl(post.image);
+
+  const postWithDates = post as IPostItemDetail & { updatedAt?: string };
+  const authorUsername = post.authorProfile?.username?.trim() || '';
+  const authorName =
+    post.authorProfile?.fullName?.trim() ||
+    authorUsername ||
+    post.author?.trim() ||
+    SITE_NAME;
+  const authorUrl =
+    authorUsername && !isReservedUsername(authorUsername)
+      ? toAbsoluteUrl(`/${encodeURIComponent(authorUsername)}`)
+      : undefined;
+
+  const categories = Array.isArray(post.categories)
+    ? post.categories.map((cat) => cat.trim()).filter(Boolean)
+    : [];
+
+  return {
+    title: post.title,
+    description,
+    keywords: categories.length > 0 ? categories : undefined,
+    authors: [
+      authorUrl ? { name: authorName, url: authorUrl } : { name: authorName },
+    ],
+    alternates: {
+      canonical: canonicalPath,
+    },
+    openGraph: {
+      type: 'article',
+      url: canonicalUrl,
+      siteName: SITE_NAME,
+      title: post.title,
+      description,
+      publishedTime: post.createdAt || undefined,
+      modifiedTime: postWithDates.updatedAt || post.createdAt || undefined,
+      authors: [authorName],
+      tags: categories.length > 0 ? categories : undefined,
+      ...(coverUrl
+        ? {
+            images: [
+              {
+                url: coverUrl,
+                width: 1200,
+                height: 630,
+                alt: post.title,
+              },
+            ],
+          }
+        : {}),
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: post.title,
+      description,
+      ...(coverUrl ? { images: [coverUrl] } : {}),
+    },
   };
+}
 
-  useEffect(() => {
-    getPostDetail();
-  }, [getPostDetail]);
+export default async function BlogDetailPage({ params }: BlogDetailPageProps) {
+  const decodedSlug = decodeRouteParam(params.blogId);
+  if (!decodedSlug) {
+    notFound();
+  }
 
-  useEffect(() => {
-    getPosts();
-  }, []);
+  const [postResult, recentPosts] = await Promise.all([
+    fetchPostBySlugServer(decodedSlug),
+    fetchRecentPostsServer(3),
+  ]);
+
+  if (postResult.status === 404) {
+    notFound();
+  }
+
+  const post = postResult.data;
+  const canonicalSlug = post?.slug?.trim();
+  if (canonicalSlug && canonicalSlug !== decodedSlug) {
+    permanentRedirect(`/blogs/${encodeURIComponent(canonicalSlug)}`);
+  }
+
+  const siteUrl = getSiteUrl();
+  const canonicalPath = `/blogs/${encodeURIComponent(canonicalSlug || decodedSlug)}`;
+  const initialRecentPosts =
+    post !== null || recentPosts.length > 0 ? recentPosts : null;
 
   return (
-    <main className="blog-detail">
-      <article className="post-detail">
-        <button
-          type="button"
-          className="back-link"
-          onClick={() => router.push('/')}
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>Back to all posts</span>
-        </button>
-
-        {isDetailLoading ? (
-          <div className="flex flex-col gap-5">
-            <Skeleton className="h-4 w-36" />
-            <Skeleton className="h-10 w-4/5" />
-            <Skeleton className="h-14 w-full" />
-            <div className="flex gap-2">
-              <Skeleton className="h-6 w-16 rounded-full" />
-              <Skeleton className="h-6 w-20 rounded-full" />
-            </div>
-            <Skeleton className="aspect-[16/9] w-full max-w-full rounded-xl" />
-            <Skeleton className="h-32 w-full" />
-          </div>
-        ) : (
-          listPostDetail && (
-            <>
-              <div className="post-date">
-                {formatDate(listPostDetail.createdAt)}
-              </div>
-              <h1 className="post-title">{listPostDetail.title}</h1>
-              {listPostDetail.description && (
-                <p className="post-description">{listPostDetail.description}</p>
-              )}
-              {!!listPostDetail?.categories?.length && (
-                <div className="post-category">
-                  {listPostDetail.categories.map((item, index) => (
-                    <BaseTab key={`${item}-${index}`} name={item} />
-                  ))}
-                </div>
-              )}
-              <PostShareActions post={listPostDetail} variant="detail" />
-              {listPostDetail.image && (
-                <img
-                  className="post-cover"
-                  src={listPostDetail.image}
-                  alt={listPostDetail.title}
-                />
-              )}
-              <div
-                className="post-content"
-                dangerouslySetInnerHTML={{ __html: listPostDetail.content }}
-              ></div>
-              <PostCommentsSection
-                postId={listPostDetail.id || listPostDetail._id || ''}
-                postSlug={listPostDetail.slug || ''}
-                postAuthorId={listPostDetail.user_id}
-              />
-            </>
-          )
-        )}
-      </article>
-
-      <aside className="recent-post">
-        <h2 className="title">Recent blog posts</h2>
-        <div className="recent-content">
-          {isRecentLoading
-            ? Array.from({ length: 2 }).map((_, idx) => (
-                <div key={idx} className="flex flex-col gap-3 p-3">
-                  <Skeleton className="h-[165px] w-full rounded-xl" />
-                  <Skeleton className="h-4 w-28" />
-                  <Skeleton className="h-6 w-4/5" />
-                </div>
-              ))
-            : listPost?.map((item: IPostItem, index: number) => (
-                <PostBlog
-                  key={item.id ?? item._id ?? `${item.title}-${index}`}
-                  postItems={item}
-                  customClass={`post-${index}`}
-                  onClick={() => handleBlogDetail(item)}
-                />
-              ))}
-        </div>
-      </aside>
-    </main>
+    <>
+      {post && (
+        <>
+          <JsonLd
+            id="jsonld-blog-posting"
+            data={buildBlogPostingJsonLd(post, siteUrl)}
+          />
+          <JsonLd
+            id="jsonld-blog-breadcrumb"
+            data={buildBreadcrumbJsonLd([
+              { name: 'Home', url: toAbsoluteUrl('/') },
+              { name: post.title, url: toAbsoluteUrl(canonicalPath) },
+            ])}
+          />
+        </>
+      )}
+      <BlogDetailClient
+        initialPost={post}
+        initialRecentPosts={initialRecentPosts}
+        slugParam={decodedSlug}
+      />
+    </>
   );
 }

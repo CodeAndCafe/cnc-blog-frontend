@@ -5,17 +5,52 @@ import { useCookies } from 'react-cookie';
 
 import { initI18n } from '@/plugins/i18n';
 
-import { II18nClient } from '@/types/i18n';
-
 const i18n = initI18n();
+const SUPPORTED_HTML_LANGS = new Set(['vi', 'en', 'ja']);
+
+function normalizeHtmlLang(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') {
+    return null;
+  }
+  const base = raw.trim().toLowerCase().split('-')[0];
+  return SUPPORTED_HTML_LANGS.has(base) ? base : null;
+}
 
 export function I18nClient({ children }: { children: React.ReactNode }) {
-  const [cookies] = useCookies(['locale']);
+  const [cookies] = useCookies(['locale', 'i18next', 'NEXT_LOCALE']);
+  const cookieLang = normalizeHtmlLang(
+    cookies.locale || cookies.i18next || cookies.NEXT_LOCALE,
+  );
+
   useEffect(() => {
-    if (i18n.language !== cookies.locale) {
-      i18n.changeLanguage(cookies.locale);
+    if (cookieLang && i18n.language !== cookieLang) {
+      void i18n.changeLanguage(cookieLang);
     }
-  }, [cookies.locale]);
+
+    const activeLang =
+      cookieLang ||
+      normalizeHtmlLang(i18n.resolvedLanguage || i18n.language) ||
+      'vi';
+    if (document.documentElement.lang !== activeLang) {
+      document.documentElement.lang = activeLang;
+    }
+  }, [cookieLang]);
+
+  useEffect(() => {
+    const syncDocumentLang = (lng?: string) => {
+      const nextLang =
+        normalizeHtmlLang(lng || i18n.resolvedLanguage || i18n.language) ||
+        'vi';
+      if (document.documentElement.lang !== nextLang) {
+        document.documentElement.lang = nextLang;
+      }
+    };
+
+    i18n.on('languageChanged', syncDocumentLang);
+    return () => {
+      i18n.off('languageChanged', syncDocumentLang);
+    };
+  }, []);
 
   return children;
 }

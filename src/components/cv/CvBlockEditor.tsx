@@ -222,7 +222,9 @@ export function InlineImageField({
         <div className="mt-1.5 flex items-center gap-2">
           <img
             src={previewUrl}
-            alt="Preview"
+            alt={`${label} preview`}
+            loading="lazy"
+            decoding="async"
             className="border-[var(--border-color-01)]/20 h-12 w-20 rounded-md border object-cover"
           />
           <button
@@ -1161,9 +1163,17 @@ export default function CvBlockEditor({
             placeholder="Dán URL hoặc tải ảnh để chèn vào nội dung"
             onChange={(url) => {
               if (!url) return;
+              const altBase = block.title?.trim()
+                ? `${block.title.trim()} illustration`
+                : 'Portfolio illustration';
+              const safeAlt = altBase
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
               onChangeData({
                 ...data,
-                html: `${html}<p><img src="${url}" alt="CV visual" /></p>`,
+                html: `${html}<p><img src="${url}" alt="${safeAlt}" /></p>`,
               });
             }}
           />

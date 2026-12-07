@@ -1,7 +1,17 @@
 import { Loader2 } from 'lucide-react';
+import type { Metadata } from 'next';
 import React, { Suspense } from 'react';
 
 import MessengerWorkspace from '@/components/chat/MessengerWorkspace';
+
+export const metadata: Metadata = {
+  title: 'Messenger',
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+  },
+};
 
 export default function MessengerPage() {
   return (

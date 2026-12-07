@@ -1,25 +1,11 @@
 import { NextResponse } from 'next/server';
 
+import { getServerRuntimeConfig } from '@/lib/runtime-config';
+
 export const dynamic = 'force-dynamic';
 
-const stripTrailingSlashes = (value?: string): string =>
-  (value || '').trim().replace(/\/+$/, '');
-
 export async function GET() {
-  const runtimeEnv = process.env;
-  const payload = {
-    apiUrl: stripTrailingSlashes(
-      runtimeEnv['NEXT_PUBLIC_API_URL'] || runtimeEnv['API_URL'],
-    ),
-    appUrl: stripTrailingSlashes(
-      runtimeEnv['NEXT_PUBLIC_APP_URL'] || runtimeEnv['APP_URL'],
-    ),
-    ssoAccountUrl: (
-      runtimeEnv['NEXT_PUBLIC_SSO_ACCOUNT_URL'] ||
-      runtimeEnv['SSO_ACCOUNT_URL'] ||
-      ''
-    ).trim(),
-  };
+  const payload = getServerRuntimeConfig();
 
   const serialized = JSON.stringify(payload)
     .replace(/</g, '\\u003c')
@@ -35,6 +21,7 @@ export async function GET() {
     headers: {
       'Content-Type': 'application/javascript; charset=utf-8',
       'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+      'X-Robots-Tag': 'noindex, nofollow',
     },
   });
 }

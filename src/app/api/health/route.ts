@@ -1,21 +1,14 @@
 import { NextResponse } from 'next/server';
 
+import { getServerRuntimeConfig } from '@/lib/runtime-config';
+
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const runtimeEnv = process.env;
-  const apiUrl = (
-    runtimeEnv['NEXT_PUBLIC_API_URL'] ||
-    runtimeEnv['API_URL'] ||
-    ''
-  ).trim();
-  const appUrl = (
-    runtimeEnv['NEXT_PUBLIC_APP_URL'] ||
-    runtimeEnv['APP_URL'] ||
-    ''
-  ).trim();
+  const { apiUrl, appUrl } = getServerRuntimeConfig();
+  const nodeEnv = Reflect.get(globalThis.process?.env ?? {}, 'NODE_ENV');
 
-  if (runtimeEnv['NODE_ENV'] === 'production') {
+  if (nodeEnv === 'production') {
     const missing: string[] = [];
     if (!apiUrl) missing.push('NEXT_PUBLIC_API_URL');
     if (!appUrl) missing.push('NEXT_PUBLIC_APP_URL');
@@ -28,7 +21,10 @@ export async function GET() {
         },
         {
           status: 503,
-          headers: { 'Cache-Control': 'no-store' },
+          headers: {
+            'Cache-Control': 'no-store',
+            'X-Robots-Tag': 'noindex, nofollow',
+          },
         },
       );
     }
@@ -38,7 +34,10 @@ export async function GET() {
     { status: 'ok' },
     {
       status: 200,
-      headers: { 'Cache-Control': 'no-store' },
+      headers: {
+        'Cache-Control': 'no-store',
+        'X-Robots-Tag': 'noindex, nofollow',
+      },
     },
   );
 }

@@ -13,27 +13,48 @@ declare global {
 const stripTrailingSlashes = (value?: string | null): string =>
   (value || '').trim().replace(/\/+$/, '');
 
+// Build the prefix at runtime so Next.js SWC / webpack DefinePlugin can never
+// statically fold `NEXT_PUBLIC_*` build-time `.env.local` values into server bundles.
+const PUBLIC_ENV_PREFIX = ['NEXT', 'PUBLIC'].join('_');
+
+/**
+ * Dynamically read a server environment variable at request time without allowing
+ * compile-time constant folding. Checks `NEXT_PUBLIC_<suffix>` first, then `<suffix>`.
+ */
+export function readServerRuntimeEnv(suffix: string): string {
+  const env =
+    (typeof process !== 'undefined' ? process.env : undefined) ??
+    globalThis.process?.env;
+  if (!env) {
+    return '';
+  }
+
+  const publicKey = `${PUBLIC_ENV_PREFIX}_${suffix}`;
+  const publicValue = Reflect.get(env, publicKey);
+  if (typeof publicValue === 'string' && publicValue.trim()) {
+    return publicValue.trim();
+  }
+
+  const plainValue = Reflect.get(env, suffix);
+  if (typeof plainValue === 'string' && plainValue.trim()) {
+    return plainValue.trim();
+  }
+
+  return '';
+}
+
 /**
  * Resolve API base URL strictly from runtime environment configuration:
- * - Browser: injected synchronously by `/runtime-env.js` (`window.__CNC_RUNTIME_CONFIG__`),
- *   falling back to `process.env.NEXT_PUBLIC_API_URL` in local `next dev` if needed.
- * - Server: read dynamically from `process.env` via bracket access (never baked at build time).
+ * - Browser: injected synchronously by `RootLayout` (and `/runtime-env.js`) into
+ *   `window.__CNC_RUNTIME_CONFIG__`.
+ * - Server: read dynamically from `process.env` via `Reflect.get` (never baked at build time).
  */
 export function getRuntimeApiUrl(): string {
   if (typeof window !== 'undefined') {
-    const injected = stripTrailingSlashes(
-      window.__CNC_RUNTIME_CONFIG__?.apiUrl,
-    );
-    if (injected) {
-      return injected;
-    }
-    return stripTrailingSlashes(process.env.NEXT_PUBLIC_API_URL);
+    return stripTrailingSlashes(window.__CNC_RUNTIME_CONFIG__?.apiUrl);
   }
 
-  const runtimeEnv = process.env;
-  return stripTrailingSlashes(
-    runtimeEnv['NEXT_PUBLIC_API_URL'] || runtimeEnv['API_URL'],
-  );
+  return stripTrailingSlashes(readServerRuntimeEnv('API_URL'));
 }
 
 /**
@@ -41,19 +62,10 @@ export function getRuntimeApiUrl(): string {
  */
 export function getRuntimeAppUrl(): string {
   if (typeof window !== 'undefined') {
-    const injected = stripTrailingSlashes(
-      window.__CNC_RUNTIME_CONFIG__?.appUrl,
-    );
-    if (injected) {
-      return injected;
-    }
-    return stripTrailingSlashes(process.env.NEXT_PUBLIC_APP_URL);
+    return stripTrailingSlashes(window.__CNC_RUNTIME_CONFIG__?.appUrl);
   }
 
-  const runtimeEnv = process.env;
-  return stripTrailingSlashes(
-    runtimeEnv['NEXT_PUBLIC_APP_URL'] || runtimeEnv['APP_URL'],
-  );
+  return stripTrailingSlashes(readServerRuntimeEnv('APP_URL'));
 }
 
 /**
@@ -61,19 +73,19 @@ export function getRuntimeAppUrl(): string {
  */
 export function getRuntimeSsoAccountUrl(): string {
   if (typeof window !== 'undefined') {
-    const injected = (
-      window.__CNC_RUNTIME_CONFIG__?.ssoAccountUrl || ''
-    ).trim();
-    if (injected) {
-      return injected;
-    }
-    return (process.env.NEXT_PUBLIC_SSO_ACCOUNT_URL || '').trim();
+    return (window.__CNC_RUNTIME_CONFIG__?.ssoAccountUrl || '').trim();
   }
 
-  const runtimeEnv = process.env;
-  return (
-    runtimeEnv['NEXT_PUBLIC_SSO_ACCOUNT_URL'] ||
-    runtimeEnv['SSO_ACCOUNT_URL'] ||
-    ''
-  ).trim();
+  return readServerRuntimeEnv('SSO_ACCOUNT_URL');
+}
+
+/**
+ * Resolve the complete runtime configuration object dynamically on the server.
+ */
+export function getServerRuntimeConfig(): IRuntimeConfig {
+  return {
+    apiUrl: getRuntimeApiUrl(),
+    appUrl: getRuntimeAppUrl(),
+    ssoAccountUrl: getRuntimeSsoAccountUrl(),
+  };
 }

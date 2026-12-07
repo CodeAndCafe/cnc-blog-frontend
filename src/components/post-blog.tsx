@@ -2,43 +2,117 @@
 
 import dayjs from 'dayjs';
 import { ArrowUpRight } from 'lucide-react';
+import Link from 'next/link';
+import { useDispatch } from 'react-redux';
 
 import '@/styles/components/post-blog.scss';
 
+import { isReservedUsername } from '@/lib/seo/site';
+
 import PostShareActions from '@/components/chat/PostShareActions';
+
+import { updatePostId } from '@/store/auth.store';
 
 import BaseTab from './base/BaseTab';
 
 import { IPostType } from '@/types/model/posts';
 
+interface IPostBlogProps extends IPostType {
+  priority?: boolean;
+}
+
+function toIsoDate(date?: string): string | undefined {
+  if (!date) return undefined;
+  const parsed = dayjs(date);
+  return parsed.isValid() ? parsed.toISOString() : undefined;
+}
+
 export default function PostBlog({
   postItems,
   customClass = '',
-  onClick = () => {},
-}: IPostType) {
+  onClick,
+  priority = false,
+}: IPostBlogProps) {
+  const dispatch = useDispatch();
+
   const formatDate = (date: string) => {
     return dayjs(date).format('dddd, D MMM YYYY');
   };
 
+  const slugOrTitle = (
+    postItems.slug ||
+    postItems.title ||
+    String(postItems.id ?? postItems._id ?? '')
+  ).trim();
+  const postHref = slugOrTitle
+    ? `/blogs/${encodeURIComponent(slugOrTitle)}`
+    : '/';
+
+  const authorUsername = postItems.authorProfile?.username?.trim() || '';
+  const hasPublicAuthorProfile = Boolean(
+    authorUsername && !isReservedUsername(authorUsername),
+  );
+  const authorDisplayName =
+    postItems.authorProfile?.fullName?.trim() || authorUsername;
+  const isoDate = toIsoDate(postItems.createdAt);
+
+  const handleNavigate = () => {
+    if (slugOrTitle) {
+      dispatch(
+        updatePostId({
+          id: String(postItems.id ?? postItems._id ?? ''),
+          name: slugOrTitle,
+        }),
+      );
+    }
+    if (onClick) {
+      onClick();
+    }
+  };
+
   return (
-    <article className={`post group ${customClass}`} onClick={onClick}>
+    <article className={`post group relative ${customClass}`}>
       {postItems.image && (
         <img
           className="post-image"
           src={postItems.image}
-          alt={postItems.title || postItems.image}
+          alt={postItems.title || 'Code & Cafe article cover'}
+          loading={priority ? 'eager' : 'lazy'}
+          decoding="async"
+          fetchPriority={priority ? 'high' : undefined}
         />
       )}
       <div className="post-content">
-        {postItems.createdAt && (
-          <div className="post-date-time">
-            {formatDate(postItems.createdAt)}
+        {(postItems.createdAt || hasPublicAuthorProfile) && (
+          <div className="post-date-time flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            {hasPublicAuthorProfile && (
+              <>
+                <Link
+                  href={`/${encodeURIComponent(authorUsername)}`}
+                  className="relative z-10 inline-flex items-center hover:underline"
+                >
+                  {authorDisplayName}
+                </Link>
+                {postItems.createdAt && <span aria-hidden="true">•</span>}
+              </>
+            )}
+            {postItems.createdAt && (
+              <time dateTime={isoDate} suppressHydrationWarning>
+                {formatDate(postItems.createdAt)}
+              </time>
+            )}
           </div>
         )}
         {postItems.title && (
           <div className="post-title-row">
             <h3 className="post-title" title={postItems.title}>
-              {postItems.title}
+              <Link
+                href={postHref}
+                onClick={handleNavigate}
+                className="text-inherit no-underline after:absolute after:inset-0 after:z-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-[var(--color-02)]"
+              >
+                {postItems.title}
+              </Link>
             </h3>
             <ArrowUpRight
               className="post-arrow h-5 w-5 shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
@@ -58,7 +132,11 @@ export default function PostBlog({
             ))}
           </div>
         )}
-        <PostShareActions post={postItems} variant="card" />
+        <PostShareActions
+          post={postItems}
+          variant="card"
+          className="relative z-10"
+        />
       </div>
     </article>
   );

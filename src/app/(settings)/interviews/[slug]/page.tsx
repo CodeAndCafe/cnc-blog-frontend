@@ -49,10 +49,30 @@ function hasHtmlTags(value: string): boolean {
   return /<[a-z][\s\S]*>/i.test(value);
 }
 
+function toDateTimeAttr(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (/^\d{4}-\d{2}(-\d{2})?$/.test(trimmed)) {
+    return trimmed;
+  }
+  const mmYyyy = /^(\d{1,2})\/(\d{4})$/.exec(trimmed);
+  if (mmYyyy) {
+    return `${mmYyyy[2]}-${mmYyyy[1].padStart(2, '0')}`;
+  }
+  const parsedMs = Date.parse(trimmed);
+  if (!Number.isNaN(parsedMs)) {
+    return new Date(parsedMs).toISOString();
+  }
+  return undefined;
+}
+
 export default function InterviewDetailPage() {
   const router = useRouter();
   const params = useParams<{ slug: string }>();
-  const slug = Array.isArray(params?.slug) ? params.slug[0] : params?.slug || '';
+  const slug = Array.isArray(params?.slug)
+    ? params.slug[0]
+    : params?.slug || '';
 
   const [cookies, , removeCookie] = useCookies([
     'accessToken',
@@ -221,21 +241,26 @@ export default function InterviewDetailPage() {
           Không tìm thấy bài chia sẻ
         </h1>
         <p className="text-sm text-[var(--color-05)]">
-          {errorMessage || 'Bài viết có thể đã bị xoá hoặc đường dẫn không hợp lệ.'}
+          {errorMessage ||
+            'Bài viết có thể đã bị xoá hoặc đường dẫn không hợp lệ.'}
         </p>
-        <Link href="/interviews">
-          <Button variant="outline" className="gap-2">
+        <Button asChild variant="outline" className="gap-2">
+          <Link href="/interviews">
             <ArrowLeft className="h-4 w-4" />
             <span>Quay lại Kinh nghiệm Phỏng vấn</span>
-          </Button>
-        </Link>
+          </Link>
+        </Button>
       </main>
     );
   }
 
   const resolvedAvatar = resolveMediaUrl(item.author.avatarUrl);
   const contentIsHtml = hasHtmlTags(item.content);
-  const safeContentHtml = contentIsHtml ? sanitizeCvHtml(item.content) : '';
+  const safeContentHtml = contentIsHtml
+    ? sanitizeCvHtml(item.content)
+        .replace(/<h1(\b[^>]*)>/gi, '<h2$1>')
+        .replace(/<\/h1>/gi, '</h2>')
+    : '';
 
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-5 py-8 md:px-10 md:py-10">
@@ -243,7 +268,7 @@ export default function InterviewDetailPage() {
       {toastText && (
         <div
           role="status"
-          className="fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-xl border border-[var(--color-02)]/40 bg-[var(--color-11)] px-4 py-3 text-sm font-medium text-[var(--color-01)] shadow-xl"
+          className="border-[var(--color-02)]/40 fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-xl border bg-[var(--color-11)] px-4 py-3 text-sm font-medium text-[var(--color-01)] shadow-xl"
         >
           <Check className="h-4 w-4 text-emerald-500" />
           <span>{toastText}</span>
@@ -260,263 +285,278 @@ export default function InterviewDetailPage() {
           <span>Quay lại danh sách kinh nghiệm</span>
         </Link>
 
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-02)]/35 bg-[var(--color-02)]/10 px-3 py-1 text-xs font-semibold text-[var(--color-02)]">
+        <span className="border-[var(--color-02)]/35 bg-[var(--color-02)]/10 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold text-[var(--color-02)]">
           <ShieldCheck className="h-3.5 w-3.5" />
           <span>Chỉ thành viên đăng nhập xem được</span>
         </span>
       </div>
 
       {/* Main Header Card */}
-      <header className="space-y-5 rounded-2xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] p-6 md:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-02)]/10 px-3 py-1 text-sm font-semibold text-[var(--color-02)]">
-              <Building2 className="h-4 w-4" />
-              <span>{item.company}</span>
-            </span>
-            {item.level && (
-              <span className="rounded-lg border border-[var(--border-color-01)]/25 px-3 py-1 text-xs font-medium text-[var(--color-05)]">
-                {item.level}
+      <article className="flex flex-col gap-6">
+        <header className="border-[var(--border-color-01)]/25 space-y-5 rounded-2xl border bg-[var(--color-11)] p-6 md:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="bg-[var(--color-02)]/10 inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-sm font-semibold text-[var(--color-02)]">
+                <Building2 className="h-4 w-4" />
+                <span>{item.company}</span>
+              </span>
+              {item.level && (
+                <span className="border-[var(--border-color-01)]/25 rounded-lg border px-3 py-1 text-xs font-medium text-[var(--color-05)]">
+                  {item.level}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`rounded-full border px-3 py-1 text-xs font-semibold ${getOutcomeBadgeClasses(item.outcome)}`}
+              >
+                {getOutcomeLabel(item.outcome)}
+              </span>
+              <span
+                className={`rounded-full border px-3 py-1 text-xs font-medium ${getDifficultyBadgeClasses(item.difficulty)}`}
+              >
+                Độ khó: {getDifficultyLabel(item.difficulty)}
+              </span>
+            </div>
+          </div>
+
+          <h1 className="text-2xl font-bold leading-tight text-[var(--color-01)] md:text-3xl">
+            {item.role}
+          </h1>
+
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[var(--color-05)]">
+            {item.location && (
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin className="h-4 w-4" />
+                <span>{item.location}</span>
+              </span>
+            )}
+            {item.interviewDate && (
+              <span className="inline-flex items-center gap-1.5">
+                <Calendar className="h-4 w-4" />
+                <span>
+                  Thời điểm PV:{' '}
+                  <time dateTime={toDateTimeAttr(item.interviewDate)}>
+                    {item.interviewDate}
+                  </time>
+                </span>
+              </span>
+            )}
+            {item.salaryRange && (
+              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                <Wallet className="h-4 w-4" />
+                <span>Mức lương: {item.salaryRange}</span>
               </span>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`rounded-full border px-3 py-1 text-xs font-semibold ${getOutcomeBadgeClasses(item.outcome)}`}
-            >
-              {getOutcomeLabel(item.outcome)}
-            </span>
-            <span
-              className={`rounded-full border px-3 py-1 text-xs font-medium ${getDifficultyBadgeClasses(item.difficulty)}`}
-            >
-              Độ khó: {getDifficultyLabel(item.difficulty)}
-            </span>
-          </div>
-        </div>
-
-        <h1 className="text-2xl font-bold leading-tight text-[var(--color-01)] md:text-3xl">
-          {item.role}
-        </h1>
-
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[var(--color-05)]">
-          {item.location && (
-            <span className="inline-flex items-center gap-1.5">
-              <MapPin className="h-4 w-4" />
-              <span>{item.location}</span>
-            </span>
-          )}
-          {item.interviewDate && (
-            <span className="inline-flex items-center gap-1.5">
-              <Calendar className="h-4 w-4" />
-              <span>Thời điểm PV: {item.interviewDate}</span>
-            </span>
-          )}
-          {item.salaryRange && (
-            <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
-              <Wallet className="h-4 w-4" />
-              <span>Mức lương: {item.salaryRange}</span>
-            </span>
-          )}
-        </div>
-
-        {/* Author + Share & Action Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-color-01)]/15 pt-5">
-          <div className="flex items-center gap-3">
-            {item.author.isAnonymous ? (
-              <>
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--border-color-01)]/15 text-[var(--color-05)]">
-                  <EyeOff className="h-5 w-5" />
-                </div>
-                <div>
-                  <div className="text-sm font-semibold text-[var(--color-01)]">
-                    Thành viên ẩn danh
+          {/* Author + Share & Action Bar */}
+          <div className="border-[var(--border-color-01)]/15 flex flex-wrap items-center justify-between gap-4 border-t pt-5">
+            <div className="flex items-center gap-3">
+              {item.author.isAnonymous ? (
+                <>
+                  <div className="bg-[var(--border-color-01)]/15 flex h-10 w-10 items-center justify-center rounded-full text-[var(--color-05)]">
+                    <EyeOff className="h-5 w-5" />
                   </div>
-                  <div className="text-xs text-[var(--color-05)]">
-                    Danh tính được ẩn theo yêu cầu tác giả
+                  <div>
+                    <div className="text-sm font-semibold text-[var(--color-01)]">
+                      Thành viên ẩn danh
+                    </div>
+                    <div className="text-xs text-[var(--color-05)]">
+                      Danh tính được ẩn theo yêu cầu tác giả
+                    </div>
                   </div>
-                </div>
-              </>
-            ) : (
-              <>
-                {resolvedAvatar ? (
-                  <img
-                    src={resolvedAvatar}
-                    alt={item.author.fullName}
-                    className="h-10 w-10 rounded-full border border-[var(--border-color-01)]/25 object-cover"
-                  />
+                </>
+              ) : (
+                <>
+                  {resolvedAvatar ? (
+                    <img
+                      src={resolvedAvatar}
+                      alt={
+                        item.author.fullName ||
+                        item.author.username ||
+                        'Member avatar'
+                      }
+                      loading="lazy"
+                      decoding="async"
+                      className="border-[var(--border-color-01)]/25 h-10 w-10 rounded-full border object-cover"
+                    />
+                  ) : (
+                    <UserCircle2 className="h-9 w-9 text-[var(--color-02)]" />
+                  )}
+                  <div>
+                    <div className="text-sm font-semibold text-[var(--color-01)]">
+                      {item.author.fullName || item.author.username}
+                    </div>
+                    {item.author.username && (
+                      <Link
+                        href={`/${encodeURIComponent(item.author.username)}`}
+                        className="text-xs text-[var(--color-02)] hover:underline"
+                      >
+                        Xem trang CV cá nhân (@{item.author.username})
+                      </Link>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={helpfulBusy}
+                onClick={handleToggleHelpful}
+                className={`gap-2 ${
+                  item.hasMarkedHelpful
+                    ? 'bg-[var(--color-02)]/10 border-[var(--color-02)] text-[var(--color-02)]'
+                    : ''
+                }`}
+              >
+                <ThumbsUp className="h-4 w-4" />
+                <span>Hữu ích ({item.helpfulCount})</span>
+              </Button>
+
+              <Button
+                type="button"
+                onClick={handleCopyShareLink}
+                className="hover:bg-[var(--color-02)]/90 gap-2 bg-[var(--color-02)] text-white"
+              >
+                {copiedShare ? (
+                  <Check className="h-4 w-4" />
                 ) : (
-                  <UserCircle2 className="h-9 w-9 text-[var(--color-02)]" />
+                  <Share2 className="h-4 w-4" />
                 )}
-                <div>
-                  <div className="text-sm font-semibold text-[var(--color-01)]">
-                    {item.author.fullName || item.author.username}
+                <span>
+                  {copiedShare ? 'Đã sao chép link!' : 'Chia sẻ bài viết'}
+                </span>
+              </Button>
+
+              {item.isOwner && (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setEditOpen(true)}
+                    className="gap-1.5"
+                  >
+                    <Pencil className="h-4 w-4" />
+                    <span>Sửa</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={deleting}
+                    onClick={handleDelete}
+                    className="gap-1.5 border-rose-500/40 text-rose-600 hover:bg-rose-500/10 hover:text-rose-700 dark:text-rose-400"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span>Xoá</span>
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* Rounds Summary */}
+        {item.roundsSummary && (
+          <section className="border-[var(--color-02)]/25 bg-[var(--color-02)]/[0.05] rounded-2xl border p-6">
+            <h2 className="mb-2 flex items-center gap-2 text-base font-semibold text-[var(--color-01)]">
+              <Layers className="h-4 w-4 text-[var(--color-02)]" />
+              <span>Quy trình các vòng phỏng vấn</span>
+            </h2>
+            <p className="text-sm leading-relaxed text-[var(--color-01)] md:text-base">
+              {item.roundsSummary}
+            </p>
+          </section>
+        )}
+
+        {/* Detailed Story */}
+        {item.content && (
+          <section className="border-[var(--border-color-01)]/20 space-y-3 rounded-2xl border bg-[var(--color-11)] p-6 md:p-8">
+            <h2 className="text-lg font-semibold text-[var(--color-01)]">
+              Trải nghiệm chi tiết
+            </h2>
+            {contentIsHtml ? (
+              <div
+                className="prose prose-sm dark:prose-invert md:prose-base max-w-none leading-relaxed text-[var(--color-01)]"
+                dangerouslySetInnerHTML={{ __html: safeContentHtml }}
+              />
+            ) : (
+              <div className="whitespace-pre-line text-sm leading-7 text-[var(--color-01)] md:text-base">
+                {item.content}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Real Interview Questions & Hints */}
+        {item.questions.length > 0 && (
+          <section className="border-[var(--border-color-01)]/20 space-y-4 rounded-2xl border bg-[var(--color-11)] p-6 md:p-8">
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-[var(--color-01)]">
+              <HelpCircle className="h-5 w-5 text-[var(--color-02)]" />
+              <span>Câu hỏi phỏng vấn thực tế ({item.questions.length})</span>
+            </h2>
+
+            <div className="space-y-4">
+              {item.questions.map((qa, index) => (
+                <div
+                  key={index}
+                  className="border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.02] space-y-2.5 rounded-xl border p-4"
+                >
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-xs font-bold text-white">
+                      {index + 1}
+                    </span>
+                    <h3 className="text-sm font-semibold leading-relaxed text-[var(--color-01)] md:text-base">
+                      {qa.question}
+                    </h3>
                   </div>
-                  {item.author.username && (
-                    <Link
-                      href={`/${encodeURIComponent(item.author.username)}`}
-                      className="text-xs text-[var(--color-02)] hover:underline"
-                    >
-                      Xem trang CV cá nhân (@{item.author.username})
-                    </Link>
+                  {qa.answerHint && (
+                    <div className="bg-[var(--color-02)]/[0.06] ml-9 rounded-lg border-l-2 border-[var(--color-02)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--color-05)]">
+                      <span className="font-semibold text-[var(--color-01)]">
+                        Gợi ý trả lời:{' '}
+                      </span>
+                      <span className="whitespace-pre-line">
+                        {qa.answerHint}
+                      </span>
+                    </div>
                   )}
                 </div>
-              </>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={helpfulBusy}
-              onClick={handleToggleHelpful}
-              className={`gap-2 ${
-                item.hasMarkedHelpful
-                  ? 'border-[var(--color-02)] bg-[var(--color-02)]/10 text-[var(--color-02)]'
-                  : ''
-              }`}
-            >
-              <ThumbsUp className="h-4 w-4" />
-              <span>Hữu ích ({item.helpfulCount})</span>
-            </Button>
-
-            <Button
-              type="button"
-              onClick={handleCopyShareLink}
-              className="gap-2 bg-[var(--color-02)] text-white hover:bg-[var(--color-02)]/90"
-            >
-              {copiedShare ? (
-                <Check className="h-4 w-4" />
-              ) : (
-                <Share2 className="h-4 w-4" />
-              )}
-              <span>
-                {copiedShare ? 'Đã sao chép link!' : 'Chia sẻ bài viết'}
-              </span>
-            </Button>
-
-            {item.isOwner && (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setEditOpen(true)}
-                  className="gap-1.5"
-                >
-                  <Pencil className="h-4 w-4" />
-                  <span>Sửa</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={deleting}
-                  onClick={handleDelete}
-                  className="gap-1.5 border-rose-500/40 text-rose-600 hover:bg-rose-500/10 hover:text-rose-700 dark:text-rose-400"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  <span>Xoá</span>
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {/* Rounds Summary */}
-      {item.roundsSummary && (
-        <section className="rounded-2xl border border-[var(--color-02)]/25 bg-[var(--color-02)]/[0.05] p-6">
-          <h2 className="mb-2 flex items-center gap-2 text-base font-semibold text-[var(--color-01)]">
-            <Layers className="h-4 w-4 text-[var(--color-02)]" />
-            <span>Quy trình các vòng phỏng vấn</span>
-          </h2>
-          <p className="text-sm leading-relaxed text-[var(--color-01)] md:text-base">
-            {item.roundsSummary}
-          </p>
-        </section>
-      )}
-
-      {/* Detailed Story */}
-      {item.content && (
-        <section className="space-y-3 rounded-2xl border border-[var(--border-color-01)]/20 bg-[var(--color-11)] p-6 md:p-8">
-          <h2 className="text-lg font-semibold text-[var(--color-01)]">
-            Trải nghiệm chi tiết
-          </h2>
-          {contentIsHtml ? (
-            <div
-              className="prose prose-sm max-w-none leading-relaxed text-[var(--color-01)] dark:prose-invert md:prose-base"
-              dangerouslySetInnerHTML={{ __html: safeContentHtml }}
-            />
-          ) : (
-            <div className="whitespace-pre-line text-sm leading-7 text-[var(--color-01)] md:text-base">
-              {item.content}
+              ))}
             </div>
-          )}
-        </section>
-      )}
+          </section>
+        )}
 
-      {/* Real Interview Questions & Hints */}
-      {item.questions.length > 0 && (
-        <section className="space-y-4 rounded-2xl border border-[var(--border-color-01)]/20 bg-[var(--color-11)] p-6 md:p-8">
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-[var(--color-01)]">
-            <HelpCircle className="h-5 w-5 text-[var(--color-02)]" />
-            <span>Câu hỏi phỏng vấn thực tế ({item.questions.length})</span>
-          </h2>
+        {/* Tips Callout */}
+        {item.tips && (
+          <section className="space-y-2 rounded-2xl border border-amber-500/30 bg-amber-500/[0.07] p-6">
+            <h2 className="flex items-center gap-2 text-base font-semibold text-amber-800 dark:text-amber-300">
+              <Lightbulb className="h-5 w-5" />
+              <span>Lời khuyên & Kinh nghiệm ôn tập</span>
+            </h2>
+            <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--color-01)] md:text-base">
+              {item.tips}
+            </p>
+          </section>
+        )}
 
-          <div className="space-y-4">
-            {item.questions.map((qa, index) => (
-              <div
-                key={index}
-                className="space-y-2.5 rounded-xl border border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.02] p-4"
+        {/* Tags */}
+        {item.tags.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {item.tags.map((tag) => (
+              <span
+                key={tag}
+                className="border-[var(--border-color-01)]/25 rounded-full border px-3 py-1 text-xs font-medium text-[var(--color-05)]"
               >
-                <div className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-xs font-bold text-white">
-                    {index + 1}
-                  </span>
-                  <h3 className="text-sm font-semibold leading-relaxed text-[var(--color-01)] md:text-base">
-                    {qa.question}
-                  </h3>
-                </div>
-                {qa.answerHint && (
-                  <div className="ml-9 rounded-lg border-l-2 border-[var(--color-02)] bg-[var(--color-02)]/[0.06] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--color-05)]">
-                    <span className="font-semibold text-[var(--color-01)]">
-                      Gợi ý trả lời:{' '}
-                    </span>
-                    <span className="whitespace-pre-line">{qa.answerHint}</span>
-                  </div>
-                )}
-              </div>
+                #{tag}
+              </span>
             ))}
           </div>
-        </section>
-      )}
-
-      {/* Tips Callout */}
-      {item.tips && (
-        <section className="space-y-2 rounded-2xl border border-amber-500/30 bg-amber-500/[0.07] p-6">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-amber-800 dark:text-amber-300">
-            <Lightbulb className="h-5 w-5" />
-            <span>Lời khuyên & Kinh nghiệm ôn tập</span>
-          </h2>
-          <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--color-01)] md:text-base">
-            {item.tips}
-          </p>
-        </section>
-      )}
-
-      {/* Tags */}
-      {item.tags.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          {item.tags.map((tag) => (
-            <span
-              key={tag}
-              className="rounded-full border border-[var(--border-color-01)]/25 px-3 py-1 text-xs font-medium text-[var(--color-05)]"
-            >
-              #{tag}
-            </span>
-          ))}
-        </div>
-      )}
+        )}
+      </article>
 
       {/* Edit Modal */}
       <InterviewComposerModal

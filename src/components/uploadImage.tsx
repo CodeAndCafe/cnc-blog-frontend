@@ -86,22 +86,10 @@ export default function uploadImage({
   return (
     <div className={`avatar-wrapper ${classCustom}`}>
       {isAvatar && (
-        <img
-          onClick={handleClick}
-          className="avatar-pic"
-          alt=""
-          src={avatar}
-          rel="preload"
-        />
+        <img onClick={handleClick} className="avatar-pic" alt="" src={avatar} />
       )}
       {!isAvatar && (
-        <img
-          onClick={handleClick}
-          className="image-pic"
-          alt=""
-          src={image}
-          rel="preload"
-        />
+        <img onClick={handleClick} className="image-pic" alt="" src={image} />
       )}
       <Input
         ref={inputRef}

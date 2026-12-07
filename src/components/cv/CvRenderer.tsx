@@ -29,16 +29,12 @@ import {
   Zap,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import React, { useMemo, useState } from 'react';
-import { useDispatch } from 'react-redux';
 
 import '@/styles/cv.scss';
 
 import PostBlog from '@/components/post-blog';
 import { Button } from '@/components/ui/button';
-
-import { updatePostId } from '@/store/auth.store';
 
 import {
   resolveMediaUrl,
@@ -130,7 +126,7 @@ const CV_CHROME_COPY: Record<CvChromeLocale, CvChromeCopy> = {
     overview: 'Overview',
     articles: 'Articles',
     postsTitle: (username) => `Posts by @${username}`,
-    postsSubtitle: 'Published articles on CNC Blog',
+    postsSubtitle: 'Published articles on Code & Cafe',
     postsCount: (count) => `${count} ${count === 1 ? 'article' : 'articles'}`,
     emptyBlocksTitle: 'No visible sections yet',
     emptyBlocksOwner:
@@ -160,7 +156,7 @@ const CV_CHROME_COPY: Record<CvChromeLocale, CvChromeCopy> = {
     overview: 'Tổng quan',
     articles: 'Bài viết',
     postsTitle: (username) => `Bài viết bởi @${username}`,
-    postsSubtitle: 'Các bài viết đã xuất bản trên CNC Blog',
+    postsSubtitle: 'Các bài viết đã xuất bản trên Code & Cafe',
     postsCount: (count) => `${count} bài viết`,
     emptyBlocksTitle: 'Chưa có khối nội dung nào được hiển thị',
     emptyBlocksOwner:
@@ -299,7 +295,15 @@ function renderCredentialIcon(kind?: CredentialKind) {
   }
 }
 
-function CvBlockBody({ block, copy }: { block: ICvBlock; copy: CvChromeCopy }) {
+function CvBlockBody({
+  block,
+  copy,
+  displayName,
+}: {
+  block: ICvBlock;
+  copy: CvChromeCopy;
+  displayName: string;
+}) {
   const data = (block.data || {}) as Record<string, unknown>;
 
   switch (block.type) {
@@ -368,7 +372,7 @@ function CvBlockBody({ block, copy }: { block: ICvBlock; copy: CvChromeCopy }) {
                     </div>
                   )}
                   {item.title && (
-                    <h4 className="cv-bento-title">{item.title}</h4>
+                    <h3 className="cv-bento-title">{item.title}</h3>
                   )}
                   {item.description && (
                     <p className="cv-bento-desc">{item.description}</p>
@@ -412,9 +416,9 @@ function CvBlockBody({ block, copy }: { block: ICvBlock; copy: CvChromeCopy }) {
                         {item.eyebrow}
                       </div>
                     )}
-                    <h4 className="text-xl font-bold tracking-[-0.025em] text-[var(--cv-ink)] md:text-2xl">
+                    <h3 className="text-xl font-bold tracking-[-0.025em] text-[var(--cv-ink)] md:text-2xl">
                       {item.title || 'Flagship Case Study'}
-                    </h4>
+                    </h3>
                     {item.subtitle && (
                       <p className="cv-measure text-sm leading-relaxed text-[var(--cv-ink-secondary)] md:text-[15px]">
                         {item.subtitle}
@@ -549,9 +553,9 @@ function CvBlockBody({ block, copy }: { block: ICvBlock; copy: CvChromeCopy }) {
                 <div key={group.id || gIdx} className="cv-specs-group">
                   <div>
                     {group.category && (
-                      <h4 className="text-base font-semibold tracking-[-0.015em] text-[var(--cv-ink)]">
+                      <h3 className="text-base font-semibold tracking-[-0.015em] text-[var(--cv-ink)]">
                         {group.category}
-                      </h4>
+                      </h3>
                     )}
                     {group.summary && (
                       <p className="mt-1 text-xs leading-relaxed text-[var(--cv-ink-secondary)]">
@@ -670,9 +674,9 @@ function CvBlockBody({ block, copy }: { block: ICvBlock; copy: CvChromeCopy }) {
                   </div>
 
                   <div>
-                    <h4 className="text-base font-semibold tracking-[-0.015em] text-[var(--cv-ink)]">
+                    <h3 className="text-base font-semibold tracking-[-0.015em] text-[var(--cv-ink)]">
                       {item.title || 'Credential'}
-                    </h4>
+                    </h3>
                     {item.organization && (
                       <p className="cv-accent-text mt-0.5 text-sm font-medium">
                         {item.organization}
@@ -722,7 +726,9 @@ function CvBlockBody({ block, copy }: { block: ICvBlock; copy: CvChromeCopy }) {
 
     case 'rich_canvas': {
       const rich = data as Partial<IRichCanvasData>;
-      const cleanHtml = sanitizeCvHtml(rich.html || '');
+      const cleanHtml = sanitizeCvHtml(rich.html || '')
+        .replace(/<h1(\b[^>]*)>/gi, '<h2$1>')
+        .replace(/<\/h1>/gi, '</h2>');
       if (!cleanHtml.trim()) {
         return (
           <p className="text-sm italic text-[var(--cv-ink-secondary)]">
@@ -751,9 +757,9 @@ function CvBlockBody({ block, copy }: { block: ICvBlock; copy: CvChromeCopy }) {
                 <span className="cv-timeline-dot" aria-hidden="true" />
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <div>
-                    <h4 className="text-lg font-semibold tracking-[-0.02em] text-[var(--cv-ink)]">
+                    <h3 className="text-lg font-semibold tracking-[-0.02em] text-[var(--cv-ink)]">
                       {item.role || 'Role'}
-                    </h4>
+                    </h3>
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-[var(--cv-ink-secondary)]">
                       {href ? (
                         <a
@@ -831,7 +837,13 @@ function CvBlockBody({ block, copy }: { block: ICvBlock; copy: CvChromeCopy }) {
                   <div className="aspect-[16/9] w-full overflow-hidden border-b border-[var(--cv-hairline)]">
                     <img
                       src={imgSrc}
-                      alt={item.name || 'Project cover'}
+                      alt={
+                        item.name
+                          ? `${item.name} project preview`
+                          : `${displayName} project cover`
+                      }
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                     />
                   </div>
@@ -840,9 +852,9 @@ function CvBlockBody({ block, copy }: { block: ICvBlock; copy: CvChromeCopy }) {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <h4 className="text-lg font-semibold tracking-[-0.02em] text-[var(--cv-ink)]">
+                        <h3 className="text-lg font-semibold tracking-[-0.02em] text-[var(--cv-ink)]">
                           {item.name || 'Untitled Project'}
-                        </h4>
+                        </h3>
                         {item.featured && (
                           <span className="cv-accent-badge rounded-full px-2 py-0.5 text-[11px] font-medium">
                             Featured
@@ -917,9 +929,9 @@ function CvBlockBody({ block, copy }: { block: ICvBlock; copy: CvChromeCopy }) {
             return (
               <div key={group.id || gIdx} className="space-y-2.5">
                 {group.category && (
-                  <h4 className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--cv-ink-secondary)]">
+                  <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--cv-ink-secondary)]">
                     {group.category}
-                  </h4>
+                  </h3>
                 )}
                 {displayMode === 'bars' ? (
                   <div className="space-y-3">
@@ -991,9 +1003,9 @@ function CvBlockBody({ block, copy }: { block: ICvBlock; copy: CvChromeCopy }) {
                 className="rounded-2xl border border-[var(--cv-hairline)] bg-[var(--cv-surface-elevated)] p-4 md:p-5"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h4 className="font-semibold tracking-[-0.015em] text-[var(--cv-ink)]">
+                  <h3 className="font-semibold tracking-[-0.015em] text-[var(--cv-ink)]">
                     {item.school || 'Institution'}
-                  </h4>
+                  </h3>
                   {item.period && (
                     <span className="cv-tabular text-xs font-medium text-[var(--cv-ink-secondary)]">
                       {item.period}
@@ -1070,7 +1082,12 @@ function CvBlockBody({ block, copy }: { block: ICvBlock; copy: CvChromeCopy }) {
                   <div className="aspect-[4/3] w-full overflow-hidden">
                     <img
                       src={imgSrc}
-                      alt={item.caption || 'Gallery image'}
+                      alt={
+                        item.caption ||
+                        `${displayName} gallery image ${idx + 1}`
+                      }
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                     />
                   </div>
@@ -1117,9 +1134,9 @@ function CvBlockBody({ block, copy }: { block: ICvBlock; copy: CvChromeCopy }) {
                 </span>
               )}
               {callout.heading && (
-                <h4 className="text-lg font-bold tracking-[-0.02em] text-[var(--cv-ink)] md:text-xl">
+                <h3 className="text-lg font-bold tracking-[-0.02em] text-[var(--cv-ink)] md:text-xl">
                   {callout.heading}
-                </h4>
+                </h3>
               )}
             </div>
             {callout.text && (
@@ -1219,9 +1236,9 @@ function CvBlockBody({ block, copy }: { block: ICvBlock; copy: CvChromeCopy }) {
                     {item.badge}
                   </span>
                 )}
-                <h4 className="font-semibold tracking-[-0.015em] text-[var(--cv-ink)]">
+                <h3 className="font-semibold tracking-[-0.015em] text-[var(--cv-ink)]">
                   {item.title || 'Custom Card'}
-                </h4>
+                </h3>
                 {item.subtitle && (
                   <p className="mt-0.5 text-xs text-[var(--cv-ink-secondary)]">
                     {item.subtitle}
@@ -1266,8 +1283,6 @@ export default function CvRenderer({
   isOwner = false,
   isPreview = false,
 }: CvRendererProps) {
-  const router = useRouter();
-  const dispatch = useDispatch();
   const [copied, setCopied] = useState(false);
 
   const locale = useMemo(() => detectCvLocale(cv), [cv]);
@@ -1304,22 +1319,22 @@ export default function CvRenderer({
     }
   };
 
-  const handleBlogClick = (post: IPostItem) => {
-    const slugOrTitle = post.slug || post.title;
-    dispatch(
-      updatePostId({
-        id: post.id,
-        name: slugOrTitle,
-      }),
-    );
-    router.push(`/blogs/${encodeURIComponent(slugOrTitle)}`);
-  };
-
-  const scrollToSection = (elementId: string) => {
+  const handleSectionJump = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    elementId: string,
+  ) => {
+    e.preventDefault();
     if (typeof document === 'undefined') return;
     const target = document.getElementById(elementId);
     if (target) {
       target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (typeof window !== 'undefined' && window.history?.replaceState) {
+        window.history.replaceState(null, '', `#${elementId}`);
+      }
+      if (!target.hasAttribute('tabindex')) {
+        target.setAttribute('tabindex', '-1');
+      }
+      target.focus({ preventScroll: true });
     }
   };
 
@@ -1493,16 +1508,12 @@ export default function CvRenderer({
           <span>{copy.print}</span>
         </Button>
         {isOwner && (
-          <Link href="/cv-studio">
-            <Button
-              type="button"
-              size="sm"
-              className="cv-accent-btn gap-1.5 border"
-            >
+          <Button asChild size="sm" className="cv-accent-btn gap-1.5 border">
+            <Link href="/cv-studio">
               <Pencil className="h-3.5 w-3.5" />
               <span>{copy.edit}</span>
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         )}
       </div>
     );
@@ -1530,22 +1541,22 @@ export default function CvRenderer({
         }`}
       >
         <div className="cv-apple-floatbar__nav">
-          <button
-            type="button"
-            onClick={() => scrollToSection('cv-top')}
+          <a
+            href="#cv-top"
+            onClick={(e) => handleSectionJump(e, 'cv-top')}
             className="cv-apple-floatbar__link"
           >
             {copy.overview}
-          </button>
+          </a>
           {navItems.map((nav) => (
-            <button
+            <a
               key={nav.id}
-              type="button"
-              onClick={() => scrollToSection(nav.id)}
+              href={`#${nav.id}`}
+              onClick={(e) => handleSectionJump(e, nav.id)}
               className="cv-apple-floatbar__link"
             >
               {nav.label}
-            </button>
+            </a>
           ))}
         </div>
 
@@ -1624,19 +1635,23 @@ export default function CvRenderer({
             <section
               key={block.id}
               id={`cv-block-${block.id}`}
-              className={`cv-block ${spanClass} ${variantClass}`}
+              className={`cv-block ${spanClass} ${variantClass} focus:outline-none`}
             >
               {(block.title || block.subtitle) && (
                 <header className={layout === 'apple' ? 'mb-6' : 'mb-4'}>
                   {block.title && (
-                    <h3 className="cv-block-title">{block.title}</h3>
+                    <h2 className="cv-block-title">{block.title}</h2>
                   )}
                   {block.subtitle && (
                     <p className="cv-block-subtitle">{block.subtitle}</p>
                   )}
                 </header>
               )}
-              <CvBlockBody block={block} copy={copy} />
+              <CvBlockBody
+                block={block}
+                copy={copy}
+                displayName={displayName}
+              />
             </section>
           );
         })}
@@ -1649,14 +1664,14 @@ export default function CvRenderer({
     return (
       <section
         id="cv-posts"
-        className="mt-12 scroll-mt-36 border-t border-[var(--cv-hairline)] pt-10"
+        className="mt-12 scroll-mt-36 border-t border-[var(--cv-hairline)] pt-10 focus:outline-none"
       >
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h3 className="flex items-center gap-2 text-2xl font-bold tracking-[-0.025em] text-[var(--cv-ink)]">
+            <h2 className="flex items-center gap-2 text-2xl font-bold tracking-[-0.025em] text-[var(--cv-ink)]">
               <FileText className="cv-accent-text h-5 w-5" />
               <span>{copy.postsTitle(user.username)}</span>
-            </h3>
+            </h2>
             <p className="mt-1 text-sm text-[var(--cv-ink-secondary)]">
               {copy.postsSubtitle}
             </p>
@@ -1674,7 +1689,6 @@ export default function CvRenderer({
             <PostBlog
               key={post.id ?? `${post.title}-${idx}`}
               postItems={post}
-              onClick={() => handleBlogClick(post)}
             />
           ))}
         </div>
@@ -1688,7 +1702,7 @@ export default function CvRenderer({
   return (
     <div
       id="cv-top"
-      className="cv-canvas"
+      className="cv-canvas focus:outline-none"
       style={{ '--cv-accent': accentColor } as React.CSSProperties}
     >
       <div
@@ -1706,7 +1720,13 @@ export default function CvRenderer({
               <div className="cv-apple-hero__content">
                 {coverImgSrc && (
                   <div className="cv-apple-hero__banner">
-                    <img src={coverImgSrc} alt="CV Cover" />
+                    <img
+                      src={coverImgSrc}
+                      alt={`${displayName} cover banner`}
+                      loading="eager"
+                      decoding="async"
+                      fetchPriority="high"
+                    />
                   </div>
                 )}
 
@@ -1716,6 +1736,7 @@ export default function CvRenderer({
                       <img
                         src={avatarSrc}
                         alt={displayName}
+                        decoding="async"
                         className="h-full w-full object-cover"
                       />
                     ) : (
@@ -1772,7 +1793,10 @@ export default function CvRenderer({
                     {coverImgSrc && (
                       <img
                         src={coverImgSrc}
-                        alt="CV Cover"
+                        alt={`${displayName} cover banner`}
+                        loading="eager"
+                        decoding="async"
+                        fetchPriority="high"
                         className="cv-cover__img"
                       />
                     )}
@@ -1788,6 +1812,7 @@ export default function CvRenderer({
                       <img
                         src={avatarSrc}
                         alt={displayName}
+                        decoding="async"
                         className="h-full w-full object-cover"
                       />
                     ) : (
@@ -1852,7 +1877,10 @@ export default function CvRenderer({
                   {coverImgSrc && (
                     <img
                       src={coverImgSrc}
-                      alt="CV Cover"
+                      alt={`${displayName} cover banner`}
+                      loading="eager"
+                      decoding="async"
+                      fetchPriority="high"
                       className="cv-cover__img"
                     />
                   )}
@@ -1870,6 +1898,7 @@ export default function CvRenderer({
                         <img
                           src={avatarSrc}
                           alt={displayName}
+                          decoding="async"
                           className="h-full w-full object-cover"
                         />
                       ) : (
