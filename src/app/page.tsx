@@ -124,13 +124,14 @@ export default function Home() {
     }
   }, []);
 
-  const handleBlogDetail = (title: string, id: string) => {
+  const handleBlogDetail = (item: IPostItem) => {
+    const slugOrTitle = item.slug || item.title;
     const updatedUserInfo = {
-      id: id,
-      name: title,
+      id: item.id || item._id || '',
+      name: slugOrTitle,
     };
     dispatch(updatePostId(updatedUserInfo));
-    router.push(`blogs/${title}`);
+    router.push(`/blogs/${encodeURIComponent(slugOrTitle)}`);
   };
 
   const recentCountClass = `recent-count-${Math.min(recentPosts?.length || 0, 3)}`;
@@ -173,9 +174,7 @@ export default function Home() {
                   key={item.id ?? item._id ?? `${item.title}-${index}`}
                   postItems={item}
                   customClass={`post-${index}`}
-                  onClick={() =>
-                    handleBlogDetail(item.title, item.id || item._id || '')
-                  }
+                  onClick={() => handleBlogDetail(item)}
                 />
               ))}
             </div>
@@ -203,9 +202,7 @@ export default function Home() {
                     key={item.id ?? item._id ?? `${item.title}-${index}`}
                     postItems={item}
                     customClass={`post-${index}`}
-                    onClick={() =>
-                      handleBlogDetail(item.title, item.id || item._id || '')
-                    }
+                    onClick={() => handleBlogDetail(item)}
                   />
                 ))}
               </div>

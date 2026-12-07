@@ -1305,13 +1305,14 @@ export default function CvRenderer({
   };
 
   const handleBlogClick = (post: IPostItem) => {
+    const slugOrTitle = post.slug || post.title;
     dispatch(
       updatePostId({
         id: post.id,
-        name: post.title,
+        name: slugOrTitle,
       }),
     );
-    router.push(`/blogs/${encodeURIComponent(post.title)}`);
+    router.push(`/blogs/${encodeURIComponent(slugOrTitle)}`);
   };
 
   const scrollToSection = (elementId: string) => {

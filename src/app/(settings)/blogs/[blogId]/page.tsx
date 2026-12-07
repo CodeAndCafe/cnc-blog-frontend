@@ -3,7 +3,7 @@ import dayjs from 'dayjs';
 import { ArrowLeft } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch } from 'react-redux';
 
 import '@/styles/components/blog-detail.scss';
 
@@ -19,14 +19,12 @@ import { getPostDetailRequest, getPostsRequest } from '@/requests/posts';
 import { isApiError } from '@/utils/error';
 
 import { IPostItem, IPostItemDetail } from '@/types/model/posts';
-import { IUserState } from '@/types/store';
 
 export default function BlogDetail() {
   const router = useRouter();
   const parrams = useParams();
   const dispatch = useDispatch();
   const [listPost, setListPost] = useState<IPostItem[]>([]);
-  const postBlogId = useSelector((state: IUserState) => state.user.postId);
   const [listPostDetail, setListPostDetail] = useState<IPostItemDetail>();
   const [isDetailLoading, setIsDetailLoading] = useState(true);
   const [isRecentLoading, setIsRecentLoading] = useState(true);
@@ -68,11 +66,14 @@ export default function BlogDetail() {
   };
 
   const getPostDetail = useCallback(async () => {
+    const rawBlogId = Array.isArray(parrams?.blogId)
+      ? parrams.blogId[0]
+      : parrams?.blogId;
+    if (!rawBlogId) return;
+
     setIsDetailLoading(true);
     try {
-      const parramDetail =
-        postBlogId.name !== parrams?.blogId ? parrams?.blogId : postBlogId.name;
-      const response = await getPostDetailRequest(parramDetail);
+      const response = await getPostDetailRequest(rawBlogId);
       setListPostDetail(response);
     } catch (error: unknown) {
       setDialogList((prev) => ({
@@ -92,15 +93,16 @@ export default function BlogDetail() {
     } finally {
       setIsDetailLoading(false);
     }
-  }, [postBlogId.name, parrams.blogId]);
+  }, [parrams?.blogId]);
 
-  const handleBlogDetail = (title: string, id: string) => {
+  const handleBlogDetail = (item: IPostItem) => {
+    const slugOrTitle = item.slug || item.title;
     const updatedUserInfo = {
-      id: id,
-      name: title,
+      id: item.id || item._id || '',
+      name: slugOrTitle,
     };
     dispatch(updatePostId({ ...updatedUserInfo }));
-    router.push(`/blogs/${title}`);
+    router.push(`/blogs/${encodeURIComponent(slugOrTitle)}`);
   };
 
   useEffect(() => {
@@ -190,9 +192,7 @@ export default function BlogDetail() {
                   key={item.id ?? item._id ?? `${item.title}-${index}`}
                   postItems={item}
                   customClass={`post-${index}`}
-                  onClick={() =>
-                    handleBlogDetail(item.title, item.id || item._id || '')
-                  }
+                  onClick={() => handleBlogDetail(item)}
                 />
               ))}
         </div>
