@@ -12,9 +12,11 @@ import {
   Search,
   SendHorizontal,
   Smile,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
+import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -27,6 +29,7 @@ import {
   getConversationDisplayTitle,
   getConversationSubtitle,
 } from '@/components/chat/chatHelpers';
+import GroupAddMembersPicker from '@/components/chat/GroupAddMembersPicker';
 import SharedPostCard from '@/components/chat/SharedPostCard';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -88,6 +91,10 @@ export default function BlogChatRightDock() {
   const [creatingGroup, setCreatingGroup] = useState(false);
   const [groupError, setGroupError] = useState('');
 
+  // Group members & "+ Thêm thành viên" panel inside active group thread
+  const [showGroupMembers, setShowGroupMembers] = useState(false);
+  const [memberFeedback, setMemberFeedback] = useState('');
+
   // Composer state
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -95,6 +102,7 @@ export default function BlogChatRightDock() {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isMessengerRoute =
     pathname === '/messenger' || Boolean(pathname?.startsWith('/messenger/'));
@@ -145,7 +153,7 @@ export default function BlogChatRightDock() {
     const timer = setTimeout(async () => {
       setLoadingGroupUsers(true);
       try {
-        const res = await searchChatUsersRequest(groupUserQuery.trim(), 20);
+        const res = await searchChatUsersRequest(groupUserQuery.trim(), 50);
         if (!cancelled) {
           const users = Array.isArray(res?.users) ? res.users : [];
           setGroupCandidateUsers(users.filter((u) => u.id !== currentUserId));
@@ -173,6 +181,35 @@ export default function BlogChatRightDock() {
       loadingMessagesByConversation[activeConversationId] &&
       activeMessages.length === 0,
   );
+
+  // Reset group members panel & feedback when switching thread or leaving thread view
+  useEffect(() => {
+    setShowGroupMembers(false);
+    setMemberFeedback('');
+    if (feedbackTimerRef.current) {
+      clearTimeout(feedbackTimerRef.current);
+      feedbackTimerRef.current = null;
+    }
+  }, [activeConversationId, dockView]);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current) {
+        clearTimeout(feedbackTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showTempMemberFeedback = (message: string) => {
+    if (feedbackTimerRef.current) {
+      clearTimeout(feedbackTimerRef.current);
+    }
+    setMemberFeedback(message);
+    feedbackTimerRef.current = setTimeout(() => {
+      setMemberFeedback('');
+      feedbackTimerRef.current = null;
+    }, 3500);
+  };
 
   // Load messages when entering thread view
   useEffect(() => {
@@ -442,9 +479,19 @@ export default function BlogChatRightDock() {
                   <p className="truncate text-sm font-bold leading-tight text-[var(--color-01)]">
                     {getConversationDisplayTitle(activeConversation)}
                   </p>
-                  <p className="truncate text-[11px] text-[var(--color-05)]">
-                    {getConversationSubtitle(activeConversation)}
-                  </p>
+                  {activeConversation.kind === 'group' ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowGroupMembers((prev) => !prev)}
+                      className="block max-w-full truncate text-left text-[11px] text-[var(--color-05)] transition-colors hover:text-[var(--color-02)]"
+                    >
+                      {getConversationSubtitle(activeConversation)}
+                    </button>
+                  ) : (
+                    <p className="truncate text-[11px] text-[var(--color-05)]">
+                      {getConversationSubtitle(activeConversation)}
+                    </p>
+                  )}
                 </div>
               </div>
             ) : (
@@ -470,6 +517,22 @@ export default function BlogChatRightDock() {
             )}
 
             <div className="flex items-center gap-1">
+              {dockView === 'thread' && activeConversation?.kind === 'group' && (
+                <button
+                  type="button"
+                  onClick={() => setShowGroupMembers((prev) => !prev)}
+                  title="Thêm thành viên & xem danh sách"
+                  aria-label="Thêm thành viên vào nhóm"
+                  aria-expanded={showGroupMembers}
+                  className={`inline-flex items-center justify-center rounded-full p-1.5 transition-colors ${
+                    showGroupMembers
+                      ? 'bg-[var(--color-02)] text-white'
+                      : 'text-[var(--color-02)] hover:bg-[var(--color-02)]/10'
+                  }`}
+                >
+                  <UserPlus className="h-4 w-4" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleExpandMessenger}
@@ -807,6 +870,94 @@ export default function BlogChatRightDock() {
           {/* ACTIVE THREAD VIEW */}
           {dockView === 'thread' && (
             <div className="flex min-h-0 flex-1 flex-col">
+              {memberFeedback && (
+                <div
+                  role="status"
+                  className="flex items-center justify-between gap-2 border-b border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300"
+                >
+                  <span>{memberFeedback}</span>
+                  <button
+                    type="button"
+                    onClick={() => setMemberFeedback('')}
+                    aria-label="Đóng thông báo"
+                    className="rounded-full p-0.5 hover:bg-emerald-500/15"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              )}
+
+              {/* Inline Group Members & "+ Thêm thành viên" Panel */}
+              {activeConversation?.kind === 'group' && showGroupMembers && (
+                <div className="max-h-[320px] shrink-0 space-y-2.5 overflow-y-auto border-b border-[var(--border-color-01)]/15 bg-[var(--color-11)] px-3 py-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--color-01)]">
+                      <Users className="h-3.5 w-3.5 text-[var(--color-02)]" />
+                      <span>
+                        Thành viên nhóm (
+                        {activeConversation.memberCount ||
+                          activeConversation.members?.length ||
+                          0}
+                        )
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowGroupMembers(false)}
+                      aria-label="Đóng bảng thành viên"
+                      className="rounded-full p-1 text-[var(--color-05)] hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <GroupAddMembersPicker
+                    conversation={activeConversation}
+                    currentUserId={currentUserId}
+                    compact
+                    autoFocus
+                    onAdded={(_updated, addedCount) => {
+                      showTempMemberFeedback(
+                        `Đã thêm ${addedCount} thành viên vào nhóm`,
+                      );
+                    }}
+                    onCancel={() => setShowGroupMembers(false)}
+                  />
+
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-05)]">
+                      Danh sách hiện tại
+                    </p>
+                    <div className="max-h-28 space-y-1 overflow-y-auto pr-1">
+                      {(activeConversation.members || []).map((member) => (
+                        <Link
+                          key={member.id}
+                          href={`/${encodeURIComponent(member.username)}`}
+                          className="flex items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-[var(--border-color-01)]/[0.08]"
+                        >
+                          <ChatUserAvatar user={member} size="xs" />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[11px] font-semibold text-[var(--color-01)]">
+                              {member.fullName || member.username}
+                            </p>
+                            <p className="truncate text-[10px] text-[var(--color-05)]">
+                              @{member.username}
+                            </p>
+                          </div>
+                          {member.role && member.role !== 'member' && (
+                            <span className="shrink-0 rounded-full bg-[var(--color-02)]/15 px-1.5 py-0.5 text-[9px] font-semibold text-[var(--color-02)]">
+                              {member.role === 'owner' || member.role === 'admin'
+                                ? 'Trưởng nhóm'
+                                : member.role}
+                            </span>
+                          )}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Message Feed */}
               <div className="flex-1 space-y-2.5 overflow-y-auto px-3 py-3">
                 {isLoadingActiveMessages ? (
@@ -831,6 +982,16 @@ export default function BlogChatRightDock() {
                     <p className="mt-1 text-xs text-[var(--color-05)]">
                       Hãy gửi tin nhắn đầu tiên để bắt đầu trò chuyện!
                     </p>
+                    {activeConversation?.kind === 'group' && (
+                      <button
+                        type="button"
+                        onClick={() => setShowGroupMembers(true)}
+                        className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--color-02)]/35 bg-[var(--color-02)]/10 px-3 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
+                      >
+                        <UserPlus className="h-3.5 w-3.5" />
+                        <span>Thêm thành viên</span>
+                      </button>
+                    )}
                   </div>
                 ) : (
                   activeMessages.map((msg) => {

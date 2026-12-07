@@ -32,6 +32,7 @@ import {
   getConversationDisplayTitle,
   getConversationSubtitle,
 } from '@/components/chat/chatHelpers';
+import GroupAddMembersPicker from '@/components/chat/GroupAddMembersPicker';
 import SharedPostCard from '@/components/chat/SharedPostCard';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -68,7 +69,6 @@ export default function MessengerWorkspace() {
     markRead,
     openDirectChat,
     createGroup,
-    addGroupMembers,
   } = useChat();
 
   const [filter, setFilter] = useState<MessengerFilter>('all');
@@ -78,6 +78,7 @@ export default function MessengerWorkspace() {
   );
   const [searchingUsers, setSearchingUsers] = useState(false);
   const [showInfoPane, setShowInfoPane] = useState(true);
+  const [mobileShowInfo, setMobileShowInfo] = useState(false);
   const [mobileShowThread, setMobileShowThread] = useState(false);
 
   // "+ Tạo nhóm" modal/panel state
@@ -94,16 +95,7 @@ export default function MessengerWorkspace() {
 
   // "+ Thêm thành viên" group picker state
   const [showAddMembers, setShowAddMembers] = useState(false);
-  const [addMemberQuery, setAddMemberQuery] = useState('');
-  const [addMemberCandidates, setAddMemberCandidates] = useState<
-    IChatUserDirectory[]
-  >([]);
-  const [addMemberSelectedIds, setAddMemberSelectedIds] = useState<string[]>(
-    [],
-  );
-  const [loadingAddMembers, setLoadingAddMembers] = useState(false);
-  const [addingMembers, setAddingMembers] = useState(false);
-  const [addMembersError, setAddMembersError] = useState('');
+  const [memberFeedback, setMemberFeedback] = useState('');
 
   // Composer state
   const [draft, setDraft] = useState('');
@@ -112,6 +104,7 @@ export default function MessengerWorkspace() {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -155,14 +148,36 @@ export default function MessengerWorkspace() {
     loadMessages,
   ]);
 
-  // Reset add-members picker when switching conversations
+  // Reset add-members picker & mobile info drawer when switching conversations
   useEffect(() => {
     setShowAddMembers(false);
-    setAddMemberQuery('');
-    setAddMemberSelectedIds([]);
-    setAddMembersError('');
+    setMobileShowInfo(false);
+    setMemberFeedback('');
     setSendError('');
+    if (feedbackTimerRef.current) {
+      clearTimeout(feedbackTimerRef.current);
+      feedbackTimerRef.current = null;
+    }
   }, [activeConversationId]);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current) {
+        clearTimeout(feedbackTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showTempMemberFeedback = (message: string) => {
+    if (feedbackTimerRef.current) {
+      clearTimeout(feedbackTimerRef.current);
+    }
+    setMemberFeedback(message);
+    feedbackTimerRef.current = setTimeout(() => {
+      setMemberFeedback('');
+      feedbackTimerRef.current = null;
+    }, 3500);
+  };
 
   const activeMessages = useMemo(() => {
     if (!activeConversationId) return [];
@@ -246,7 +261,7 @@ export default function MessengerWorkspace() {
     const timer = setTimeout(async () => {
       setLoadingNewGroupUsers(true);
       try {
-        const res = await searchChatUsersRequest(newGroupUserQuery.trim(), 20);
+        const res = await searchChatUsersRequest(newGroupUserQuery.trim(), 50);
         if (!cancelled) {
           const users = Array.isArray(res?.users) ? res.users : [];
           setNewGroupCandidates(users.filter((u) => u.id !== currentUserId));
@@ -263,48 +278,6 @@ export default function MessengerWorkspace() {
       clearTimeout(timer);
     };
   }, [isAuthenticated, showCreateGroupPanel, newGroupUserQuery, currentUserId]);
-
-  // Search users for "+ Thêm thành viên"
-  const existingMemberIds = useMemo(() => {
-    const ids = new Set<string>();
-    if (currentUserId) ids.add(currentUserId);
-    for (const member of activeConversation?.members || []) {
-      if (member.id) ids.add(member.id);
-    }
-    return ids;
-  }, [activeConversation?.members, currentUserId]);
-
-  useEffect(() => {
-    if (!isAuthenticated || !showAddMembers || !activeConversation) return;
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setLoadingAddMembers(true);
-      try {
-        const res = await searchChatUsersRequest(addMemberQuery.trim(), 20);
-        if (!cancelled) {
-          const users = Array.isArray(res?.users) ? res.users : [];
-          setAddMemberCandidates(
-            users.filter((u) => !existingMemberIds.has(u.id)),
-          );
-        }
-      } catch {
-        if (!cancelled) setAddMemberCandidates([]);
-      } finally {
-        if (!cancelled) setLoadingAddMembers(false);
-      }
-    }, 200);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [
-    isAuthenticated,
-    showAddMembers,
-    activeConversation,
-    addMemberQuery,
-    existingMemberIds,
-  ]);
 
   const filteredConversations = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -409,31 +382,24 @@ export default function MessengerWorkspace() {
     }
   };
 
-  const handleAddMembersSubmit = async () => {
-    if (
-      !activeConversationId ||
-      addMemberSelectedIds.length === 0 ||
-      addingMembers
-    ) {
-      return;
-    }
+  useEffect(() => {
+    if (!mobileShowInfo) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileShowInfo(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [mobileShowInfo]);
 
-    setAddingMembers(true);
-    setAddMembersError('');
-    try {
-      await addGroupMembers(activeConversationId, addMemberSelectedIds);
-      setAddMemberSelectedIds([]);
-      setAddMemberQuery('');
-      setShowAddMembers(false);
-    } catch (error: unknown) {
-      setAddMembersError(
-        isApiError(error)
-          ? error.message
-          : 'Không thể thêm thành viên. Vui lòng thử lại.',
-      );
-    } finally {
-      setAddingMembers(false);
+  const handleOpenAddMembers = () => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setMobileShowInfo(true);
+    } else {
+      setShowInfoPane(true);
     }
+    setShowAddMembers(true);
   };
 
   const handleSendMessage = async () => {
@@ -502,6 +468,178 @@ export default function MessengerWorkspace() {
   }
 
   const peerUsername = activeConversation?.peerUser?.username || '';
+
+  const renderInfoPaneContent = () => {
+    if (!activeConversation) return null;
+    return (
+      <>
+        {/* Profile / Group Summary */}
+        <div className="flex flex-col items-center border-b border-[var(--border-color-01)]/15 pb-5 text-center">
+          <ChatConversationAvatar
+            conversation={activeConversation}
+            size="lg"
+            showOnlineDot={activeConversation.kind === 'direct' && isConnected}
+          />
+          <h3 className="mt-3 text-base font-bold text-[var(--color-01)]">
+            {getConversationDisplayTitle(activeConversation)}
+          </h3>
+          <p className="mt-0.5 text-xs text-[var(--color-05)]">
+            {getConversationSubtitle(activeConversation)}
+          </p>
+
+          {activeConversation.kind === 'direct' && peerUsername && (
+            <Link
+              href={`/${encodeURIComponent(peerUsername)}`}
+              className="mt-3.5 inline-flex items-center gap-1.5 rounded-full border border-[var(--color-02)]/40 bg-[var(--color-02)]/10 px-4 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
+            >
+              <span>Xem CV (@{peerUsername})</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          )}
+        </div>
+
+        {/* Group Members & "+ Thêm thành viên" */}
+        {activeConversation.kind === 'group' && (
+          <div className="border-b border-[var(--border-color-01)]/15 py-4">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--color-05)]">
+                <Users className="h-3.5 w-3.5" />
+                <span>
+                  Thành viên (
+                  {activeConversation.memberCount ||
+                    activeConversation.members?.length ||
+                    0}
+                  )
+                </span>
+              </h4>
+
+              <button
+                type="button"
+                onClick={() => setShowAddMembers((prev) => !prev)}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  showAddMembers
+                    ? 'bg-[var(--color-02)] text-white'
+                    : 'bg-[var(--color-02)]/10 text-[var(--color-02)] hover:bg-[var(--color-02)] hover:text-white'
+                }`}
+              >
+                <UserPlus className="h-3 w-3" />
+                <span>+ Thêm thành viên</span>
+              </button>
+            </div>
+
+            {memberFeedback && (
+              <div
+                role="status"
+                className="mb-2.5 flex items-center justify-between gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300"
+              >
+                <span>{memberFeedback}</span>
+                <button
+                  type="button"
+                  onClick={() => setMemberFeedback('')}
+                  aria-label="Đóng thông báo"
+                  className="rounded-full p-0.5 hover:bg-emerald-500/15"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            )}
+
+            {/* Add member picker */}
+            {showAddMembers && (
+              <div className="mb-3">
+                <GroupAddMembersPicker
+                  conversation={activeConversation}
+                  currentUserId={currentUserId}
+                  autoFocus
+                  onAdded={(_updated, addedCount) => {
+                    setShowAddMembers(false);
+                    showTempMemberFeedback(
+                      `Đã thêm ${addedCount} thành viên vào nhóm`,
+                    );
+                  }}
+                  onCancel={() => setShowAddMembers(false)}
+                />
+              </div>
+            )}
+
+            {/* Members list */}
+            <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+              {(activeConversation.members || []).map((member) => (
+                <Link
+                  key={member.id}
+                  href={`/${encodeURIComponent(member.username)}`}
+                  className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-[var(--border-color-01)]/[0.08]"
+                >
+                  <ChatUserAvatar user={member} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold text-[var(--color-01)]">
+                      {member.fullName || member.username}
+                    </p>
+                    <p className="truncate text-[11px] text-[var(--color-05)]">
+                      @{member.username}
+                    </p>
+                  </div>
+                  {member.role && member.role !== 'member' && (
+                    <span className="shrink-0 rounded-full bg-[var(--color-02)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--color-02)]">
+                      {member.role === 'owner' || member.role === 'admin'
+                        ? 'Trưởng nhóm'
+                        : member.role}
+                    </span>
+                  )}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Shared Posts Section */}
+        <div className="py-4">
+          <h4 className="mb-2.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--color-05)]">
+            <FileText className="h-3.5 w-3.5" />
+            <span>Bài viết đã chia sẻ ({sharedPostsInThread.length})</span>
+          </h4>
+
+          {sharedPostsInThread.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-[var(--border-color-01)]/20 px-3 py-4 text-center text-xs text-[var(--color-05)]">
+              Chưa có bài viết nào được chia sẻ trong cuộc trò chuyện này.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {sharedPostsInThread.map((post) => {
+                const thumb = resolveMediaUrl(post.image);
+                const href = `/blogs/${encodeURIComponent(post.slug || post.id)}`;
+                return (
+                  <Link
+                    key={post.id || post.slug}
+                    href={href}
+                    className="group flex items-start gap-2.5 rounded-xl border border-[var(--border-color-01)]/15 p-2 transition-colors hover:border-[var(--color-02)]"
+                  >
+                    {thumb && (
+                      <img
+                        src={thumb}
+                        alt={post.title}
+                        className="h-12 w-16 shrink-0 rounded-lg object-cover"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-xs font-semibold text-[var(--color-01)] group-hover:text-[var(--color-02)]">
+                        {post.title}
+                      </p>
+                      {post.authorUsername && (
+                        <p className="mt-0.5 truncate text-[10px] text-[var(--color-05)]">
+                          @{post.authorUsername}
+                        </p>
+                      )}
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </>
+    );
+  };
 
   return (
     <main className="flex h-[calc(100vh-73px)] w-full overflow-hidden bg-[var(--color-11)] text-[var(--color-01)]">
@@ -917,21 +1055,56 @@ export default function MessengerWorkspace() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setShowInfoPane((prev) => !prev)}
-                title={
-                  showInfoPane ? 'Ẩn thông tin hội thoại' : 'Hiện thông tin hội thoại'
-                }
-                aria-label="Chuyển đổi bảng thông tin"
-                className={`hidden h-9 w-9 items-center justify-center rounded-full border transition-colors lg:inline-flex ${
-                  showInfoPane
-                    ? 'border-[var(--color-02)] bg-[var(--color-02)]/15 text-[var(--color-02)]'
-                    : 'border-[var(--border-color-01)]/25 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-02)]'
-                }`}
-              >
-                <PanelRight className="h-4 w-4" />
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {activeConversation.kind === 'group' && (
+                  <button
+                    type="button"
+                    onClick={handleOpenAddMembers}
+                    title="Thêm thành viên vào nhóm"
+                    aria-label="Thêm thành viên vào nhóm"
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      showAddMembers
+                        ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
+                        : 'border-[var(--color-02)]/35 bg-[var(--color-02)]/10 text-[var(--color-02)] hover:bg-[var(--color-02)] hover:text-white'
+                    }`}
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Thêm thành viên</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setShowInfoPane((prev) => !prev)}
+                  title={
+                    showInfoPane
+                      ? 'Ẩn thông tin hội thoại'
+                      : 'Hiện thông tin hội thoại'
+                  }
+                  aria-label="Chuyển đổi bảng thông tin"
+                  className={`hidden h-9 w-9 items-center justify-center rounded-full border transition-colors lg:inline-flex ${
+                    showInfoPane
+                      ? 'border-[var(--color-02)] bg-[var(--color-02)]/15 text-[var(--color-02)]'
+                      : 'border-[var(--border-color-01)]/25 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-02)]'
+                  }`}
+                >
+                  <PanelRight className="h-4 w-4" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMobileShowInfo((prev) => !prev)}
+                  title="Thông tin hội thoại & thành viên"
+                  aria-label="Mở thông tin hội thoại"
+                  className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors lg:hidden ${
+                    mobileShowInfo
+                      ? 'border-[var(--color-02)] bg-[var(--color-02)]/15 text-[var(--color-02)]'
+                      : 'border-[var(--border-color-01)]/25 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-02)]'
+                  }`}
+                >
+                  <PanelRight className="h-4 w-4" />
+                </button>
+              </div>
             </header>
 
             {/* Messages Scroll Area */}
@@ -955,6 +1128,16 @@ export default function MessengerWorkspace() {
                     Bắt đầu cuộc trò chuyện bằng một tin nhắn hoặc chia sẻ bài
                     viết từ trang blog.
                   </p>
+                  {activeConversation.kind === 'group' && (
+                    <button
+                      type="button"
+                      onClick={handleOpenAddMembers}
+                      className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-[var(--color-02)]/35 bg-[var(--color-02)]/10 px-4 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
+                    >
+                      <UserPlus className="h-3.5 w-3.5" />
+                      <span>Thêm thành viên vào nhóm</span>
+                    </button>
+                  )}
                 </div>
               ) : (
                 activeMessages.map((msg) => {
@@ -1085,226 +1268,39 @@ export default function MessengerWorkspace() {
       {/* RIGHT PANE: Conversation Info, Group Members, Shared Posts */}
       {showInfoPane && activeConversation && (
         <aside className="hidden h-full w-[300px] shrink-0 flex-col overflow-y-auto border-l border-[var(--border-color-01)]/15 bg-[var(--color-11)] p-4 lg:flex xl:w-[320px]">
-          {/* Profile / Group Summary */}
-          <div className="flex flex-col items-center border-b border-[var(--border-color-01)]/15 pb-5 text-center">
-            <ChatConversationAvatar
-              conversation={activeConversation}
-              size="lg"
-              showOnlineDot={activeConversation.kind === 'direct' && isConnected}
-            />
-            <h3 className="mt-3 text-base font-bold text-[var(--color-01)]">
-              {getConversationDisplayTitle(activeConversation)}
-            </h3>
-            <p className="mt-0.5 text-xs text-[var(--color-05)]">
-              {getConversationSubtitle(activeConversation)}
-            </p>
-
-            {activeConversation.kind === 'direct' && peerUsername && (
-              <Link
-                href={`/${encodeURIComponent(peerUsername)}`}
-                className="mt-3.5 inline-flex items-center gap-1.5 rounded-full border border-[var(--color-02)]/40 bg-[var(--color-02)]/10 px-4 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
-              >
-                <span>Xem CV (@{peerUsername})</span>
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
-            )}
-          </div>
-
-          {/* Group Members & "+ Thêm thành viên" */}
-          {activeConversation.kind === 'group' && (
-            <div className="border-b border-[var(--border-color-01)]/15 py-4">
-              <div className="mb-2.5 flex items-center justify-between gap-2">
-                <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--color-05)]">
-                  <Users className="h-3.5 w-3.5" />
-                  <span>
-                    Thành viên (
-                    {activeConversation.memberCount ||
-                      activeConversation.members?.length ||
-                      0}
-                    )
-                  </span>
-                </h4>
-
-                <button
-                  type="button"
-                  onClick={() => setShowAddMembers((prev) => !prev)}
-                  className="inline-flex items-center gap-1 rounded-full bg-[var(--color-02)]/10 px-2.5 py-1 text-[11px] font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
-                >
-                  <UserPlus className="h-3 w-3" />
-                  <span>+ Thêm thành viên</span>
-                </button>
-              </div>
-
-              {/* Add member picker */}
-              {showAddMembers && (
-                <div className="mb-3 space-y-2 rounded-xl border border-[var(--color-02)]/25 bg-[var(--color-02)]/[0.04] p-2.5">
-                  <input
-                    type="text"
-                    value={addMemberQuery}
-                    onChange={(e) => setAddMemberQuery(e.target.value)}
-                    placeholder="Tìm thành viên để thêm..."
-                    className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-2.5 py-1.5 text-xs text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)]"
-                  />
-
-                  <div className="max-h-36 space-y-1 overflow-y-auto pr-1">
-                    {loadingAddMembers ? (
-                      <div className="flex items-center justify-center py-3 text-xs text-[var(--color-05)]">
-                        <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />
-                        <span>Đang tải...</span>
-                      </div>
-                    ) : addMemberCandidates.length === 0 ? (
-                      <p className="py-2 text-center text-[11px] text-[var(--color-05)]">
-                        Không còn thành viên mới phù hợp
-                      </p>
-                    ) : (
-                      addMemberCandidates.map((user) => {
-                        const checked = addMemberSelectedIds.includes(user.id);
-                        return (
-                          <button
-                            key={user.id}
-                            type="button"
-                            onClick={() =>
-                              setAddMemberSelectedIds((prev) =>
-                                prev.includes(user.id)
-                                  ? prev.filter((id) => id !== user.id)
-                                  : [...prev, user.id],
-                              )
-                            }
-                            className={`flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs ${
-                              checked
-                                ? 'bg-[var(--color-02)]/15'
-                                : 'hover:bg-[var(--border-color-01)]/10'
-                            }`}
-                          >
-                            <ChatUserAvatar user={user} size="xs" />
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate font-medium text-[var(--color-01)]">
-                                {user.fullName || user.username}
-                              </p>
-                              <p className="truncate text-[10px] text-[var(--color-05)]">
-                                @{user.username}
-                              </p>
-                            </div>
-                            <span
-                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                                checked
-                                  ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
-                                  : 'border-[var(--border-color-01)]/40'
-                              }`}
-                            >
-                              {checked && <Check className="h-3 w-3" />}
-                            </span>
-                          </button>
-                        );
-                      })
-                    )}
-                  </div>
-
-                  {addMembersError && (
-                    <p className="text-[11px] text-rose-500">
-                      {addMembersError}
-                    </p>
-                  )}
-
-                  <div className="flex items-center justify-end gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setShowAddMembers(false)}
-                      className="rounded-lg px-2.5 py-1 text-[11px] font-medium text-[var(--color-05)] hover:text-[var(--color-01)]"
-                    >
-                      Hủy
-                    </button>
-                    <button
-                      type="button"
-                      disabled={
-                        addingMembers || addMemberSelectedIds.length === 0
-                      }
-                      onClick={() => void handleAddMembersSubmit()}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-02)] px-3 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
-                    >
-                      {addingMembers && (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      )}
-                      <span>Thêm ({addMemberSelectedIds.length})</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Members list */}
-              <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
-                {(activeConversation.members || []).map((member) => (
-                  <Link
-                    key={member.id}
-                    href={`/${encodeURIComponent(member.username)}`}
-                    className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-[var(--border-color-01)]/[0.08]"
-                  >
-                    <ChatUserAvatar user={member} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-semibold text-[var(--color-01)]">
-                        {member.fullName || member.username}
-                      </p>
-                      <p className="truncate text-[11px] text-[var(--color-05)]">
-                        @{member.username}
-                      </p>
-                    </div>
-                    {member.role && member.role !== 'member' && (
-                      <span className="rounded-full bg-[var(--color-02)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--color-02)]">
-                        {member.role === 'owner' ? 'Trưởng nhóm' : member.role}
-                      </span>
-                    )}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Shared Posts Section */}
-          <div className="py-4">
-            <h4 className="mb-2.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--color-05)]">
-              <FileText className="h-3.5 w-3.5" />
-              <span>Bài viết đã chia sẻ ({sharedPostsInThread.length})</span>
-            </h4>
-
-            {sharedPostsInThread.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-[var(--border-color-01)]/20 px-3 py-4 text-center text-xs text-[var(--color-05)]">
-                Chưa có bài viết nào được chia sẻ trong cuộc trò chuyện này.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {sharedPostsInThread.map((post) => {
-                  const thumb = resolveMediaUrl(post.image);
-                  const href = `/blogs/${encodeURIComponent(post.slug || post.id)}`;
-                  return (
-                    <Link
-                      key={post.id || post.slug}
-                      href={href}
-                      className="group flex items-start gap-2.5 rounded-xl border border-[var(--border-color-01)]/15 p-2 transition-colors hover:border-[var(--color-02)]"
-                    >
-                      {thumb && (
-                        <img
-                          src={thumb}
-                          alt={post.title}
-                          className="h-12 w-16 shrink-0 rounded-lg object-cover"
-                        />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p className="line-clamp-2 text-xs font-semibold text-[var(--color-01)] group-hover:text-[var(--color-02)]">
-                          {post.title}
-                        </p>
-                        {post.authorUsername && (
-                          <p className="mt-0.5 truncate text-[10px] text-[var(--color-05)]">
-                            @{post.authorUsername}
-                          </p>
-                        )}
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+          {renderInfoPaneContent()}
         </aside>
+      )}
+
+      {/* MOBILE / TABLET SLIDE-OVER INFO & MEMBERS DRAWER (< lg) */}
+      {mobileShowInfo && activeConversation && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Thông tin hội thoại"
+          onClick={() => setMobileShowInfo(false)}
+          className="fixed inset-0 z-40 flex justify-end bg-black/45 backdrop-blur-[1px] lg:hidden"
+        >
+          <aside
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-full w-[min(90vw,340px)] flex-col overflow-y-auto border-l border-[var(--border-color-01)]/20 bg-[var(--color-11)] p-4 shadow-2xl"
+          >
+            <div className="mb-3 flex items-center justify-between border-b border-[var(--border-color-01)]/15 pb-2.5">
+              <span className="text-sm font-bold text-[var(--color-01)]">
+                Thông tin hội thoại
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileShowInfo(false)}
+                aria-label="Đóng bảng thông tin"
+                className="rounded-full p-1 text-[var(--color-05)] hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {renderInfoPaneContent()}
+          </aside>
+        </div>
       )}
     </main>
   );
