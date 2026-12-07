@@ -47,6 +47,8 @@ export default function NewsLetter() {
   const [categoryDisable, setCategoryDisable] = useState(false);
   const [content, setContent] = useState('');
   const [disabledPublish, setDisabledPublish] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
   const [dialogList, setDialogList] = useState({
     visible: false,
     message: '',
@@ -131,29 +133,40 @@ export default function NewsLetter() {
 
   const submitHandler = async () => {
     if (disabledPublish) return;
+    setFormError('');
     setModalList((prev) => ({
       ...prev,
       visible: true,
       title: 'Created New Post Info',
+      submitBtn: 'Create',
     }));
   };
 
   const handleCancelModal = () => {
+    if (isSubmitting) return;
+    setFormError('');
     setModalList((prev) => ({
       ...prev,
       visible: false,
     }));
-    clearModalItem();
   };
 
   const postNewBlog = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setFormError('');
+    setModalList((prev) => ({
+      ...prev,
+      submitBtn: 'Publishing...',
+    }));
+
     const cookies = new Cookies();
     const payload = {
       user_id: cookies.get('userId'),
-      title: itemModal.title,
+      title: itemModal.title.trim(),
       content: content,
       categories: itemModal.categoryList,
-      description: itemModal.description,
+      description: itemModal.description.trim(),
       image: itemModal.image,
       status: 1,
     };
@@ -163,45 +176,32 @@ export default function NewsLetter() {
       setModalList((prev) => ({
         ...prev,
         visible: false,
+        submitBtn: 'Create',
       }));
       clearModalItem();
       setContent('');
       setDialogList((prev) => ({
         ...prev,
-        title: 'Confirm',
+        title: 'Published',
         visible: true,
-        message: response.message,
+        message: response.message || 'Post created successfully',
         cancelBtn: '',
+        submitBtn: 'OK',
         onSubmit: handleCancelDialog,
+        onCancel: handleCancelDialog,
       }));
     } catch (error: unknown) {
-      let message = '';
-      if (isApiError(error)) {
+      let message = 'Unable to publish post. Please try again.';
+      if (isApiError(error) && error.message) {
         message = error.message;
       }
-      setDialogList((prev) => ({
+      setFormError(message);
+      setModalList((prev) => ({
         ...prev,
-        title: 'Error',
-        visible: true,
-        message,
-        cancelBtn: '',
-        onSubmit: handleCancelDialog,
+        submitBtn: 'Create',
       }));
-    }
-  };
-
-  const handleSubmitDialog = () => {
-    if (!validatePayload(itemModal)) {
-      setDialogList((prev) => ({
-        ...prev,
-        visible: false,
-      }));
-      postNewBlog();
-    } else {
-      setDialogList((prev) => ({
-        ...prev,
-        visible: false,
-      }));
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -214,6 +214,7 @@ export default function NewsLetter() {
       categoryList: [],
     }));
     setCategory('');
+    setFormError('');
   };
 
   const handleCancelDialog = () => {
@@ -229,7 +230,8 @@ export default function NewsLetter() {
         value === undefined ||
         value === null ||
         value === '' ||
-        value.length === 0
+        (typeof value === 'string' && value.trim() === '') ||
+        (Array.isArray(value) && value.length === 0)
       ) {
         return `The value of [${key}] cannot be empty.`;
       }
@@ -238,27 +240,12 @@ export default function NewsLetter() {
   }
 
   const handleSubmitModal = () => {
-    if (!validatePayload(itemModal)) {
-      setDialogList((prev) => ({
-        ...prev,
-        title: 'Confirm',
-        visible: true,
-        message: 'Are you sure, create new blog.',
-        cancelBtn: 'Cancel',
-        submitBtn: 'OK',
-        onSubmit: handleSubmitDialog,
-        onCancel: handleCancelDialog,
-      }));
-    } else {
-      setDialogList((prev) => ({
-        ...prev,
-        title: 'Confirm',
-        visible: true,
-        message: `${validatePayload(itemModal)}`,
-        cancelBtn: '',
-        onSubmit: handleCancelDialog,
-      }));
+    const validationError = validatePayload(itemModal);
+    if (validationError) {
+      setFormError(validationError);
+      return;
     }
+    void postNewBlog();
   };
 
   const handleChangeTitle = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -441,6 +428,14 @@ export default function NewsLetter() {
         customClass="w-[92vw] max-w-2xl max-h-[88vh]"
       >
         <div className="new-post-modal">
+          {formError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-red-500/40 bg-red-500/10 px-3.5 py-2.5 text-sm font-medium text-red-600 dark:text-red-300"
+            >
+              {formError}
+            </div>
+          )}
           <div className="content">
             <div className="title">Blog Name</div>
             <Textarea

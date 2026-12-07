@@ -18,7 +18,9 @@ export default function BaseDialog({
   return (
     <Dialog
       open={dialogList.visible}
-      onOpenChange={() => dialogList.onCancel()}
+      onOpenChange={(open) => {
+        if (!open) dialogList.onCancel();
+      }}
     >
       <DialogContent className={customClass}>
         {dialogList.title && (

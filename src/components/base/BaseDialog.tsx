@@ -26,7 +26,12 @@ export default function BaseDialog({
   };
 
   return (
-    <Dialog open={dialogList.visible} onOpenChange={handleCancel}>
+    <Dialog
+      open={dialogList.visible}
+      onOpenChange={(open) => {
+        if (!open) handleCancel();
+      }}
+    >
       <DialogContent className={customClass}>
         {dialogList.title && (
           <DialogTitle className="whitespace-pre-line text-[20px] font-medium">
