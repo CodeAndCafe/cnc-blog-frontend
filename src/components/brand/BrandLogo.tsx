@@ -227,7 +227,7 @@ export default function BrandLogo({
             )}
           >
             Code{' '}
-            <span className="font-semibold text-[var(--brand-amp,#c87328)]">
+            <span className="font-semibold text-[var(--brand-amp,#a85218)]">
               &amp;
             </span>{' '}
             Cafe
@@ -265,7 +265,7 @@ export default function BrandLogo({
           )}
         >
           Code{' '}
-          <span className="font-semibold text-[var(--brand-cafe-end,#d97706)]">
+          <span className="font-semibold text-[var(--brand-amp,#a85218)]">
             &amp;
           </span>{' '}
           Cafe

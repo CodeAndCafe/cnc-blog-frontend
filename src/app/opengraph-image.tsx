@@ -108,7 +108,7 @@ export default function OpenGraphImage() {
           }}
         >
           <span>Code</span>
-          <span style={{ color: '#f6be7a', marginLeft: 18, marginRight: 18 }}>
+          <span style={{ color: '#d9823b', marginLeft: 18, marginRight: 18 }}>
             &amp;
           </span>
           <span>Cafe</span>

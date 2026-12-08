@@ -207,7 +207,7 @@ export default async function PublicCvOpenGraphImage({
               }}
             >
               <span>Code</span>
-              <span style={{ color: '#f6be7a', marginLeft: 8, marginRight: 8 }}>
+              <span style={{ color: '#d9823b', marginLeft: 8, marginRight: 8 }}>
                 &amp;
               </span>
               <span>Cafe</span>

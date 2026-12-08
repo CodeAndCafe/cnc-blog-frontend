@@ -8,7 +8,7 @@
       --cc-bean-shade-start: #c46d22;
       --cc-bean-shade-end: #7b360d;
       --cc-wordmark: #0f172a;
-      --cc-amp: #c87328;
+      --cc-amp: #a85218;
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -19,7 +19,7 @@
         --cc-bean-shade-start: #e8aa63;
         --cc-bean-shade-end: #bf621d;
         --cc-wordmark: #f8fafc;
-        --cc-amp: #f6be7a;
+        --cc-amp: #d9823b;
       }
     }
     .cc-wordmark {
@@ -30,7 +30,7 @@
       fill: var(--color-01, var(--cc-wordmark, #0f172a));
     }
     .cc-amp {
-      fill: var(--brand-amp, var(--cc-amp, #c87328));
+      fill: var(--brand-amp, var(--cc-amp, #a85218));
       font-weight: 600;
     }
   </style>
