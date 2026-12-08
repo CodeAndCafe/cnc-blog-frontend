@@ -76,7 +76,7 @@ type SectionId = (typeof SECTION_IDS)[number];
 const HERO_STICKY_OFFSET = 152;
 const LAYER_PROGRESS: readonly [number, number, number] = [0, 0.5, 1];
 const DESKTOP_BEAT_SCROLL_PROGRESS: readonly [number, number, number] = [
-  0.2, 0.5, 1,
+  0.2, 0.54, 1,
 ];
 const COMPACT_LAYER_PROGRESS: readonly [number, number, number] = [
   0.08, 0.5, 1,
