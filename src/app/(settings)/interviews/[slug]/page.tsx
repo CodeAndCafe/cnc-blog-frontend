@@ -223,7 +223,7 @@ export default function InterviewDetailPage() {
 
   if (!mounted || !hasToken || loading) {
     return (
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-5 py-10 md:px-10">
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6 md:px-10 md:py-10">
         <Skeleton className="h-8 w-56 rounded-lg" />
         <Skeleton className="h-52 w-full rounded-2xl" />
         <Skeleton className="h-64 w-full rounded-2xl" />
@@ -233,20 +233,20 @@ export default function InterviewDetailPage() {
 
   if (errorMessage || !item) {
     return (
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center gap-5 px-6 py-16 text-center">
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center gap-5 px-4 py-12 text-center sm:px-6 sm:py-16">
         <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-500">
           <Lock className="h-7 w-7" />
         </div>
         <h1 className="text-2xl font-bold text-[var(--color-01)]">
           Không tìm thấy bài chia sẻ
         </h1>
-        <p className="text-sm text-[var(--color-05)]">
+        <p className="break-words text-sm text-[var(--color-05)]">
           {errorMessage ||
             'Bài viết có thể đã bị xoá hoặc đường dẫn không hợp lệ.'}
         </p>
-        <Button asChild variant="outline" className="gap-2">
+        <Button asChild variant="outline" className="min-h-[44px] gap-2">
           <Link href="/interviews">
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 shrink-0" />
             <span>Quay lại Kinh nghiệm Phỏng vấn</span>
           </Link>
         </Button>
@@ -263,15 +263,15 @@ export default function InterviewDetailPage() {
     : '';
 
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-5 py-8 md:px-10 md:py-10">
+    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8 md:px-10 md:py-10">
       {/* Toast Notification */}
       {toastText && (
         <div
           role="status"
-          className="border-[var(--color-02)]/40 fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-xl border bg-[var(--color-11)] px-4 py-3 text-sm font-medium text-[var(--color-01)] shadow-xl"
+          className="border-[var(--color-02)]/40 fixed inset-x-4 bottom-24 z-50 flex items-center gap-2 rounded-xl border bg-[var(--color-11)] px-4 py-3 text-sm font-medium text-[var(--color-01)] shadow-xl sm:inset-x-auto sm:bottom-6 sm:right-6 sm:max-w-md"
         >
-          <Check className="h-4 w-4 text-emerald-500" />
-          <span>{toastText}</span>
+          <Check className="h-4 w-4 shrink-0 text-emerald-500" />
+          <span className="min-w-0 break-words">{toastText}</span>
         </div>
       )}
 
@@ -279,26 +279,26 @@ export default function InterviewDetailPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/interviews"
-          className="inline-flex items-center gap-2 text-sm font-medium text-[var(--color-05)] transition-colors hover:text-[var(--color-02)]"
+          className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-[var(--color-05)] transition-colors hover:text-[var(--color-02)] sm:min-h-0"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4 shrink-0" />
           <span>Quay lại danh sách kinh nghiệm</span>
         </Link>
 
-        <span className="border-[var(--color-02)]/35 bg-[var(--color-02)]/10 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold text-[var(--color-02)]">
-          <ShieldCheck className="h-3.5 w-3.5" />
+        <span className="border-[var(--color-02)]/35 bg-[var(--color-02)]/10 inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold text-[var(--color-02)]">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
           <span>Chỉ thành viên đăng nhập xem được</span>
         </span>
       </div>
 
       {/* Main Header Card */}
-      <article className="flex flex-col gap-6">
-        <header className="border-[var(--border-color-01)]/25 space-y-5 rounded-2xl border bg-[var(--color-11)] p-6 md:p-8">
+      <article className="flex min-w-0 flex-col gap-6">
+        <header className="border-[var(--border-color-01)]/25 min-w-0 space-y-5 overflow-hidden rounded-2xl border bg-[var(--color-11)] p-4 sm:p-6 md:p-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="bg-[var(--color-02)]/10 inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-sm font-semibold text-[var(--color-02)]">
-                <Building2 className="h-4 w-4" />
-                <span>{item.company}</span>
+              <span className="bg-[var(--color-02)]/10 inline-flex max-w-full items-center gap-1.5 rounded-lg px-3 py-1 text-sm font-semibold text-[var(--color-02)]">
+                <Building2 className="h-4 w-4 shrink-0" />
+                <span className="break-words">{item.company}</span>
               </span>
               {item.level && (
                 <span className="border-[var(--border-color-01)]/25 rounded-lg border px-3 py-1 text-xs font-medium text-[var(--color-05)]">
@@ -321,7 +321,7 @@ export default function InterviewDetailPage() {
             </div>
           </div>
 
-          <h1 className="text-2xl font-bold leading-tight text-[var(--color-01)] md:text-3xl">
+          <h1 className="break-words text-2xl font-bold leading-tight text-[var(--color-01)] md:text-3xl">
             {item.role}
           </h1>
 
@@ -408,25 +408,25 @@ export default function InterviewDetailPage() {
                 variant="outline"
                 disabled={helpfulBusy}
                 onClick={handleToggleHelpful}
-                className={`gap-2 ${
+                className={`min-h-[44px] gap-2 sm:min-h-[40px] ${
                   item.hasMarkedHelpful
                     ? 'bg-[var(--color-02)]/10 border-[var(--color-02)] text-[var(--color-02)]'
                     : ''
                 }`}
               >
-                <ThumbsUp className="h-4 w-4" />
+                <ThumbsUp className="h-4 w-4 shrink-0" />
                 <span>Hữu ích ({item.helpfulCount})</span>
               </Button>
 
               <Button
                 type="button"
                 onClick={handleCopyShareLink}
-                className="hover:bg-[var(--color-02)]/90 gap-2 bg-[var(--color-02)] text-white"
+                className="hover:bg-[var(--color-02)]/90 min-h-[44px] gap-2 bg-[var(--color-02)] text-white sm:min-h-[40px]"
               >
                 {copiedShare ? (
-                  <Check className="h-4 w-4" />
+                  <Check className="h-4 w-4 shrink-0" />
                 ) : (
-                  <Share2 className="h-4 w-4" />
+                  <Share2 className="h-4 w-4 shrink-0" />
                 )}
                 <span>
                   {copiedShare ? 'Đã sao chép link!' : 'Chia sẻ bài viết'}
@@ -439,9 +439,9 @@ export default function InterviewDetailPage() {
                     type="button"
                     variant="outline"
                     onClick={() => setEditOpen(true)}
-                    className="gap-1.5"
+                    className="min-h-[44px] gap-1.5 sm:min-h-[40px]"
                   >
-                    <Pencil className="h-4 w-4" />
+                    <Pencil className="h-4 w-4 shrink-0" />
                     <span>Sửa</span>
                   </Button>
                   <Button
@@ -449,9 +449,9 @@ export default function InterviewDetailPage() {
                     variant="outline"
                     disabled={deleting}
                     onClick={handleDelete}
-                    className="gap-1.5 border-rose-500/40 text-rose-600 hover:bg-rose-500/10 hover:text-rose-700 dark:text-rose-400"
+                    className="min-h-[44px] gap-1.5 border-rose-500/40 text-rose-600 hover:bg-rose-500/10 hover:text-rose-700 dark:text-rose-400 sm:min-h-[40px]"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-4 w-4 shrink-0" />
                     <span>Xoá</span>
                   </Button>
                 </>
@@ -462,12 +462,12 @@ export default function InterviewDetailPage() {
 
         {/* Rounds Summary */}
         {item.roundsSummary && (
-          <section className="border-[var(--color-02)]/25 bg-[var(--color-02)]/[0.05] rounded-2xl border p-6">
+          <section className="border-[var(--color-02)]/25 bg-[var(--color-02)]/[0.05] min-w-0 overflow-hidden rounded-2xl border p-4 sm:p-6">
             <h2 className="mb-2 flex items-center gap-2 text-base font-semibold text-[var(--color-01)]">
-              <Layers className="h-4 w-4 text-[var(--color-02)]" />
+              <Layers className="h-4 w-4 shrink-0 text-[var(--color-02)]" />
               <span>Quy trình các vòng phỏng vấn</span>
             </h2>
-            <p className="text-sm leading-relaxed text-[var(--color-01)] md:text-base">
+            <p className="break-words text-sm leading-relaxed text-[var(--color-01)] md:text-base">
               {item.roundsSummary}
             </p>
           </section>
@@ -475,17 +475,17 @@ export default function InterviewDetailPage() {
 
         {/* Detailed Story */}
         {item.content && (
-          <section className="border-[var(--border-color-01)]/20 space-y-3 rounded-2xl border bg-[var(--color-11)] p-6 md:p-8">
+          <section className="border-[var(--border-color-01)]/20 min-w-0 space-y-3 overflow-hidden rounded-2xl border bg-[var(--color-11)] p-4 sm:p-6 md:p-8">
             <h2 className="text-lg font-semibold text-[var(--color-01)]">
               Trải nghiệm chi tiết
             </h2>
             {contentIsHtml ? (
               <div
-                className="prose prose-sm dark:prose-invert md:prose-base max-w-none leading-relaxed text-[var(--color-01)]"
+                className="max-w-none space-y-3 break-words text-sm leading-7 text-[var(--color-01)] md:text-base [&_a]:break-all [&_a]:text-[var(--color-02)] [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--color-02)] [&_blockquote]:pl-4 [&_blockquote]:italic [&_code]:break-words [&_h2]:mt-5 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-4 [&_h3]:text-base [&_h3]:font-semibold [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-xl [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-slate-950 [&_pre]:p-3.5 [&_pre]:text-slate-100 [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_ul]:list-disc [&_ul]:pl-5"
                 dangerouslySetInnerHTML={{ __html: safeContentHtml }}
               />
             ) : (
-              <div className="whitespace-pre-line text-sm leading-7 text-[var(--color-01)] md:text-base">
+              <div className="whitespace-pre-line break-words text-sm leading-7 text-[var(--color-01)] md:text-base">
                 {item.content}
               </div>
             )}
@@ -494,9 +494,9 @@ export default function InterviewDetailPage() {
 
         {/* Real Interview Questions & Hints */}
         {item.questions.length > 0 && (
-          <section className="border-[var(--border-color-01)]/20 space-y-4 rounded-2xl border bg-[var(--color-11)] p-6 md:p-8">
+          <section className="border-[var(--border-color-01)]/20 min-w-0 space-y-4 overflow-hidden rounded-2xl border bg-[var(--color-11)] p-4 sm:p-6 md:p-8">
             <h2 className="flex items-center gap-2 text-lg font-semibold text-[var(--color-01)]">
-              <HelpCircle className="h-5 w-5 text-[var(--color-02)]" />
+              <HelpCircle className="h-5 w-5 shrink-0 text-[var(--color-02)]" />
               <span>Câu hỏi phỏng vấn thực tế ({item.questions.length})</span>
             </h2>
 
@@ -504,22 +504,22 @@ export default function InterviewDetailPage() {
               {item.questions.map((qa, index) => (
                 <div
                   key={index}
-                  className="border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.02] space-y-2.5 rounded-xl border p-4"
+                  className="border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.02] min-w-0 space-y-2.5 overflow-hidden rounded-xl border p-4"
                 >
                   <div className="flex items-start gap-3">
                     <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-xs font-bold text-white">
                       {index + 1}
                     </span>
-                    <h3 className="text-sm font-semibold leading-relaxed text-[var(--color-01)] md:text-base">
+                    <h3 className="min-w-0 flex-1 break-words text-sm font-semibold leading-relaxed text-[var(--color-01)] md:text-base">
                       {qa.question}
                     </h3>
                   </div>
                   {qa.answerHint && (
-                    <div className="bg-[var(--color-02)]/[0.06] ml-9 rounded-lg border-l-2 border-[var(--color-02)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--color-05)]">
+                    <div className="bg-[var(--color-02)]/[0.06] ml-0 break-words rounded-lg border-l-2 border-[var(--color-02)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--color-05)] sm:ml-9">
                       <span className="font-semibold text-[var(--color-01)]">
                         Gợi ý trả lời:{' '}
                       </span>
-                      <span className="whitespace-pre-line">
+                      <span className="whitespace-pre-line break-words">
                         {qa.answerHint}
                       </span>
                     </div>
@@ -532,12 +532,12 @@ export default function InterviewDetailPage() {
 
         {/* Tips Callout */}
         {item.tips && (
-          <section className="space-y-2 rounded-2xl border border-amber-500/30 bg-amber-500/[0.07] p-6">
+          <section className="min-w-0 space-y-2 overflow-hidden rounded-2xl border border-amber-500/30 bg-amber-500/[0.07] p-4 sm:p-6">
             <h2 className="flex items-center gap-2 text-base font-semibold text-amber-800 dark:text-amber-300">
-              <Lightbulb className="h-5 w-5" />
+              <Lightbulb className="h-5 w-5 shrink-0" />
               <span>Lời khuyên & Kinh nghiệm ôn tập</span>
             </h2>
-            <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--color-01)] md:text-base">
+            <p className="whitespace-pre-line break-words text-sm leading-relaxed text-[var(--color-01)] md:text-base">
               {item.tips}
             </p>
           </section>

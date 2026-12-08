@@ -102,10 +102,18 @@ export default function BlogChatRightDock() {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isMessengerRoute =
     pathname === '/messenger' || Boolean(pathname?.startsWith('/messenger/'));
+
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 96)}px`;
+  }, [draft, activeConversationId, dockOpen, dockView]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -357,8 +365,8 @@ export default function BlogChatRightDock() {
 
   const handleExpandMessenger = () => {
     const targetUrl =
-      dockView === 'thread' && activeConversationId
-        ? `/messenger?c=${encodeURIComponent(activeConversationId)}`
+      dockView === 'thread' && activeConversation?.id
+        ? `/messenger?c=${encodeURIComponent(activeConversation.id)}`
         : '/messenger';
     closeDock();
     router.push(targetUrl);
@@ -377,21 +385,21 @@ export default function BlogChatRightDock() {
       {chatNotice && (
         <div
           role="status"
-          className="fixed bottom-24 right-4 z-50 flex max-w-[320px] items-center gap-2 rounded-xl border border-[var(--color-02)]/30 bg-[var(--color-11)] px-3.5 py-2.5 text-xs text-[var(--color-01)] shadow-xl"
+          className="fixed bottom-20 right-4 z-50 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-xl border border-[var(--color-02)]/30 bg-[var(--color-11)] px-3.5 py-2.5 text-xs text-[var(--color-01)] shadow-xl sm:bottom-24 sm:max-w-[320px]"
         >
-          <span className="flex-1">{chatNotice}</span>
+          <span className="min-w-0 flex-1 break-words">{chatNotice}</span>
           <button
             type="button"
             onClick={clearChatNotice}
             aria-label="Đóng thông báo"
-            className="rounded-full p-0.5 text-[var(--color-05)] hover:text-[var(--color-01)]"
+            className="shrink-0 rounded-full p-0.5 text-[var(--color-05)] hover:text-[var(--color-01)]"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
       )}
 
-      {/* COLLAPSED RIGHT-EDGE TAG ("tag nhỏ bên phải màn hình") */}
+      {/* COLLAPSED TRIGGER: compact 48x48 FAB on mobile, right-edge pill on >= sm */}
       {!dockOpen && (
         <button
           type="button"
@@ -401,9 +409,9 @@ export default function BlogChatRightDock() {
               ? `Mở hộp chat (${totalUnread} tin chưa đọc)`
               : 'Mở hộp chat'
           }
-          className="group fixed bottom-10 right-0 z-40 flex items-center gap-2 rounded-l-2xl border border-r-0 border-[var(--border-color-01)]/25 bg-[var(--color-11)]/95 py-2.5 pl-3 pr-3.5 text-[var(--color-01)] shadow-xl backdrop-blur-md transition-all hover:border-[var(--color-02)]/60 hover:pr-4"
+          className="group fixed bottom-4 right-4 z-30 flex h-12 w-12 items-center justify-center rounded-full border border-[var(--border-color-01)]/25 bg-[var(--color-11)]/95 p-0 text-[var(--color-01)] shadow-xl backdrop-blur-md transition-all hover:border-[var(--color-02)]/60 sm:bottom-10 sm:right-0 sm:h-auto sm:w-auto sm:gap-2 sm:rounded-l-2xl sm:rounded-r-none sm:border-r-0 sm:py-2.5 sm:pl-3 sm:pr-3.5 sm:hover:pr-4"
         >
-          <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-02)] text-white shadow-sm">
+          <span className="relative flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-02)] text-white shadow-sm sm:h-8 sm:w-8">
             <MessageCircle className="h-4 w-4" />
             {isAuthenticated && isConnected && (
               <span
@@ -416,7 +424,7 @@ export default function BlogChatRightDock() {
             )}
           </span>
 
-          <div className="flex flex-col items-start leading-tight">
+          <div className="hidden flex-col items-start leading-tight sm:flex">
             <span className="text-xs font-bold text-[var(--color-01)]">
               Chat
             </span>
@@ -430,7 +438,7 @@ export default function BlogChatRightDock() {
           </div>
 
           {isAuthenticated && recentPreviewConversations.length > 0 && (
-            <div className="flex items-center -space-x-2 pl-0.5">
+            <div className="hidden items-center -space-x-2 pl-0.5 sm:flex">
               {recentPreviewConversations.map((conv) => (
                 <div
                   key={conv.id}
@@ -443,73 +451,85 @@ export default function BlogChatRightDock() {
           )}
 
           {isAuthenticated && totalUnread > 0 && (
-            <span className="inline-flex min-h-[19px] min-w-[19px] items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-bold leading-none text-white shadow-sm">
+            <span className="absolute -right-1 -top-1 inline-flex min-h-[19px] min-w-[19px] items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-bold leading-none text-white shadow-sm sm:static">
               {unreadBadge}
             </span>
           )}
         </button>
       )}
 
-      {/* EXPANDED FLOATING FACEBOOK CHAT BOX */}
+      {/* EXPANDED FLOATING CHAT BOX (bottom sheet on mobile, right dock on >= sm) */}
       {dockOpen && isAuthenticated && (
         <section
-          aria-label="Hộp chat CNC Blog"
-          className="fixed bottom-4 right-4 z-40 flex h-[520px] max-h-[calc(100vh-5.5rem)] w-[368px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl"
+          aria-label="Hộp chat Code & Cafe"
+          className="fixed inset-x-2 bottom-2 z-30 flex h-[min(78dvh,520px)] max-h-[calc(100vh-5.5rem)] w-auto flex-col overflow-hidden rounded-2xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl supports-[height:100dvh]:max-h-[calc(100dvh-5.5rem)] sm:inset-x-auto sm:bottom-4 sm:right-4 sm:h-[520px] sm:w-[368px] sm:max-w-[calc(100vw-2rem)]"
         >
           {/* Dock Header */}
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-color-01)]/15 bg-[var(--color-11)] px-3.5 py-2.5">
-            {dockView === 'thread' && activeConversation ? (
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-color-01)]/15 bg-[var(--color-11)] px-3 py-2.5 sm:px-3.5">
+            {dockView === 'thread' ? (
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setDockView('list')}
                   aria-label="Quay lại danh sách chat"
-                  className="rounded-full p-1 text-[var(--color-05)] transition-colors hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)]"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)]"
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </button>
-                <ChatConversationAvatar
-                  conversation={activeConversation}
-                  size="sm"
-                  showOnlineDot={
-                    activeConversation.kind === 'direct' && isConnected
-                  }
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold leading-tight text-[var(--color-01)]">
-                    {getConversationDisplayTitle(activeConversation)}
-                  </p>
-                  {activeConversation.kind === 'group' ? (
-                    <button
-                      type="button"
-                      onClick={() => setShowGroupMembers((prev) => !prev)}
-                      className="block max-w-full truncate text-left text-[11px] text-[var(--color-05)] transition-colors hover:text-[var(--color-02)]"
-                    >
-                      {getConversationSubtitle(activeConversation)}
-                    </button>
-                  ) : (
-                    <p className="truncate text-[11px] text-[var(--color-05)]">
-                      {getConversationSubtitle(activeConversation)}
+                {activeConversation ? (
+                  <>
+                    <ChatConversationAvatar
+                      conversation={activeConversation}
+                      size="sm"
+                      showOnlineDot={
+                        activeConversation.kind === 'direct' && isConnected
+                      }
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold leading-tight text-[var(--color-01)]">
+                        {getConversationDisplayTitle(activeConversation)}
+                      </p>
+                      {activeConversation.kind === 'group' ? (
+                        <button
+                          type="button"
+                          onClick={() => setShowGroupMembers((prev) => !prev)}
+                          className="block max-w-full truncate text-left text-[11px] text-[var(--color-05)] transition-colors hover:text-[var(--color-02)]"
+                        >
+                          {getConversationSubtitle(activeConversation)}
+                        </button>
+                      ) : (
+                        <p className="truncate text-[11px] text-[var(--color-05)]">
+                          {getConversationSubtitle(activeConversation)}
+                        </p>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-bold leading-tight text-[var(--color-01)]">
+                      {isLoadingActiveMessages || conversationsLoading
+                        ? 'Đang tải...'
+                        : 'Cuộc trò chuyện'}
                     </p>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             ) : (
-              <div className="flex items-center gap-2">
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-02)] text-white">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-white">
                   <MessageCircle className="h-4 w-4" />
                 </span>
-                <span className="text-sm font-bold text-[var(--color-01)]">
+                <span className="truncate text-sm font-bold text-[var(--color-01)]">
                   Chat
                 </span>
                 {isConnected && (
                   <span
                     title="Đang kết nối trực tiếp"
-                    className="h-2 w-2 rounded-full bg-emerald-500"
+                    className="h-2 w-2 shrink-0 rounded-full bg-emerald-500"
                   />
                 )}
                 {totalUnread > 0 && (
-                  <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                  <span className="shrink-0 rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
                     {unreadBadge}
                   </span>
                 )}
@@ -567,12 +587,12 @@ export default function BlogChatRightDock() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Tìm cuộc trò chuyện hoặc người dùng..."
-                    className="w-full rounded-full border border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.05] py-1.5 pl-8 pr-3 text-xs text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)]"
+                    className="w-full rounded-full border border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.05] py-1.5 pl-8 pr-3 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)] sm:text-xs"
                   />
                 </div>
 
                 <div className="flex items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 overflow-x-auto">
                     {(
                       [
                         { id: 'all', label: 'Tất cả' },
@@ -584,7 +604,7 @@ export default function BlogChatRightDock() {
                         key={tab.id}
                         type="button"
                         onClick={() => setFilter(tab.id)}
-                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                        className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                           filter === tab.id
                             ? 'bg-[var(--color-02)]/15 text-[var(--color-02)]'
                             : 'text-[var(--color-05)] hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)]'
@@ -598,7 +618,7 @@ export default function BlogChatRightDock() {
                   <button
                     type="button"
                     onClick={() => setShowCreateGroup((prev) => !prev)}
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                       showCreateGroup
                         ? 'bg-[var(--color-02)] text-white'
                         : 'border border-[var(--color-02)]/30 text-[var(--color-02)] hover:bg-[var(--color-02)]/10'
@@ -614,7 +634,7 @@ export default function BlogChatRightDock() {
               {showCreateGroup && (
                 <form
                   onSubmit={handleCreateGroupSubmit}
-                  className="space-y-2 border-b border-[var(--border-color-01)]/15 bg-[var(--color-02)]/[0.04] px-3 py-2.5"
+                  className="max-h-[55%] shrink-0 space-y-2 overflow-y-auto border-b border-[var(--border-color-01)]/15 bg-[var(--color-02)]/[0.04] px-3 py-2.5"
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-[var(--color-01)]">
@@ -635,7 +655,7 @@ export default function BlogChatRightDock() {
                     onChange={(e) => setGroupTitle(e.target.value)}
                     placeholder="Tên nhóm..."
                     maxLength={80}
-                    className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-2.5 py-1.5 text-xs text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)]"
+                    className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-2.5 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
                   />
 
                   <input
@@ -643,7 +663,7 @@ export default function BlogChatRightDock() {
                     value={groupUserQuery}
                     onChange={(e) => setGroupUserQuery(e.target.value)}
                     placeholder="Tìm thành viên..."
-                    className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-2.5 py-1.5 text-xs text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)]"
+                    className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-2.5 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
                   />
 
                   <div className="max-h-28 space-y-1 overflow-y-auto pr-1">
@@ -721,7 +741,7 @@ export default function BlogChatRightDock() {
               )}
 
               {/* Scrollable results & conversations */}
-              <div className="flex-1 overflow-y-auto p-2">
+              <div className="flex-1 overflow-y-auto p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                 {/* User directory matches for starting new 1-on-1 DMs */}
                 {searchQuery.trim().length > 0 && (
                   <div className="mb-2 border-b border-[var(--border-color-01)]/15 pb-2">
@@ -889,7 +909,7 @@ export default function BlogChatRightDock() {
 
               {/* Inline Group Members & "+ Thêm thành viên" Panel */}
               {activeConversation?.kind === 'group' && showGroupMembers && (
-                <div className="max-h-[320px] shrink-0 space-y-2.5 overflow-y-auto border-b border-[var(--border-color-01)]/15 bg-[var(--color-11)] px-3 py-2.5">
+                <div className="max-h-[55%] shrink-0 space-y-2.5 overflow-y-auto border-b border-[var(--border-color-01)]/15 bg-[var(--color-11)] px-3 py-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--color-01)]">
                       <Users className="h-3.5 w-3.5 text-[var(--color-02)]" />
@@ -960,29 +980,44 @@ export default function BlogChatRightDock() {
 
               {/* Message Feed */}
               <div className="flex-1 space-y-2.5 overflow-y-auto px-3 py-3">
-                {isLoadingActiveMessages ? (
+                {isLoadingActiveMessages ||
+                (!activeConversation && conversationsLoading) ? (
                   <div className="space-y-3 py-4">
                     <Skeleton className="h-10 w-3/4 rounded-2xl" />
                     <Skeleton className="ml-auto h-10 w-2/3 rounded-2xl" />
                     <Skeleton className="h-12 w-4/5 rounded-2xl" />
                   </div>
+                ) : !activeConversation ? (
+                  <div className="flex h-full flex-col items-center justify-center px-4 text-center">
+                    <MessageCircle className="mb-2 h-8 w-8 text-[var(--color-05)]/50" />
+                    <p className="text-sm font-semibold text-[var(--color-01)]">
+                      Không tìm thấy cuộc trò chuyện
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--color-05)]">
+                      Cuộc trò chuyện có thể đã thay đổi hoặc chưa sẵn sàng.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setDockView('list')}
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--color-02)]/35 bg-[var(--color-02)]/10 px-3.5 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                      <span>Quay lại danh sách</span>
+                    </button>
+                  </div>
                 ) : activeMessages.length === 0 ? (
                   <div className="flex h-full flex-col items-center justify-center px-4 text-center">
-                    {activeConversation && (
-                      <ChatConversationAvatar
-                        conversation={activeConversation}
-                        size="lg"
-                      />
-                    )}
+                    <ChatConversationAvatar
+                      conversation={activeConversation}
+                      size="lg"
+                    />
                     <p className="mt-2.5 text-sm font-semibold text-[var(--color-01)]">
-                      {activeConversation
-                        ? getConversationDisplayTitle(activeConversation)
-                        : 'Cuộc trò chuyện'}
+                      {getConversationDisplayTitle(activeConversation)}
                     </p>
                     <p className="mt-1 text-xs text-[var(--color-05)]">
                       Hãy gửi tin nhắn đầu tiên để bắt đầu trò chuyện!
                     </p>
-                    {activeConversation?.kind === 'group' && (
+                    {activeConversation.kind === 'group' && (
                       <button
                         type="button"
                         onClick={() => setShowGroupMembers(true)}
@@ -1009,7 +1044,7 @@ export default function BlogChatRightDock() {
                           isOwn ? 'items-end' : 'items-start'
                         }`}
                       >
-                        {!isOwn && activeConversation?.kind === 'group' && (
+                        {!isOwn && activeConversation.kind === 'group' && (
                           <span className="pl-9 text-[10px] font-medium text-[var(--color-05)]">
                             {senderName}
                           </span>
@@ -1028,16 +1063,16 @@ export default function BlogChatRightDock() {
                             />
                           )}
                           <div
-                            className={`flex max-w-[80%] flex-col gap-1 ${
+                            className={`flex min-w-0 max-w-[85%] flex-col gap-1 sm:max-w-[80%] ${
                               isOwn ? 'items-end' : 'items-start'
                             }`}
                           >
                             {msg.content && (
                               <div
-                                className={`whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[13px] leading-relaxed ${
+                                className={`max-w-full whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[13px] leading-relaxed [overflow-wrap:anywhere] ${
                                   isOwn
                                     ? 'rounded-tr-md bg-[var(--color-02)] text-white'
-                                    : 'rounded-tl-md bg-[var(--border-color-01)]/12 text-[var(--color-01)]'
+                                    : 'rounded-tl-md bg-muted text-[var(--color-01)]'
                                 }`}
                               >
                                 {msg.content}
@@ -1075,13 +1110,13 @@ export default function BlogChatRightDock() {
               )}
 
               {/* Composer */}
-              <div className="flex items-end gap-1.5 border-t border-[var(--border-color-01)]/15 bg-[var(--color-11)] px-2.5 py-2">
+              <div className="flex items-end gap-1.5 border-t border-[var(--border-color-01)]/15 bg-[var(--color-11)] px-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
                 <button
                   type="button"
                   disabled
                   title="Emoji và gửi tệp sẽ triển khai sau"
                   aria-label="Gửi tệp (sẽ triển khai sau)"
-                  className="inline-flex h-8 w-8 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-[var(--color-05)]/50 opacity-60"
+                  className="hidden h-8 w-8 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-[var(--color-05)]/50 opacity-60 sm:inline-flex"
                 >
                   <Paperclip className="h-4 w-4" />
                 </button>
@@ -1090,18 +1125,19 @@ export default function BlogChatRightDock() {
                   disabled
                   title="Emoji và gửi tệp sẽ triển khai sau"
                   aria-label="Emoji (sẽ triển khai sau)"
-                  className="inline-flex h-8 w-8 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-[var(--color-05)]/50 opacity-60"
+                  className="hidden h-8 w-8 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-[var(--color-05)]/50 opacity-60 sm:inline-flex"
                 >
                   <Smile className="h-4 w-4" />
                 </button>
 
                 <textarea
+                  ref={composerRef}
                   rows={1}
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={handleComposerKeyDown}
                   placeholder="Aa"
-                  className="max-h-24 min-h-[34px] flex-1 resize-none rounded-2xl border border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.06] px-3 py-1.5 text-xs text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)]"
+                  className="max-h-24 min-h-[36px] flex-1 resize-none overflow-y-auto rounded-2xl border border-border bg-muted/60 px-3 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)] sm:min-h-[34px] sm:text-xs"
                 />
 
                 <button
@@ -1109,7 +1145,7 @@ export default function BlogChatRightDock() {
                   disabled={sending || !draft.trim() || !activeConversationId}
                   onClick={() => void handleSendMessage()}
                   aria-label="Gửi tin nhắn"
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:h-8 sm:w-8"
                 >
                   {sending ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />

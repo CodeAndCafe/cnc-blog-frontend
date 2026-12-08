@@ -192,12 +192,12 @@ export function InlineImageField({
       <label className="text-xs font-medium text-[var(--color-05)]">
         {label}
       </label>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <Input
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="h-9 text-sm"
+          className="h-9 min-w-0 flex-1 text-sm"
         />
         <input
           ref={fileRef}
@@ -212,7 +212,7 @@ export function InlineImageField({
           size="sm"
           disabled={uploading}
           onClick={() => fileRef.current?.click()}
-          className="h-9 shrink-0 gap-1.5"
+          className="min-h-[40px] shrink-0 gap-1.5 sm:h-9 sm:min-h-0"
         >
           <Upload className="h-3.5 w-3.5" />
           <span>{uploading ? 'Đang tải...' : 'Tải ảnh'}</span>
@@ -311,15 +311,16 @@ export default function CvBlockEditor({
                 </span>
                 <button
                   type="button"
+                  aria-label="Xoá ô Bento"
                   onClick={() =>
                     onChangeData({
                       ...data,
                       items: items.filter((_, i) => i !== idx),
                     })
                   }
-                  className="text-xs text-[var(--color-05)] hover:text-red-500"
+                  className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-md text-xs text-[var(--color-05)] hover:bg-red-500/10 hover:text-red-500 sm:min-h-[32px] sm:min-w-[32px]"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="h-4 w-4" />
                 </button>
               </div>
 
@@ -508,15 +509,16 @@ export default function CvBlockEditor({
                   </span>
                   <button
                     type="button"
+                    aria-label="Xoá Case Study"
                     onClick={() =>
                       onChangeData({
                         ...data,
                         items: items.filter((_, i) => i !== idx),
                       })
                     }
-                    className="text-xs text-[var(--color-05)] hover:text-red-500"
+                    className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-md text-xs text-[var(--color-05)] hover:bg-red-500/10 hover:text-red-500 sm:min-h-[32px] sm:min-w-[32px]"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
 
@@ -627,7 +629,10 @@ export default function CvBlockEditor({
                     </Button>
                   </div>
                   {metrics.map((metric, mIdx) => (
-                    <div key={mIdx} className="flex items-center gap-2">
+                    <div
+                      key={mIdx}
+                      className="border-[var(--border-color-01)]/15 flex flex-col gap-2 rounded-md border p-2 sm:flex-row sm:items-center sm:border-0 sm:p-0"
+                    >
                       <Input
                         value={metric.value || ''}
                         onChange={(e) => {
@@ -637,30 +642,33 @@ export default function CvBlockEditor({
                           updateItem(idx, { metrics: next });
                         }}
                         placeholder="-72%"
-                        className="h-8 w-28 text-sm"
+                        className="h-9 w-full text-sm sm:h-8 sm:w-28 sm:shrink-0"
                       />
-                      <Input
-                        value={metric.label || ''}
-                        onChange={(e) => {
-                          const next = metrics.map((m, i) =>
-                            i === mIdx ? { ...m, label: e.target.value } : m,
-                          );
-                          updateItem(idx, { metrics: next });
-                        }}
-                        placeholder="p95 API Latency"
-                        className="h-8 flex-1 text-sm"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateItem(idx, {
-                            metrics: metrics.filter((_, i) => i !== mIdx),
-                          })
-                        }
-                        className="text-[var(--color-05)] hover:text-red-500"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                        <Input
+                          value={metric.label || ''}
+                          onChange={(e) => {
+                            const next = metrics.map((m, i) =>
+                              i === mIdx ? { ...m, label: e.target.value } : m,
+                            );
+                            updateItem(idx, { metrics: next });
+                          }}
+                          placeholder="p95 API Latency"
+                          className="h-9 min-w-0 flex-1 text-sm sm:h-8"
+                        />
+                        <button
+                          type="button"
+                          aria-label="Xoá chỉ số KPI"
+                          onClick={() =>
+                            updateItem(idx, {
+                              metrics: metrics.filter((_, i) => i !== mIdx),
+                            })
+                          }
+                          className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-md text-[var(--color-05)] hover:bg-red-500/10 hover:text-red-500"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -778,10 +786,11 @@ export default function CvBlockEditor({
                       updateGroup(gIdx, { category: e.target.value })
                     }
                     placeholder="Tên nhóm (VD: Languages & Runtime)"
-                    className="h-9 text-sm"
+                    className="h-9 min-w-0 flex-1 text-sm"
                   />
                   <button
                     type="button"
+                    aria-label="Xoá nhóm Tech Specs"
                     onClick={() =>
                       onChangeData({
                         ...data,
@@ -789,7 +798,7 @@ export default function CvBlockEditor({
                         groups: groups.filter((_, i) => i !== gIdx),
                       })
                     }
-                    className="p-1.5 text-[var(--color-05)] hover:text-red-500"
+                    className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-md text-[var(--color-05)] hover:bg-red-500/10 hover:text-red-500"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -861,12 +870,13 @@ export default function CvBlockEditor({
                       />
                       <button
                         type="button"
+                        aria-label="Xoá công nghệ"
                         onClick={() =>
                           updateGroup(gIdx, {
                             items: entries.filter((_, i) => i !== sIdx),
                           })
                         }
-                        className="text-[var(--color-05)] hover:text-red-500"
+                        className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-md text-[var(--color-05)] hover:bg-red-500/10 hover:text-red-500 sm:min-h-[32px] sm:min-w-[32px]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -1523,19 +1533,23 @@ export default function CvBlockEditor({
                     updateGroup(gIdx, { category: e.target.value })
                   }
                   placeholder="Tên nhóm kỹ năng (VD: Backend, Design...)"
-                  className="h-9 text-sm"
+                  className="h-9 min-w-0 flex-1 text-sm"
                 />
                 <button
                   type="button"
+                  aria-label="Xoá nhóm kỹ năng"
                   onClick={() => removeGroup(gIdx)}
-                  className="p-1.5 text-[var(--color-05)] hover:text-red-500"
+                  className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-md text-[var(--color-05)] hover:bg-red-500/10 hover:text-red-500"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
               <div className="space-y-2">
                 {(group.items || []).map((entry, sIdx) => (
-                  <div key={sIdx} className="flex items-center gap-2">
+                  <div
+                    key={sIdx}
+                    className="border-[var(--border-color-01)]/15 flex flex-col gap-2 rounded-md border p-2 sm:flex-row sm:items-center sm:border-0 sm:p-0"
+                  >
                     <Input
                       value={entry.name}
                       onChange={(e) => {
@@ -1545,41 +1559,44 @@ export default function CvBlockEditor({
                         updateGroup(gIdx, { items: nextItems });
                       }}
                       placeholder="Tên kỹ năng"
-                      className="h-8 text-sm"
+                      className="h-9 min-w-0 flex-1 text-sm sm:h-8"
                     />
-                    <Input
-                      type="number"
-                      min={10}
-                      max={100}
-                      value={entry.level ?? 80}
-                      onChange={(e) => {
-                        const nextItems = group.items.map((s, i) =>
-                          i === sIdx
-                            ? {
-                                ...s,
-                                level: Math.max(
-                                  10,
-                                  Math.min(100, Number(e.target.value) || 80),
-                                ),
-                              }
-                            : s,
-                        );
-                        updateGroup(gIdx, { items: nextItems });
-                      }}
-                      className="h-8 w-20 text-sm"
-                      title="Mức độ (%)"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        updateGroup(gIdx, {
-                          items: group.items.filter((_, i) => i !== sIdx),
-                        });
-                      }}
-                      className="text-[var(--color-05)] hover:text-red-500"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="flex items-center gap-2 sm:shrink-0">
+                      <Input
+                        type="number"
+                        min={10}
+                        max={100}
+                        value={entry.level ?? 80}
+                        onChange={(e) => {
+                          const nextItems = group.items.map((s, i) =>
+                            i === sIdx
+                              ? {
+                                  ...s,
+                                  level: Math.max(
+                                    10,
+                                    Math.min(100, Number(e.target.value) || 80),
+                                  ),
+                                }
+                              : s,
+                          );
+                          updateGroup(gIdx, { items: nextItems });
+                        }}
+                        className="h-9 min-w-0 flex-1 text-sm sm:h-8 sm:w-20 sm:flex-none"
+                        title="Mức độ (%)"
+                      />
+                      <button
+                        type="button"
+                        aria-label="Xoá kỹ năng"
+                        onClick={() => {
+                          updateGroup(gIdx, {
+                            items: group.items.filter((_, i) => i !== sIdx),
+                          });
+                        }}
+                        className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-md text-[var(--color-05)] hover:bg-red-500/10 hover:text-red-500"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
                 ))}
                 <Button
@@ -1731,38 +1748,41 @@ export default function CvBlockEditor({
           {items.map((item, idx) => (
             <div
               key={item.id || idx}
-              className="border-[var(--border-color-01)]/20 grid grid-cols-1 gap-2 rounded-lg border p-3 sm:grid-cols-12"
+              className="border-[var(--border-color-01)]/20 flex flex-col gap-2 rounded-lg border p-3 sm:grid sm:grid-cols-12 sm:items-center"
             >
               <Input
                 value={item.value || ''}
                 onChange={(e) => updateItem(idx, { value: e.target.value })}
                 placeholder="5+"
-                className="h-9 text-sm sm:col-span-3"
+                className="h-9 min-w-0 text-sm sm:col-span-3"
               />
               <Input
                 value={item.label || ''}
                 onChange={(e) => updateItem(idx, { label: e.target.value })}
                 placeholder="Nhãn (VD: Năm kinh nghiệm)"
-                className="h-9 text-sm sm:col-span-4"
+                className="h-9 min-w-0 text-sm sm:col-span-4"
               />
-              <Input
-                value={item.detail || ''}
-                onChange={(e) => updateItem(idx, { detail: e.target.value })}
-                placeholder="Chú thích nhỏ"
-                className="h-9 text-sm sm:col-span-4"
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  onChangeData({
-                    ...data,
-                    items: items.filter((_, i) => i !== idx),
-                  })
-                }
-                className="flex items-center justify-center text-[var(--color-05)] hover:text-red-500 sm:col-span-1"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
+              <div className="flex min-w-0 items-center gap-2 sm:col-span-5">
+                <Input
+                  value={item.detail || ''}
+                  onChange={(e) => updateItem(idx, { detail: e.target.value })}
+                  placeholder="Chú thích nhỏ"
+                  className="h-9 min-w-0 flex-1 text-sm"
+                />
+                <button
+                  type="button"
+                  aria-label="Xoá chỉ số"
+                  onClick={() =>
+                    onChangeData({
+                      ...data,
+                      items: items.filter((_, i) => i !== idx),
+                    })
+                  }
+                  className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-md text-[var(--color-05)] hover:bg-red-500/10 hover:text-red-500"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
             </div>
           ))}
           <Button

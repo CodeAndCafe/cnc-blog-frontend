@@ -57,6 +57,8 @@ export default function MessengerWorkspace() {
     currentUserId,
     conversations,
     conversationsLoading,
+    hasLoadedConversations,
+    sessionVersion,
     totalUnread,
     isConnected,
     messagesByConversation,
@@ -79,7 +81,12 @@ export default function MessengerWorkspace() {
   const [searchingUsers, setSearchingUsers] = useState(false);
   const [showInfoPane, setShowInfoPane] = useState(true);
   const [mobileShowInfo, setMobileShowInfo] = useState(false);
-  const [mobileShowThread, setMobileShowThread] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
+  const [mobileShowThread, setMobileShowThread] = useState(() =>
+    Boolean(queryConversationId),
+  );
+  const [resolvingQueryId, setResolvingQueryId] = useState<string | null>(null);
+  const [queryNotice, setQueryNotice] = useState<string | null>(null);
 
   // "+ Tạo nhóm" modal/panel state
   const [showCreateGroupPanel, setShowCreateGroupPanel] = useState(false);
@@ -104,7 +111,38 @@ export default function MessengerWorkspace() {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isDesktopRef = useRef(false);
+  const conversationsRef = useRef(conversations);
+  const dismissingQueryRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    conversationsRef.current = conversations;
+  }, [conversations]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 768px)');
+    const syncDesktop = () => {
+      isDesktopRef.current = mq.matches;
+      setIsDesktop(mq.matches);
+    };
+    syncDesktop();
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', syncDesktop);
+      return () => mq.removeEventListener('change', syncDesktop);
+    }
+    mq.addListener(syncDesktop);
+    return () => mq.removeListener(syncDesktop);
+  }, []);
+
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+  }, [draft, activeConversationId]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -113,23 +151,97 @@ export default function MessengerWorkspace() {
     return () => clearInterval(interval);
   }, []);
 
-  // Sync ?c=<conversationId> into activeConversationId
+  // Return to conversation list on mobile when navigating back to /messenger (no ?c=)
   useEffect(() => {
-    if (!isAuthenticated || !queryConversationId) return;
-    setActiveConversationId(queryConversationId);
+    if (!queryConversationId && !isDesktop) {
+      setMobileShowThread(false);
+    }
+  }, [queryConversationId, isDesktop]);
+
+  // Sync ?c=<conversationId> into activeConversationId and resolve gracefully
+  useEffect(() => {
+    if (!mounted || !isAuthenticated) return;
+
+    if (!queryConversationId) {
+      dismissingQueryRef.current = null;
+      setResolvingQueryId(null);
+      return;
+    }
+
+    if (dismissingQueryRef.current === queryConversationId) {
+      return;
+    }
+
+    let cancelled = false;
+    setQueryNotice(null);
     setMobileShowThread(true);
-    void loadMessages(queryConversationId);
+
+    if (activeConversationId !== queryConversationId) {
+      setActiveConversationId(queryConversationId);
+    }
+
+    const alreadyInList = conversationsRef.current.some(
+      (conv) => conv.id === queryConversationId,
+    );
+    if (!alreadyInList) {
+      setResolvingQueryId(queryConversationId);
+    }
+
+    void (async () => {
+      const result = await loadMessages(queryConversationId);
+      if (cancelled) return;
+
+      setResolvingQueryId((curr) =>
+        curr === queryConversationId ? null : curr,
+      );
+
+      if (result.status === 'ok' && result.conversation) {
+        return;
+      }
+
+      const noticeMsg =
+        result.status === 'forbidden'
+          ? 'Bạn không có quyền truy cập cuộc trò chuyện này.'
+          : result.status === 'not_found'
+            ? 'Cuộc trò chuyện không tồn tại hoặc đã bị xóa.'
+            : 'Không thể tải cuộc trò chuyện lúc này. Vui lòng thử lại.';
+
+      setQueryNotice(noticeMsg);
+      dismissingQueryRef.current = queryConversationId;
+      router.replace('/messenger', { scroll: false });
+
+      if (!isDesktopRef.current) {
+        setMobileShowThread(false);
+        setActiveConversationId(null);
+      } else {
+        const fallbackId =
+          conversationsRef.current.find((c) => c.id !== queryConversationId)
+            ?.id || null;
+        setActiveConversationId(fallbackId);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [
+    mounted,
     isAuthenticated,
     queryConversationId,
-    setActiveConversationId,
+    sessionVersion,
+    activeConversationId,
     loadMessages,
+    setActiveConversationId,
+    router,
   ]);
 
-  // If authenticated and no active conversation yet, select first conversation on desktop
+  // Auto-select first conversation ONLY on desktop after initial conversation list finishes loading
   useEffect(() => {
     if (
+      !mounted ||
       !isAuthenticated ||
+      !isDesktop ||
+      !hasLoadedConversations ||
       queryConversationId ||
       activeConversationId ||
       conversations.length === 0
@@ -140,7 +252,10 @@ export default function MessengerWorkspace() {
     setActiveConversationId(firstId);
     void loadMessages(firstId);
   }, [
+    mounted,
     isAuthenticated,
+    isDesktop,
+    hasLoadedConversations,
     queryConversationId,
     activeConversationId,
     conversations,
@@ -197,10 +312,11 @@ export default function MessengerWorkspace() {
     }
   }, [isAuthenticated, activeConversationId, loadMessages]);
 
-  // Auto-mark-read active conversation
+  // Auto-mark-read active conversation ONLY when thread pane is visible
   useEffect(() => {
     if (
       isAuthenticated &&
+      (isDesktop || mobileShowThread) &&
       activeConversationId &&
       activeConversation &&
       activeConversation.unreadCount > 0
@@ -209,6 +325,8 @@ export default function MessengerWorkspace() {
     }
   }, [
     isAuthenticated,
+    isDesktop,
+    mobileShowThread,
     activeConversationId,
     activeConversation,
     activeMessages.length,
@@ -317,7 +435,18 @@ export default function MessengerWorkspace() {
     return list;
   }, [activeMessages]);
 
+  const handleBackToList = () => {
+    dismissingQueryRef.current = queryConversationId || null;
+    setMobileShowThread(false);
+    setActiveConversationId(null);
+    setResolvingQueryId(null);
+    setMobileShowInfo(false);
+    router.replace('/messenger', { scroll: false });
+  };
+
   const handleSelectConversation = (conversationId: string) => {
+    dismissingQueryRef.current = null;
+    setQueryNotice(null);
     setActiveConversationId(conversationId);
     setMobileShowThread(true);
     void loadMessages(conversationId);
@@ -331,6 +460,8 @@ export default function MessengerWorkspace() {
     try {
       const conv = await openDirectChat(userId, { openInDock: false });
       if (conv?.id) {
+        dismissingQueryRef.current = null;
+        setQueryNotice(null);
         setSearchQuery('');
         setDirectoryUsers([]);
         setMobileShowThread(true);
@@ -362,6 +493,8 @@ export default function MessengerWorkspace() {
         { openInDock: false, select: true },
       );
       if (created?.id) {
+        dismissingQueryRef.current = null;
+        setQueryNotice(null);
         setShowCreateGroupPanel(false);
         setNewGroupTitle('');
         setNewGroupUserQuery('');
@@ -433,17 +566,20 @@ export default function MessengerWorkspace() {
 
   if (!mounted) {
     return (
-      <div className="flex h-[calc(100vh-73px)] items-center justify-center bg-[var(--color-11)]">
+      <div className="flex h-[calc(100vh-73px)] items-center justify-center bg-[var(--color-11)] supports-[height:100dvh]:h-[calc(100dvh-73px)]">
         <Loader2 className="h-6 w-6 animate-spin text-[var(--color-02)]" />
       </div>
     );
   }
 
-  // Clean auth gate when logged out
+  // Clean auth gate when logged out (preserve ?redirect= for deep links)
   if (!isAuthenticated) {
+    const redirectTarget = queryConversationId
+      ? `/messenger?c=${encodeURIComponent(queryConversationId)}`
+      : '/messenger';
     return (
-      <main className="flex h-[calc(100vh-73px)] items-center justify-center bg-[var(--color-11)] px-4">
-        <div className="w-full max-w-md rounded-2xl border border-[var(--border-color-01)]/20 bg-[var(--color-11)] p-8 text-center shadow-xl">
+      <main className="flex h-[calc(100vh-73px)] items-center justify-center bg-[var(--color-11)] px-4 supports-[height:100dvh]:h-[calc(100dvh-73px)]">
+        <div className="w-full max-w-md rounded-2xl border border-[var(--border-color-01)]/20 bg-[var(--color-11)] p-6 text-center shadow-xl sm:p-8">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-02)]/15 text-[var(--color-02)]">
             <MessageCircle className="h-7 w-7" />
           </div>
@@ -452,11 +588,13 @@ export default function MessengerWorkspace() {
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-[var(--color-05)]">
             Nhắn tin 1-1 với tác giả bài viết, lập nhóm thảo luận và chia sẻ bài
-            viết thời gian thực trên CNC Blog.
+            viết thời gian thực trên Code &amp; Cafe.
           </p>
           <button
             type="button"
-            onClick={() => router.push('/login')}
+            onClick={() =>
+              router.push(`/login?redirect=${encodeURIComponent(redirectTarget)}`)
+            }
             className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--color-02)] px-6 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
           >
             <LogIn className="h-4 w-4" />
@@ -468,6 +606,16 @@ export default function MessengerWorkspace() {
   }
 
   const peerUsername = activeConversation?.peerUser?.username || '';
+  const isThreadLoading =
+    !mounted ||
+    (!hasLoadedConversations && conversations.length === 0) ||
+    Boolean(resolvingQueryId) ||
+    (Boolean(queryConversationId) &&
+      !activeConversation &&
+      (conversationsLoading ||
+        Boolean(loadingMessagesByConversation[queryConversationId]) ||
+        (activeConversationId !== queryConversationId &&
+          dismissingQueryRef.current !== queryConversationId)));
 
   const renderInfoPaneContent = () => {
     if (!activeConversation) return null;
@@ -642,27 +790,27 @@ export default function MessengerWorkspace() {
   };
 
   return (
-    <main className="flex h-[calc(100vh-73px)] w-full overflow-hidden bg-[var(--color-11)] text-[var(--color-01)]">
+    <main className="flex h-[calc(100vh-73px)] w-full overflow-hidden bg-[var(--color-11)] text-[var(--color-01)] supports-[height:100dvh]:h-[calc(100dvh-73px)]">
       {/* LEFT PANE: Conversations & Search */}
       <aside
-        className={`flex h-full w-full shrink-0 flex-col border-r border-[var(--border-color-01)]/15 bg-[var(--color-11)] md:w-[320px] lg:w-[350px] ${
-          mobileShowThread ? 'hidden md:flex' : 'flex'
+        className={`flex h-full w-full shrink-0 flex-col border-r border-[var(--border-color-01)]/15 bg-[var(--color-11)] min-[768px]:w-[290px] lg:w-[340px] ${
+          mobileShowThread ? 'hidden min-[768px]:flex' : 'flex'
         }`}
       >
         {/* Left Header */}
         <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-4">
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight text-[var(--color-01)]">
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="truncate text-xl font-bold tracking-tight text-[var(--color-01)]">
               Messenger
             </h1>
             {isConnected && (
               <span
                 title="Đang nhận tin nhắn trực tiếp"
-                className="h-2.5 w-2.5 rounded-full bg-emerald-500"
+                className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500"
               />
             )}
             {totalUnread > 0 && (
-              <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-bold leading-none text-white">
+              <span className="shrink-0 rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-bold leading-none text-white">
                 {formatUnreadBadge(totalUnread)}
               </span>
             )}
@@ -671,7 +819,7 @@ export default function MessengerWorkspace() {
           <button
             type="button"
             onClick={() => setShowCreateGroupPanel((prev) => !prev)}
-            className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
               showCreateGroupPanel
                 ? 'bg-[var(--color-02)] text-white'
                 : 'border border-[var(--color-02)]/30 bg-[var(--color-02)]/10 text-[var(--color-02)] hover:bg-[var(--color-02)] hover:text-white'
@@ -691,7 +839,7 @@ export default function MessengerWorkspace() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm kiếm cuộc trò chuyện, người dùng..."
-              className="w-full rounded-full border border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.06] py-2 pl-9 pr-3 text-sm text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)]"
+              className="w-full rounded-full border border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.06] py-2 pl-9 pr-3 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)] sm:text-sm"
             />
           </div>
         </div>
@@ -709,7 +857,7 @@ export default function MessengerWorkspace() {
               key={tab.id}
               type="button"
               onClick={() => setFilter(tab.id)}
-              className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+              className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
                 filter === tab.id
                   ? 'bg-[var(--color-02)]/15 text-[var(--color-02)]'
                   : 'text-[var(--color-05)] hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)]'
@@ -720,11 +868,28 @@ export default function MessengerWorkspace() {
           ))}
         </div>
 
+        {queryNotice && (
+          <div
+            role="status"
+            className="mx-3 mt-2.5 flex items-start justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200"
+          >
+            <span className="min-w-0 flex-1 break-words">{queryNotice}</span>
+            <button
+              type="button"
+              onClick={() => setQueryNotice(null)}
+              aria-label="Đóng thông báo"
+              className="shrink-0 rounded-full p-0.5 transition-colors hover:bg-amber-500/20"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
         {/* Create Group Panel */}
         {showCreateGroupPanel && (
           <form
             onSubmit={handleCreateGroup}
-            className="space-y-2.5 border-b border-[var(--border-color-01)]/15 bg-[var(--color-02)]/[0.05] px-4 py-3"
+            className="max-h-[55%] shrink-0 space-y-2.5 overflow-y-auto border-b border-[var(--border-color-01)]/15 bg-[var(--color-02)]/[0.05] px-4 py-3"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[var(--color-01)]">
@@ -746,7 +911,7 @@ export default function MessengerWorkspace() {
               onChange={(e) => setNewGroupTitle(e.target.value)}
               placeholder="Tên nhóm chat..."
               maxLength={80}
-              className="w-full rounded-xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3 py-1.5 text-xs text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)]"
+              className="w-full rounded-xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
             />
 
             <input
@@ -754,7 +919,7 @@ export default function MessengerWorkspace() {
               value={newGroupUserQuery}
               onChange={(e) => setNewGroupUserQuery(e.target.value)}
               placeholder="Tìm thành viên theo tên hoặc @username..."
-              className="w-full rounded-xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3 py-1.5 text-xs text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)]"
+              className="w-full rounded-xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
             />
 
             <div className="max-h-36 space-y-1 overflow-y-auto pr-1">
@@ -838,11 +1003,11 @@ export default function MessengerWorkspace() {
         )}
 
         {/* Scrollable Conversation & User List */}
-        <div className="flex-1 overflow-y-auto p-2">
+        <div className="flex-1 overflow-y-auto p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {searchQuery.trim().length > 0 && (
             <div className="mb-2.5 border-b border-[var(--border-color-01)]/15 pb-2.5">
               <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-05)]">
-                Mọi người trên CNC Blog
+                Mọi người trên Code &amp; Cafe
               </p>
               {searchingUsers ? (
                 <div className="flex items-center justify-center py-3 text-xs text-[var(--color-05)]">
@@ -881,7 +1046,8 @@ export default function MessengerWorkspace() {
             </div>
           )}
 
-          {conversationsLoading && conversations.length === 0 ? (
+          {(!hasLoadedConversations || conversationsLoading) &&
+          conversations.length === 0 ? (
             <div className="space-y-3 p-2">
               {Array.from({ length: 5 }).map((_, idx) => (
                 <div key={idx} className="flex items-center gap-3">
@@ -980,32 +1146,87 @@ export default function MessengerWorkspace() {
       {/* CENTER PANE: Active Thread */}
       <section
         className={`flex min-w-0 flex-1 flex-col bg-[var(--color-11)] ${
-          mobileShowThread ? 'flex' : 'hidden md:flex'
+          mobileShowThread ? 'flex' : 'hidden min-[768px]:flex'
         }`}
       >
-        {!activeConversation ? (
+        {!activeConversation && isThreadLoading ? (
+          <>
+            {/* Thread Loading Skeleton Header with working mobile Back button */}
+            <header className="flex items-center justify-between gap-2 border-b border-[var(--border-color-01)]/15 px-2.5 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
+              <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={handleBackToList}
+                  aria-label="Quay lại danh sách"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)] min-[768px]:hidden"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </button>
+                <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <Skeleton className="h-4 w-36 max-w-[65%]" />
+                  <Skeleton className="h-3 w-24 max-w-[45%]" />
+                </div>
+              </div>
+              <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
+            </header>
+
+            <div className="flex-1 space-y-4 overflow-y-auto px-3 py-5 sm:px-5">
+              <Skeleton className="h-12 w-3/5 rounded-2xl" />
+              <Skeleton className="ml-auto h-12 w-1/2 rounded-2xl" />
+              <Skeleton className="h-16 w-2/3 rounded-2xl" />
+              <Skeleton className="ml-auto h-10 w-2/5 rounded-2xl" />
+            </div>
+
+            <div className="flex items-center gap-2 border-t border-[var(--border-color-01)]/15 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-4 sm:pt-3">
+              <Skeleton className="h-10 flex-1 rounded-2xl" />
+              <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+            </div>
+          </>
+        ) : !activeConversation ? (
           <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
             <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--color-02)]/15 text-[var(--color-02)]">
               <MessageCircle className="h-8 w-8" />
             </div>
             <h2 className="text-lg font-bold text-[var(--color-01)]">
-              Chào mừng đến với CNC Messenger
+              Chào mừng đến với Code &amp; Cafe Messenger
             </h2>
             <p className="mt-1.5 max-w-sm text-sm text-[var(--color-05)]">
               Chọn một cuộc trò chuyện ở cột bên trái, tìm kiếm thành viên hoặc
               tạo nhóm mới để thảo luận bài viết.
             </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleBackToList}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-4 py-2 text-xs font-semibold text-[var(--color-01)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)] min-[768px]:hidden"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span>Danh sách cuộc trò chuyện</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileShowThread(false);
+                  setShowCreateGroupPanel(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-02)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+              >
+                <Plus className="h-4 w-4" />
+                <span>+ Tạo nhóm mới</span>
+              </button>
+            </div>
           </div>
         ) : (
           <>
             {/* Thread Header */}
-            <header className="flex items-center justify-between gap-3 border-b border-[var(--border-color-01)]/15 px-4 py-3">
-              <div className="flex min-w-0 items-center gap-3">
+            <header className="flex items-center justify-between gap-2 border-b border-[var(--border-color-01)]/15 px-2.5 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
+              <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                 <button
                   type="button"
-                  onClick={() => setMobileShowThread(false)}
+                  onClick={handleBackToList}
                   aria-label="Quay lại danh sách"
-                  className="rounded-full p-1.5 text-[var(--color-05)] hover:bg-[var(--border-color-01)]/10 md:hidden"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)] min-[768px]:hidden"
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </button>
@@ -1018,24 +1239,26 @@ export default function MessengerWorkspace() {
                   }
                 />
 
-                <div className="min-w-0">
-                  <h2 className="truncate text-base font-bold leading-tight text-[var(--color-01)]">
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate text-sm font-bold leading-tight text-[var(--color-01)] sm:text-base">
                     {getConversationDisplayTitle(activeConversation)}
                   </h2>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--color-05)]">
+                  <div className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-[var(--color-05)]">
                     {activeConversation.kind === 'direct' && peerUsername ? (
                       <Link
                         href={`/${encodeURIComponent(peerUsername)}`}
-                        className="inline-flex items-center gap-1 font-medium text-[var(--color-02)] hover:underline"
+                        className="inline-flex min-w-0 max-w-full items-center gap-1 font-medium text-[var(--color-02)] hover:underline"
                       >
-                        <span>@{peerUsername}</span>
-                        <ExternalLink className="h-3 w-3" />
+                        <span className="truncate">@{peerUsername}</span>
+                        <ExternalLink className="h-3 w-3 shrink-0" />
                       </Link>
                     ) : (
-                      <span>{getConversationSubtitle(activeConversation)}</span>
+                      <span className="truncate">
+                        {getConversationSubtitle(activeConversation)}
+                      </span>
                     )}
 
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-color-01)]/20 px-2 py-0.5 text-[10px] font-semibold">
+                    <span className="hidden shrink-0 items-center gap-1 rounded-full border border-[var(--border-color-01)]/20 px-2 py-0.5 text-[10px] font-semibold sm:inline-flex">
                       <span
                         className={`h-1.5 w-1.5 rounded-full ${
                           isConnected ? 'bg-emerald-500' : 'bg-amber-500'
@@ -1062,13 +1285,13 @@ export default function MessengerWorkspace() {
                     onClick={handleOpenAddMembers}
                     title="Thêm thành viên vào nhóm"
                     aria-label="Thêm thành viên vào nhóm"
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-full border p-0 text-xs font-semibold transition-colors sm:h-auto sm:w-auto sm:px-3 sm:py-1.5 ${
                       showAddMembers
                         ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
                         : 'border-[var(--color-02)]/35 bg-[var(--color-02)]/10 text-[var(--color-02)] hover:bg-[var(--color-02)] hover:text-white'
                     }`}
                   >
-                    <UserPlus className="h-3.5 w-3.5" />
+                    <UserPlus className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                     <span className="hidden sm:inline">Thêm thành viên</span>
                   </button>
                 )}
@@ -1096,7 +1319,7 @@ export default function MessengerWorkspace() {
                   onClick={() => setMobileShowInfo((prev) => !prev)}
                   title="Thông tin hội thoại & thành viên"
                   aria-label="Mở thông tin hội thoại"
-                  className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors lg:hidden ${
+                  className={`inline-flex h-10 w-10 items-center justify-center rounded-full border transition-colors sm:h-9 sm:w-9 lg:hidden ${
                     mobileShowInfo
                       ? 'border-[var(--color-02)] bg-[var(--color-02)]/15 text-[var(--color-02)]'
                       : 'border-[var(--border-color-01)]/25 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-02)]'
@@ -1108,7 +1331,7 @@ export default function MessengerWorkspace() {
             </header>
 
             {/* Messages Scroll Area */}
-            <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
+            <div className="flex-1 space-y-3 overflow-y-auto px-3 py-4 sm:px-5">
               {isLoadingActiveMessages ? (
                 <div className="space-y-4 py-6">
                   <Skeleton className="h-12 w-3/5 rounded-2xl" />
@@ -1174,16 +1397,16 @@ export default function MessengerWorkspace() {
                         )}
 
                         <div
-                          className={`flex max-w-[75%] flex-col gap-1 ${
+                          className={`flex min-w-0 max-w-[85%] flex-col gap-1 sm:max-w-[75%] ${
                             isOwn ? 'items-end' : 'items-start'
                           }`}
                         >
                           {msg.content && (
                             <div
-                              className={`whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                              className={`max-w-full whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed [overflow-wrap:anywhere] sm:px-4 ${
                                 isOwn
                                   ? 'rounded-tr-md bg-[var(--color-02)] text-white'
-                                  : 'rounded-tl-md bg-[var(--border-color-01)]/12 text-[var(--color-01)]'
+                                  : 'rounded-tl-md bg-muted text-[var(--color-01)]'
                               }`}
                             >
                               {msg.content}
@@ -1214,17 +1437,19 @@ export default function MessengerWorkspace() {
             </div>
 
             {sendError && (
-              <div className="px-5 pb-1 text-xs text-rose-500">{sendError}</div>
+              <div className="px-3 pb-1 text-xs text-rose-500 sm:px-5">
+                {sendError}
+              </div>
             )}
 
             {/* Composer */}
-            <div className="flex items-end gap-2 border-t border-[var(--border-color-01)]/15 bg-[var(--color-11)] px-4 py-3">
+            <div className="flex items-end gap-2 border-t border-[var(--border-color-01)]/15 bg-[var(--color-11)] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-4 sm:pt-3">
               <button
                 type="button"
                 disabled
                 title="Emoji và gửi tệp sẽ triển khai sau"
                 aria-label="Gửi tệp (sẽ triển khai sau)"
-                className="inline-flex h-9 w-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-[var(--color-05)]/50 opacity-60"
+                className="hidden h-9 w-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-[var(--color-05)]/50 opacity-60 sm:inline-flex"
               >
                 <Paperclip className="h-[18px] w-[18px]" />
               </button>
@@ -1233,18 +1458,23 @@ export default function MessengerWorkspace() {
                 disabled
                 title="Emoji và gửi tệp sẽ triển khai sau"
                 aria-label="Emoji (sẽ triển khai sau)"
-                className="inline-flex h-9 w-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-[var(--color-05)]/50 opacity-60"
+                className="hidden h-9 w-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-[var(--color-05)]/50 opacity-60 sm:inline-flex"
               >
                 <Smile className="h-[18px] w-[18px]" />
               </button>
 
               <textarea
+                ref={composerRef}
                 rows={1}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={handleComposerKeyDown}
-                placeholder="Nhập tin nhắn... (Enter để gửi, Shift+Enter để xuống dòng)"
-                className="max-h-32 min-h-[40px] flex-1 resize-none rounded-2xl border border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.06] px-4 py-2.5 text-sm text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)]"
+                placeholder={
+                  isDesktop
+                    ? 'Nhập tin nhắn... (Enter để gửi, Shift+Enter để xuống dòng)'
+                    : 'Nhập tin nhắn...'
+                }
+                className="max-h-32 min-h-[40px] flex-1 resize-none overflow-y-auto rounded-2xl border border-border bg-muted/60 px-3.5 py-2 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)] sm:px-4 sm:py-2.5 sm:text-sm"
               />
 
               <button
@@ -1279,11 +1509,11 @@ export default function MessengerWorkspace() {
           aria-modal="true"
           aria-label="Thông tin hội thoại"
           onClick={() => setMobileShowInfo(false)}
-          className="fixed inset-0 z-40 flex justify-end bg-black/45 backdrop-blur-[1px] lg:hidden"
+          className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-[1px] lg:hidden"
         >
           <aside
             onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-[min(90vw,340px)] flex-col overflow-y-auto border-l border-[var(--border-color-01)]/20 bg-[var(--color-11)] p-4 shadow-2xl"
+            className="flex h-full w-[min(90vw,340px)] flex-col overflow-y-auto border-l border-[var(--border-color-01)]/20 bg-[var(--color-11)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl"
           >
             <div className="mb-3 flex items-center justify-between border-b border-[var(--border-color-01)]/15 pb-2.5">
               <span className="text-sm font-bold text-[var(--color-01)]">

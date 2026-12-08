@@ -313,7 +313,7 @@ export default function InterviewsHubPage() {
 
   if (!mounted || !hasToken) {
     return (
-      <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-6 px-5 py-12 md:px-10 lg:px-12">
+      <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12 md:px-10 lg:px-12">
         <Skeleton className="h-32 w-full rounded-2xl" />
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Skeleton className="h-64 w-full rounded-2xl" />
@@ -324,24 +324,24 @@ export default function InterviewsHubPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-8 px-5 py-8 md:px-10 md:py-10 lg:px-12">
+    <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-6 px-4 py-6 sm:gap-8 sm:px-6 sm:py-8 md:px-10 md:py-10 lg:px-12">
       {/* Toast Notification */}
       {toastText && (
         <div
           role="status"
-          className="border-[var(--color-02)]/40 fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-xl border bg-[var(--color-11)] px-4 py-3 text-sm font-medium text-[var(--color-01)] shadow-xl"
+          className="border-[var(--color-02)]/40 fixed inset-x-4 bottom-24 z-50 flex items-center gap-2 rounded-xl border bg-[var(--color-11)] px-4 py-3 text-sm font-medium text-[var(--color-01)] shadow-xl sm:inset-x-auto sm:bottom-6 sm:right-6 sm:max-w-md"
         >
-          <Check className="h-4 w-4 text-emerald-500" />
-          <span>{toastText}</span>
+          <Check className="h-4 w-4 shrink-0 text-emerald-500" />
+          <span className="min-w-0 break-words">{toastText}</span>
         </div>
       )}
 
       {/* Hero & Members-Only Header */}
-      <section className="border-[var(--border-color-01)]/25 from-[var(--color-02)]/[0.08] to-[var(--color-06)]/[0.06] relative overflow-hidden rounded-2xl border bg-gradient-to-br via-[var(--color-11)] p-6 md:p-8">
+      <section className="border-[var(--border-color-01)]/25 from-[var(--color-02)]/[0.08] to-[var(--color-06)]/[0.06] relative overflow-hidden rounded-2xl border bg-gradient-to-br via-[var(--color-11)] p-4 sm:p-6 md:p-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl space-y-3">
-            <div className="border-[var(--color-02)]/35 bg-[var(--color-02)]/10 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold text-[var(--color-02)]">
-              <ShieldCheck className="h-3.5 w-3.5" />
+            <div className="border-[var(--color-02)]/35 bg-[var(--color-02)]/10 inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold text-[var(--color-02)]">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
               <span>Không gian nội bộ — Chỉ thành viên đã đăng nhập</span>
             </div>
             <h1 className="text-3xl font-bold tracking-tight text-[var(--color-01)] md:text-4xl">
@@ -365,12 +365,12 @@ export default function InterviewsHubPage() {
                   'Đã sao chép link trang Kinh nghiệm PV (chỉ thành viên đăng nhập mới xem được)!',
                 )
               }
-              className="gap-2"
+              className="min-h-[44px] gap-2"
             >
               {copiedKey === 'hub-page' ? (
-                <Check className="h-4 w-4 text-emerald-500" />
+                <Check className="h-4 w-4 shrink-0 text-emerald-500" />
               ) : (
-                <Copy className="h-4 w-4" />
+                <Copy className="h-4 w-4 shrink-0" />
               )}
               <span>
                 {copiedKey === 'hub-page'
@@ -383,9 +383,9 @@ export default function InterviewsHubPage() {
                 setEditingItem(null);
                 setComposerOpen(true);
               }}
-              className="hover:bg-[var(--color-02)]/90 gap-2 bg-[var(--color-02)] text-white"
+              className="hover:bg-[var(--color-02)]/90 min-h-[44px] gap-2 bg-[var(--color-02)] text-white"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4 shrink-0" />
               <span>Chia sẻ kinh nghiệm</span>
             </Button>
           </div>
@@ -439,15 +439,15 @@ export default function InterviewsHubPage() {
 
       {/* Search, Filter & Sort Controls */}
       <section className="border-[var(--border-color-01)]/20 flex flex-col gap-4 rounded-2xl border bg-[var(--color-11)] p-4">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-          <div className="relative md:col-span-6">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-12">
+          <div className="relative sm:col-span-2 md:col-span-6">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-05)]" />
             <Input
               type="text"
               placeholder="Tìm theo công ty, vị trí, câu hỏi hoặc kỹ năng (VD: Shopee, Rust, System Design)..."
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              className="pl-10"
+              className="min-h-[44px] pl-10 text-base sm:text-sm"
             />
           </div>
 
@@ -456,7 +456,7 @@ export default function InterviewsHubPage() {
               aria-label="Lọc theo kết quả"
               value={outcomeFilter}
               onChange={(e) => setOutcomeFilter(e.target.value)}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-[var(--color-01)] ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-base text-[var(--color-01)] ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
             >
               <option value="all">Tất cả kết quả</option>
               {INTERVIEW_OUTCOMES.map((item) => (
@@ -472,7 +472,7 @@ export default function InterviewsHubPage() {
               aria-label="Lọc theo độ khó"
               value={difficultyFilter}
               onChange={(e) => setDifficultyFilter(e.target.value)}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-[var(--color-01)] ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-base text-[var(--color-01)] ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
             >
               <option value="all">Tất cả độ khó</option>
               {INTERVIEW_DIFFICULTIES.map((item) => (
@@ -497,7 +497,7 @@ export default function InterviewsHubPage() {
                 key={tab.value}
                 type="button"
                 onClick={() => setSortMode(tab.value)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex min-h-[44px] items-center rounded-full px-4 py-2 text-xs font-medium transition-colors sm:min-h-0 sm:px-3.5 sm:py-1.5 ${
                   sortMode === tab.value
                     ? 'bg-[var(--color-02)] text-white'
                     : 'border-[var(--border-color-01)]/25 border text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
@@ -508,13 +508,13 @@ export default function InterviewsHubPage() {
             ))}
 
             {tagFilter && (
-              <span className="border-[var(--color-02)]/40 bg-[var(--color-02)]/10 inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium text-[var(--color-02)]">
+              <span className="border-[var(--color-02)]/40 bg-[var(--color-02)]/10 inline-flex min-h-[40px] items-center gap-1 rounded-full border pl-3 pr-1.5 text-xs font-medium text-[var(--color-02)] sm:min-h-0 sm:py-1">
                 <span>#{tagFilter}</span>
                 <button
                   type="button"
                   onClick={() => setTagFilter('')}
                   aria-label="Xoá bộ lọc thẻ"
-                  className="hover:opacity-75"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full hover:opacity-75"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -526,7 +526,7 @@ export default function InterviewsHubPage() {
             <button
               type="button"
               onClick={resetFilters}
-              className="text-xs font-medium text-[var(--color-02)] hover:underline"
+              className="inline-flex min-h-[44px] items-center px-2 text-xs font-medium text-[var(--color-02)] hover:underline sm:min-h-0 sm:px-0"
             >
               Xoá bộ lọc
             </button>
@@ -592,15 +592,15 @@ export default function InterviewsHubPage() {
             return (
               <article
                 key={item.id}
-                className="border-[var(--border-color-01)]/20 hover:border-[var(--color-02)]/50 flex flex-col justify-between gap-4 rounded-2xl border bg-[var(--color-11)] p-6 transition-all duration-200 hover:shadow-lg"
+                className="border-[var(--border-color-01)]/20 hover:border-[var(--color-02)]/50 flex min-w-0 flex-col justify-between gap-4 overflow-hidden rounded-2xl border bg-[var(--color-11)] p-4 transition-all duration-200 hover:shadow-lg sm:p-6"
               >
-                <div className="space-y-4">
+                <div className="min-w-0 space-y-4">
                   {/* Top Badges Row */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="bg-[var(--color-02)]/10 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold text-[var(--color-02)]">
-                        <Building2 className="h-3.5 w-3.5" />
-                        <span>{item.company}</span>
+                      <span className="bg-[var(--color-02)]/10 inline-flex max-w-full items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold text-[var(--color-02)]">
+                        <Building2 className="h-3.5 w-3.5 shrink-0" />
+                        <span className="break-words">{item.company}</span>
                       </span>
                       {item.level && (
                         <span className="border-[var(--border-color-01)]/20 rounded-lg border px-2.5 py-1 text-xs font-medium text-[var(--color-05)]">
@@ -625,7 +625,7 @@ export default function InterviewsHubPage() {
 
                   {/* Role Title & Meta */}
                   <div className="space-y-2">
-                    <h2 className="text-xl font-semibold leading-snug text-[var(--color-01)]">
+                    <h2 className="break-words text-xl font-semibold leading-snug text-[var(--color-01)]">
                       <Link
                         href={sharePath}
                         className="block transition-colors hover:text-[var(--color-02)]"
@@ -668,13 +668,15 @@ export default function InterviewsHubPage() {
                   {item.roundsSummary && (
                     <div className="border-[var(--border-color-01)]/15 bg-[var(--border-color-01)]/[0.03] flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed text-[var(--color-01)]">
                       <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-02)]" />
-                      <span className="line-clamp-2">{item.roundsSummary}</span>
+                      <span className="line-clamp-2 min-w-0 break-words">
+                        {item.roundsSummary}
+                      </span>
                     </div>
                   )}
 
                   {/* Excerpt */}
                   {previewText && (
-                    <p className="line-clamp-3 text-sm leading-relaxed text-[var(--color-05)]">
+                    <p className="line-clamp-3 break-words text-sm leading-relaxed text-[var(--color-05)]">
                       {previewText}
                     </p>
                   )}
@@ -742,18 +744,18 @@ export default function InterviewsHubPage() {
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-1.5">
                     <button
                       type="button"
                       disabled={helpfulBusyId === item.id}
                       onClick={() => handleToggleHelpful(item)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors sm:min-h-0 sm:px-2.5 sm:py-1.5 ${
                         item.hasMarkedHelpful
                           ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
                           : 'border-[var(--border-color-01)]/25 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
                       }`}
                     >
-                      <ThumbsUp className="h-3.5 w-3.5" />
+                      <ThumbsUp className="h-3.5 w-3.5 shrink-0" />
                       <span>Hữu ích ({item.helpfulCount})</span>
                     </button>
 
@@ -766,13 +768,13 @@ export default function InterviewsHubPage() {
                           `Đã sao chép link chia sẻ nội bộ cho "${item.company} — ${item.role}"!`,
                         )
                       }
-                      className="border-[var(--border-color-01)]/25 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)]"
+                      className="border-[var(--border-color-01)]/25 inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)] sm:min-h-0 sm:px-2.5 sm:py-1.5"
                       title="Sao chép link chia sẻ (chỉ thành viên đăng nhập mới xem được)"
                     >
                       {isCopied ? (
-                        <Check className="h-3.5 w-3.5 text-emerald-500" />
+                        <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
                       ) : (
-                        <Share2 className="h-3.5 w-3.5" />
+                        <Share2 className="h-3.5 w-3.5 shrink-0" />
                       )}
                       <span>{isCopied ? 'Đã chép' : 'Chia sẻ'}</span>
                     </button>
@@ -785,7 +787,7 @@ export default function InterviewsHubPage() {
                             setEditingItem(item);
                             setComposerOpen(true);
                           }}
-                          className="border-[var(--border-color-01)]/25 rounded-lg border p-1.5 text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)]"
+                          className="border-[var(--border-color-01)]/25 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border p-1.5 text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)] sm:min-h-[32px] sm:min-w-[32px]"
                           aria-label="Chỉnh sửa bài chia sẻ"
                           title="Chỉnh sửa"
                         >
@@ -795,7 +797,7 @@ export default function InterviewsHubPage() {
                           type="button"
                           disabled={deletingId === item.id}
                           onClick={() => handleDelete(item)}
-                          className="border-[var(--border-color-01)]/25 rounded-lg border p-1.5 text-[var(--color-05)] transition-colors hover:border-rose-500 hover:text-rose-500"
+                          className="border-[var(--border-color-01)]/25 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border p-1.5 text-[var(--color-05)] transition-colors hover:border-rose-500 hover:text-rose-500 sm:min-h-[32px] sm:min-w-[32px]"
                           aria-label="Xoá bài chia sẻ"
                           title="Xoá bài"
                         >
@@ -806,10 +808,10 @@ export default function InterviewsHubPage() {
 
                     <Link
                       href={sharePath}
-                      className="bg-[var(--color-02)]/10 inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
+                      className="bg-[var(--color-02)]/10 inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3.5 py-2 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white sm:min-h-0 sm:px-3 sm:py-1.5"
                     >
                       <span>Đọc chi tiết</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                     </Link>
                   </div>
                 </div>
@@ -821,7 +823,7 @@ export default function InterviewsHubPage() {
 
       {/* Privacy Footnote */}
       <aside className="flex items-center justify-center gap-2 pt-2 text-center text-xs text-[var(--color-05)]">
-        <Lock className="h-3.5 w-3.5 text-[var(--color-02)]" />
+        <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--color-02)]" />
         <span>
           Mọi nội dung trên trang này chỉ hiển thị cho thành viên đã đăng nhập
           và không được lập chỉ mục công khai.

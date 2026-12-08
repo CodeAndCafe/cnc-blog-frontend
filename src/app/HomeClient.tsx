@@ -9,6 +9,7 @@ import PostBlog from '@/components/post-blog';
 import {
   Pagination,
   PaginationContent,
+  PaginationEllipsis,
   PaginationItem,
   PaginationLink,
   PaginationNext,
@@ -29,6 +30,62 @@ export interface HomeClientProps {
 
 function buildPageHref(page: number): string {
   return page <= 1 ? '/' : `/?page=${page}`;
+}
+
+type PaginationEntry =
+  | { type: 'page'; page: number; desktopOnly?: boolean }
+  | { type: 'ellipsis'; key: string };
+
+function buildPaginationEntries(
+  currentPage: number,
+  totalPages: number,
+): PaginationEntry[] {
+  if (totalPages <= 5) {
+    return Array.from({ length: totalPages }, (_, index) => ({
+      type: 'page',
+      page: index + 1,
+    }));
+  }
+
+  const clampedCurrent = Math.min(Math.max(1, currentPage), totalPages);
+  const entries: PaginationEntry[] = [{ type: 'page', page: 1 }];
+
+  if (clampedCurrent <= 3) {
+    entries.push({ type: 'page', page: 2 });
+    entries.push({ type: 'page', page: 3 });
+    if (totalPages > 5) {
+      entries.push({ type: 'page', page: 4, desktopOnly: true });
+    }
+    entries.push({ type: 'ellipsis', key: 'ellipsis-right' });
+  } else if (clampedCurrent >= totalPages - 2) {
+    entries.push({ type: 'ellipsis', key: 'ellipsis-left' });
+    if (totalPages > 5) {
+      entries.push({
+        type: 'page',
+        page: totalPages - 3,
+        desktopOnly: true,
+      });
+    }
+    entries.push({ type: 'page', page: totalPages - 2 });
+    entries.push({ type: 'page', page: totalPages - 1 });
+  } else {
+    entries.push({ type: 'ellipsis', key: 'ellipsis-left' });
+    entries.push({
+      type: 'page',
+      page: clampedCurrent - 1,
+      desktopOnly: true,
+    });
+    entries.push({ type: 'page', page: clampedCurrent });
+    entries.push({
+      type: 'page',
+      page: clampedCurrent + 1,
+      desktopOnly: true,
+    });
+    entries.push({ type: 'ellipsis', key: 'ellipsis-right' });
+  }
+
+  entries.push({ type: 'page', page: totalPages });
+  return entries;
 }
 
 export default function HomeClient({
@@ -124,10 +181,14 @@ export default function HomeClient({
       : Math.max(1, fallbackTotalPages);
 
   const recentCountClass = `recent-count-${Math.min(recentPosts?.length || 0, 3)}`;
+  const paginationEntries = buildPaginationEntries(
+    activeCurrentPage,
+    totalPage,
+  );
 
   return (
     <main className="blog-page">
-      <h1 className="blog-header">CODE &amp; CAFE</h1>
+      <h1 className="blog-header">THE BLOG</h1>
       <div className="blog-body">
         <section className="recent-blog-post">
           <h2 className="title" suppressHydrationWarning>
@@ -135,23 +196,23 @@ export default function HomeClient({
           </h2>
           {isRecentLoading ? (
             <div className="recent-content recent-count-3">
-              <div className="post-0 flex flex-col gap-4 p-4">
-                <Skeleton className="h-[260px] w-full rounded-xl" />
+              <div className="post-0 flex flex-col gap-4 p-3 sm:p-4">
+                <Skeleton className="aspect-[16/10] w-full rounded-xl lg:aspect-auto lg:h-[260px]" />
                 <Skeleton className="h-4 w-32" />
                 <Skeleton className="h-7 w-3/4" />
                 <Skeleton className="h-12 w-full" />
               </div>
-              <div className="post-1 flex gap-5 p-4">
-                <Skeleton className="h-[155px] w-[210px] shrink-0 rounded-xl" />
-                <div className="flex flex-1 flex-col gap-3">
+              <div className="post-1 flex flex-col gap-4 p-3 sm:p-4 lg:flex-row lg:gap-5">
+                <Skeleton className="aspect-[16/10] w-full shrink-0 rounded-xl lg:aspect-auto lg:h-[155px] lg:w-[210px]" />
+                <div className="flex min-w-0 flex-1 flex-col gap-3">
                   <Skeleton className="h-4 w-28" />
                   <Skeleton className="h-6 w-full" />
                   <Skeleton className="h-10 w-5/6" />
                 </div>
               </div>
-              <div className="post-2 flex gap-5 p-4">
-                <Skeleton className="h-[155px] w-[210px] shrink-0 rounded-xl" />
-                <div className="flex flex-1 flex-col gap-3">
+              <div className="post-2 flex flex-col gap-4 p-3 sm:p-4 lg:flex-row lg:gap-5">
+                <Skeleton className="aspect-[16/10] w-full shrink-0 rounded-xl lg:aspect-auto lg:h-[155px] lg:w-[210px]" />
+                <div className="flex min-w-0 flex-1 flex-col gap-3">
                   <Skeleton className="h-4 w-28" />
                   <Skeleton className="h-6 w-full" />
                   <Skeleton className="h-10 w-5/6" />
@@ -177,7 +238,7 @@ export default function HomeClient({
           {isListLoading ? (
             <div className="all-content">
               {Array.from({ length: 3 }).map((_, idx) => (
-                <div key={idx} className="flex flex-col gap-4 p-4">
+                <div key={idx} className="flex flex-col gap-4 p-3 sm:p-4">
                   <Skeleton className="aspect-[16/10] w-full rounded-xl" />
                   <Skeleton className="h-4 w-32" />
                   <Skeleton className="h-7 w-4/5" />
@@ -204,8 +265,8 @@ export default function HomeClient({
               {!!listPost.length && (
                 <div className="border-[var(--border-color-01)]/30 mt-4 border-t pt-6">
                   <Pagination>
-                    <PaginationContent className="flex w-full items-center justify-between gap-2">
-                      <PaginationItem>
+                    <PaginationContent className="flex w-full items-center justify-between gap-1 sm:gap-2">
+                      <PaginationItem className="shrink-0">
                         <PaginationPrevious
                           disabled={activeCurrentPage <= 1}
                           href={
@@ -215,24 +276,34 @@ export default function HomeClient({
                           }
                         />
                       </PaginationItem>
-                      <PaginationItem className="flex-1">
+                      <PaginationItem className="min-w-0 flex-1">
                         <ul className="pagination m-0 list-none p-0">
-                          {Array.from({ length: totalPage }).map((_, index) => {
-                            const pageNum = index + 1;
-                            return (
-                              <PaginationItem key={pageNum}>
+                          {paginationEntries.map((entry) =>
+                            entry.type === 'ellipsis' ? (
+                              <PaginationItem key={entry.key}>
+                                <PaginationEllipsis />
+                              </PaginationItem>
+                            ) : (
+                              <PaginationItem
+                                key={entry.page}
+                                className={
+                                  entry.desktopOnly
+                                    ? 'hidden sm:list-item'
+                                    : undefined
+                                }
+                              >
                                 <PaginationLink
-                                  href={buildPageHref(pageNum)}
-                                  isActive={activeCurrentPage === pageNum}
+                                  href={buildPageHref(entry.page)}
+                                  isActive={activeCurrentPage === entry.page}
                                 >
-                                  {pageNum}
+                                  {entry.page}
                                 </PaginationLink>
                               </PaginationItem>
-                            );
-                          })}
+                            ),
+                          )}
                         </ul>
                       </PaginationItem>
-                      <PaginationItem>
+                      <PaginationItem className="shrink-0">
                         <PaginationNext
                           disabled={activeCurrentPage >= totalPage}
                           href={

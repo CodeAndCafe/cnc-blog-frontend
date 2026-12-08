@@ -30,7 +30,7 @@ export default function BaseTab({ name }: TabType) {
   return (
     <div
       style={{ color, backgroundColor: background }}
-      className="rounded-full px-[10px] py-[2px] text-sm font-medium leading-5"
+      className="max-w-full break-words rounded-full px-[10px] py-[2px] text-sm font-medium leading-5"
     >
       {name}
     </div>

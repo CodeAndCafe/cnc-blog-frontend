@@ -17,6 +17,7 @@
     .back-link {
       display: inline-flex;
       align-items: center;
+      min-height: 44px;
       gap: 8px;
       width: fit-content;
       padding: 4px 0;
@@ -143,17 +144,75 @@
 
       img {
         max-width: 100%;
+        height: auto !important;
+        border-radius: 10px;
+        margin: 1.25em 0;
+      }
+
+      a,
+      :not(pre) > code {
+        overflow-wrap: anywhere;
+      }
+
+      iframe,
+      video,
+      .ql-video,
+      embed,
+      object {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        aspect-ratio: 16 / 9;
         height: auto;
         border-radius: 10px;
         margin: 1.25em 0;
       }
 
+      .post-table-wrap {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        margin: 1.25em 0;
+
+        table {
+          width: 100%;
+          border-collapse: collapse;
+        }
+
+        th,
+        td {
+          border: 1px solid var(--border-color-01);
+          padding: 8px 12px;
+          text-align: left;
+        }
+      }
+
+      > table {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        margin: 1.25em 0;
+        border-collapse: collapse;
+
+        th,
+        td {
+          border: 1px solid var(--border-color-01);
+          padding: 8px 12px;
+          text-align: left;
+        }
+      }
+
       pre {
+        max-width: 100%;
         color: var(--color-11);
         background: var(--color-01);
         padding: 18px 20px;
         border-radius: 8px;
         overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
         margin: 1.25em 0;
       }
     }
@@ -207,7 +266,7 @@
 
 @media (max-width: 1079px) {
   .blog-detail {
-    padding: 28px 32px 48px;
+    padding: 28px 48px 48px;
     flex-direction: column;
     gap: 40px;
 
@@ -223,28 +282,58 @@
 
       .recent-content {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
         gap: 24px;
       }
     }
   }
 }
 
+@media (max-width: 1023px) {
+  .blog-detail {
+    padding: 28px 24px 48px;
+  }
+}
+
 @media (max-width: 767px) {
   .blog-detail {
-    padding: 20px 20px 40px;
+    padding-top: 20px;
+    padding-bottom: 40px;
     gap: 32px;
 
     .post-detail {
       .post-cover {
         max-height: 260px;
       }
+
+      .post-content {
+        font-size: 16px;
+        line-height: 1.7;
+
+        pre {
+          padding: 14px 16px;
+          font-size: 13px;
+        }
+      }
     }
 
     .recent-post {
       .recent-content {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
+
+        .post {
+          .post-image {
+            height: auto;
+            aspect-ratio: 16 / 10;
+          }
+        }
       }
     }
+  }
+}
+
+@media (max-width: 639px) {
+  .blog-detail {
+    padding: 20px 16px 40px;
   }
 }

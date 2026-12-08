@@ -219,13 +219,13 @@ export default function LoginPage() {
   const ssoAccountUrl = getRuntimeSsoAccountUrl();
 
   return (
-    <main className="flex min-h-screen flex-1 flex-col justify-center px-6 py-10 lg:px-8">
+    <main className="flex flex-1 flex-col justify-center px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
       <div className="mx-auto w-full max-w-sm">
         <Link
           href="/"
-          className="mb-6 inline-flex items-center gap-2 text-sm text-[var(--color-05)] transition-colors hover:text-[var(--color-01)]"
+          className="mb-4 inline-flex min-h-[44px] items-center gap-2 text-sm text-[var(--color-05)] transition-colors hover:text-[var(--color-01)] sm:mb-6"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Back to Code &amp; Cafe</span>
         </Link>
         <div className="flex justify-center">
@@ -239,14 +239,14 @@ export default function LoginPage() {
         </div>
       </div>
 
-      <div className="mx-auto mt-8 w-full max-w-sm">
+      <div className="mx-auto mt-6 w-full max-w-sm sm:mt-8">
         <Card className="shadow-2xl backdrop-blur-md">
-          <CardHeader className="pb-4">
-            <h1 className="text-center text-xl font-bold leading-9 tracking-tight text-[var(--color-01)]">
+          <CardHeader className="px-4 pb-4 sm:px-6">
+            <h1 className="text-center text-xl font-bold leading-snug tracking-tight text-[var(--color-01)]">
               {t('pages.login.title')}
             </h1>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-4 sm:px-6">
             <form onSubmit={handleLogin} className="space-y-5">
               <div className="relative">
                 <UserRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-70" />
@@ -313,7 +313,7 @@ export default function LoginPage() {
                       href={ssoAccountUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs text-[var(--color-05)] underline-offset-4 hover:text-[var(--color-01)] hover:underline"
+                      className="inline-flex min-h-[44px] items-center text-xs text-[var(--color-05)] underline-offset-4 hover:text-[var(--color-01)] hover:underline"
                     >
                       {t('pages.login.sso_account_portal')}
                     </a>
@@ -327,7 +327,7 @@ export default function LoginPage() {
                 {t('pages.login.language')}
               </div>
               <Select value={language} onValueChange={onChangeLanguage}>
-                <SelectTrigger className="w-full">
+                <SelectTrigger className="w-full min-w-0">
                   <SelectValue>
                     {selectedStatus && (
                       <div className="flex items-center gap-2">
@@ -348,18 +348,18 @@ export default function LoginPage() {
               </Select>
             </div>
           </CardContent>
-          <CardFooter className="flex w-full flex-col items-center gap-2 pt-2 text-center">
+          <CardFooter className="flex w-full flex-col items-center gap-1 px-4 pt-2 text-center sm:px-6">
             <Link
               href={{ pathname: '/forgot-password' }}
-              className="text-sm text-[var(--color-01)] hover:underline"
+              className="inline-flex min-h-[44px] items-center text-sm text-[var(--color-01)] hover:underline"
             >
               {t('pages.login.forgot_password')}
             </Link>
-            <p className="text-sm text-[var(--color-05)]">
+            <p className="flex flex-wrap items-center justify-center text-sm text-[var(--color-05)]">
               <span className="pr-1">{t('pages.login.no_account')}</span>
               <Link
                 href={{ pathname: '/create-account' }}
-                className="font-medium text-primary hover:underline"
+                className="inline-flex min-h-[44px] items-center font-medium text-primary hover:underline"
               >
                 {t('pages.login.sign_up')}
               </Link>

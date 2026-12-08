@@ -62,28 +62,28 @@ export default function PostShareActions({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex max-w-full flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handleForwardClick}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-color-01)]/30 bg-[var(--color-11)] px-3.5 py-2 text-xs font-semibold text-[var(--color-01)] transition-colors hover:border-[var(--color-02)] hover:bg-[var(--color-02)]/10 hover:text-[var(--color-02)]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--border-color-01)]/30 bg-[var(--color-11)] px-3.5 py-2 text-xs font-semibold text-[var(--color-01)] transition-colors hover:border-[var(--color-02)] hover:bg-[var(--color-02)]/10 hover:text-[var(--color-02)] sm:min-h-[34px]"
           >
-            <Share2 className="h-3.5 w-3.5" />
-            <span>Chuyển tiếp nhóm</span>
+            <Share2 className="h-3.5 w-3.5 shrink-0" />
+            <span className="whitespace-nowrap">Chuyển tiếp nhóm</span>
           </button>
 
           <button
             type="button"
             disabled={isDmLoading}
             onClick={handleDmAuthorClick}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-02)] px-3.5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-[40px] max-w-full min-w-0 items-center gap-1.5 rounded-full bg-[var(--color-02)] px-3.5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[34px]"
           >
             {isDmLoading ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
             ) : (
-              <MessageCircle className="h-3.5 w-3.5" />
+              <MessageCircle className="h-3.5 w-3.5 shrink-0" />
             )}
-            <span>
+            <span className="max-w-full truncate">
               {authorUsername
                 ? `Nhắn tác giả (@${authorUsername})`
                 : 'Nhắn tác giả'}
@@ -102,10 +102,10 @@ export default function PostShareActions({
       <button
         type="button"
         onClick={handleForwardClick}
-        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-01)] transition-colors hover:border-[var(--color-02)] hover:bg-[var(--color-02)]/10 hover:text-[var(--color-02)]"
+        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3 py-2 text-[11px] font-semibold text-[var(--color-01)] transition-colors hover:border-[var(--color-02)] hover:bg-[var(--color-02)]/10 hover:text-[var(--color-02)] sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
       >
         <Share2 className="h-3 w-3 shrink-0" />
-        <span>Chuyển tiếp nhóm</span>
+        <span className="whitespace-nowrap">Chuyển tiếp nhóm</span>
       </button>
 
       <button
@@ -117,14 +117,14 @@ export default function PostShareActions({
             ? `Nhắn trực tiếp cho tác giả ${authorDisplay}`
             : 'Nhắn trực tiếp cho tác giả bài viết'
         }
-        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-02)]/30 bg-[var(--color-02)]/10 px-2.5 py-1 text-[11px] font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex min-h-[40px] max-w-full min-w-0 items-center gap-1.5 rounded-full border border-[var(--color-02)]/30 bg-[var(--color-02)]/10 px-3 py-2 text-[11px] font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
       >
         {isDmLoading ? (
           <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
         ) : (
           <MessageCircle className="h-3 w-3 shrink-0" />
         )}
-        <span>Nhắn tác giả</span>
+        <span className="max-w-full truncate">Nhắn tác giả</span>
       </button>
     </div>
   );

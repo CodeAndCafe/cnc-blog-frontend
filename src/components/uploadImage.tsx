@@ -11,9 +11,9 @@ import { API_URL } from '@/constants/api-config';
 import { isApiError } from '@/utils/error';
 
 import { IUploadImageType } from '@/types/common/components';
-export default function uploadImage({
+export default function UploadImage({
   isAvatar,
-  classCustom,
+  classCustom = '',
   onChange,
 }: IUploadImageType) {
   const [avatar, setAvatar] = useState('');
@@ -84,12 +84,22 @@ export default function uploadImage({
     inputRef.current?.click();
   };
   return (
-    <div className={`avatar-wrapper ${classCustom}`}>
+    <div className={`avatar-wrapper max-w-full ${classCustom}`}>
       {isAvatar && (
-        <img onClick={handleClick} className="avatar-pic" alt="" src={avatar} />
+        <img
+          onClick={handleClick}
+          className="avatar-pic object-cover"
+          alt="Avatar upload preview"
+          src={avatar}
+        />
       )}
       {!isAvatar && (
-        <img onClick={handleClick} className="image-pic" alt="" src={image} />
+        <img
+          onClick={handleClick}
+          className="image-pic object-cover"
+          alt="Image upload preview"
+          src={image}
+        />
       )}
       <Input
         ref={inputRef}

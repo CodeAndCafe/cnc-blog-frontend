@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { cn } from '@/lib/utils';
+
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -22,23 +24,32 @@ export default function BaseDialog({
         if (!open) dialogList.onCancel();
       }}
     >
-      <DialogContent className={customClass}>
+      <DialogContent
+        className={cn(
+          'flex max-h-[90dvh] flex-col gap-4 overflow-hidden',
+          customClass,
+        )}
+      >
         {dialogList.title && (
-          <DialogTitle className="whitespace-pre-line text-[20px] font-medium">
+          <DialogTitle className="shrink-0 whitespace-pre-line text-[20px] font-medium">
             {dialogList.title}
           </DialogTitle>
         )}
         <DialogDescription className="hidden"></DialogDescription>
         {dialogList.message && (
-          <div className="whitespace-pre-line">{dialogList.message}</div>
+          <div className="shrink-0 whitespace-pre-line">
+            {dialogList.message}
+          </div>
         )}
         {children && (
-          <div className="overflow-auto whitespace-pre-line">{children}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto whitespace-pre-line pr-1">
+            {children}
+          </div>
         )}
-        <div className="flex w-full items-end gap-2">
+        <div className="flex w-full shrink-0 items-end gap-2 pt-1">
           {dialogList.cancelBtn && (
             <Button
-              className="flex w-full justify-center rounded-md bg-slate-600 px-3 py-1.5 text-sm font-semibold leading-6 text-white shadow-sm hover:bg-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              className="flex h-auto min-h-[44px] w-full justify-center rounded-md bg-slate-600 px-3 py-2 text-sm font-semibold leading-6 text-white shadow-sm hover:bg-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
               onClick={() => dialogList.onCancel()}
             >
               {dialogList.cancelBtn}
@@ -46,7 +57,7 @@ export default function BaseDialog({
           )}
           {dialogList.submitBtn && (
             <Button
-              className="flex w-full justify-center rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-semibold leading-6 text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              className="flex h-auto min-h-[44px] w-full justify-center rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold leading-6 text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
               onClick={() => dialogList.onSubmit()}
             >
               {dialogList.submitBtn}

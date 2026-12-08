@@ -1,6 +1,16 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 
+import {
+  type AboutLocale,
+  type IAboutTeamPayload,
+  ABOUT_METADATA,
+  normalizeAboutLocale,
+  sanitizeCvForAbout,
+  TEAM_USERNAMES,
+} from '@/lib/about/team-data';
 import { buildAboutPageJsonLd, buildBreadcrumbJsonLd } from '@/lib/seo/jsonld';
+import { fetchPublicCvServer } from '@/lib/seo/server-fetch';
 import { getSiteUrl, SITE_NAME, toAbsoluteUrl } from '@/lib/seo/site';
 
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -9,52 +19,110 @@ import AboutClient from './AboutClient';
 
 export const dynamic = 'force-dynamic';
 
-const ABOUT_DESCRIPTION =
-  'Learn about Code & Cafe — Brewing Ideas. Building Futures. A technical blog and interactive developer CV platform.';
-
-export const metadata: Metadata = {
-  title: 'About',
-  description: ABOUT_DESCRIPTION,
-  alternates: {
-    canonical: '/about',
-  },
-  openGraph: {
-    type: 'website',
-    url: '/about',
-    siteName: SITE_NAME,
-    title: `About | ${SITE_NAME}`,
-    description: ABOUT_DESCRIPTION,
-    images: [
-      {
-        url: '/brand/og-default.png',
-        width: 1200,
-        height: 630,
-        alt: `About ${SITE_NAME}`,
-      },
-    ],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: `About | ${SITE_NAME}`,
-    description: ABOUT_DESCRIPTION,
-    images: ['/brand/og-default.png'],
-  },
+const OG_LOCALE_MAP: Record<AboutLocale, string> = {
+  vi: 'vi_VN',
+  en: 'en_US',
+  ja: 'ja_JP',
 };
 
-export default function AboutPage() {
+const BREADCRUMB_LABELS: Record<AboutLocale, { home: string; about: string }> =
+  {
+    vi: { home: 'Trang chủ', about: 'Giới thiệu' },
+    en: { home: 'Home', about: 'About' },
+    ja: { home: 'ホーム', about: 'チーム紹介' },
+  };
+
+function resolveInitialAboutLocale(): AboutLocale {
+  const cookieStore = cookies();
+  const raw =
+    cookieStore.get('locale')?.value ||
+    cookieStore.get('i18next')?.value ||
+    cookieStore.get('NEXT_LOCALE')?.value;
+  return normalizeAboutLocale(raw);
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = resolveInitialAboutLocale();
+  const meta = ABOUT_METADATA[locale];
+  const ogLocale = OG_LOCALE_MAP[locale];
+
+  return {
+    title: meta.title,
+    description: meta.description,
+    alternates: {
+      canonical: '/about',
+    },
+    openGraph: {
+      type: 'website',
+      url: '/about',
+      locale: ogLocale,
+      alternateLocale: Object.values(OG_LOCALE_MAP).filter(
+        (value) => value !== ogLocale,
+      ),
+      siteName: SITE_NAME,
+      title: `${meta.title} | ${SITE_NAME}`,
+      description: meta.description,
+      images: [
+        {
+          url: '/brand/og-default.png',
+          width: 1200,
+          height: 630,
+          alt: `About ${SITE_NAME} Engineering Squad`,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${meta.title} | ${SITE_NAME}`,
+      description: meta.description,
+      images: ['/brand/og-default.png'],
+    },
+  };
+}
+
+async function fetchAboutTeamServer(): Promise<IAboutTeamPayload> {
+  const [leadRes, phuocRes, nguyenRes] = await Promise.allSettled([
+    fetchPublicCvServer(TEAM_USERNAMES.lead),
+    fetchPublicCvServer(TEAM_USERNAMES.phuoc),
+    fetchPublicCvServer(TEAM_USERNAMES.nguyen),
+  ]);
+
+  return {
+    lead:
+      leadRes.status === 'fulfilled'
+        ? sanitizeCvForAbout(leadRes.value.data, TEAM_USERNAMES.lead)
+        : null,
+    phuoc:
+      phuocRes.status === 'fulfilled'
+        ? sanitizeCvForAbout(phuocRes.value.data, TEAM_USERNAMES.phuoc)
+        : null,
+    nguyen:
+      nguyenRes.status === 'fulfilled'
+        ? sanitizeCvForAbout(nguyenRes.value.data, TEAM_USERNAMES.nguyen)
+        : null,
+  };
+}
+
+export default async function AboutPage() {
   const siteUrl = getSiteUrl();
+  const initialLocale = resolveInitialAboutLocale();
+  const initialTeam = await fetchAboutTeamServer();
+  const breadcrumb = BREADCRUMB_LABELS[initialLocale];
 
   return (
     <>
-      <JsonLd id="jsonld-about-page" data={buildAboutPageJsonLd(siteUrl)} />
+      <JsonLd
+        id="jsonld-about-page"
+        data={buildAboutPageJsonLd(siteUrl, initialLocale)}
+      />
       <JsonLd
         id="jsonld-about-breadcrumb"
         data={buildBreadcrumbJsonLd([
-          { name: 'Home', url: toAbsoluteUrl('/') },
-          { name: 'About', url: toAbsoluteUrl('/about') },
+          { name: breadcrumb.home, url: toAbsoluteUrl('/') },
+          { name: breadcrumb.about, url: toAbsoluteUrl('/about') },
         ])}
       />
-      <AboutClient />
+      <AboutClient initialLocale={initialLocale} initialTeam={initialTeam} />
     </>
   );
 }

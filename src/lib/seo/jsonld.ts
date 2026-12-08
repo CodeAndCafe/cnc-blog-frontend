@@ -1,3 +1,4 @@
+import { type AboutLocale, ABOUT_METADATA } from '@/lib/about/team-data';
 import {
   DEFAULT_SITE_URL,
   isReservedUsername,
@@ -86,7 +87,7 @@ export function buildWebSiteOrganizationJsonLd(siteUrl: string): JsonLdNode {
         url: `${base}/`,
         name: SITE_NAME,
         description: SITE_DESCRIPTION,
-        inLanguage: ['vi-VN', 'en-US'],
+        inLanguage: ['vi-VN', 'en-US', 'ja-JP'],
         publisher: {
           '@id': `${base}/#organization`,
         },
@@ -305,20 +306,53 @@ export function buildProfilePageJsonLd(
   };
 }
 
+const ABOUT_JSONLD_LANGUAGE: Record<AboutLocale, string> = {
+  vi: 'vi-VN',
+  en: 'en-US',
+  ja: 'ja-JP',
+};
+
+const ABOUT_JSONLD_ROLES: Record<
+  AboutLocale,
+  { lead: string; phuoc: string; nguyen: string }
+> = {
+  vi: {
+    lead: 'Technical Lead & Kỹ sư Phần mềm Full-Stack',
+    phuoc: 'Kỹ sư Phần mềm Lõi',
+    nguyen: 'Kỹ sư Sản phẩm & Full-Stack',
+  },
+  en: {
+    lead: 'Technical Lead & Full-Stack Software Engineer',
+    phuoc: 'Core Software Engineer',
+    nguyen: 'Product & Full-Stack Software Engineer',
+  },
+  ja: {
+    lead: 'テックリード & フルスタック・ソフトウェアエンジニア',
+    phuoc: 'コア・ソフトウェアエンジニア',
+    nguyen: 'プロダクト & フルスタック・ソフトウェアエンジニア',
+  },
+};
+
 /**
- * Build Schema.org `AboutPage` JSON-LD for `/about`.
+ * Build Schema.org `AboutPage` JSON-LD for `/about` featuring the Code & Cafe 3-engineer squad.
  */
-export function buildAboutPageJsonLd(siteUrl: string): JsonLdNode {
+export function buildAboutPageJsonLd(
+  siteUrl: string,
+  locale: AboutLocale = 'en',
+): JsonLdNode {
   const base = normalizeSiteOrigin(siteUrl);
   const aboutUrl = `${base}/about`;
+  const meta = ABOUT_METADATA[locale] || ABOUT_METADATA.en;
+  const roles = ABOUT_JSONLD_ROLES[locale] || ABOUT_JSONLD_ROLES.en;
 
   return {
     '@context': 'https://schema.org',
     '@type': 'AboutPage',
     '@id': `${aboutUrl}#aboutpage`,
     url: aboutUrl,
-    name: `About ${SITE_NAME}`,
-    description: SITE_DESCRIPTION,
+    inLanguage: ABOUT_JSONLD_LANGUAGE[locale] || 'en-US',
+    name: `${meta.title} | ${SITE_NAME}`,
+    description: meta.description,
     isPartOf: {
       '@id': `${base}/#website`,
     },
@@ -326,7 +360,34 @@ export function buildAboutPageJsonLd(siteUrl: string): JsonLdNode {
       '@id': `${base}/#organization`,
     },
     mainEntity: {
+      '@type': 'Organization',
       '@id': `${base}/#organization`,
+      name: SITE_NAME,
+      url: `${base}/`,
+      description: SITE_DESCRIPTION,
+      member: [
+        {
+          '@type': 'Person',
+          name: 'Luong Minh Hieu',
+          alternateName: 'Lương Minh Hiếu',
+          jobTitle: roles.lead,
+          url: `${base}/minhhieudn98`,
+        },
+        {
+          '@type': 'Person',
+          name: 'Ho Thanh Phuoc',
+          alternateName: 'Hồ Thanh Phước',
+          jobTitle: roles.phuoc,
+          url: `${base}/thanhphuocho11`,
+        },
+        {
+          '@type': 'Person',
+          name: 'Nguyen Dac Khoi Nguyen',
+          alternateName: 'Nguyễn Đắc Khôi Nguyên',
+          jobTitle: roles.nguyen,
+          url: `${base}/nguyen123mitu`,
+        },
+      ],
     },
   };
 }

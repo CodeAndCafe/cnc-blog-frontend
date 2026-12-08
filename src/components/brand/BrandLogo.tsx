@@ -49,9 +49,9 @@ const HORIZONTAL_CONFIG: Record<
     tagline: 'text-[11px] leading-tight',
   },
   md: {
-    wrapper: 'gap-2.5',
-    icon: 'h-9 w-9',
-    wordmark: 'text-xl leading-none md:text-[22px]',
+    wrapper: 'gap-2 sm:gap-2.5',
+    icon: 'h-8 w-8 sm:h-9 sm:w-9',
+    wordmark: 'text-lg leading-none sm:text-xl xl:text-[22px]',
     tagline: 'text-xs leading-tight',
   },
   lg: {

@@ -61,9 +61,9 @@ function SsoCallbackHandler() {
   }, [token, userId, error, safeRedirectPath, dispatch, router, setCookie]);
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
+    <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-6 text-center sm:px-6 sm:py-10">
       <BrandLogo variant="mark" size="lg" />
-      <h1 className="text-lg font-semibold tracking-tight text-[var(--color-01)]">
+      <h1 className="text-lg font-semibold leading-snug tracking-tight text-[var(--color-01)]">
         Signing you in to Code &amp; Cafe
       </h1>
       <p className="text-sm text-[var(--color-05)]">
@@ -77,9 +77,9 @@ export default function SsoCallbackPage() {
   return (
     <Suspense
       fallback={
-        <main className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
+        <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-6 text-center sm:px-6 sm:py-10">
           <BrandLogo variant="mark" size="lg" />
-          <h1 className="text-lg font-semibold tracking-tight text-[var(--color-01)]">
+          <h1 className="text-lg font-semibold leading-snug tracking-tight text-[var(--color-01)]">
             Completing sign-in
           </h1>
           <p className="text-sm text-[var(--color-05)]">

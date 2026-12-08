@@ -11,7 +11,13 @@ import {
   X,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useCookies } from 'react-cookie';
 import { createPortal } from 'react-dom';
 
@@ -125,12 +131,12 @@ function NotificationAvatar({
           src={resolvedUrl}
           alt={displayName}
           onError={() => setImgFailed(true)}
-          className="h-10 w-10 rounded-full border border-[var(--border-color-01)]/20 object-cover"
+          className="border-[var(--border-color-01)]/20 h-10 w-10 rounded-full border object-cover"
         />
       ) : (
         <span
           aria-hidden="true"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--color-02)]/25 bg-[var(--color-02)]/15 text-xs font-bold text-[var(--color-02)]"
+          className="border-[var(--color-02)]/25 bg-[var(--color-02)]/15 inline-flex h-10 w-10 items-center justify-center rounded-full border text-xs font-bold text-[var(--color-02)]"
         >
           {initials}
         </span>
@@ -157,6 +163,7 @@ export default function NotificationBell() {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
   const toastTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
     new Map(),
   );
@@ -194,26 +201,23 @@ export default function NotificationBell() {
     setToasts([]);
   }, []);
 
-  const pushToast = useCallback(
-    (item: INotificationItem) => {
-      const existingTimer = toastTimersRef.current.get(item.id);
-      if (existingTimer) {
-        clearTimeout(existingTimer);
-      }
+  const pushToast = useCallback((item: INotificationItem) => {
+    const existingTimer = toastTimersRef.current.get(item.id);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+    }
 
-      setToasts((prev) => {
-        const withoutDup = prev.filter((t) => t.id !== item.id);
-        return [item, ...withoutDup].slice(0, MAX_VISIBLE_TOASTS);
-      });
+    setToasts((prev) => {
+      const withoutDup = prev.filter((t) => t.id !== item.id);
+      return [item, ...withoutDup].slice(0, MAX_VISIBLE_TOASTS);
+    });
 
-      const timer = setTimeout(() => {
-        toastTimersRef.current.delete(item.id);
-        setToasts((prev) => prev.filter((t) => t.id !== item.id));
-      }, TOAST_TTL_MS);
-      toastTimersRef.current.set(item.id, timer);
-    },
-    [],
-  );
+    const timer = setTimeout(() => {
+      toastTimersRef.current.delete(item.id);
+      setToasts((prev) => prev.filter((t) => t.id !== item.id));
+    }, TOAST_TTL_MS);
+    toastTimersRef.current.set(item.id, timer);
+  }, []);
 
   // Clean up all toast timers on unmount
   useEffect(() => {
@@ -230,7 +234,9 @@ export default function NotificationBell() {
     setIsLoading(true);
     try {
       const res = await getNotificationsRequest(30);
-      setNotifications(Array.isArray(res?.notifications) ? res.notifications : []);
+      setNotifications(
+        Array.isArray(res?.notifications) ? res.notifications : [],
+      );
       setUnreadCount(
         typeof res?.unreadCount === 'number' ? res.unreadCount : 0,
       );
@@ -350,10 +356,10 @@ export default function NotificationBell() {
     if (!isOpen) return;
 
     const handleMouseDown = (event: MouseEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
+      const target = event.target as Node;
+      const insideTrigger = containerRef.current?.contains(target);
+      const insideDropdown = dropdownRef.current?.contains(target);
+      if (!insideTrigger && !insideDropdown) {
         setIsOpen(false);
       }
     };
@@ -435,7 +441,9 @@ export default function NotificationBell() {
 
     try {
       const res = await markAllNotificationsReadRequest();
-      setUnreadCount(typeof res?.unreadCount === 'number' ? res.unreadCount : 0);
+      setUnreadCount(
+        typeof res?.unreadCount === 'number' ? res.unreadCount : 0,
+      );
     } catch {
       setNotifications(prevNotifications);
       setUnreadCount(prevUnread);
@@ -462,15 +470,13 @@ export default function NotificationBell() {
         type="button"
         onClick={handleToggleDropdown}
         aria-label={
-          unreadCount > 0
-            ? `Thông báo (${unreadCount} chưa đọc)`
-            : 'Thông báo'
+          unreadCount > 0 ? `Thông báo (${unreadCount} chưa đọc)` : 'Thông báo'
         }
         aria-expanded={isOpen}
         aria-haspopup="true"
-        className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors ${
+        className={`relative inline-flex h-11 min-h-[44px] w-11 min-w-[44px] shrink-0 items-center justify-center rounded-full border transition-colors ${
           isOpen
-            ? 'border-[var(--color-02)] bg-[var(--color-02)]/15 text-[var(--color-02)]'
+            ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
             : 'border-[var(--border-color-01)]/30 text-[var(--color-01)] hover:border-[var(--color-02)] hover:text-[var(--color-02)]'
         }`}
       >
@@ -482,165 +488,169 @@ export default function NotificationBell() {
         )}
       </button>
 
-      {/* Dropdown Panel */}
-      {isOpen && (
-        <div
-          role="dialog"
-          aria-label="Danh sách thông báo"
-          className="absolute right-0 z-50 mt-2.5 w-[min(92vw,390px)] overflow-hidden rounded-2xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] shadow-2xl"
-        >
-          {/* Panel Header */}
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-color-01)]/15 px-4 py-3">
-            <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold text-[var(--color-01)]">
-                Thông báo
-              </h3>
-              {sseConnected && (
-                <span
-                  title="Đang nhận thông báo trực tiếp"
-                  className="inline-flex h-2 w-2 rounded-full bg-emerald-500"
-                />
+      {/* Dropdown Panel (portaled to document.body to escape sticky header backdrop-blur and prevent viewport overflow) */}
+      {mounted &&
+        isOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={dropdownRef}
+            role="dialog"
+            aria-label="Danh sách thông báo"
+            className="border-[var(--border-color-01)]/25 fixed inset-x-3 top-[74px] z-50 overflow-hidden rounded-2xl border bg-[var(--color-11)] shadow-2xl sm:inset-x-auto sm:right-6 sm:w-[390px]"
+          >
+            {/* Panel Header */}
+            <div className="border-[var(--border-color-01)]/15 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-bold text-[var(--color-01)]">
+                  Thông báo
+                </h3>
+                {sseConnected && (
+                  <span
+                    title="Đang nhận thông báo trực tiếp"
+                    className="inline-flex h-2 w-2 rounded-full bg-emerald-500"
+                  />
+                )}
+              </div>
+
+              {unreadCount > 0 && (
+                <button
+                  type="button"
+                  disabled={isMarkingAll}
+                  onClick={handleMarkAllRead}
+                  className="hover:bg-[var(--color-02)]/10 inline-flex min-h-[44px] items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-[var(--color-02)] transition-colors disabled:opacity-50 sm:min-h-[32px] sm:px-2"
+                >
+                  {isMarkingAll ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <CheckCheck className="h-3.5 w-3.5" />
+                  )}
+                  <span>Đánh dấu tất cả đã đọc</span>
+                </button>
               )}
             </div>
 
-            {unreadCount > 0 && (
+            {/* Filter Tabs */}
+            <div className="border-[var(--border-color-01)]/15 flex items-center gap-1.5 border-b px-4 py-2">
               <button
                 type="button"
-                disabled={isMarkingAll}
-                onClick={handleMarkAllRead}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)]/10 disabled:opacity-50"
+                onClick={() => setActiveTab('all')}
+                className={`inline-flex min-h-[44px] items-center rounded-full px-3.5 py-1 text-xs font-semibold transition-colors sm:min-h-[32px] sm:px-3 ${
+                  activeTab === 'all'
+                    ? 'bg-[var(--color-02)]/15 text-[var(--color-02)]'
+                    : 'hover:bg-[var(--border-color-01)]/10 text-[var(--color-05)] hover:text-[var(--color-01)]'
+                }`}
               >
-                {isMarkingAll ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <CheckCheck className="h-3.5 w-3.5" />
-                )}
-                <span>Đánh dấu tất cả đã đọc</span>
+                Tất cả
               </button>
-            )}
-          </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('unread')}
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold transition-colors sm:min-h-[32px] sm:px-3 ${
+                  activeTab === 'unread'
+                    ? 'bg-[var(--color-02)]/15 text-[var(--color-02)]'
+                    : 'hover:bg-[var(--border-color-01)]/10 text-[var(--color-05)] hover:text-[var(--color-01)]'
+                }`}
+              >
+                <span>Chưa đọc</span>
+                {unreadCount > 0 && (
+                  <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                    {badgeText}
+                  </span>
+                )}
+              </button>
+            </div>
 
-          {/* Filter Tabs */}
-          <div className="flex items-center gap-1.5 border-b border-[var(--border-color-01)]/15 px-4 py-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab('all')}
-              className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                activeTab === 'all'
-                  ? 'bg-[var(--color-02)]/15 text-[var(--color-02)]'
-                  : 'text-[var(--color-05)] hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)]'
-              }`}
-            >
-              Tất cả
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('unread')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                activeTab === 'unread'
-                  ? 'bg-[var(--color-02)]/15 text-[var(--color-02)]'
-                  : 'text-[var(--color-05)] hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)]'
-              }`}
-            >
-              <span>Chưa đọc</span>
-              {unreadCount > 0 && (
-                <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
-                  {badgeText}
-                </span>
-              )}
-            </button>
-          </div>
-
-          {/* Notification Items List */}
-          <div className="max-h-[420px] overflow-y-auto divide-y divide-[var(--border-color-01)]/10">
-            {isLoading && notifications.length === 0 ? (
-              <div className="space-y-3 p-4">
-                {Array.from({ length: 3 }).map((_, idx) => (
-                  <div key={idx} className="flex items-start gap-3">
-                    <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
-                    <div className="flex-1 space-y-2">
-                      <Skeleton className="h-3.5 w-4/5" />
-                      <Skeleton className="h-3 w-3/5" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : filteredNotifications.length === 0 ? (
-              <div className="px-6 py-10 text-center">
-                <Bell className="mx-auto mb-2 h-8 w-8 text-[var(--color-05)]/50" />
-                <p className="text-sm font-medium text-[var(--color-01)]">
-                  {activeTab === 'unread'
-                    ? 'Không có thông báo chưa đọc'
-                    : 'Bạn chưa có thông báo nào'}
-                </p>
-                <p className="mt-1 text-xs text-[var(--color-05)]">
-                  Khi có người phản hồi, gắn thẻ hoặc thích bình luận của bạn, thông báo sẽ hiện tại đây.
-                </p>
-              </div>
-            ) : (
-              filteredNotifications.map((item) => {
-                const actorName =
-                  item.actor?.fullName ||
-                  item.actor?.username ||
-                  'Ai đó';
-
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleNotificationClick(item)}
-                    className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--border-color-01)]/[0.06] ${
-                      !item.isRead ? 'bg-[var(--color-02)]/[0.06]' : ''
-                    }`}
-                  >
-                    <NotificationAvatar actor={item.actor} kind={item.kind} />
-
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13px] leading-snug text-[var(--color-01)]">
-                        <span className="font-bold">{actorName}</span>{' '}
-                        <span>{getNotificationActionText(item.kind)}</span>
-                      </p>
-
-                      {item.preview && (
-                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--color-05)]">
-                          &ldquo;{item.preview}&rdquo;
-                        </p>
-                      )}
-
-                      <div className="mt-1.5 flex items-center gap-2 text-[11px]">
-                        <time
-                          dateTime={item.createdAt}
-                          title={formatFullTimestampVi(item.createdAt)}
-                          className={
-                            !item.isRead
-                              ? 'font-semibold text-[var(--color-02)]'
-                              : 'text-[var(--color-05)]'
-                          }
-                        >
-                          {formatRelativeTimeVi(item.createdAt, nowMs)}
-                        </time>
-                        {item.postTitle && (
-                          <span className="truncate text-[var(--color-05)]">
-                            · {item.postTitle}
-                          </span>
-                        )}
+            {/* Notification Items List */}
+            <div className="divide-[var(--border-color-01)]/10 max-h-[min(420px,calc(100dvh-11rem))] divide-y overflow-y-auto">
+              {isLoading && notifications.length === 0 ? (
+                <div className="space-y-3 p-4">
+                  {Array.from({ length: 3 }).map((_, idx) => (
+                    <div key={idx} className="flex items-start gap-3">
+                      <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+                      <div className="flex-1 space-y-2">
+                        <Skeleton className="h-3.5 w-4/5" />
+                        <Skeleton className="h-3 w-3/5" />
                       </div>
                     </div>
+                  ))}
+                </div>
+              ) : filteredNotifications.length === 0 ? (
+                <div className="px-6 py-10 text-center">
+                  <Bell className="text-[var(--color-05)]/50 mx-auto mb-2 h-8 w-8" />
+                  <p className="text-sm font-medium text-[var(--color-01)]">
+                    {activeTab === 'unread'
+                      ? 'Không có thông báo chưa đọc'
+                      : 'Bạn chưa có thông báo nào'}
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--color-05)]">
+                    Khi có người phản hồi, gắn thẻ hoặc thích bình luận của bạn,
+                    thông báo sẽ hiện tại đây.
+                  </p>
+                </div>
+              ) : (
+                filteredNotifications.map((item) => {
+                  const actorName =
+                    item.actor?.fullName || item.actor?.username || 'Ai đó';
 
-                    {/* Blue unread dot */}
-                    {!item.isRead && (
-                      <span
-                        aria-label="Chưa đọc"
-                        className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-blue-500"
-                      />
-                    )}
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </div>
-      )}
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleNotificationClick(item)}
+                      className={`hover:bg-[var(--border-color-01)]/[0.06] flex w-full items-start gap-3 px-4 py-3 text-left transition-colors ${
+                        !item.isRead ? 'bg-[var(--color-02)]/[0.06]' : ''
+                      }`}
+                    >
+                      <NotificationAvatar actor={item.actor} kind={item.kind} />
+
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13px] leading-snug text-[var(--color-01)]">
+                          <span className="font-bold">{actorName}</span>{' '}
+                          <span>{getNotificationActionText(item.kind)}</span>
+                        </p>
+
+                        {item.preview && (
+                          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--color-05)]">
+                            &ldquo;{item.preview}&rdquo;
+                          </p>
+                        )}
+
+                        <div className="mt-1.5 flex items-center gap-2 text-[11px]">
+                          <time
+                            dateTime={item.createdAt}
+                            title={formatFullTimestampVi(item.createdAt)}
+                            className={
+                              !item.isRead
+                                ? 'font-semibold text-[var(--color-02)]'
+                                : 'text-[var(--color-05)]'
+                            }
+                          >
+                            {formatRelativeTimeVi(item.createdAt, nowMs)}
+                          </time>
+                          {item.postTitle && (
+                            <span className="truncate text-[var(--color-05)]">
+                              · {item.postTitle}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Blue unread dot */}
+                      {!item.isRead && (
+                        <span
+                          aria-label="Chưa đọc"
+                          className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-blue-500"
+                        />
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {/* Facebook-Style Live Toast Stack (portaled to document.body to escape sticky header backdrop-blur) */}
       {mounted &&
@@ -650,7 +660,7 @@ export default function NotificationBell() {
           <div
             aria-live="polite"
             aria-label="Thông báo mới"
-            className="fixed bottom-5 left-5 z-50 flex w-[min(92vw,360px)] flex-col gap-2.5"
+            className="fixed inset-x-4 bottom-20 z-50 flex flex-col gap-2.5 sm:bottom-5 sm:left-5 sm:right-auto sm:w-[360px]"
           >
             {toasts.map((toastItem) => {
               const actorName =
@@ -663,7 +673,7 @@ export default function NotificationBell() {
                   key={toastItem.id}
                   role="status"
                   onClick={() => handleNotificationClick(toastItem)}
-                  className="group cursor-pointer rounded-2xl border border-[var(--color-02)]/30 bg-[var(--color-11)] p-3.5 shadow-2xl transition-all hover:border-[var(--color-02)]"
+                  className="border-[var(--color-02)]/30 group cursor-pointer rounded-2xl border bg-[var(--color-11)] p-3.5 shadow-2xl transition-all hover:border-[var(--color-02)]"
                 >
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-02)]">
@@ -677,7 +687,7 @@ export default function NotificationBell() {
                         dismissToast(toastItem.id);
                       }}
                       aria-label="Đóng thông báo"
-                      className="rounded-full p-1 text-[var(--color-05)] transition-colors hover:bg-[var(--border-color-01)]/15 hover:text-[var(--color-01)]"
+                      className="hover:bg-[var(--border-color-01)]/15 -my-2 -mr-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full p-1 text-[var(--color-05)] transition-colors hover:text-[var(--color-01)] sm:my-0 sm:mr-0 sm:min-h-[28px] sm:min-w-[28px]"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>

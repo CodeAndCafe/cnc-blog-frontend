@@ -184,7 +184,7 @@ export default function GroupAddMembersPicker({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Tìm thành viên theo tên hoặc @username..."
-          className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] py-1.5 pl-8 pr-7 text-xs text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)]"
+          className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] py-1.5 pl-8 pr-7 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
         />
         {query && (
           <button
@@ -200,7 +200,7 @@ export default function GroupAddMembersPicker({
 
       {/* Selected user chips stay visible across different search queries */}
       {selectedUsers.length > 0 && (
-        <div className="flex flex-wrap gap-1">
+        <div className="flex max-h-20 flex-wrap gap-1 overflow-y-auto pr-0.5">
           {selectedUsers.map((user) => (
             <span
               key={user.id}
@@ -285,13 +285,13 @@ export default function GroupAddMembersPicker({
           Đã chọn {selectedUsers.length} người
         </span>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           {onCancel && (
             <button
               type="button"
               disabled={submitting}
               onClick={onCancel}
-              className="rounded-lg px-2.5 py-1 text-[11px] font-medium text-[var(--color-05)] transition-colors hover:text-[var(--color-01)] disabled:opacity-50"
+              className="shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium text-[var(--color-05)] transition-colors hover:text-[var(--color-01)] disabled:opacity-50"
             >
               Đóng
             </button>
@@ -300,7 +300,7 @@ export default function GroupAddMembersPicker({
             type="button"
             disabled={submitting || selectedUsers.length === 0}
             onClick={() => void handleSubmit()}
-            className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-02)] px-3 py-1 text-[11px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-[var(--color-02)] px-3 py-1 text-[11px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? (
               <Loader2 className="h-3 w-3 animate-spin" />

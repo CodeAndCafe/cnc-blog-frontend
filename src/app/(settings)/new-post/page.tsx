@@ -46,6 +46,7 @@ export default function NewsLetter() {
   const [categoryMenu, setCategorymenu] = useState<string[]>([]);
   const [categoryDisable, setCategoryDisable] = useState(false);
   const [content, setContent] = useState('');
+  const [mobilePane, setMobilePane] = useState<'editor' | 'preview'>('editor');
   const [disabledPublish, setDisabledPublish] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
@@ -266,15 +267,24 @@ export default function NewsLetter() {
     setCategory('');
   };
 
+  const handleAddCurrentCategory = () => {
+    const trimmed = category.trim();
+    if (!trimmed || categoryDisable) return;
+    if (itemModal.categoryList.includes(trimmed)) {
+      setCategory('');
+      return;
+    }
+    const addCategoryList = [...itemModal.categoryList, trimmed];
+    setItemModal((prev) => ({ ...prev, categoryList: addCategoryList }));
+    setCategory('');
+  };
+
   const handleCategoryKeyDown = (
     event: React.KeyboardEvent<HTMLInputElement>,
   ) => {
     if (event.key === 'Enter' && category.trim()) {
-      const addCategoryList = [...itemModal.categoryList, category];
-      console.log(addCategoryList);
-
-      setItemModal((prev) => ({ ...prev, categoryList: addCategoryList }));
-      setCategory('');
+      event.preventDefault();
+      handleAddCurrentCategory();
     }
   };
 
@@ -379,7 +389,35 @@ export default function NewsLetter() {
               </button>
             </div>
           </div>
-          <div className="edit-post">
+          <div
+            className="mobile-pane-switcher"
+            role="group"
+            aria-label="Switch between Editor and Live Preview"
+          >
+            <button
+              type="button"
+              aria-pressed={mobilePane === 'editor'}
+              onClick={() => setMobilePane('editor')}
+              className={`mobile-pane-tab ${
+                mobilePane === 'editor' ? 'mobile-pane-tab--active' : ''
+              }`}
+            >
+              <PenLine className="pane-icon" aria-hidden="true" />
+              <span>Editor</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={mobilePane === 'preview'}
+              onClick={() => setMobilePane('preview')}
+              className={`mobile-pane-tab ${
+                mobilePane === 'preview' ? 'mobile-pane-tab--active' : ''
+              }`}
+            >
+              <Eye className="pane-icon" aria-hidden="true" />
+              <span>Live Preview</span>
+            </button>
+          </div>
+          <div className={`edit-post edit-post--mobile-${mobilePane}`}>
             <div className="editor-pane">
               <ReactQuill
                 id="quillId"
@@ -425,7 +463,7 @@ export default function NewsLetter() {
         dialogList={modalList}
         onSubmit={handleSubmitModal}
         onCancel={handleCancelModal}
-        customClass="w-[92vw] max-w-2xl max-h-[88vh]"
+        customClass="w-[92vw] max-w-2xl max-h-[88dvh]"
       >
         <div className="new-post-modal">
           {formError && (
@@ -457,20 +495,32 @@ export default function NewsLetter() {
           </div>
           <div className="content">
             <div className="title">Blog Category</div>
-            <Input
-              ref={categoryRef}
-              disabled={categoryDisable}
-              value={category}
-              placeholder="Category"
-              onChange={handleCategory}
-              onKeyDown={handleCategoryKeyDown}
-              className="title-input text-area"
-            />
+            <div className="flex items-center gap-2">
+              <Input
+                ref={categoryRef}
+                disabled={categoryDisable}
+                value={category}
+                placeholder="Category"
+                onChange={handleCategory}
+                onKeyDown={handleCategoryKeyDown}
+                className="title-input text-area min-w-0 flex-1"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                disabled={categoryDisable || !category.trim()}
+                onClick={handleAddCurrentCategory}
+                className="min-h-[44px] shrink-0 px-4 sm:min-h-[40px]"
+              >
+                Add
+              </Button>
+            </div>
             {categoryMenu.length > 0 && (
               <div className="category-menu">
                 {categoryMenu?.map((item, index) => (
                   <div className="category-menu-item" key={index}>
                     <Button
+                      type="button"
                       variant="outline"
                       onClick={() => handleAddItemCategoryMenu(item)}
                     >
@@ -485,10 +535,14 @@ export default function NewsLetter() {
                 {itemModal.categoryList?.map((item, index) => (
                   <div className="category-item" key={index}>
                     <span>{item}</span>
-                    <X
-                      className="h-4 w-4 cursor-pointer rounded-full bg-[var(--color-13)] text-[var(--color-04)]"
+                    <button
+                      type="button"
+                      aria-label="Remove category"
                       onClick={() => deleteCategory(index)}
-                    />
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-13)] text-[var(--color-04)] transition-opacity hover:opacity-80"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
                   </div>
                 ))}
               </div>
@@ -497,7 +551,7 @@ export default function NewsLetter() {
           <div className="content">
             <div className="title">Blog Image</div>
             <UploadImage
-              classCustom="w-full max-w-[400px] h-[220px]"
+              classCustom="w-full max-w-[400px] h-[160px] sm:h-[220px]"
               onChange={handleUploadImage}
             />
           </div>

@@ -76,6 +76,8 @@
 
     .workspace-header-editor {
       border-right: 1px solid var(--np-border);
+      max-width: 100%;
+      min-width: 0;
     }
 
     .pane-heading {
@@ -103,8 +105,11 @@
     .editor-meta {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      row-gap: 4px;
       min-width: 0;
+      max-width: 100%;
     }
 
     .word-count {
@@ -221,6 +226,10 @@
       }
     }
 
+    .mobile-pane-switcher {
+      display: none;
+    }
+
     .mobile-preview-header {
       display: none;
     }
@@ -251,13 +260,20 @@
           flex-shrink: 0;
           position: relative;
           z-index: 15;
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px 8px;
           background: var(--color-11);
           border: none;
           border-bottom: 1px solid var(--np-border-subtle);
           padding: 10px 14px;
 
           .ql-formats {
-            margin-right: 10px;
+            display: inline-flex;
+            flex-wrap: wrap;
+            align-items: center;
+            margin-right: 4px;
 
             svg {
               filter: var(--filter-01);
@@ -279,10 +295,17 @@
               border-radius: 10px;
               box-shadow: var(--np-shadow);
               color: var(--color-01);
+              max-width: calc(100vw - 48px);
 
               .ql-picker-item {
                 color: var(--color-01);
               }
+            }
+
+            .ql-color-picker .ql-picker-options {
+              right: 0;
+              left: auto;
+              max-width: calc(100vw - 48px);
             }
           }
         }
@@ -456,7 +479,7 @@
 
 @media (max-width: 1023px) {
   .new-post {
-    --np-site-header-height: 72px;
+    --np-site-header-height: 73px;
 
     .new-post-container {
       padding: 16px 24px 36px;
@@ -481,7 +504,9 @@
       .workspace-header-editor {
         border-right: none;
         padding: 0;
-        flex: 1;
+        flex: 1 1 auto;
+        min-width: 0;
+        max-width: 100%;
         justify-content: flex-start;
         flex-wrap: wrap;
         gap: 6px 10px;
@@ -508,18 +533,80 @@
         }
       }
 
-      .mobile-preview-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 11px 16px;
+      .mobile-pane-switcher {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        padding: 8px 14px;
         background: var(--np-header-bg);
         border-bottom: 1px solid var(--np-border-subtle);
+      }
+
+      .mobile-pane-tab {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 44px;
+        padding: 8px 12px;
+        border-radius: 10px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--color-05);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition:
+          background-color 0.16s ease,
+          color 0.16s ease,
+          border-color 0.16s ease;
+
+        &:hover {
+          color: var(--color-01);
+        }
+
+        &:focus-visible {
+          outline: 2px solid var(--color-02);
+          outline-offset: 2px;
+        }
+
+        &--active {
+          background: var(--color-11);
+          border-color: var(--np-border);
+          color: var(--color-02);
+          box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+        }
+      }
+
+      .mobile-preview-header {
+        display: none;
       }
 
       .edit-post {
         display: flex;
         flex-direction: column;
+
+        &--mobile-editor {
+          .editor-content {
+            display: none;
+          }
+
+          .editor-pane {
+            border-bottom: none;
+            border-radius: 0 0 15px 15px;
+          }
+        }
+
+        &--mobile-preview {
+          .editor-pane {
+            display: none;
+          }
+
+          .editor-content {
+            display: flex;
+            min-height: 320px;
+          }
+        }
 
         .editor-pane {
           width: 100%;
@@ -565,7 +652,7 @@
 
 @media (max-width: 767px) {
   .new-post {
-    --np-site-header-height: 68px;
+    --np-site-header-height: 73px;
 
     .new-post-container {
       padding: 12px 16px 28px;
@@ -580,8 +667,74 @@
       }
 
       .edit-post {
+        &--mobile-editor {
+          .editor-pane {
+            border-radius: 0 0 13px 13px;
+          }
+        }
+
+        .quill {
+          .ql-toolbar.ql-snow {
+            padding: 8px 10px;
+            gap: 6px 8px;
+
+            button {
+              min-width: 36px;
+              min-height: 36px;
+              display: inline-flex;
+              align-items: center;
+              justify-content: center;
+              padding: 6px;
+            }
+
+            .ql-picker {
+              height: 36px;
+
+              .ql-picker-label {
+                min-width: 36px;
+                min-height: 36px;
+                display: inline-flex;
+                align-items: center;
+              }
+            }
+          }
+        }
+
         .editor-content {
           border-radius: 0 0 13px 13px;
+        }
+      }
+    }
+  }
+}
+
+@media (max-width: 639px) {
+  .new-post {
+    .editor-newsletter {
+      .edit-post {
+        .quill {
+          .ql-container.ql-snow {
+            .ql-tooltip {
+              max-width: calc(100% - 16px);
+              white-space: normal;
+              box-sizing: border-box;
+
+              &:not(.ql-hidden) {
+                left: 8px !important;
+                right: 8px;
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px;
+              }
+
+              input[type='text'] {
+                flex: 1 1 140px;
+                min-width: 0;
+                max-width: 100%;
+              }
+            }
+          }
         }
       }
     }
@@ -598,7 +751,7 @@
       }
 
       .publish-btn {
-        padding: 0 16px;
+        padding: 0 14px;
       }
     }
   }

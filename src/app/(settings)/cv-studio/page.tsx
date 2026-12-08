@@ -77,6 +77,9 @@ export default function CvStudioPage() {
 
   const [activeTab, setActiveTab] = useState<StudioTab>('blocks');
   const [viewMode, setViewMode] = useState<ViewMode>('split');
+  const [mobileViewMode, setMobileViewMode] = useState<'editor' | 'preview'>(
+    'editor',
+  );
   const [expandedBlockId, setExpandedBlockId] = useState<string | null>(null);
   const [showTemplateMenu, setShowTemplateMenu] = useState(false);
   const [showAddPalette, setShowAddPalette] = useState(false);
@@ -255,7 +258,7 @@ export default function CvStudioPage() {
 
   if (loading) {
     return (
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-6 py-8">
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 sm:py-8">
         <div className="space-y-4">
           <Skeleton className="h-14 w-full rounded-xl" />
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -269,7 +272,7 @@ export default function CvStudioPage() {
 
   if (!cv || !user) {
     return (
-      <main className="mx-auto flex max-w-xl flex-1 flex-col items-center justify-center gap-4 px-6 py-20 text-center">
+      <main className="mx-auto flex max-w-xl flex-1 flex-col items-center justify-center gap-4 px-4 py-14 text-center sm:px-6 sm:py-20">
         <Sparkles className="h-10 w-10 text-[var(--color-02)]" />
         <h1 className="text-2xl font-bold text-[var(--color-01)]">
           CV Studio yêu cầu đăng nhập
@@ -290,27 +293,28 @@ export default function CvStudioPage() {
 
   return (
     <main className="flex flex-1 flex-col">
-      {/* Sticky Studio Command Bar */}
-      <div className="border-[var(--border-color-01)]/20 bg-[var(--color-11)]/95 sticky top-[68px] z-20 border-b backdrop-blur-md">
+      {/* Sticky Studio Command Bar (non-sticky on < 768px so mobile keeps vertical space) */}
+      <div className="border-[var(--border-color-01)]/20 bg-[var(--color-11)]/95 relative z-20 border-b backdrop-blur-md md:sticky md:top-[73px] lg:top-[73px]">
         <div className="mx-auto flex w-full max-w-[1520px] flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2">
-              <div className="bg-[var(--color-02)]/15 flex h-8 w-8 items-center justify-center rounded-lg text-[var(--color-02)]">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
+            <div className="flex min-w-0 max-w-full items-center gap-2">
+              <div className="bg-[var(--color-02)]/15 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--color-02)]">
                 <Sparkles className="h-4 w-4" />
               </div>
-              <div>
+              <div className="min-w-0 flex-1">
                 <h1 className="text-sm font-bold leading-tight text-[var(--color-01)] md:text-base">
                   CV Studio
                 </h1>
-                <div className="flex items-center gap-1.5 text-xs text-[var(--color-05)]">
-                  <span className="max-w-[200px] truncate font-medium text-[var(--color-02)] sm:max-w-[300px]">
+                <div className="flex min-w-0 items-center gap-1 text-xs text-[var(--color-05)]">
+                  <span className="max-w-[180px] truncate font-medium text-[var(--color-02)] sm:max-w-[300px]">
                     {fullPublicUrl}
                   </span>
                   <button
                     type="button"
                     onClick={handleCopyPublicUrl}
+                    aria-label="Sao chép đường dẫn CV"
                     title="Sao chép đường dẫn CV"
-                    className="hover:text-[var(--color-01)]"
+                    className="inline-flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded hover:text-[var(--color-01)] sm:min-h-0 sm:min-w-0 sm:p-1"
                   >
                     {copiedUrl ? (
                       <Check className="h-3.5 w-3.5 text-emerald-500" />
@@ -331,7 +335,7 @@ export default function CvStudioPage() {
                   isPublished: !prev.isPublished,
                 }))
               }
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-[40px] max-w-full items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors sm:min-h-0 ${
                 cv.isPublished
                   ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                   : 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'
@@ -339,19 +343,21 @@ export default function CvStudioPage() {
             >
               {cv.isPublished ? (
                 <>
-                  <Globe className="h-3.5 w-3.5" />
-                  <span>Công khai tại {publicPath}</span>
+                  <Globe className="h-3.5 w-3.5 shrink-0" />
+                  <span className="max-w-full truncate">
+                    Công khai tại {publicPath}
+                  </span>
                 </>
               ) : (
                 <>
-                  <Lock className="h-3.5 w-3.5" />
-                  <span>Đang ẩn (Riêng tư)</span>
+                  <Lock className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Đang ẩn (Riêng tư)</span>
                 </>
               )}
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex max-w-full flex-wrap items-center gap-2">
             {/* Template Picker */}
             <div className="relative">
               <Button
@@ -359,13 +365,13 @@ export default function CvStudioPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setShowTemplateMenu((v) => !v)}
-                className="gap-1.5"
+                className="min-h-[40px] gap-1.5 sm:min-h-[36px]"
               >
-                <Wand2 className="h-3.5 w-3.5" />
+                <Wand2 className="h-3.5 w-3.5 shrink-0" />
                 <span>Mẫu CV</span>
               </Button>
               {showTemplateMenu && (
-                <div className="border-[var(--border-color-01)]/25 absolute right-0 mt-2 w-80 rounded-xl border bg-[var(--color-11)] p-2 shadow-2xl">
+                <div className="border-[var(--border-color-01)]/25 absolute left-0 z-30 mt-2 max-h-[70dvh] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border bg-[var(--color-11)] p-2 shadow-2xl sm:left-auto sm:right-0">
                   <div className="px-2.5 py-1.5 text-xs font-semibold text-[var(--color-05)]">
                     Chọn mẫu khởi tạo nhanh
                   </div>
@@ -374,14 +380,14 @@ export default function CvStudioPage() {
                       key={tpl.id}
                       type="button"
                       onClick={() => handleApplyTemplate(tpl.id)}
-                      className="hover:bg-[var(--color-01)]/5 w-full rounded-lg px-2.5 py-2 text-left transition-colors"
+                      className="hover:bg-[var(--color-01)]/5 min-h-[44px] w-full rounded-lg px-2.5 py-2 text-left transition-colors"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-semibold text-[var(--color-01)]">
                           {tpl.name}
                         </span>
                         {tpl.id === 'apple-keynote' && (
-                          <span className="rounded-full bg-[#0071e3]/15 px-2 py-0.5 text-[10px] font-semibold text-[#0071e3] dark:text-[#60a5fa]">
+                          <span className="shrink-0 rounded-full bg-[#0071e3]/15 px-2 py-0.5 text-[10px] font-semibold text-[#0071e3] dark:text-[#60a5fa]">
                             Apple HIG
                           </span>
                         )}
@@ -395,8 +401,8 @@ export default function CvStudioPage() {
               )}
             </div>
 
-            {/* View mode toggle */}
-            <div className="border-[var(--border-color-01)]/25 hidden items-center rounded-lg border p-0.5 md:flex">
+            {/* Desktop view mode toggle (>= 1024px) */}
+            <div className="border-[var(--border-color-01)]/25 hidden items-center rounded-lg border p-0.5 lg:flex">
               {(
                 [
                   { id: 'editor', icon: PanelLeft, label: 'Soạn' },
@@ -423,15 +429,17 @@ export default function CvStudioPage() {
               })}
             </div>
 
-            <Link href={publicPath} target="_blank">
+            <Link href={publicPath} target="_blank" className="max-w-full">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="gap-1.5"
+                className="min-h-[40px] max-w-full gap-1.5 sm:min-h-[36px]"
               >
-                <ExternalLink className="h-3.5 w-3.5" />
-                <span>Xem {publicPath}</span>
+                <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                <span className="max-w-[150px] truncate sm:max-w-[200px]">
+                  Xem {publicPath}
+                </span>
               </Button>
             </Link>
 
@@ -440,9 +448,9 @@ export default function CvStudioPage() {
               size="sm"
               disabled={saving}
               onClick={handleSave}
-              className="hover:bg-[var(--color-02)]/90 gap-1.5 bg-[var(--color-02)] text-white"
+              className="hover:bg-[var(--color-02)]/90 min-h-[40px] gap-1.5 bg-[var(--color-02)] text-white sm:min-h-[36px]"
             >
-              <Save className="h-3.5 w-3.5" />
+              <Save className="h-3.5 w-3.5 shrink-0" />
               <span>
                 {saving ? 'Đang lưu...' : dirty ? 'Lưu CV *' : 'Lưu CV'}
               </span>
@@ -460,7 +468,7 @@ export default function CvStudioPage() {
               : 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300'
           }`}
         >
-          <span>{statusBanner.text}</span>
+          <span className="break-words">{statusBanner.text}</span>
           {statusBanner.kind === 'success' && (
             <Link href={publicPath} className="ml-2 font-semibold underline">
               Mở trang CV ngay ↗
@@ -469,289 +477,328 @@ export default function CvStudioPage() {
         </div>
       )}
 
+      {/* Mobile & Tablet (< 1024px) 2-option Segmented Switcher */}
+      <div className="mx-auto w-full max-w-[1520px] px-4 pt-4 md:px-6 lg:hidden">
+        <div
+          role="group"
+          aria-label="Chế độ hiển thị CV Studio"
+          className="border-[var(--border-color-01)]/25 bg-[var(--color-01)]/[0.03] grid grid-cols-2 gap-1 rounded-xl border p-1"
+        >
+          {(
+            [
+              { id: 'editor', icon: PanelLeft, label: 'Soạn thảo' },
+              { id: 'preview', icon: Eye, label: 'Xem trước' },
+            ] as const
+          ).map((mode) => {
+            const Icon = mode.icon;
+            const active = mobileViewMode === mode.id;
+            return (
+              <button
+                key={mode.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setMobileViewMode(mode.id)}
+                className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-all ${
+                  active
+                    ? 'bg-[var(--color-02)] text-white shadow-sm'
+                    : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span>{mode.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Main Split Workspace */}
-      <div className="mx-auto grid w-full max-w-[1520px] flex-1 grid-cols-1 gap-6 px-4 py-6 md:px-6 lg:grid-cols-12">
+      <div className="mx-auto grid w-full max-w-[1520px] flex-1 grid-cols-1 gap-6 px-4 py-4 md:px-6 md:py-6 lg:grid-cols-12">
         {/* Left Editor Panel */}
-        {viewMode !== 'preview' && (
-          <section
-            className={`space-y-5 ${
-              viewMode === 'editor'
-                ? 'mx-auto w-full max-w-4xl lg:col-span-12'
-                : 'lg:col-span-5'
-            }`}
-          >
-            {/* 3 Studio Tabs */}
-            <div className="border-[var(--border-color-01)]/20 bg-[var(--color-01)]/[0.03] grid grid-cols-3 gap-1.5 rounded-xl border p-1">
-              {(
-                [
-                  { id: 'identity', label: 'Hồ sơ', icon: UserRound },
-                  {
-                    id: 'blocks',
-                    label: `Khối (${cv.blocks.length})`,
-                    icon: Layers,
-                  },
-                  { id: 'theme', label: 'Giao diện', icon: Palette },
-                ] as const
-              ).map((tab) => {
-                const Icon = tab.icon;
-                const active = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all sm:text-sm ${
-                      active
-                        ? 'bg-[var(--color-11)] text-[var(--color-02)] shadow-sm'
-                        : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" />
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+        <section
+          className={`min-w-0 space-y-5 ${
+            mobileViewMode === 'preview' ? 'hidden' : 'block'
+          } ${
+            viewMode === 'preview'
+              ? 'lg:hidden'
+              : viewMode === 'editor'
+                ? 'lg:col-span-12 lg:mx-auto lg:block lg:w-full lg:max-w-4xl'
+                : 'lg:col-span-5 lg:block'
+          }`}
+        >
+          {/* 3 Studio Tabs */}
+          <div className="border-[var(--border-color-01)]/20 bg-[var(--color-01)]/[0.03] grid grid-cols-3 gap-1.5 rounded-xl border p-1">
+            {(
+              [
+                { id: 'identity', label: 'Hồ sơ', icon: UserRound },
+                {
+                  id: 'blocks',
+                  label: `Khối (${cv.blocks.length})`,
+                  icon: Layers,
+                },
+                { id: 'theme', label: 'Giao diện', icon: Palette },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-xs font-semibold transition-all sm:min-h-[38px] sm:py-2 sm:text-sm ${
+                    active
+                      ? 'bg-[var(--color-11)] text-[var(--color-02)] shadow-sm'
+                      : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
 
-            {/* TAB 1: IDENTITY & CONTACT */}
-            {activeTab === 'identity' && (
-              <div className="border-[var(--border-color-01)]/20 space-y-5 rounded-2xl border p-5">
-                <div className="space-y-3">
-                  <h2 className="text-base font-bold text-[var(--color-01)]">
-                    Thông tin cá nhân & Danh tính
-                  </h2>
-                  <InlineImageField
-                    label="Ảnh đại diện (Avatar)"
-                    value={cv.avatarUrl}
-                    onChange={(url) =>
-                      updateCv((prev) => ({ ...prev, avatarUrl: url }))
-                    }
-                  />
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs text-[var(--color-05)]">
-                      Chọn nhanh avatar:
-                    </span>
-                    {AVATAR_QUICK_SEEDS.map((seed) => {
-                      const presetUrl = `https://api.dicebear.com/7.x/avataaars/svg?seed=${seed}-${user.username}`;
-                      return (
-                        <button
-                          key={seed}
-                          type="button"
-                          onClick={() =>
-                            updateCv((prev) => ({
-                              ...prev,
-                              avatarUrl: presetUrl,
-                            }))
-                          }
-                          className="border-[var(--border-color-01)]/25 rounded-full border px-2.5 py-0.5 text-xs capitalize text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-02)]"
-                        >
-                          {seed}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="space-y-1">
-                      <label className="text-xs font-medium text-[var(--color-05)]">
-                        Họ và tên hiển thị
-                      </label>
-                      <Input
-                        value={cv.fullName}
-                        onChange={(e) =>
+          {/* TAB 1: IDENTITY & CONTACT */}
+          {activeTab === 'identity' && (
+            <div className="border-[var(--border-color-01)]/20 space-y-5 rounded-2xl border p-4 sm:p-5">
+              <div className="space-y-3">
+                <h2 className="text-base font-bold text-[var(--color-01)]">
+                  Thông tin cá nhân & Danh tính
+                </h2>
+                <InlineImageField
+                  label="Ảnh đại diện (Avatar)"
+                  value={cv.avatarUrl}
+                  onChange={(url) =>
+                    updateCv((prev) => ({ ...prev, avatarUrl: url }))
+                  }
+                />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs text-[var(--color-05)]">
+                    Chọn nhanh avatar:
+                  </span>
+                  {AVATAR_QUICK_SEEDS.map((seed) => {
+                    const presetUrl = `https://api.dicebear.com/7.x/avataaars/svg?seed=${seed}-${user.username}`;
+                    return (
+                      <button
+                        key={seed}
+                        type="button"
+                        onClick={() =>
                           updateCv((prev) => ({
                             ...prev,
-                            fullName: e.target.value,
+                            avatarUrl: presetUrl,
                           }))
                         }
-                        placeholder="Nguyễn Văn A"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-medium text-[var(--color-05)]">
-                        Trạng thái sẵn sàng
-                      </label>
-                      <Input
-                        value={cv.availability}
-                        onChange={(e) =>
-                          updateCv((prev) => ({
-                            ...prev,
-                            availability: e.target.value,
-                          }))
-                        }
-                        placeholder="Open to opportunities"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-[var(--color-05)]">
-                      Chức danh / Headline
-                    </label>
-                    <Input
-                      value={cv.headline}
-                      onChange={(e) =>
-                        updateCv((prev) => ({
-                          ...prev,
-                          headline: e.target.value,
-                        }))
-                      }
-                      placeholder="Full-Stack Rust & TypeScript Engineer"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-[var(--color-05)]">
-                      Câu châm ngôn / Tagline
-                    </label>
-                    <Input
-                      value={cv.tagline}
-                      onChange={(e) =>
-                        updateCv((prev) => ({
-                          ...prev,
-                          tagline: e.target.value,
-                        }))
-                      }
-                      placeholder="Building fast systems and clean interfaces."
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-[var(--color-05)]">
-                      Giới thiệu ngắn (Bio)
-                    </label>
-                    <Textarea
-                      value={cv.bio}
-                      onChange={(e) =>
-                        updateCv((prev) => ({ ...prev, bio: e.target.value }))
-                      }
-                      rows={4}
-                      placeholder="Giới thiệu bản thân, thế mạnh và mục tiêu nghề nghiệp..."
-                    />
-                  </div>
-
-                  <label className="flex cursor-pointer items-center gap-2 pt-1 text-xs text-[var(--color-05)]">
-                    <input
-                      type="checkbox"
-                      checked={syncAccountProfile}
-                      onChange={(e) => setSyncAccountProfile(e.target.checked)}
-                    />
-                    <span>
-                      Đồng bộ Họ tên & Avatar về hồ sơ tài khoản chính khi lưu
-                    </span>
-                  </label>
+                        className="border-[var(--border-color-01)]/25 rounded-full border px-2.5 py-0.5 text-xs capitalize text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-02)]"
+                      >
+                        {seed}
+                      </button>
+                    );
+                  })}
                 </div>
 
-                <div className="border-[var(--border-color-01)]/15 space-y-3 border-t pt-4">
-                  <h3 className="text-sm font-bold text-[var(--color-01)]">
-                    Thông tin liên hệ công khai
-                  </h3>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-[var(--color-05)]">
+                      Họ và tên hiển thị
+                    </label>
                     <Input
-                      value={cv.location}
+                      value={cv.fullName}
                       onChange={(e) =>
                         updateCv((prev) => ({
                           ...prev,
-                          location: e.target.value,
+                          fullName: e.target.value,
                         }))
                       }
-                      placeholder="Địa điểm (VD: Hà Nội, Việt Nam)"
-                    />
-                    <Input
-                      value={cv.publicEmail}
-                      onChange={(e) =>
-                        updateCv((prev) => ({
-                          ...prev,
-                          publicEmail: e.target.value,
-                        }))
-                      }
-                      placeholder="Email công khai"
-                    />
-                    <Input
-                      value={cv.phone}
-                      onChange={(e) =>
-                        updateCv((prev) => ({ ...prev, phone: e.target.value }))
-                      }
-                      placeholder="Số điện thoại"
-                    />
-                    <Input
-                      value={cv.website}
-                      onChange={(e) =>
-                        updateCv((prev) => ({
-                          ...prev,
-                          website: e.target.value,
-                        }))
-                      }
-                      placeholder="Website cá nhân (https://...)"
+                      placeholder="Nguyễn Văn A"
                     />
                   </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-[var(--color-05)]">
+                      Trạng thái sẵn sàng
+                    </label>
+                    <Input
+                      value={cv.availability}
+                      onChange={(e) =>
+                        updateCv((prev) => ({
+                          ...prev,
+                          availability: e.target.value,
+                        }))
+                      }
+                      placeholder="Open to opportunities"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-[var(--color-05)]">
+                    Chức danh / Headline
+                  </label>
                   <Input
-                    value={cv.resumePdfUrl}
+                    value={cv.headline}
                     onChange={(e) =>
                       updateCv((prev) => ({
                         ...prev,
-                        resumePdfUrl: e.target.value,
+                        headline: e.target.value,
                       }))
                     }
-                    placeholder="Link tải file PDF CV ngoài (tuỳ chọn — trang CV đã có nút In/Xuất PDF sẵn)"
+                    placeholder="Full-Stack Rust & TypeScript Engineer"
                   />
                 </div>
 
-                {/* Social Links */}
-                <div className="border-[var(--border-color-01)]/15 space-y-3 border-t pt-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-[var(--color-01)]">
-                      Mạng xã hội & Hồ sơ
-                    </h3>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        updateCv((prev) => ({
-                          ...prev,
-                          socialLinks: [
-                            ...prev.socialLinks,
-                            {
-                              id: uid('soc'),
-                              platform: 'GitHub',
-                              label: 'GitHub',
-                              url: 'https://github.com/',
-                            },
-                          ],
-                        }))
-                      }
-                      className="h-8 gap-1 text-xs"
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-[var(--color-05)]">
+                    Câu châm ngôn / Tagline
+                  </label>
+                  <Input
+                    value={cv.tagline}
+                    onChange={(e) =>
+                      updateCv((prev) => ({
+                        ...prev,
+                        tagline: e.target.value,
+                      }))
+                    }
+                    placeholder="Building fast systems and clean interfaces."
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-[var(--color-05)]">
+                    Giới thiệu ngắn (Bio)
+                  </label>
+                  <Textarea
+                    value={cv.bio}
+                    onChange={(e) =>
+                      updateCv((prev) => ({ ...prev, bio: e.target.value }))
+                    }
+                    rows={4}
+                    placeholder="Giới thiệu bản thân, thế mạnh và mục tiêu nghề nghiệp..."
+                  />
+                </div>
+
+                <label className="flex cursor-pointer items-center gap-2 pt-1 text-xs text-[var(--color-05)]">
+                  <input
+                    type="checkbox"
+                    checked={syncAccountProfile}
+                    onChange={(e) => setSyncAccountProfile(e.target.checked)}
+                  />
+                  <span>
+                    Đồng bộ Họ tên & Avatar về hồ sơ tài khoản chính khi lưu
+                  </span>
+                </label>
+              </div>
+
+              <div className="border-[var(--border-color-01)]/15 space-y-3 border-t pt-4">
+                <h3 className="text-sm font-bold text-[var(--color-01)]">
+                  Thông tin liên hệ công khai
+                </h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Input
+                    value={cv.location}
+                    onChange={(e) =>
+                      updateCv((prev) => ({
+                        ...prev,
+                        location: e.target.value,
+                      }))
+                    }
+                    placeholder="Địa điểm (VD: Hà Nội, Việt Nam)"
+                  />
+                  <Input
+                    value={cv.publicEmail}
+                    onChange={(e) =>
+                      updateCv((prev) => ({
+                        ...prev,
+                        publicEmail: e.target.value,
+                      }))
+                    }
+                    placeholder="Email công khai"
+                  />
+                  <Input
+                    value={cv.phone}
+                    onChange={(e) =>
+                      updateCv((prev) => ({ ...prev, phone: e.target.value }))
+                    }
+                    placeholder="Số điện thoại"
+                  />
+                  <Input
+                    value={cv.website}
+                    onChange={(e) =>
+                      updateCv((prev) => ({
+                        ...prev,
+                        website: e.target.value,
+                      }))
+                    }
+                    placeholder="Website cá nhân (https://...)"
+                  />
+                </div>
+                <Input
+                  value={cv.resumePdfUrl}
+                  onChange={(e) =>
+                    updateCv((prev) => ({
+                      ...prev,
+                      resumePdfUrl: e.target.value,
+                    }))
+                  }
+                  placeholder="Link tải file PDF CV ngoài (tuỳ chọn — trang CV đã có nút In/Xuất PDF sẵn)"
+                />
+              </div>
+
+              {/* Social Links */}
+              <div className="border-[var(--border-color-01)]/15 space-y-3 border-t pt-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-[var(--color-01)]">
+                    Mạng xã hội & Hồ sơ
+                  </h3>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      updateCv((prev) => ({
+                        ...prev,
+                        socialLinks: [
+                          ...prev.socialLinks,
+                          {
+                            id: uid('soc'),
+                            platform: 'GitHub',
+                            label: 'GitHub',
+                            url: 'https://github.com/',
+                          },
+                        ],
+                      }))
+                    }
+                    className="h-8 gap-1 text-xs"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Thêm link</span>
+                  </Button>
+                </div>
+                <div className="space-y-2.5">
+                  {cv.socialLinks.map((social, idx) => (
+                    <div
+                      key={social.id || idx}
+                      className="border-[var(--border-color-01)]/15 flex flex-col gap-2 rounded-lg border p-2.5 sm:flex-row sm:items-center sm:border-0 sm:p-0"
                     >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>Thêm link</span>
-                    </Button>
-                  </div>
-                  <div className="space-y-2">
-                    {cv.socialLinks.map((social, idx) => (
-                      <div
-                        key={social.id || idx}
-                        className="flex items-center gap-2"
-                      >
-                        <Input
-                          value={social.label}
-                          onChange={(e) =>
-                            updateCv((prev) => ({
-                              ...prev,
-                              socialLinks: prev.socialLinks.map((s, i) =>
-                                i === idx
-                                  ? {
-                                      ...s,
-                                      label: e.target.value,
-                                      platform: e.target.value,
-                                    }
-                                  : s,
-                              ),
-                            }))
-                          }
-                          placeholder="GitHub / LinkedIn"
-                          className="h-9 w-36 text-sm"
-                        />
+                      <Input
+                        value={social.label}
+                        onChange={(e) =>
+                          updateCv((prev) => ({
+                            ...prev,
+                            socialLinks: prev.socialLinks.map((s, i) =>
+                              i === idx
+                                ? {
+                                    ...s,
+                                    label: e.target.value,
+                                    platform: e.target.value,
+                                  }
+                                : s,
+                            ),
+                          }))
+                        }
+                        placeholder="GitHub / LinkedIn"
+                        className="h-9 w-full text-sm sm:w-36 sm:shrink-0"
+                      />
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
                         <Input
                           value={social.url}
                           onChange={(e) =>
@@ -763,10 +810,12 @@ export default function CvStudioPage() {
                             }))
                           }
                           placeholder="https://..."
-                          className="h-9 flex-1 text-sm"
+                          className="h-9 min-w-0 flex-1 text-sm"
                         />
                         <button
                           type="button"
+                          aria-label="Xoá liên kết mạng xã hội"
+                          title="Xoá liên kết"
                           onClick={() =>
                             updateCv((prev) => ({
                               ...prev,
@@ -775,551 +824,559 @@ export default function CvStudioPage() {
                               ),
                             }))
                           }
-                          className="p-1.5 text-[var(--color-05)] hover:text-red-500"
+                          className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-md text-[var(--color-05)] hover:bg-red-500/10 hover:text-red-500"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            )}
+            </div>
+          )}
 
-            {/* TAB 2: CREATIVE BLOCKS CANVAS */}
-            {activeTab === 'blocks' && (
-              <div className="space-y-4">
-                <div className="border-[var(--border-color-01)]/20 rounded-2xl border p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-base font-bold text-[var(--color-01)]">
-                        Các khối nội dung trên CV
-                      </h2>
-                      <p className="text-xs text-[var(--color-05)]">
-                        Thêm, kéo thứ tự, chia cột Full/Half hoặc kết hợp nhiều
-                        khối tự do theo ý muốn.
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => setShowAddPalette((v) => !v)}
-                      className="hover:bg-[var(--color-02)]/90 gap-1.5 bg-[var(--color-02)] text-white"
-                    >
-                      <Plus className="h-4 w-4" />
-                      <span>Thêm khối sáng chế</span>
-                    </Button>
+          {/* TAB 2: CREATIVE BLOCKS CANVAS */}
+          {activeTab === 'blocks' && (
+            <div className="space-y-4">
+              <div className="border-[var(--border-color-01)]/20 rounded-2xl border p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-bold text-[var(--color-01)]">
+                      Các khối nội dung trên CV
+                    </h2>
+                    <p className="text-xs text-[var(--color-05)]">
+                      Thêm, kéo thứ tự, chia cột Full/Half hoặc kết hợp nhiều
+                      khối tự do theo ý muốn.
+                    </p>
                   </div>
-
-                  {showAddPalette && (
-                    <div className="border-[var(--border-color-01)]/15 mt-4 grid grid-cols-1 gap-2 border-t pt-4 sm:grid-cols-2">
-                      {CV_BLOCK_CATALOG.map((item) => (
-                        <button
-                          key={item.type}
-                          type="button"
-                          onClick={() => handleAddBlock(item.type)}
-                          className="border-[var(--border-color-01)]/20 hover:bg-[var(--color-02)]/5 rounded-xl border p-3 text-left transition-all hover:border-[var(--color-02)]"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-semibold text-[var(--color-01)]">
-                              {item.label}
-                            </span>
-                            {item.badge && (
-                              <span className="shrink-0 rounded-full bg-[#0071e3]/15 px-2 py-0.5 text-[10px] font-semibold text-[#0071e3] dark:text-[#60a5fa]">
-                                {item.badge}
-                              </span>
-                            )}
-                          </div>
-                          <div className="mt-0.5 text-xs text-[var(--color-05)]">
-                            {item.shortDesc}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setShowAddPalette((v) => !v)}
+                    className="hover:bg-[var(--color-02)]/90 gap-1.5 bg-[var(--color-02)] text-white"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>Thêm khối sáng chế</span>
+                  </Button>
                 </div>
 
-                {/* Block Accordion Stack */}
-                <div className="space-y-3">
-                  {cv.blocks.map((block, idx) => {
-                    const isExpanded = expandedBlockId === block.id;
-                    const catalogEntry = CV_BLOCK_CATALOG.find(
-                      (c) => c.type === block.type,
-                    );
-
-                    return (
-                      <div
-                        key={block.id}
-                        className={`rounded-2xl border transition-colors ${
-                          isExpanded
-                            ? 'border-[var(--color-02)]/60 bg-[var(--color-11)]'
-                            : 'border-[var(--border-color-01)]/20 bg-[var(--color-11)]/70'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2 px-4 py-3">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setExpandedBlockId(isExpanded ? null : block.id)
-                            }
-                            className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
-                          >
-                            {isExpanded ? (
-                              <ChevronUp className="h-4 w-4 shrink-0 text-[var(--color-02)]" />
-                            ) : (
-                              <ChevronDown className="h-4 w-4 shrink-0 text-[var(--color-05)]" />
-                            )}
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                <span className="truncate text-sm font-semibold text-[var(--color-01)]">
-                                  {block.title ||
-                                    catalogEntry?.label ||
-                                    block.type}
-                                </span>
-                                <span className="bg-[var(--color-01)]/5 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium uppercase text-[var(--color-05)]">
-                                  {block.span === 'half' ? '1/2' : 'Full'}
-                                </span>
-                              </div>
-                              <div className="truncate text-xs text-[var(--color-05)]">
-                                {catalogEntry?.label || block.type}
-                              </div>
-                            </div>
-                          </button>
-
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              disabled={idx === 0}
-                              onClick={() => handleMoveBlock(idx, -1)}
-                              title="Đưa lên trên"
-                              className="hover:bg-[var(--color-01)]/5 rounded p-1.5 text-[var(--color-05)] hover:text-[var(--color-01)] disabled:opacity-30"
-                            >
-                              <ArrowUp className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={idx === cv.blocks.length - 1}
-                              onClick={() => handleMoveBlock(idx, 1)}
-                              title="Đưa xuống dưới"
-                              className="hover:bg-[var(--color-01)]/5 rounded p-1.5 text-[var(--color-05)] hover:text-[var(--color-01)] disabled:opacity-30"
-                            >
-                              <ArrowDown className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleUpdateBlock(block.id, {
-                                  visible: !block.visible,
-                                })
-                              }
-                              title={block.visible ? 'Ẩn khối' : 'Hiện khối'}
-                              className="hover:bg-[var(--color-01)]/5 rounded p-1.5 text-[var(--color-05)] hover:text-[var(--color-01)]"
-                            >
-                              {block.visible ? (
-                                <Eye className="h-3.5 w-3.5" />
-                              ) : (
-                                <EyeOff className="h-3.5 w-3.5 text-amber-500" />
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDuplicateBlock(idx)}
-                              title="Nhân bản khối"
-                              className="hover:bg-[var(--color-01)]/5 rounded p-1.5 text-[var(--color-05)] hover:text-[var(--color-01)]"
-                            >
-                              <Copy className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteBlock(block.id)}
-                              title="Xoá khối"
-                              className="rounded p-1.5 text-[var(--color-05)] hover:bg-red-500/10 hover:text-red-500"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </div>
-
-                        {isExpanded && (
-                          <div className="border-[var(--border-color-01)]/15 space-y-4 border-t p-4">
-                            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                              <div className="space-y-1">
-                                <label className="text-xs font-medium text-[var(--color-05)]">
-                                  Tiêu đề khối
-                                </label>
-                                <Input
-                                  value={block.title}
-                                  onChange={(e) =>
-                                    handleUpdateBlock(block.id, {
-                                      title: e.target.value,
-                                    })
-                                  }
-                                  placeholder="Tiêu đề hiển thị"
-                                  className="h-9 text-sm"
-                                />
-                              </div>
-                              <div className="space-y-1">
-                                <label className="text-xs font-medium text-[var(--color-05)]">
-                                  Phụ đề ngắn
-                                </label>
-                                <Input
-                                  value={block.subtitle}
-                                  onChange={(e) =>
-                                    handleUpdateBlock(block.id, {
-                                      subtitle: e.target.value,
-                                    })
-                                  }
-                                  placeholder="Mô tả phụ (tuỳ chọn)"
-                                  className="h-9 text-sm"
-                                />
-                              </div>
-                            </div>
-
-                            {/* Span & Style controls */}
-                            <div className="bg-[var(--color-01)]/[0.03] flex flex-wrap items-center gap-4 rounded-lg px-3 py-2 text-xs">
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-medium text-[var(--color-05)]">
-                                  Độ rộng:
-                                </span>
-                                {(
-                                  [
-                                    { id: 'full', label: 'Toàn hàng' },
-                                    { id: 'half', label: 'Nửa cột' },
-                                  ] as Array<{
-                                    id: CvBlockSpan;
-                                    label: string;
-                                  }>
-                                ).map((opt) => (
-                                  <button
-                                    key={opt.id}
-                                    type="button"
-                                    onClick={() =>
-                                      handleUpdateBlock(block.id, {
-                                        span: opt.id,
-                                      })
-                                    }
-                                    className={`rounded px-2 py-0.5 font-medium ${
-                                      block.span === opt.id
-                                        ? 'bg-[var(--color-02)] text-white'
-                                        : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
-                                    }`}
-                                  >
-                                    {opt.label}
-                                  </button>
-                                ))}
-                              </div>
-
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="font-medium text-[var(--color-05)]">
-                                  Kiểu khung:
-                                </span>
-                                {(
-                                  [
-                                    { id: 'card', label: 'Thẻ nổi' },
-                                    { id: 'bordered', label: 'Viền mảnh' },
-                                    { id: 'accent', label: 'Nhấn màu' },
-                                    { id: 'default', label: 'Đường kẻ' },
-                                    { id: 'minimal', label: 'Tối giản' },
-                                  ] as Array<{
-                                    id: CvBlockStyleVariant;
-                                    label: string;
-                                  }>
-                                ).map((opt) => (
-                                  <button
-                                    key={opt.id}
-                                    type="button"
-                                    onClick={() =>
-                                      handleUpdateBlock(block.id, {
-                                        styleVariant: opt.id,
-                                      })
-                                    }
-                                    className={`rounded px-2 py-0.5 font-medium ${
-                                      block.styleVariant === opt.id
-                                        ? 'bg-[var(--color-02)] text-white'
-                                        : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
-                                    }`}
-                                  >
-                                    {opt.label}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-
-                            <CvBlockEditor
-                              block={block}
-                              onChangeData={(nextData) =>
-                                handleUpdateBlock(block.id, { data: nextData })
-                              }
-                            />
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* TAB 3: LAYOUT & THEME */}
-            {activeTab === 'theme' && (
-              <div className="border-[var(--border-color-01)]/20 space-y-6 rounded-2xl border p-5">
-                <div className="space-y-3">
-                  <h2 className="flex items-center gap-2 text-base font-bold text-[var(--color-01)]">
-                    <LayoutGrid className="h-4 w-4 text-[var(--color-02)]" />
-                    <span>Bố cục trang CV</span>
-                  </h2>
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    {(
-                      [
-                        {
-                          id: 'apple',
-                          title: 'Apple Showcase',
-                          desc: 'Keynote Hero, thanh Liquid Glass nổi, chữ SF Pro & tương phản chuẩn Apple HIG',
-                          badge: 'Apple HIG',
-                        },
-                        {
-                          id: 'editorial',
-                          title: 'Editorial',
-                          desc: 'Tạp chí tinh gọn, đồng điệu với CNC Blog',
-                        },
-                        {
-                          id: 'split',
-                          title: 'Split Sidebar',
-                          desc: 'Cột hồ sơ cố định bên trái + canvas bên phải',
-                        },
-                        {
-                          id: 'bento',
-                          title: 'Bento Grid',
-                          desc: 'Lưới thẻ mô-đun Full/Half hiện đại',
-                        },
-                        {
-                          id: 'minimal',
-                          title: 'Minimal Print',
-                          desc: 'CV cổ điển tối giản, tối ưu in A4 PDF',
-                        },
-                      ] as Array<{
-                        id: CvLayoutPreset;
-                        title: string;
-                        desc: string;
-                        badge?: string;
-                      }>
-                    ).map((opt) => (
+                {showAddPalette && (
+                  <div className="border-[var(--border-color-01)]/15 mt-4 grid grid-cols-1 gap-2 border-t pt-4 sm:grid-cols-2">
+                    {CV_BLOCK_CATALOG.map((item) => (
                       <button
-                        key={opt.id}
+                        key={item.type}
                         type="button"
-                        onClick={() =>
-                          updateCv((prev) => ({
-                            ...prev,
-                            theme: { ...prev.theme, layout: opt.id },
-                          }))
-                        }
-                        className={`rounded-xl border p-3.5 text-left transition-all ${
-                          opt.id === 'apple' ? 'sm:col-span-2' : ''
-                        } ${
-                          cv.theme.layout === opt.id
-                            ? 'bg-[var(--color-02)]/10 border-[var(--color-02)]'
-                            : 'border-[var(--border-color-01)]/25 hover:border-[var(--color-02)]/50'
-                        }`}
+                        onClick={() => handleAddBlock(item.type)}
+                        className="border-[var(--border-color-01)]/20 hover:bg-[var(--color-02)]/5 rounded-xl border p-3 text-left transition-all hover:border-[var(--color-02)]"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-bold text-[var(--color-01)]">
-                            {opt.title}
+                          <span className="text-sm font-semibold text-[var(--color-01)]">
+                            {item.label}
                           </span>
-                          {opt.badge && (
-                            <span className="rounded-full bg-[#0071e3]/15 px-2 py-0.5 text-[10px] font-semibold text-[#0071e3] dark:text-[#60a5fa]">
-                              {opt.badge}
+                          {item.badge && (
+                            <span className="shrink-0 rounded-full bg-[#0071e3]/15 px-2 py-0.5 text-[10px] font-semibold text-[#0071e3] dark:text-[#60a5fa]">
+                              {item.badge}
                             </span>
                           )}
                         </div>
                         <div className="mt-0.5 text-xs text-[var(--color-05)]">
-                          {opt.desc}
+                          {item.shortDesc}
                         </div>
                       </button>
                     ))}
                   </div>
-                </div>
+                )}
+              </div>
 
-                {/* Cover Banner Style */}
-                <div className="border-[var(--border-color-01)]/15 space-y-3 border-t pt-4">
-                  <h3 className="text-sm font-bold text-[var(--color-01)]">
-                    Phong cách ảnh bìa (Cover)
-                  </h3>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {(
-                      [
-                        { id: 'apple_mesh', label: 'Apple Keynote Glow' },
-                        { id: 'aurora', label: 'Aurora Glow' },
-                        { id: 'grid', label: 'Blueprint Grid' },
-                        { id: 'editorial', label: 'Editorial Bar' },
-                        { id: 'minimal', label: 'Không cover' },
-                      ] as Array<{ id: CvCoverStyle; label: string }>
-                    ).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() =>
-                          updateCv((prev) => ({
-                            ...prev,
-                            theme: { ...prev.theme, coverStyle: opt.id },
-                          }))
-                        }
-                        className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
-                          cv.theme.coverStyle === opt.id
-                            ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
-                            : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                  <InlineImageField
-                    label="Hoặc tải ảnh bìa tuỳ chỉnh riêng (Cover Image)"
-                    value={cv.theme.coverImageUrl}
-                    onChange={(url) =>
-                      updateCv((prev) => ({
-                        ...prev,
-                        theme: { ...prev.theme, coverImageUrl: url },
-                      }))
-                    }
-                  />
-                </div>
+              {/* Block Accordion Stack */}
+              <div className="space-y-3">
+                {cv.blocks.map((block, idx) => {
+                  const isExpanded = expandedBlockId === block.id;
+                  const catalogEntry = CV_BLOCK_CATALOG.find(
+                    (c) => c.type === block.type,
+                  );
 
-                {/* Accent Color */}
-                <div className="border-[var(--border-color-01)]/15 space-y-3 border-t pt-4">
-                  <h3 className="text-sm font-bold text-[var(--color-01)]">
-                    Màu nhấn thương hiệu cá nhân (Accent Color)
-                  </h3>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    {CV_ACCENT_PRESETS.map((preset) => (
-                      <button
-                        key={preset.hex}
-                        type="button"
-                        onClick={() =>
-                          updateCv((prev) => ({
-                            ...prev,
-                            theme: { ...prev.theme, accentColor: preset.hex },
-                          }))
-                        }
-                        title={preset.name}
-                        className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-all ${
-                          cv.theme.accentColor.toLowerCase() === preset.hex
-                            ? 'border-[var(--color-01)] shadow-sm'
-                            : 'border-[var(--border-color-01)]/25'
-                        }`}
-                      >
-                        <span
-                          className="h-3.5 w-3.5 rounded-full"
-                          style={{ backgroundColor: preset.hex }}
-                        />
-                        <span>{preset.name}</span>
-                      </button>
-                    ))}
-                    <label className="border-[var(--border-color-01)]/25 inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium">
-                      <input
-                        type="color"
-                        value={cv.theme.accentColor}
-                        onChange={(e) =>
-                          updateCv((prev) => ({
-                            ...prev,
-                            theme: {
-                              ...prev.theme,
-                              accentColor: e.target.value,
-                            },
-                          }))
-                        }
-                        className="h-4 w-5 cursor-pointer border-0 bg-transparent p-0"
-                      />
-                      <span>Tuỳ chọn ({cv.theme.accentColor})</span>
-                    </label>
-                  </div>
-                </div>
+                  return (
+                    <div
+                      key={block.id}
+                      className={`rounded-2xl border transition-colors ${
+                        isExpanded
+                          ? 'border-[var(--color-02)]/60 bg-[var(--color-11)]'
+                          : 'border-[var(--border-color-01)]/20 bg-[var(--color-11)]/70'
+                      }`}
+                    >
+                      <div className="flex flex-col gap-2 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedBlockId(isExpanded ? null : block.id)
+                          }
+                          className="flex min-h-[40px] w-full min-w-0 flex-1 items-center gap-2.5 text-left sm:min-h-0 sm:w-auto"
+                        >
+                          {isExpanded ? (
+                            <ChevronUp className="h-4 w-4 shrink-0 text-[var(--color-02)]" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4 shrink-0 text-[var(--color-05)]" />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate text-sm font-semibold text-[var(--color-01)]">
+                                {block.title ||
+                                  catalogEntry?.label ||
+                                  block.type}
+                              </span>
+                              <span className="bg-[var(--color-01)]/5 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium uppercase text-[var(--color-05)]">
+                                {block.span === 'half' ? '1/2' : 'Full'}
+                              </span>
+                            </div>
+                            <div className="truncate text-xs text-[var(--color-05)]">
+                              {catalogEntry?.label || block.type}
+                            </div>
+                          </div>
+                        </button>
 
-                {/* Display switches */}
-                <div className="border-[var(--border-color-01)]/15 space-y-3 border-t pt-4">
-                  <label className="border-[var(--border-color-01)]/20 flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5">
-                    <div>
-                      <div className="text-sm font-semibold text-[var(--color-01)]">
-                        Hiển thị bài viết CNC Blog của tôi trên CV
+                        <div className="border-[var(--border-color-01)]/10 flex shrink-0 items-center justify-end gap-1 border-t pt-2 sm:border-t-0 sm:pt-0">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => handleMoveBlock(idx, -1)}
+                            aria-label="Đưa khối lên trên"
+                            title="Đưa lên trên"
+                            className="hover:bg-[var(--color-01)]/5 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-[var(--color-05)] hover:text-[var(--color-01)] disabled:opacity-30 sm:min-h-[32px] sm:min-w-[32px]"
+                          >
+                            <ArrowUp className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === cv.blocks.length - 1}
+                            onClick={() => handleMoveBlock(idx, 1)}
+                            aria-label="Đưa khối xuống dưới"
+                            title="Đưa xuống dưới"
+                            className="hover:bg-[var(--color-01)]/5 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-[var(--color-05)] hover:text-[var(--color-01)] disabled:opacity-30 sm:min-h-[32px] sm:min-w-[32px]"
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleUpdateBlock(block.id, {
+                                visible: !block.visible,
+                              })
+                            }
+                            aria-label={block.visible ? 'Ẩn khối' : 'Hiện khối'}
+                            title={block.visible ? 'Ẩn khối' : 'Hiện khối'}
+                            className="hover:bg-[var(--color-01)]/5 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-[var(--color-05)] hover:text-[var(--color-01)] sm:min-h-[32px] sm:min-w-[32px]"
+                          >
+                            {block.visible ? (
+                              <Eye className="h-3.5 w-3.5" />
+                            ) : (
+                              <EyeOff className="h-3.5 w-3.5 text-amber-500" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDuplicateBlock(idx)}
+                            aria-label="Nhân bản khối"
+                            title="Nhân bản khối"
+                            className="hover:bg-[var(--color-01)]/5 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-[var(--color-05)] hover:text-[var(--color-01)] sm:min-h-[32px] sm:min-w-[32px]"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteBlock(block.id)}
+                            aria-label="Xoá khối"
+                            title="Xoá khối"
+                            className="ml-2 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-[var(--color-05)] hover:bg-red-500/10 hover:text-red-500 sm:min-h-[32px] sm:min-w-[32px]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
-                      <div className="text-xs text-[var(--color-05)]">
-                        Tự động gắn các bài viết bạn đã xuất bản vào cuối trang
-                        CV
-                      </div>
+
+                      {isExpanded && (
+                        <div className="border-[var(--border-color-01)]/15 space-y-4 border-t p-3.5 sm:p-4">
+                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                            <div className="space-y-1">
+                              <label className="text-xs font-medium text-[var(--color-05)]">
+                                Tiêu đề khối
+                              </label>
+                              <Input
+                                value={block.title}
+                                onChange={(e) =>
+                                  handleUpdateBlock(block.id, {
+                                    title: e.target.value,
+                                  })
+                                }
+                                placeholder="Tiêu đề hiển thị"
+                                className="h-9 text-sm"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="text-xs font-medium text-[var(--color-05)]">
+                                Phụ đề ngắn
+                              </label>
+                              <Input
+                                value={block.subtitle}
+                                onChange={(e) =>
+                                  handleUpdateBlock(block.id, {
+                                    subtitle: e.target.value,
+                                  })
+                                }
+                                placeholder="Mô tả phụ (tuỳ chọn)"
+                                className="h-9 text-sm"
+                              />
+                            </div>
+                          </div>
+
+                          {/* Span & Style controls */}
+                          <div className="bg-[var(--color-01)]/[0.03] flex flex-wrap items-center gap-4 rounded-lg px-3 py-2 text-xs">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-medium text-[var(--color-05)]">
+                                Độ rộng:
+                              </span>
+                              {(
+                                [
+                                  { id: 'full', label: 'Toàn hàng' },
+                                  { id: 'half', label: 'Nửa cột' },
+                                ] as Array<{
+                                  id: CvBlockSpan;
+                                  label: string;
+                                }>
+                              ).map((opt) => (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() =>
+                                    handleUpdateBlock(block.id, {
+                                      span: opt.id,
+                                    })
+                                  }
+                                  className={`inline-flex min-h-[36px] items-center rounded px-2.5 py-1.5 font-medium sm:min-h-0 sm:px-2 sm:py-0.5 ${
+                                    block.span === opt.id
+                                      ? 'bg-[var(--color-02)] text-white'
+                                      : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-medium text-[var(--color-05)]">
+                                Kiểu khung:
+                              </span>
+                              {(
+                                [
+                                  { id: 'card', label: 'Thẻ nổi' },
+                                  { id: 'bordered', label: 'Viền mảnh' },
+                                  { id: 'accent', label: 'Nhấn màu' },
+                                  { id: 'default', label: 'Đường kẻ' },
+                                  { id: 'minimal', label: 'Tối giản' },
+                                ] as Array<{
+                                  id: CvBlockStyleVariant;
+                                  label: string;
+                                }>
+                              ).map((opt) => (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() =>
+                                    handleUpdateBlock(block.id, {
+                                      styleVariant: opt.id,
+                                    })
+                                  }
+                                  className={`inline-flex min-h-[36px] items-center rounded px-2.5 py-1.5 font-medium sm:min-h-0 sm:px-2 sm:py-0.5 ${
+                                    block.styleVariant === opt.id
+                                      ? 'bg-[var(--color-02)] text-white'
+                                      : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <CvBlockEditor
+                            block={block}
+                            onChangeData={(nextData) =>
+                              handleUpdateBlock(block.id, { data: nextData })
+                            }
+                          />
+                        </div>
+                      )}
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={cv.theme.showPosts}
-                      onChange={(e) =>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: LAYOUT & THEME */}
+          {activeTab === 'theme' && (
+            <div className="border-[var(--border-color-01)]/20 space-y-6 rounded-2xl border p-4 sm:p-5">
+              <div className="space-y-3">
+                <h2 className="flex items-center gap-2 text-base font-bold text-[var(--color-01)]">
+                  <LayoutGrid className="h-4 w-4 text-[var(--color-02)]" />
+                  <span>Bố cục trang CV</span>
+                </h2>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {(
+                    [
+                      {
+                        id: 'apple',
+                        title: 'Apple Showcase',
+                        desc: 'Keynote Hero, thanh Liquid Glass nổi, chữ SF Pro & tương phản chuẩn Apple HIG',
+                        badge: 'Apple HIG',
+                      },
+                      {
+                        id: 'editorial',
+                        title: 'Editorial',
+                        desc: 'Tạp chí tinh gọn, đồng điệu với CNC Blog',
+                      },
+                      {
+                        id: 'split',
+                        title: 'Split Sidebar',
+                        desc: 'Cột hồ sơ cố định bên trái + canvas bên phải',
+                      },
+                      {
+                        id: 'bento',
+                        title: 'Bento Grid',
+                        desc: 'Lưới thẻ mô-đun Full/Half hiện đại',
+                      },
+                      {
+                        id: 'minimal',
+                        title: 'Minimal Print',
+                        desc: 'CV cổ điển tối giản, tối ưu in A4 PDF',
+                      },
+                    ] as Array<{
+                      id: CvLayoutPreset;
+                      title: string;
+                      desc: string;
+                      badge?: string;
+                    }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() =>
                         updateCv((prev) => ({
                           ...prev,
-                          theme: { ...prev.theme, showPosts: e.target.checked },
+                          theme: { ...prev.theme, layout: opt.id },
                         }))
                       }
-                      className="h-4 w-4"
-                    />
-                  </label>
+                      className={`rounded-xl border p-3.5 text-left transition-all ${
+                        opt.id === 'apple' ? 'sm:col-span-2' : ''
+                      } ${
+                        cv.theme.layout === opt.id
+                          ? 'bg-[var(--color-02)]/10 border-[var(--color-02)]'
+                          : 'border-[var(--border-color-01)]/25 hover:border-[var(--color-02)]/50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-[var(--color-01)]">
+                          {opt.title}
+                        </span>
+                        {opt.badge && (
+                          <span className="rounded-full bg-[#0071e3]/15 px-2 py-0.5 text-[10px] font-semibold text-[#0071e3] dark:text-[#60a5fa]">
+                            {opt.badge}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 text-xs text-[var(--color-05)]">
+                        {opt.desc}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-                  <label className="border-[var(--border-color-01)]/20 flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5">
-                    <div>
-                      <div className="text-sm font-semibold text-[var(--color-01)]">
-                        Chế độ thu gọn (Compact Mode)
-                      </div>
-                      <div className="text-xs text-[var(--color-05)]">
-                        Giảm khoảng trống lề để hiển thị nhiều nội dung hơn trên
-                        một màn hình
-                      </div>
-                    </div>
+              {/* Cover Banner Style */}
+              <div className="border-[var(--border-color-01)]/15 space-y-3 border-t pt-4">
+                <h3 className="text-sm font-bold text-[var(--color-01)]">
+                  Phong cách ảnh bìa (Cover)
+                </h3>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {(
+                    [
+                      { id: 'apple_mesh', label: 'Apple Keynote Glow' },
+                      { id: 'aurora', label: 'Aurora Glow' },
+                      { id: 'grid', label: 'Blueprint Grid' },
+                      { id: 'editorial', label: 'Editorial Bar' },
+                      { id: 'minimal', label: 'Không cover' },
+                    ] as Array<{ id: CvCoverStyle; label: string }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() =>
+                        updateCv((prev) => ({
+                          ...prev,
+                          theme: { ...prev.theme, coverStyle: opt.id },
+                        }))
+                      }
+                      className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
+                        cv.theme.coverStyle === opt.id
+                          ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
+                          : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                <InlineImageField
+                  label="Hoặc tải ảnh bìa tuỳ chỉnh riêng (Cover Image)"
+                  value={cv.theme.coverImageUrl}
+                  onChange={(url) =>
+                    updateCv((prev) => ({
+                      ...prev,
+                      theme: { ...prev.theme, coverImageUrl: url },
+                    }))
+                  }
+                />
+              </div>
+
+              {/* Accent Color */}
+              <div className="border-[var(--border-color-01)]/15 space-y-3 border-t pt-4">
+                <h3 className="text-sm font-bold text-[var(--color-01)]">
+                  Màu nhấn thương hiệu cá nhân (Accent Color)
+                </h3>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {CV_ACCENT_PRESETS.map((preset) => (
+                    <button
+                      key={preset.hex}
+                      type="button"
+                      onClick={() =>
+                        updateCv((prev) => ({
+                          ...prev,
+                          theme: { ...prev.theme, accentColor: preset.hex },
+                        }))
+                      }
+                      title={preset.name}
+                      className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-all ${
+                        cv.theme.accentColor.toLowerCase() === preset.hex
+                          ? 'border-[var(--color-01)] shadow-sm'
+                          : 'border-[var(--border-color-01)]/25'
+                      }`}
+                    >
+                      <span
+                        className="h-3.5 w-3.5 rounded-full"
+                        style={{ backgroundColor: preset.hex }}
+                      />
+                      <span>{preset.name}</span>
+                    </button>
+                  ))}
+                  <label className="border-[var(--border-color-01)]/25 inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium">
                     <input
-                      type="checkbox"
-                      checked={cv.theme.compactMode}
+                      type="color"
+                      value={cv.theme.accentColor}
                       onChange={(e) =>
                         updateCv((prev) => ({
                           ...prev,
                           theme: {
                             ...prev.theme,
-                            compactMode: e.target.checked,
+                            accentColor: e.target.value,
                           },
                         }))
                       }
-                      className="h-4 w-4"
+                      className="h-4 w-5 cursor-pointer border-0 bg-transparent p-0"
                     />
+                    <span>Tuỳ chọn ({cv.theme.accentColor})</span>
                   </label>
                 </div>
               </div>
-            )}
-          </section>
-        )}
 
-        {/* Right Live Preview Pane */}
-        {viewMode !== 'editor' && (
-          <section
-            className={`${
-              viewMode === 'preview' ? 'lg:col-span-12' : 'lg:col-span-7'
-            }`}
-          >
-            <div className="border-[var(--border-color-01)]/25 overflow-hidden rounded-2xl border bg-[var(--color-11)] shadow-sm">
-              <div className="border-[var(--border-color-01)]/15 bg-[var(--color-01)]/[0.03] flex items-center justify-between border-b px-4 py-2.5 text-xs text-[var(--color-05)]">
-                <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-red-400/80" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-amber-400/80" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/80" />
-                  <span className="ml-2 font-medium text-[var(--color-01)]">
-                    Live Preview — {fullPublicUrl}
-                  </span>
-                </div>
-                <span className="bg-[var(--color-02)]/15 rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-02)]">
-                  {cv.theme.layout === 'apple'
-                    ? 'Apple Showcase'
-                    : cv.theme.layout}
-                </span>
-              </div>
-              <div className="max-h-[calc(100vh-175px)] overflow-y-auto">
-                <CvRenderer user={user} cv={cv} posts={posts} isPreview />
+              {/* Display switches */}
+              <div className="border-[var(--border-color-01)]/15 space-y-3 border-t pt-4">
+                <label className="border-[var(--border-color-01)]/20 flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5">
+                  <div>
+                    <div className="text-sm font-semibold text-[var(--color-01)]">
+                      Hiển thị bài viết CNC Blog của tôi trên CV
+                    </div>
+                    <div className="text-xs text-[var(--color-05)]">
+                      Tự động gắn các bài viết bạn đã xuất bản vào cuối trang CV
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={cv.theme.showPosts}
+                    onChange={(e) =>
+                      updateCv((prev) => ({
+                        ...prev,
+                        theme: { ...prev.theme, showPosts: e.target.checked },
+                      }))
+                    }
+                    className="h-4 w-4"
+                  />
+                </label>
+
+                <label className="border-[var(--border-color-01)]/20 flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5">
+                  <div>
+                    <div className="text-sm font-semibold text-[var(--color-01)]">
+                      Chế độ thu gọn (Compact Mode)
+                    </div>
+                    <div className="text-xs text-[var(--color-05)]">
+                      Giảm khoảng trống lề để hiển thị nhiều nội dung hơn trên
+                      một màn hình
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={cv.theme.compactMode}
+                    onChange={(e) =>
+                      updateCv((prev) => ({
+                        ...prev,
+                        theme: {
+                          ...prev.theme,
+                          compactMode: e.target.checked,
+                        },
+                      }))
+                    }
+                    className="h-4 w-4"
+                  />
+                </label>
               </div>
             </div>
-          </section>
-        )}
+          )}
+        </section>
+
+        {/* Right Live Preview Pane */}
+        <section
+          className={`min-w-0 ${
+            mobileViewMode === 'editor' ? 'hidden' : 'block'
+          } ${
+            viewMode === 'editor'
+              ? 'lg:hidden'
+              : viewMode === 'preview'
+                ? 'lg:col-span-12 lg:block'
+                : 'lg:col-span-7 lg:block'
+          }`}
+        >
+          <div className="border-[var(--border-color-01)]/25 overflow-hidden rounded-2xl border bg-[var(--color-11)] shadow-sm">
+            <div className="border-[var(--border-color-01)]/15 bg-[var(--color-01)]/[0.03] flex items-center justify-between gap-2 border-b px-4 py-2.5 text-xs text-[var(--color-05)]">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-red-400/80" />
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-400/80" />
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400/80" />
+                <span className="ml-1 truncate font-medium text-[var(--color-01)]">
+                  Live Preview — {fullPublicUrl}
+                </span>
+              </div>
+              <span className="bg-[var(--color-02)]/15 shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-02)]">
+                {cv.theme.layout === 'apple'
+                  ? 'Apple Showcase'
+                  : cv.theme.layout}
+              </span>
+            </div>
+            <div className="lg:max-h-[calc(100dvh-175px)] lg:overflow-y-auto">
+              <CvRenderer user={user} cv={cv} posts={posts} isPreview />
+            </div>
+          </div>
+        </section>
       </div>
     </main>
   );

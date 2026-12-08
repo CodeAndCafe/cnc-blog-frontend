@@ -196,13 +196,13 @@ export default function CreateAccountPage() {
   };
 
   return (
-    <main className="flex min-h-screen flex-1 flex-col justify-center px-6 py-10 lg:px-8">
+    <main className="flex flex-1 flex-col justify-center px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
       <div className="mx-auto w-full max-w-sm">
         <Link
           href="/"
-          className="mb-6 inline-flex items-center gap-2 text-sm text-[var(--color-05)] transition-colors hover:text-[var(--color-01)]"
+          className="mb-4 inline-flex min-h-[44px] items-center gap-2 text-sm text-[var(--color-05)] transition-colors hover:text-[var(--color-01)] sm:mb-6"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Back to Code &amp; Cafe</span>
         </Link>
         <div className="flex justify-center">
@@ -215,14 +215,14 @@ export default function CreateAccountPage() {
           </Link>
         </div>
       </div>
-      <div className="mx-auto mt-8 w-full max-w-sm">
+      <div className="mx-auto mt-6 w-full max-w-sm sm:mt-8">
         <Card className="shadow-2xl backdrop-blur-md">
-          <CardHeader className="pb-4">
-            <h1 className="text-center text-xl font-bold leading-9 tracking-tight text-[var(--color-01)]">
+          <CardHeader className="px-4 pb-4 sm:px-6">
+            <h1 className="text-center text-xl font-bold leading-snug tracking-tight text-[var(--color-01)]">
               Create new account
             </h1>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-4 sm:px-6">
             <form onSubmit={handleCreateAccount} className="space-y-4">
               <div className="relative">
                 <UploadImage
@@ -248,7 +248,7 @@ export default function CreateAccountPage() {
                 </div>
                 <p className="px-1 text-xs text-[var(--color-05)]">
                   Your personal CV page:{' '}
-                  <span className="font-medium text-[var(--brand-accent-ink)]">
+                  <span className="break-all font-medium text-[var(--brand-accent-ink)]">
                     /{dataCreateAccount.username.trim() || 'your-username'}
                   </span>
                 </p>
@@ -298,19 +298,27 @@ export default function CreateAccountPage() {
                   className="pl-10"
                 />
               </div>
-              <div className="relative">
-                <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-70" />
-                <Input
-                  id="dateOfBirth"
-                  name="dateOfBirth"
-                  type="date"
-                  required
-                  placeholder="Date Of Birth"
-                  autoComplete="dateOfBirth"
-                  value={dataCreateAccount.dateOfBirth}
-                  onChange={(e) => handleChangeInput(e, 'dateOfBirth')}
-                  className="pl-10"
-                />
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="dateOfBirth"
+                  className="block px-1 text-xs font-medium text-[var(--color-05)]"
+                >
+                  Date of Birth
+                </label>
+                <div className="relative">
+                  <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-70" />
+                  <Input
+                    id="dateOfBirth"
+                    name="dateOfBirth"
+                    type="date"
+                    required
+                    placeholder="Date Of Birth"
+                    autoComplete="dateOfBirth"
+                    value={dataCreateAccount.dateOfBirth}
+                    onChange={(e) => handleChangeInput(e, 'dateOfBirth')}
+                    className="pl-10"
+                  />
+                </div>
               </div>
               <div className="relative">
                 <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-70" />
@@ -347,12 +355,12 @@ export default function CreateAccountPage() {
               </div>
             </form>
           </CardContent>
-          <CardFooter className="flex w-full justify-center pt-2 text-center">
-            <p className="text-sm text-[var(--color-05)]">
-              Already have an account?{' '}
+          <CardFooter className="flex w-full justify-center px-4 pt-2 text-center sm:px-6">
+            <p className="flex flex-wrap items-center justify-center text-sm text-[var(--color-05)]">
+              <span className="pr-1">Already have an account?</span>
               <Link
                 href="/login"
-                className="font-medium text-primary hover:underline"
+                className="inline-flex min-h-[44px] items-center font-medium text-primary hover:underline"
               >
                 Sign in
               </Link>

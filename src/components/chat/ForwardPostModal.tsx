@@ -301,14 +301,14 @@ export default function ForwardPostModal() {
       onClick={() => {
         if (!submitting) closeForwardModal();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 backdrop-blur-[2px] sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-[520px] flex-col overflow-hidden rounded-2xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl"
+        className="flex max-h-[90vh] w-full max-w-[520px] flex-col overflow-hidden rounded-2xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl supports-[height:100dvh]:max-h-[90dvh]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--border-color-01)]/15 px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-[var(--border-color-01)]/15 px-4 py-3 sm:px-5 sm:py-3.5">
           <div className="flex items-center gap-2">
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-02)]/15 text-[var(--color-02)]">
               <Send className="h-4 w-4" />
@@ -329,7 +329,7 @@ export default function ForwardPostModal() {
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
+        <div className="flex-1 space-y-3.5 overflow-y-auto px-4 py-3.5 sm:px-5 sm:py-4">
           {/* Hint banner (e.g. own post fallback) */}
           {forwardModalHint && (
             <div className="flex items-start gap-2.5 rounded-xl border border-[var(--color-02)]/30 bg-[var(--color-02)]/10 px-3.5 py-2.5 text-xs leading-relaxed text-[var(--color-01)]">
@@ -349,8 +349,8 @@ export default function ForwardPostModal() {
               />
             )}
             <div className="min-w-0 flex-1 space-y-1">
-              <p className="line-clamp-2 text-sm font-semibold text-[var(--color-01)]">
-                {forwardModalPost.title || 'Bài viết CNC Blog'}
+              <p className="line-clamp-2 break-words text-sm font-semibold text-[var(--color-01)]">
+                {forwardModalPost.title || 'Bài viết Code & Cafe'}
               </p>
               {forwardModalPost.description && (
                 <p className="line-clamp-1 text-xs text-[var(--color-05)]">
@@ -380,26 +380,26 @@ export default function ForwardPostModal() {
             <button
               type="button"
               onClick={() => setActiveTab('groups')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 activeTab === 'groups'
                   ? 'bg-[var(--color-02)] text-white'
                   : 'bg-[var(--border-color-01)]/10 text-[var(--color-05)] hover:text-[var(--color-01)]'
               }`}
             >
-              <Users className="h-3.5 w-3.5" />
+              <Users className="h-3.5 w-3.5 shrink-0" />
               <span>Nhóm chat</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('direct')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 activeTab === 'direct'
                   ? 'bg-[var(--color-02)] text-white'
                   : 'bg-[var(--border-color-01)]/10 text-[var(--color-05)] hover:text-[var(--color-01)]'
               }`}
             >
-              <MessageCircle className="h-3.5 w-3.5" />
+              <MessageCircle className="h-3.5 w-3.5 shrink-0" />
               <span>Tin nhắn riêng</span>
             </button>
           </div>
@@ -416,7 +416,7 @@ export default function ForwardPostModal() {
                   ? 'Tìm nhóm chat...'
                   : 'Tìm người dùng hoặc cuộc trò chuyện...'
               }
-              className="w-full rounded-xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] py-2 pl-9 pr-3 text-sm text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)]"
+              className="w-full rounded-xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] py-2 pl-9 pr-3 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-sm"
             />
           </div>
 
@@ -449,14 +449,14 @@ export default function ForwardPostModal() {
                       onChange={(e) => setNewGroupTitle(e.target.value)}
                       placeholder="Nhập tên nhóm chat mới..."
                       maxLength={80}
-                      className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3 py-1.5 text-xs text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)]"
+                      className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
                     />
                     <input
                       type="text"
                       value={newGroupUserQuery}
                       onChange={(e) => setNewGroupUserQuery(e.target.value)}
                       placeholder="Tìm thành viên theo tên hoặc @username..."
-                      className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3 py-1.5 text-xs text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)]"
+                      className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
                     />
 
                     <div className="max-h-36 space-y-1 overflow-y-auto pr-1">
@@ -631,7 +631,7 @@ export default function ForwardPostModal() {
 
               <div className="space-y-1.5">
                 <p className="px-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-05)]">
-                  Thành viên CNC Blog
+                  Thành viên Code &amp; Cafe
                 </p>
                 {loadingDirectUsers ? (
                   <div className="flex items-center justify-center py-4 text-xs text-[var(--color-05)]">
@@ -692,7 +692,7 @@ export default function ForwardPostModal() {
               onChange={(e) => setCaption(e.target.value)}
               maxLength={1000}
               placeholder="Thêm lời nhắn (tuỳ chọn)..."
-              className="w-full resize-none rounded-xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3.5 py-2.5 text-sm text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)]"
+              className="w-full resize-none rounded-xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3.5 py-2.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-sm"
             />
           </div>
 
@@ -704,19 +704,19 @@ export default function ForwardPostModal() {
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between gap-3 border-t border-[var(--border-color-01)]/15 px-5 py-3.5">
+        <div className="flex flex-col gap-2.5 border-t border-[var(--border-color-01)]/15 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-3.5">
           <span className="text-xs text-[var(--color-05)]">
             {totalSelected > 0
               ? `Đã chọn ${totalSelected} cuộc trò chuyện`
               : 'Chọn ít nhất 1 nhóm hoặc người nhận'}
           </span>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-end gap-2">
             <button
               type="button"
               disabled={submitting}
               onClick={closeForwardModal}
-              className="rounded-xl border border-[var(--border-color-01)]/25 px-3.5 py-2 text-xs font-semibold text-[var(--color-01)] transition-colors hover:bg-[var(--border-color-01)]/10 disabled:opacity-50"
+              className="shrink-0 whitespace-nowrap rounded-xl border border-[var(--border-color-01)]/25 px-3.5 py-2 text-xs font-semibold text-[var(--color-01)] transition-colors hover:bg-[var(--border-color-01)]/10 disabled:opacity-50"
             >
               Hủy
             </button>
@@ -724,7 +724,7 @@ export default function ForwardPostModal() {
               type="button"
               disabled={submitting || totalSelected === 0}
               onClick={handleSubmitForward}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--color-02)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--color-02)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

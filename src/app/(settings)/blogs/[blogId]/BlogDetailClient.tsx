@@ -31,9 +31,22 @@ function toIsoDate(date?: string): string | undefined {
   return parsed.isValid() ? parsed.toISOString() : undefined;
 }
 
-function demoteContentH1(html?: string | null): string {
+function enhancePostHtml(html?: string | null): string {
   if (!html) return '';
-  return html.replace(/<h1(\b[^>]*)>/gi, '<h2$1>').replace(/<\/h1>/gi, '</h2>');
+  const demoted = html
+    .replace(/<h1(\b[^>]*)>/gi, '<h2$1>')
+    .replace(/<\/h1>/gi, '</h2>');
+  return demoted.replace(
+    /(<div\s+class=["'][^"']*\bpost-table-wrap\b[^"']*["'][^>]*>[\s\S]*?<\/div>)|(<table\b[^>]*>[\s\S]*?<\/table>)/gi,
+    (
+      match,
+      alreadyWrapped: string | undefined,
+      tableHtml: string | undefined,
+    ) => {
+      if (alreadyWrapped) return alreadyWrapped;
+      return `<div class="post-table-wrap">${tableHtml ?? match}</div>`;
+    },
+  );
 }
 
 export default function BlogDetailClient({
@@ -125,7 +138,7 @@ export default function BlogDetailClient({
   };
 
   const processedContent = useMemo(
-    () => demoteContentH1(post?.content),
+    () => enhancePostHtml(post?.content),
     [post?.content],
   );
 
@@ -229,7 +242,7 @@ export default function BlogDetailClient({
           {isRecentLoading
             ? Array.from({ length: 2 }).map((_, idx) => (
                 <div key={idx} className="flex flex-col gap-3 p-3">
-                  <Skeleton className="h-[165px] w-full rounded-xl" />
+                  <Skeleton className="aspect-[16/10] w-full rounded-xl lg:aspect-auto lg:h-[165px]" />
                   <Skeleton className="h-4 w-28" />
                   <Skeleton className="h-6 w-4/5" />
                 </div>

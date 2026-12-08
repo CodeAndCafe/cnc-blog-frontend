@@ -38,12 +38,12 @@ export default function MainLayout({
   const showAuthenticatedChat = showLayout && mounted && isAuthenticated;
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-[100dvh] flex-col">
       {showLayout && <Header />}
-      <div className="flex flex-1 flex-col" {...props}>
+      <div className="flex w-full min-w-0 flex-1 flex-col" {...props}>
         {children}
       </div>
-      {!isMessengerPage && <Footer />}
+      {showLayout && !isMessengerPage && <Footer />}
       {showAuthenticatedChat && (
         <>
           <BlogChatRightDock />

@@ -344,7 +344,7 @@ function renderCommentContentWithMentions(content: string): React.ReactNode[] {
       <Link
         key={`mention-${keyCounter++}`}
         href={`/${encodeURIComponent(cleanUsername)}`}
-        className="bg-[var(--color-02)]/[0.12] hover:bg-[var(--color-02)]/20 inline-flex items-center rounded-md px-1.5 py-0.5 font-semibold text-[var(--color-02)] transition-colors hover:underline"
+        className="bg-[var(--color-02)]/[0.12] hover:bg-[var(--color-02)]/20 inline break-all rounded-md px-1.5 py-0.5 font-semibold text-[var(--color-02)] transition-colors hover:underline"
       >
         @{cleanUsername}
       </Link>,
@@ -1071,10 +1071,10 @@ export default function PostCommentsSection({
                 maxLength={MAX_COMMENT_LENGTH}
                 rows={2}
                 placeholder="Chỉnh sửa bình luận..."
-                className="w-full resize-none bg-transparent text-sm leading-relaxed text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)]"
+                className="w-full resize-none bg-transparent text-base leading-relaxed text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] sm:text-sm"
               />
-              <div className="border-[var(--border-color-01)]/15 mt-2 flex items-center justify-between gap-2 border-t pt-2">
-                <span className="text-[11px] text-[var(--color-05)]">
+              <div className="border-[var(--border-color-01)]/15 mt-2 flex flex-wrap items-center justify-end gap-2 border-t pt-2 sm:justify-between">
+                <span className="hidden text-[11px] text-[var(--color-05)] sm:inline">
                   Enter để lưu · Esc để huỷ
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -1084,7 +1084,7 @@ export default function PostCommentsSection({
                     size="sm"
                     onClick={handleCancelEdit}
                     disabled={isSavingEdit}
-                    className="h-7 px-2.5 text-xs"
+                    className="h-10 min-h-[40px] px-3 text-xs sm:h-7 sm:min-h-0 sm:px-2.5"
                   >
                     Huỷ
                   </Button>
@@ -1093,7 +1093,7 @@ export default function PostCommentsSection({
                     size="sm"
                     onClick={() => handleSaveEdit(comment.id)}
                     disabled={isSavingEdit || !editText.trim()}
-                    className="hover:bg-[var(--color-02)]/90 h-7 gap-1 bg-[var(--color-02)] px-3 text-xs text-white"
+                    className="hover:bg-[var(--color-02)]/90 h-10 min-h-[40px] gap-1 bg-[var(--color-02)] px-3.5 text-xs text-white sm:h-7 sm:min-h-0 sm:px-3"
                   >
                     {isSavingEdit ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1162,15 +1162,15 @@ export default function PostCommentsSection({
           {/* Action Bar */}
           {!isEditing && (
             <div
-              className={`mt-1.5 flex flex-wrap items-center gap-3 px-2 text-xs ${
-                comment.likeCount > 0 ? 'pt-1' : ''
+              className={`mt-1.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 px-1 text-xs sm:gap-3 sm:px-2 ${
+                comment.likeCount > 0 ? 'pt-3' : ''
               }`}
             >
               <button
                 type="button"
                 disabled={Boolean(likingIds[comment.id])}
                 onClick={() => handleToggleLike(comment)}
-                className={`inline-flex items-center gap-1 font-semibold transition-colors ${
+                className={`inline-flex min-h-[40px] items-center gap-1 rounded-md px-1.5 font-semibold transition-colors sm:min-h-0 sm:px-0 ${
                   comment.hasLiked
                     ? 'text-[var(--color-02)]'
                     : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
@@ -1187,7 +1187,7 @@ export default function PostCommentsSection({
               <button
                 type="button"
                 onClick={() => handleOpenReply(rootComment, comment)}
-                className="font-semibold text-[var(--color-05)] transition-colors hover:text-[var(--color-01)]"
+                className="inline-flex min-h-[40px] items-center rounded-md px-1.5 font-semibold text-[var(--color-05)] transition-colors hover:text-[var(--color-01)] sm:min-h-0 sm:px-0"
               >
                 Phản hồi
               </button>
@@ -1196,7 +1196,7 @@ export default function PostCommentsSection({
                 <button
                   type="button"
                   onClick={() => handleStartEdit(comment)}
-                  className="inline-flex items-center gap-1 font-medium text-[var(--color-05)] transition-colors hover:text-[var(--color-01)]"
+                  className="inline-flex min-h-[40px] items-center gap-1 rounded-md px-1.5 font-medium text-[var(--color-05)] transition-colors hover:text-[var(--color-01)] sm:min-h-0 sm:px-0"
                 >
                   <Pencil className="h-3 w-3" />
                   <span>Sửa</span>
@@ -1208,7 +1208,7 @@ export default function PostCommentsSection({
                   type="button"
                   disabled={deletingId === comment.id}
                   onClick={() => handleDeleteComment(comment)}
-                  className="inline-flex items-center gap-1 font-medium text-[var(--color-05)] transition-colors hover:text-rose-600 dark:hover:text-rose-400"
+                  className="inline-flex min-h-[40px] items-center gap-1 rounded-md px-1.5 font-medium text-[var(--color-05)] transition-colors hover:text-rose-600 dark:hover:text-rose-400 sm:min-h-0 sm:px-0"
                 >
                   {deletingId === comment.id ? (
                     <Loader2 className="h-3 w-3 animate-spin" />
@@ -1222,7 +1222,7 @@ export default function PostCommentsSection({
               <time
                 dateTime={comment.createdAt}
                 title={formatFullTimestampVi(comment.createdAt)}
-                className="text-[11px] text-[var(--color-05)]"
+                className="px-1 text-[11px] text-[var(--color-05)] sm:px-0"
               >
                 {formatRelativeTimeVi(comment.createdAt, nowMs)}
               </time>
@@ -1230,7 +1230,7 @@ export default function PostCommentsSection({
               {edited && (
                 <span
                   title={`Đã chỉnh sửa lúc ${formatFullTimestampVi(comment.updatedAt)}`}
-                  className="text-[11px] italic text-[var(--color-05)]"
+                  className="px-1 text-[11px] italic text-[var(--color-05)] sm:px-0"
                 >
                   Đã chỉnh sửa
                 </span>
@@ -1288,7 +1288,7 @@ export default function PostCommentsSection({
             <button
               type="button"
               onClick={() => setSortMode('newest')}
-              className={`rounded-full px-3 py-1 font-medium transition-colors ${
+              className={`min-h-[40px] rounded-full px-3 py-1 font-medium transition-colors sm:min-h-0 ${
                 sortMode === 'newest'
                   ? 'bg-[var(--color-02)] text-white'
                   : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
@@ -1299,7 +1299,7 @@ export default function PostCommentsSection({
             <button
               type="button"
               onClick={() => setSortMode('oldest')}
-              className={`rounded-full px-3 py-1 font-medium transition-colors ${
+              className={`min-h-[40px] rounded-full px-3 py-1 font-medium transition-colors sm:min-h-0 ${
                 sortMode === 'oldest'
                   ? 'bg-[var(--color-02)] text-white'
                   : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
@@ -1341,7 +1341,7 @@ export default function PostCommentsSection({
               }}
               size="md"
             />
-            <div className="border-[var(--border-color-01)]/25 bg-[var(--border-color-01)]/[0.04] flex-1 rounded-2xl border px-3.5 py-2.5 transition-colors focus-within:border-[var(--color-02)] focus-within:bg-[var(--color-11)] dark:bg-white/[0.04]">
+            <div className="border-[var(--border-color-01)]/25 bg-[var(--border-color-01)]/[0.04] min-w-0 flex-1 rounded-2xl border px-3.5 py-2.5 transition-colors focus-within:border-[var(--color-02)] focus-within:bg-[var(--color-11)] dark:bg-white/[0.04]">
               <textarea
                 value={newCommentText}
                 onChange={(e) => setNewCommentText(e.target.value)}
@@ -1354,20 +1354,26 @@ export default function PostCommentsSection({
                 maxLength={MAX_COMMENT_LENGTH}
                 rows={2}
                 placeholder="Viết bình luận công khai... (nhập @username để gắn thẻ)"
-                className="w-full resize-none bg-transparent text-sm leading-relaxed text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)]"
+                className="w-full resize-none bg-transparent text-base leading-relaxed text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] sm:text-sm"
               />
-              <div className="border-[var(--border-color-01)]/15 mt-2 flex flex-wrap items-center justify-between gap-2 border-t pt-2">
-                <span className="text-[11px] text-[var(--color-05)]">
-                  Enter để gửi · Shift+Enter xuống dòng
-                  {newCommentText.length > 1500 &&
-                    ` · ${newCommentText.length}/${MAX_COMMENT_LENGTH}`}
+              <div className="border-[var(--border-color-01)]/15 mt-2 flex flex-wrap items-center justify-end gap-2 border-t pt-2 sm:justify-between">
+                <span className="mr-auto text-[11px] text-[var(--color-05)] sm:mr-0">
+                  <span className="hidden sm:inline">
+                    Enter để gửi · Shift+Enter xuống dòng
+                  </span>
+                  {newCommentText.length > 1500 && (
+                    <span>
+                      <span className="hidden sm:inline"> · </span>
+                      {newCommentText.length}/{MAX_COMMENT_LENGTH}
+                    </span>
+                  )}
                 </span>
                 <Button
                   type="button"
                   size="sm"
                   disabled={isSubmittingMain || !newCommentText.trim()}
                   onClick={handleSubmitMainComment}
-                  className="hover:bg-[var(--color-02)]/90 h-8 gap-1.5 rounded-full bg-[var(--color-02)] px-4 text-xs font-semibold text-white"
+                  className="hover:bg-[var(--color-02)]/90 h-10 min-h-[40px] gap-1.5 rounded-full bg-[var(--color-02)] px-4 text-xs font-semibold text-white sm:h-8 sm:min-h-0"
                 >
                   {isSubmittingMain ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1392,7 +1398,7 @@ export default function PostCommentsSection({
             </div>
             <Button
               asChild
-              className="hover:bg-[var(--color-02)]/90 gap-2 rounded-full bg-[var(--color-02)] text-white"
+              className="hover:bg-[var(--color-02)]/90 min-h-[44px] w-full gap-2 rounded-full bg-[var(--color-02)] text-white sm:w-auto"
             >
               <Link href={loginHref}>
                 <LogIn className="h-4 w-4" />
@@ -1439,24 +1445,24 @@ export default function PostCommentsSection({
 
                 {/* Nested 2nd-level replies + inline reply composer */}
                 {(rootComment.replies.length > 0 || isReplyingToThisRoot) && (
-                  <div className="border-[var(--border-color-01)]/20 ml-6 space-y-2.5 border-l-2 pl-3.5 sm:ml-11 sm:pl-4">
+                  <div className="border-[var(--border-color-01)]/20 ml-3 space-y-2.5 border-l-2 pl-2.5 sm:ml-10 sm:pl-4">
                     {rootComment.replies.map((reply) =>
                       renderCommentNode(reply, rootComment, true),
                     )}
 
                     {/* Inline Facebook Reply Composer */}
                     {isReplyingToThisRoot && replyTarget && (
-                      <div className="pt-1.5">
-                        <div className="border-[var(--color-02)]/25 bg-[var(--color-02)]/[0.08] mb-2 flex items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-xs">
-                          <span className="flex items-center gap-1.5 text-[var(--color-01)]">
+                      <div className="min-w-0 pt-1.5">
+                        <div className="border-[var(--color-02)]/25 bg-[var(--color-02)]/[0.08] mb-2 flex min-w-0 items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-xs">
+                          <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[var(--color-01)]">
                             <CornerDownRight className="h-3.5 w-3.5 shrink-0 text-[var(--color-02)]" />
-                            <span>
+                            <span className="min-w-0 break-words">
                               Đang phản hồi{' '}
                               <strong className="font-semibold">
                                 {replyTarget.targetUser.fullName}
                               </strong>
                               {replyTarget.targetUser.username && (
-                                <span className="ml-1 font-medium text-[var(--color-02)]">
+                                <span className="ml-1 break-all font-medium text-[var(--color-02)]">
                                   (@{replyTarget.targetUser.username})
                                 </span>
                               )}
@@ -1466,13 +1472,13 @@ export default function PostCommentsSection({
                             type="button"
                             onClick={handleCancelReply}
                             aria-label="Huỷ phản hồi"
-                            className="hover:bg-[var(--border-color-01)]/15 rounded-full p-0.5 text-[var(--color-05)] transition-colors hover:text-[var(--color-01)]"
+                            className="hover:bg-[var(--border-color-01)]/15 inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full p-0.5 text-[var(--color-05)] transition-colors hover:text-[var(--color-01)] sm:min-h-[24px] sm:min-w-[24px]"
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>
                         </div>
 
-                        <div className="flex items-start gap-2.5">
+                        <div className="flex min-w-0 items-start gap-2.5">
                           <CommentAvatar
                             author={{
                               username: currentUsername,
@@ -1481,7 +1487,7 @@ export default function PostCommentsSection({
                             }}
                             size="sm"
                           />
-                          <div className="border-[var(--color-02)]/40 flex-1 rounded-2xl border bg-[var(--color-11)] px-3 py-2 shadow-sm">
+                          <div className="border-[var(--color-02)]/40 min-w-0 flex-1 rounded-2xl border bg-[var(--color-11)] px-3 py-2 shadow-sm">
                             <textarea
                               ref={replyTextareaRef}
                               value={replyText}
@@ -1498,10 +1504,10 @@ export default function PostCommentsSection({
                               maxLength={MAX_COMMENT_LENGTH}
                               rows={2}
                               placeholder={`Phản hồi ${replyTarget.targetUser.fullName}...`}
-                              className="w-full resize-none bg-transparent text-sm leading-relaxed text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)]"
+                              className="w-full resize-none bg-transparent text-base leading-relaxed text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] sm:text-sm"
                             />
-                            <div className="border-[var(--border-color-01)]/15 mt-1.5 flex items-center justify-between gap-2 border-t pt-1.5">
-                              <span className="text-[11px] text-[var(--color-05)]">
+                            <div className="border-[var(--border-color-01)]/15 mt-1.5 flex flex-wrap items-center justify-end gap-2 border-t pt-1.5 sm:justify-between">
+                              <span className="hidden text-[11px] text-[var(--color-05)] sm:inline">
                                 Enter gửi · Esc huỷ
                               </span>
                               <div className="flex items-center gap-1.5">
@@ -1511,7 +1517,7 @@ export default function PostCommentsSection({
                                   size="sm"
                                   onClick={handleCancelReply}
                                   disabled={isSubmittingReply}
-                                  className="h-7 px-2.5 text-xs"
+                                  className="h-10 min-h-[40px] px-3 text-xs sm:h-7 sm:min-h-0 sm:px-2.5"
                                 >
                                   Huỷ
                                 </Button>
@@ -1522,7 +1528,7 @@ export default function PostCommentsSection({
                                     isSubmittingReply || !replyText.trim()
                                   }
                                   onClick={handleSubmitReply}
-                                  className="hover:bg-[var(--color-02)]/90 h-7 gap-1 rounded-full bg-[var(--color-02)] px-3 text-xs font-semibold text-white"
+                                  className="hover:bg-[var(--color-02)]/90 h-10 min-h-[40px] gap-1 rounded-full bg-[var(--color-02)] px-3.5 text-xs font-semibold text-white sm:h-7 sm:min-h-0 sm:px-3"
                                 >
                                   {isSubmittingReply ? (
                                     <Loader2 className="h-3.5 w-3.5 animate-spin" />

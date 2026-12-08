@@ -48,6 +48,62 @@ import type {
 
 export type ChatDockView = 'list' | 'thread';
 
+export type LoadMessagesStatus = 'ok' | 'not_found' | 'forbidden' | 'error';
+
+export interface ILoadMessagesResult {
+  conversation: IChatConversation | null;
+  status: LoadMessagesStatus;
+}
+
+function classifyLoadMessagesError(error: unknown): LoadMessagesStatus {
+  if (!error || typeof error !== 'object') {
+    return 'error';
+  }
+  const errObj = error as {
+    status?: unknown;
+    statusCode?: unknown;
+    message?: unknown;
+    response?: {
+      status?: unknown;
+      data?: { status?: unknown; message?: unknown };
+    };
+  };
+  const rawStatus =
+    errObj.status ??
+    errObj.statusCode ??
+    errObj.response?.status ??
+    errObj.response?.data?.status;
+  const statusNum =
+    typeof rawStatus === 'number' ? rawStatus : Number(rawStatus);
+
+  if (statusNum === 403) return 'forbidden';
+  if (statusNum === 404 || statusNum === 400) return 'not_found';
+
+  const rawMsg =
+    typeof errObj.message === 'string'
+      ? errObj.message
+      : typeof errObj.response?.data?.message === 'string'
+        ? errObj.response.data.message
+        : '';
+  const lower = rawMsg.toLowerCase();
+  if (
+    lower.includes('forbidden') ||
+    lower.includes('not a member') ||
+    lower.includes('không có quyền')
+  ) {
+    return 'forbidden';
+  }
+  if (
+    lower.includes('not found') ||
+    lower.includes('invalid conversation') ||
+    lower.includes('invalid uuid') ||
+    lower.includes('không tìm thấy')
+  ) {
+    return 'not_found';
+  }
+  return 'error';
+}
+
 interface IChatContextValue {
   mounted: boolean;
   isAuthenticated: boolean;
@@ -55,6 +111,8 @@ interface IChatContextValue {
   currentUsername: string;
   conversations: IChatConversation[];
   conversationsLoading: boolean;
+  hasLoadedConversations: boolean;
+  sessionVersion: number;
   totalUnread: number;
   isConnected: boolean;
   messagesByConversation: Record<string, IChatMessage[]>;
@@ -75,7 +133,7 @@ interface IChatContextValue {
   loadMessages: (
     conversationId: string,
     opts?: { force?: boolean },
-  ) => Promise<IChatConversation | null>;
+  ) => Promise<ILoadMessagesResult>;
   sendMessage: (
     conversationId: string,
     content: string,
@@ -126,6 +184,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
   const [conversations, setConversations] = useState<IChatConversation[]>([]);
   const [conversationsLoading, setConversationsLoading] = useState(false);
+  const [hasLoadedConversations, setHasLoadedConversations] = useState(false);
+  const [sessionVersion, setSessionVersion] = useState(0);
   const [totalUnread, setTotalUnread] = useState(0);
   const [isConnected, setIsConnected] = useState(false);
   const [messagesByConversation, setMessagesByConversation] = useState<
@@ -133,7 +193,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   >({});
   const [loadingMessagesByConversation, setLoadingMessagesByConversation] =
     useState<Record<string, boolean>>({});
-  const [activeConversationId, setActiveConversationId] = useState<
+  const [activeConversationId, setActiveConversationIdState] = useState<
     string | null
   >(null);
   const [dockOpen, setDockOpen] = useState(false);
@@ -146,8 +206,14 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const [chatNotice, setChatNotice] = useState<string | null>(null);
 
   const loadedConversationsRef = useRef<Set<string>>(new Set());
+  const inFlightMessagesRef = useRef<Map<string, Promise<ILoadMessagesResult>>>(
+    new Map(),
+  );
   const markingReadRef = useRef<Set<string>>(new Set());
   const conversationsRef = useRef<IChatConversation[]>([]);
+  const activeConversationIdRef = useRef<string | null>(null);
+  const prevTokenRef = useRef<string | null>(null);
+  const prevUserIdRef = useRef<string>('');
   const sessionEpochRef = useRef<number>(0);
   const globalSseMessageSeqRef = useRef<number>(0);
   const convSseMessageSeqRef = useRef<Map<string, number>>(new Map());
@@ -158,9 +224,23 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     setMounted(true);
   }, []);
 
-  useEffect(() => {
-    conversationsRef.current = conversations;
-  }, [conversations]);
+  const setActiveConversationId = useCallback(
+    (conversationId: string | null) => {
+      activeConversationIdRef.current = conversationId;
+      setActiveConversationIdState(conversationId);
+    },
+    [],
+  );
+
+  const updateConversations = useCallback(
+    (updater: (prev: IChatConversation[]) => IChatConversation[]) => {
+      const next = updater(conversationsRef.current);
+      conversationsRef.current = next;
+      setConversations(next);
+      return next;
+    },
+    [],
+  );
 
   const token = useMemo(() => {
     if (!mounted) return '';
@@ -215,6 +295,21 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     return pathname === '/messenger' || Boolean(pathname?.startsWith('/messenger/'));
   }, [pathname]);
 
+  const redirectToLogin = useCallback(() => {
+    let target = pathname || '/';
+    if (typeof window !== 'undefined') {
+      const fullPath = `${window.location.pathname}${window.location.search}`;
+      if (fullPath.startsWith('/') && !fullPath.startsWith('//')) {
+        target = fullPath;
+      }
+    }
+    const loginUrl =
+      target && target !== '/login'
+        ? `/login?redirect=${encodeURIComponent(target)}`
+        : '/login';
+    router.push(loginUrl);
+  }, [pathname, router]);
+
   const refreshConversations = useCallback(async () => {
     if (!token) return;
     const epoch = sessionEpochRef.current;
@@ -222,69 +317,129 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await getChatConversationsRequest(50);
       if (sessionEpochRef.current !== epoch) return;
-      const list = Array.isArray(res?.conversations)
+      const fetched = Array.isArray(res?.conversations)
         ? sortConversations(res.conversations)
         : [];
-      conversationsRef.current = list;
-      setConversations(list);
+      const merged = updateConversations((prev) => {
+        const activeId = activeConversationIdRef.current;
+        if (!activeId || fetched.some((item) => item.id === activeId)) {
+          return fetched;
+        }
+        const existingActive = prev.find((item) => item.id === activeId);
+        return existingActive
+          ? upsertConversations(fetched, [existingActive])
+          : fetched;
+      });
       setTotalUnread(
         typeof res?.totalUnread === 'number'
           ? res.totalUnread
-          : list.reduce((sum, item) => sum + (item.unreadCount || 0), 0),
+          : merged.reduce((sum, item) => sum + (item.unreadCount || 0), 0),
       );
     } catch {
       // Fail gracefully without interrupting page UX
     } finally {
       if (sessionEpochRef.current === epoch) {
         setConversationsLoading(false);
+        setHasLoadedConversations(true);
       }
     }
-  }, [token]);
+  }, [token, updateConversations]);
 
   const loadMessages = useCallback(
     async (
       conversationId: string,
       opts?: { force?: boolean },
-    ): Promise<IChatConversation | null> => {
-      if (!token || !conversationId) return null;
-      if (!opts?.force && loadedConversationsRef.current.has(conversationId)) {
-        return null;
+    ): Promise<ILoadMessagesResult> => {
+      if (!token || !conversationId) {
+        return { conversation: null, status: 'error' };
+      }
+
+      const existingConversation =
+        conversationsRef.current.find((item) => item.id === conversationId) ||
+        null;
+
+      if (
+        !opts?.force &&
+        loadedConversationsRef.current.has(conversationId) &&
+        existingConversation
+      ) {
+        return { conversation: existingConversation, status: 'ok' };
+      }
+
+      if (!opts?.force) {
+        const existingPromise = inFlightMessagesRef.current.get(conversationId);
+        if (existingPromise) {
+          return existingPromise;
+        }
       }
 
       const epoch = sessionEpochRef.current;
-      setLoadingMessagesByConversation((prev) => ({
-        ...prev,
-        [conversationId]: true,
-      }));
-      try {
-        const res = await getChatMessagesRequest(conversationId, 50);
-        if (sessionEpochRef.current !== epoch) return null;
-        loadedConversationsRef.current.add(conversationId);
-
-        if (res?.conversation) {
-          setConversations((prev) => upsertConversations(prev, [res.conversation]));
-        }
-        const incomingMessages = Array.isArray(res?.messages) ? res.messages : [];
-        setMessagesByConversation((prev) => ({
+      let requestPromise: Promise<ILoadMessagesResult> | null = null;
+      requestPromise = (async () => {
+        setLoadingMessagesByConversation((prev) => ({
           ...prev,
-          [conversationId]: mergeMessagesDeduped(
-            prev[conversationId] || [],
-            incomingMessages,
-          ),
+          [conversationId]: true,
         }));
-        return res?.conversation || null;
-      } catch {
-        return null;
-      } finally {
-        if (sessionEpochRef.current === epoch) {
-          setLoadingMessagesByConversation((prev) => ({
+        try {
+          const res = await getChatMessagesRequest(conversationId, 50);
+          if (sessionEpochRef.current !== epoch) {
+            return { conversation: null, status: 'error' };
+          }
+          loadedConversationsRef.current.add(conversationId);
+
+          if (res?.conversation) {
+            updateConversations((prev) =>
+              upsertConversations(prev, [res.conversation]),
+            );
+          }
+          const incomingMessages = Array.isArray(res?.messages)
+            ? res.messages
+            : [];
+          setMessagesByConversation((prev) => ({
             ...prev,
-            [conversationId]: false,
+            [conversationId]: mergeMessagesDeduped(
+              prev[conversationId] || [],
+              incomingMessages,
+            ),
           }));
+          const resolvedConversation =
+            res?.conversation ||
+            conversationsRef.current.find(
+              (item) => item.id === conversationId,
+            ) ||
+            null;
+          return {
+            conversation: resolvedConversation,
+            status: resolvedConversation ? 'ok' : 'not_found',
+          };
+        } catch (error: unknown) {
+          if (sessionEpochRef.current !== epoch) {
+            return { conversation: null, status: 'error' };
+          }
+          return {
+            conversation: null,
+            status: classifyLoadMessagesError(error),
+          };
+        } finally {
+          if (
+            requestPromise &&
+            inFlightMessagesRef.current.get(conversationId) === requestPromise
+          ) {
+            inFlightMessagesRef.current.delete(conversationId);
+          }
+          if (sessionEpochRef.current === epoch) {
+            setLoadingMessagesByConversation((prev) => ({
+              ...prev,
+              [conversationId]: false,
+            }));
+          }
         }
-      }
+      })();
+
+      inFlightMessagesRef.current.set(conversationId, requestPromise);
+      return requestPromise;
     },
-    [token],
+    [token, updateConversations],
   );
 
   const markRead = useCallback(
@@ -306,7 +461,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       const delta = existingConv?.unreadCount || 0;
       if (delta > 0) {
         setTotalUnread((curr) => Math.max(0, curr - delta));
-        setConversations((prev) =>
+        updateConversations((prev) =>
           prev.map((c) =>
             c.id === conversationId ? { ...c, unreadCount: 0 } : c,
           ),
@@ -330,7 +485,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         if (convSeqAfter === convSeqBefore) {
           const nextUnread =
             typeof res?.unreadCount === 'number' ? res.unreadCount : 0;
-          setConversations((prev) =>
+          updateConversations((prev) =>
             prev.map((c) =>
               c.id === conversationId ? { ...c, unreadCount: nextUnread } : c,
             ),
@@ -344,38 +499,75 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [token],
+    [token, updateConversations],
   );
 
-  // Unconditionally clear all session-scoped refs & state on any token change
-  // before refreshing for a newly authenticated session (prevents cross-account leaks)
+  // Manage session-scoped refs & state across hydration, logout, account switch, and JWT refresh.
+  // Never clear activeConversationId or bump sessionEpochRef on initial hydration or same-user token refresh
+  // (child effects like MessengerWorkspace ?c= sync run before parent effects in the same commit).
   useEffect(() => {
-    sessionEpochRef.current += 1;
-    loadedConversationsRef.current.clear();
-    markingReadRef.current.clear();
-    globalSseMessageSeqRef.current = 0;
-    convSseMessageSeqRef.current.clear();
-    conversationsRef.current = [];
-    setConversations([]);
-    setConversationsLoading(false);
-    setTotalUnread(0);
-    setIsConnected(false);
-    setMessagesByConversation({});
-    setLoadingMessagesByConversation({});
-    setActiveConversationId(null);
-    setDockOpen(false);
-    setDockView('list');
-    setForwardModalPost(null);
-    setForwardModalHint(null);
-    setForwardModalIsOwnPost(false);
-    setDmLoadingPostRef(null);
+    if (!mounted) return;
+
+    const prevToken = prevTokenRef.current;
+    const prevUserId = prevUserIdRef.current;
+    const nextUserId = currentUserId;
+
+    const isInitialHydration = prevToken === null;
+    const isLogout = Boolean(prevToken) && !token;
+    const isAccountSwitch =
+      Boolean(prevUserId) && Boolean(nextUserId) && prevUserId !== nextUserId;
+
+    prevTokenRef.current = token;
+    if (nextUserId) {
+      prevUserIdRef.current = nextUserId;
+    } else if (!token) {
+      prevUserIdRef.current = '';
+    }
+
+    if (isLogout || isAccountSwitch) {
+      sessionEpochRef.current += 1;
+      setSessionVersion((v) => v + 1);
+      loadedConversationsRef.current.clear();
+      inFlightMessagesRef.current.clear();
+      markingReadRef.current.clear();
+      globalSseMessageSeqRef.current = 0;
+      convSseMessageSeqRef.current.clear();
+      updateConversations(() => []);
+      setConversationsLoading(false);
+      setHasLoadedConversations(false);
+      setTotalUnread(0);
+      setIsConnected(false);
+      setMessagesByConversation({});
+      setLoadingMessagesByConversation({});
+      setActiveConversationId(null);
+      setDockOpen(false);
+      setDockView('list');
+      setForwardModalPost(null);
+      setForwardModalHint(null);
+      setForwardModalIsOwnPost(false);
+      setDmLoadingPostRef(null);
+    }
 
     if (!token) {
       return;
     }
 
-    void refreshConversations();
-  }, [token, refreshConversations]);
+    if (
+      isInitialHydration ||
+      !prevToken ||
+      isAccountSwitch ||
+      prevToken !== token
+    ) {
+      void refreshConversations();
+    }
+  }, [
+    mounted,
+    token,
+    currentUserId,
+    refreshConversations,
+    setActiveConversationId,
+    updateConversations,
+  ]);
 
   // Single app-wide SSE connection to /api/chat/stream?token=...
   useEffect(() => {
@@ -417,7 +609,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         }
 
         if (payload.conversation) {
-          setConversations((prev) =>
+          updateConversations((prev) =>
             upsertConversations(prev, [payload.conversation as IChatConversation]),
           );
         }
@@ -456,7 +648,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                     (incomingMsg.sharedPost
                       ? `Đã chia sẻ bài viết: ${incomingMsg.sharedPost.title}`
                       : '');
-                  setConversations((prev) =>
+                  updateConversations((prev) =>
                     sortConversations(
                       prev.map((c) =>
                         c.id === incomingMsg.conversationId
@@ -495,7 +687,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
               (Boolean(currentUserIdRef.current) &&
                 payload.readerUserId === currentUserIdRef.current)
             ) {
-              setConversations((prev) =>
+              updateConversations((prev) =>
                 prev.map((c) =>
                   c.id === convId ? { ...c, unreadCount: 0 } : c,
                 ),
@@ -527,7 +719,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       es.close();
       setIsConnected(false);
     };
-  }, [token, refreshConversations]);
+  }, [token, refreshConversations, updateConversations]);
 
   const sendMessage = useCallback(
     async (
@@ -545,7 +737,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (res?.conversation) {
-        setConversations((prev) => upsertConversations(prev, [res.conversation]));
+        updateConversations((prev) =>
+          upsertConversations(prev, [res.conversation]),
+        );
       }
       if (res?.message) {
         setMessagesByConversation((prev) => ({
@@ -559,7 +753,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
       return res;
     },
-    [token],
+    [token, updateConversations],
   );
 
   const openDirectChat = useCallback(
@@ -568,7 +762,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       opts?: { openInDock?: boolean },
     ): Promise<IChatConversation | null> => {
       if (!token) {
-        router.push('/login');
+        redirectToLogin();
         return null;
       }
       if (!recipientUserId) return null;
@@ -577,7 +771,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       const conv = res?.conversation;
       if (!conv?.id) return null;
 
-      setConversations((prev) => upsertConversations(prev, [conv]));
+      updateConversations((prev) => upsertConversations(prev, [conv]));
       setActiveConversationId(conv.id);
       void loadMessages(conv.id);
       if (conv.unreadCount > 0) {
@@ -591,7 +785,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
       return conv;
     },
-    [token, router, loadMessages, markRead, isOnMessengerPage],
+    [
+      token,
+      redirectToLogin,
+      updateConversations,
+      setActiveConversationId,
+      loadMessages,
+      markRead,
+      isOnMessengerPage,
+    ],
   );
 
   const createGroup = useCallback(
@@ -601,7 +803,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       opts?: { openInDock?: boolean; select?: boolean },
     ): Promise<IChatConversation | null> => {
       if (!token) {
-        router.push('/login');
+        redirectToLogin();
         return null;
       }
       const trimmedTitle = title.trim();
@@ -614,7 +816,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       const conv = res?.conversation;
       if (!conv?.id) return null;
 
-      setConversations((prev) => upsertConversations(prev, [conv]));
+      updateConversations((prev) => upsertConversations(prev, [conv]));
 
       if (opts?.select !== false) {
         setActiveConversationId(conv.id);
@@ -627,7 +829,14 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
       return conv;
     },
-    [token, router, loadMessages, isOnMessengerPage],
+    [
+      token,
+      redirectToLogin,
+      updateConversations,
+      setActiveConversationId,
+      loadMessages,
+      isOnMessengerPage,
+    ],
   );
 
   const addGroupMembers = useCallback(
@@ -640,17 +849,17 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       const res = await addChatGroupMembersRequest(conversationId, memberIds);
       const conv = res?.conversation;
       if (conv?.id) {
-        setConversations((prev) => upsertConversations(prev, [conv]));
+        updateConversations((prev) => upsertConversations(prev, [conv]));
       }
       return conv || null;
     },
-    [token],
+    [token, updateConversations],
   );
 
   const openDock = useCallback(
     (conversationId?: string) => {
       if (!token) {
-        router.push('/login');
+        redirectToLogin();
         return;
       }
       if (isOnMessengerPage()) {
@@ -673,7 +882,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         void refreshConversations();
       }
     },
-    [token, router, isOnMessengerPage, loadMessages, markRead, refreshConversations],
+    [
+      token,
+      redirectToLogin,
+      isOnMessengerPage,
+      setActiveConversationId,
+      loadMessages,
+      markRead,
+      refreshConversations,
+    ],
   );
 
   const closeDock = useCallback(() => {
@@ -683,7 +900,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const openForwardModal = useCallback(
     (post: IChatPostShareTarget, opts?: IForwardModalOptions) => {
       if (!token) {
-        router.push('/login');
+        redirectToLogin();
         return;
       }
       setForwardModalPost(post);
@@ -696,7 +913,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       );
       void refreshConversations();
     },
-    [token, router, refreshConversations],
+    [token, redirectToLogin, refreshConversations],
   );
 
   const closeForwardModal = useCallback(() => {
@@ -713,7 +930,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       const returnedMessages = Array.isArray(res?.messages) ? res.messages : [];
 
       if (returnedConversations.length) {
-        setConversations((prev) =>
+        updateConversations((prev) =>
           upsertConversations(prev, returnedConversations),
         );
       }
@@ -745,7 +962,13 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [loadMessages, markRead, isOnMessengerPage],
+    [
+      updateConversations,
+      setActiveConversationId,
+      loadMessages,
+      markRead,
+      isOnMessengerPage,
+    ],
   );
 
   const forwardPost = useCallback(
@@ -753,7 +976,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       payload: IForwardPostPayload,
     ): Promise<IForwardPostResponse | null> => {
       if (!token) {
-        router.push('/login');
+        redirectToLogin();
         return null;
       }
 
@@ -761,13 +984,13 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       mergeForwardResult(res);
       return res;
     },
-    [token, router, mergeForwardResult],
+    [token, redirectToLogin, mergeForwardResult],
   );
 
   const dmPostAuthor = useCallback(
     async (post: IChatPostShareTarget): Promise<IForwardPostResponse | null> => {
       if (!token) {
-        router.push('/login');
+        redirectToLogin();
         return null;
       }
 
@@ -811,7 +1034,14 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         setDmLoadingPostRef((prev) => (prev === postRef ? null : prev));
       }
     },
-    [token, router, currentUserId, openForwardModal, mergeForwardResult, showNotice],
+    [
+      token,
+      redirectToLogin,
+      currentUserId,
+      openForwardModal,
+      mergeForwardResult,
+      showNotice,
+    ],
   );
 
   const activeConversation = useMemo(() => {
@@ -829,6 +1059,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       currentUsername,
       conversations,
       conversationsLoading,
+      hasLoadedConversations,
+      sessionVersion,
       totalUnread,
       isConnected,
       messagesByConversation,
@@ -866,6 +1098,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       currentUsername,
       conversations,
       conversationsLoading,
+      hasLoadedConversations,
+      sessionVersion,
       totalUnread,
       isConnected,
       messagesByConversation,
@@ -879,6 +1113,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       forwardModalIsOwnPost,
       dmLoadingPostRef,
       chatNotice,
+      setActiveConversationId,
       clearChatNotice,
       refreshConversations,
       loadMessages,

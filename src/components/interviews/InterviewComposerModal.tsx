@@ -24,14 +24,14 @@ import {
 import { isApiError } from '@/utils/error';
 
 import {
-  INTERVIEW_DIFFICULTIES,
-  INTERVIEW_LEVELS,
-  INTERVIEW_OUTCOMES,
   type ICreateInterviewPayload,
   type IInterviewItem,
   type IInterviewQuestion,
   type InterviewDifficulty,
   type InterviewOutcome,
+  INTERVIEW_DIFFICULTIES,
+  INTERVIEW_LEVELS,
+  INTERVIEW_OUTCOMES,
 } from '@/types/model/interview';
 
 interface InterviewComposerModalProps {
@@ -217,25 +217,25 @@ export default function InterviewComposerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="interview-composer-title"
     >
-      <div className="relative flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl">
+      <div className="border-[var(--border-color-01)]/25 relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl">
         {/* Modal Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-[var(--border-color-01)]/20 px-6 py-4">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-02)]/30 bg-[var(--color-02)]/10 px-2.5 py-0.5 text-xs font-medium text-[var(--color-02)]">
-              <Lock className="h-3 w-3" />
+        <div className="border-[var(--border-color-01)]/20 flex shrink-0 items-start justify-between gap-3 border-b px-4 py-4 sm:gap-4 sm:px-6">
+          <div className="min-w-0 space-y-1">
+            <div className="border-[var(--color-02)]/30 bg-[var(--color-02)]/10 inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium text-[var(--color-02)]">
+              <Lock className="h-3 w-3 shrink-0" />
               <span>Chỉ thành viên đăng nhập mới xem được</span>
             </div>
             <h2
               id="interview-composer-title"
-              className="flex items-center gap-2 text-xl font-semibold tracking-tight"
+              className="flex items-center gap-2 text-lg font-semibold tracking-tight sm:text-xl"
             >
-              <BriefcaseBusiness className="h-5 w-5 text-[var(--color-02)]" />
-              <span>
+              <BriefcaseBusiness className="h-5 w-5 shrink-0 text-[var(--color-02)]" />
+              <span className="break-words">
                 {isEdit
                   ? 'Chỉnh sửa kinh nghiệm phỏng vấn'
                   : 'Chia sẻ kinh nghiệm phỏng vấn'}
@@ -247,322 +247,333 @@ export default function InterviewComposerModal({
             onClick={onClose}
             disabled={submitting}
             aria-label="Đóng"
-            className="rounded-lg p-1.5 text-[var(--color-05)] transition-colors hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)]"
+            className="hover:bg-[var(--border-color-01)]/10 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--color-05)] transition-colors hover:text-[var(--color-01)]"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Modal Form */}
+        {/* Modal Form: scrolling body + pinned non-scrolling footer */}
         <form
           onSubmit={handleSubmit}
-          className="flex-1 space-y-5 overflow-y-auto px-6 py-5"
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
         >
-          {errorMessage && (
-            <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
-              {errorMessage}
-            </div>
-          )}
-
-          {/* Core Identity Row */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="interview-company"
-                className="text-sm font-medium text-[var(--color-01)]"
-              >
-                Công ty <span className="text-rose-500">*</span>
-              </label>
-              <Input
-                id="interview-company"
-                required
-                placeholder="VD: Shopee Vietnam, VNG, NAB..."
-                value={company}
-                onChange={(e) => setCompany(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label
-                htmlFor="interview-role"
-                className="text-sm font-medium text-[var(--color-01)]"
-              >
-                Vị trí ứng tuyển <span className="text-rose-500">*</span>
-              </label>
-              <Input
-                id="interview-role"
-                required
-                placeholder="VD: Senior Backend Engineer (Rust / Go)"
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-              />
-            </div>
-          </div>
-
-          {/* Metadata Row */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="interview-level"
-                className="text-sm font-medium text-[var(--color-01)]"
-              >
-                Cấp bậc
-              </label>
-              <select
-                id="interview-level"
-                value={level}
-                onChange={(e) => setLevel(e.target.value)}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-[var(--color-01)] ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {INTERVIEW_LEVELS.map((lv) => (
-                  <option key={lv} value={lv}>
-                    {lv}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <label
-                htmlFor="interview-location"
-                className="text-sm font-medium text-[var(--color-01)]"
-              >
-                Địa điểm
-              </label>
-              <Input
-                id="interview-location"
-                placeholder="TP. HCM / Hà Nội / Remote"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label
-                htmlFor="interview-date"
-                className="text-sm font-medium text-[var(--color-01)]"
-              >
-                Thời điểm PV
-              </label>
-              <Input
-                id="interview-date"
-                placeholder="VD: 2026-11"
-                value={interviewDate}
-                onChange={(e) => setInterviewDate(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label
-                htmlFor="interview-salary"
-                className="text-sm font-medium text-[var(--color-01)]"
-              >
-                Mức lương (tuỳ chọn)
-              </label>
-              <Input
-                id="interview-salary"
-                placeholder="VD: $2,800 - $3,500"
-                value={salaryRange}
-                onChange={(e) => setSalaryRange(e.target.value)}
-              />
-            </div>
-          </div>
-
-          {/* Difficulty & Outcome Pills */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <span className="text-sm font-medium text-[var(--color-01)]">
-                Độ khó
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {INTERVIEW_DIFFICULTIES.map((item) => (
-                  <button
-                    key={item.value}
-                    type="button"
-                    onClick={() => setDifficulty(item.value)}
-                    className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                      difficulty === item.value
-                        ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
-                        : 'border-[var(--border-color-01)]/30 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+          <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+            {errorMessage && (
+              <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
+                {errorMessage}
               </div>
-            </div>
-            <div className="space-y-2">
-              <span className="text-sm font-medium text-[var(--color-01)]">
-                Kết quả phỏng vấn
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {INTERVIEW_OUTCOMES.map((item) => (
-                  <button
-                    key={item.value}
-                    type="button"
-                    onClick={() => setOutcome(item.value)}
-                    className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                      outcome === item.value
-                        ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
-                        : 'border-[var(--border-color-01)]/30 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
+            )}
 
-          {/* Rounds Summary */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="interview-rounds"
-              className="text-sm font-medium text-[var(--color-01)]"
-            >
-              Tóm tắt các vòng phỏng vấn
-            </label>
-            <Input
-              id="interview-rounds"
-              placeholder="VD: 4 vòng: HR Screening → Live Coding (60p) → System Design → Engineering Manager"
-              value={roundsSummary}
-              onChange={(e) => setRoundsSummary(e.target.value)}
-            />
-          </div>
-
-          {/* Real Q&A Section */}
-          <div className="space-y-3 rounded-xl border border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.03] p-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-01)]">
-                <HelpCircle className="h-4 w-4 text-[var(--color-02)]" />
-                <span>Câu hỏi phỏng vấn thực tế ({questions.length})</span>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleAddQuestion}
-                className="gap-1 text-xs"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Thêm câu hỏi</span>
-              </Button>
-            </div>
-            <div className="space-y-3">
-              {questions.map((item, index) => (
-                <div
-                  key={index}
-                  className="space-y-2 rounded-lg border border-[var(--border-color-01)]/20 bg-[var(--color-11)] p-3"
+            {/* Core Identity Row */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="interview-company"
+                  className="text-sm font-medium text-[var(--color-01)]"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-02)]">
-                      Câu hỏi #{index + 1}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveQuestion(index)}
-                      className="inline-flex items-center gap-1 text-xs text-[var(--color-05)] transition-colors hover:text-rose-500"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Xoá</span>
-                    </button>
-                  </div>
-                  <Input
-                    placeholder="Nội dung câu hỏi được hỏi trong buổi phỏng vấn..."
-                    value={item.question}
-                    onChange={(e) =>
-                      handleQuestionChange(index, 'question', e.target.value)
-                    }
-                  />
-                  <Textarea
-                    rows={2}
-                    placeholder="Gợi ý hướng trả lời / bài học rút ra (tuỳ chọn)..."
-                    value={item.answerHint}
-                    onChange={(e) =>
-                      handleQuestionChange(index, 'answerHint', e.target.value)
-                    }
-                  />
-                </div>
-              ))}
+                  Công ty <span className="text-rose-500">*</span>
+                </label>
+                <Input
+                  id="interview-company"
+                  required
+                  placeholder="VD: Shopee Vietnam, VNG, NAB..."
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="interview-role"
+                  className="text-sm font-medium text-[var(--color-01)]"
+                >
+                  Vị trí ứng tuyển <span className="text-rose-500">*</span>
+                </label>
+                <Input
+                  id="interview-role"
+                  required
+                  placeholder="VD: Senior Backend Engineer (Rust / Go)"
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                />
+              </div>
             </div>
-          </div>
 
-          {/* Detailed Experience */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="interview-content"
-              className="text-sm font-medium text-[var(--color-01)]"
-            >
-              Trải nghiệm & Chi tiết buổi phỏng vấn
-            </label>
-            <Textarea
-              id="interview-content"
-              rows={5}
-              placeholder="Mô tả không khí buổi phỏng vấn, độ sâu kỹ thuật từng vòng, cách interviewer đánh giá..."
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-            />
-          </div>
+            {/* Metadata Row */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="interview-level"
+                  className="text-sm font-medium text-[var(--color-01)]"
+                >
+                  Cấp bậc
+                </label>
+                <select
+                  id="interview-level"
+                  value={level}
+                  onChange={(e) => setLevel(e.target.value)}
+                  className="flex min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-base text-[var(--color-01)] ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
+                >
+                  {INTERVIEW_LEVELS.map((lv) => (
+                    <option key={lv} value={lv}>
+                      {lv}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="interview-location"
+                  className="text-sm font-medium text-[var(--color-01)]"
+                >
+                  Địa điểm
+                </label>
+                <Input
+                  id="interview-location"
+                  placeholder="TP. HCM / Hà Nội / Remote"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="interview-date"
+                  className="text-sm font-medium text-[var(--color-01)]"
+                >
+                  Thời điểm PV
+                </label>
+                <Input
+                  id="interview-date"
+                  placeholder="VD: 2026-11"
+                  value={interviewDate}
+                  onChange={(e) => setInterviewDate(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="interview-salary"
+                  className="text-sm font-medium text-[var(--color-01)]"
+                >
+                  Mức lương (tuỳ chọn)
+                </label>
+                <Input
+                  id="interview-salary"
+                  placeholder="VD: $2,800 - $3,500"
+                  value={salaryRange}
+                  onChange={(e) => setSalaryRange(e.target.value)}
+                />
+              </div>
+            </div>
 
-          {/* Tips & Tags */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {/* Difficulty & Outcome Pills */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <span className="text-sm font-medium text-[var(--color-01)]">
+                  Độ khó
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {INTERVIEW_DIFFICULTIES.map((item) => (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => setDifficulty(item.value)}
+                      className={`inline-flex min-h-[40px] items-center rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors sm:min-h-[36px] ${
+                        difficulty === item.value
+                          ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
+                          : 'border-[var(--border-color-01)]/30 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-2">
+                <span className="text-sm font-medium text-[var(--color-01)]">
+                  Kết quả phỏng vấn
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {INTERVIEW_OUTCOMES.map((item) => (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => setOutcome(item.value)}
+                      className={`inline-flex min-h-[40px] items-center rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors sm:min-h-[36px] ${
+                        outcome === item.value
+                          ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
+                          : 'border-[var(--border-color-01)]/30 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Rounds Summary */}
             <div className="space-y-1.5">
               <label
-                htmlFor="interview-tips"
+                htmlFor="interview-rounds"
                 className="text-sm font-medium text-[var(--color-01)]"
               >
-                Lời khuyên / Tips ôn tập
+                Tóm tắt các vòng phỏng vấn
+              </label>
+              <Input
+                id="interview-rounds"
+                placeholder="VD: 4 vòng: HR Screening → Live Coding (60p) → System Design → Engineering Manager"
+                value={roundsSummary}
+                onChange={(e) => setRoundsSummary(e.target.value)}
+              />
+            </div>
+
+            {/* Real Q&A Section */}
+            <div className="border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.03] space-y-3 rounded-xl border p-3.5 sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-01)]">
+                  <HelpCircle className="h-4 w-4 shrink-0 text-[var(--color-02)]" />
+                  <span>Câu hỏi phỏng vấn thực tế ({questions.length})</span>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleAddQuestion}
+                  className="min-h-[40px] gap-1 text-xs sm:min-h-[36px]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Thêm câu hỏi</span>
+                </Button>
+              </div>
+              <div className="space-y-3">
+                {questions.map((item, index) => (
+                  <div
+                    key={index}
+                    className="border-[var(--border-color-01)]/20 space-y-2 rounded-lg border bg-[var(--color-11)] p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-02)]">
+                        Câu hỏi #{index + 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveQuestion(index)}
+                        className="inline-flex min-h-[40px] items-center gap-1 rounded-md px-2 text-xs text-[var(--color-05)] transition-colors hover:bg-rose-500/10 hover:text-rose-500"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Xoá</span>
+                      </button>
+                    </div>
+                    <Input
+                      placeholder="Nội dung câu hỏi được hỏi trong buổi phỏng vấn..."
+                      value={item.question}
+                      onChange={(e) =>
+                        handleQuestionChange(index, 'question', e.target.value)
+                      }
+                    />
+                    <Textarea
+                      rows={2}
+                      placeholder="Gợi ý hướng trả lời / bài học rút ra (tuỳ chọn)..."
+                      value={item.answerHint}
+                      onChange={(e) =>
+                        handleQuestionChange(
+                          index,
+                          'answerHint',
+                          e.target.value,
+                        )
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Detailed Experience */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="interview-content"
+                className="text-sm font-medium text-[var(--color-01)]"
+              >
+                Trải nghiệm & Chi tiết buổi phỏng vấn
               </label>
               <Textarea
-                id="interview-tips"
-                rows={3}
-                placeholder="Nên ôn gì trước khi thi? Những điểm cần lưu ý..."
-                value={tips}
-                onChange={(e) => setTips(e.target.value)}
+                id="interview-content"
+                rows={5}
+                placeholder="Mô tả không khí buổi phỏng vấn, độ sâu kỹ thuật từng vòng, cách interviewer đánh giá..."
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
               />
             </div>
-            <div className="space-y-1.5">
-              <label
-                htmlFor="interview-tags"
-                className="text-sm font-medium text-[var(--color-01)]"
-              >
-                Chủ đề / Tags (cách nhau bằng dấu phẩy)
-              </label>
-              <Input
-                id="interview-tags"
-                placeholder="Rust, PostgreSQL, System Design, Backend"
-                value={tagsInput}
-                onChange={(e) => setTagsInput(e.target.value)}
-              />
-              <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--border-color-01)]/25 p-3 transition-colors hover:border-[var(--color-02)]/60">
-                <input
-                  id="interview-anonymous"
-                  type="checkbox"
-                  checked={isAnonymous}
-                  onChange={(e) => setIsAnonymous(e.target.checked)}
-                  className="mt-1 h-4 w-4 rounded border-gray-300 accent-[var(--color-02)]"
+
+            {/* Tips & Tags */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="interview-tips"
+                  className="text-sm font-medium text-[var(--color-01)]"
+                >
+                  Lời khuyên / Tips ôn tập
+                </label>
+                <Textarea
+                  id="interview-tips"
+                  rows={3}
+                  placeholder="Nên ôn gì trước khi thi? Những điểm cần lưu ý..."
+                  value={tips}
+                  onChange={(e) => setTips(e.target.value)}
                 />
-                <span className="space-y-0.5 text-xs">
-                  <span className="flex items-center gap-1.5 text-sm font-medium text-[var(--color-01)]">
-                    <EyeOff className="h-3.5 w-3.5 text-[var(--color-02)]" />
-                    <span>Chia sẻ ẩn danh</span>
+              </div>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="interview-tags"
+                  className="text-sm font-medium text-[var(--color-01)]"
+                >
+                  Chủ đề / Tags (cách nhau bằng dấu phẩy)
+                </label>
+                <Input
+                  id="interview-tags"
+                  placeholder="Rust, PostgreSQL, System Design, Backend"
+                  value={tagsInput}
+                  onChange={(e) => setTagsInput(e.target.value)}
+                />
+                <label className="border-[var(--border-color-01)]/25 hover:border-[var(--color-02)]/60 mt-3 flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors">
+                  <input
+                    id="interview-anonymous"
+                    type="checkbox"
+                    checked={isAnonymous}
+                    onChange={(e) => setIsAnonymous(e.target.checked)}
+                    className="mt-1 h-4 w-4 rounded border-gray-300 accent-[var(--color-02)]"
+                  />
+                  <span className="space-y-0.5 text-xs">
+                    <span className="flex items-center gap-1.5 text-sm font-medium text-[var(--color-01)]">
+                      <EyeOff className="h-3.5 w-3.5 text-[var(--color-02)]" />
+                      <span>Chia sẻ ẩn danh</span>
+                    </span>
+                    <span className="block leading-relaxed text-[var(--color-05)]">
+                      Ẩn tên và @username của bạn với các thành viên khác. Bạn
+                      vẫn có quyền sửa hoặc xoá bài này.
+                    </span>
                   </span>
-                  <span className="block leading-relaxed text-[var(--color-05)]">
-                    Ẩn tên và @username của bạn với các thành viên khác. Bạn vẫn
-                    có quyền sửa hoặc xoá bài này.
-                  </span>
-                </span>
-              </label>
+                </label>
+              </div>
             </div>
           </div>
 
-          {/* Footer Actions */}
-          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[var(--border-color-01)]/20 pt-4">
+          {/* Pinned Non-Scrolling Footer Actions */}
+          <div className="border-[var(--border-color-01)]/20 flex shrink-0 flex-wrap items-center justify-end gap-3 border-t bg-[var(--color-11)] px-4 py-3.5 sm:px-6 sm:py-4">
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
               disabled={submitting}
+              className="min-h-[44px]"
             >
               Huỷ
             </Button>
-            <Button type="submit" disabled={submitting} className="gap-2">
+            <Button
+              type="submit"
+              disabled={submitting}
+              className="min-h-[44px] gap-2"
+            >
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (

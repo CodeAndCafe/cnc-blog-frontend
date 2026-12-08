@@ -416,7 +416,7 @@ function CvBlockBody({
                         {item.eyebrow}
                       </div>
                     )}
-                    <h3 className="text-xl font-bold tracking-[-0.025em] text-[var(--cv-ink)] md:text-2xl">
+                    <h3 className="break-words text-xl font-bold tracking-[-0.025em] text-[var(--cv-ink)] md:text-2xl">
                       {item.title || 'Flagship Case Study'}
                     </h3>
                     {item.subtitle && (
@@ -483,15 +483,15 @@ function CvBlockBody({
                       ))}
                     </div>
                     {(liveHref || repoHref) && (
-                      <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
+                      <div className="flex flex-wrap items-center gap-3 text-xs font-semibold sm:gap-4">
                         {liveHref && (
                           <a
                             href={liveHref}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="cv-accent-text inline-flex items-center gap-1 hover:underline"
+                            className="cv-accent-text inline-flex min-h-[44px] items-center gap-1.5 py-1 hover:underline lg:min-h-0 lg:py-0"
                           >
-                            <ExternalLink className="h-3.5 w-3.5" />
+                            <ExternalLink className="h-3.5 w-3.5 shrink-0" />
                             <span>Live Demo</span>
                           </a>
                         )}
@@ -500,9 +500,9 @@ function CvBlockBody({
                             href={repoHref}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[var(--cv-ink-secondary)] transition-colors hover:text-[var(--cv-ink)] hover:underline"
+                            className="inline-flex min-h-[44px] items-center gap-1.5 py-1 text-[var(--cv-ink-secondary)] transition-colors hover:text-[var(--cv-ink)] hover:underline lg:min-h-0 lg:py-0"
                           >
-                            <Code2 className="h-3.5 w-3.5" />
+                            <Code2 className="h-3.5 w-3.5 shrink-0" />
                             <span>Source Code</span>
                           </a>
                         )}
@@ -692,7 +692,7 @@ function CvBlockBody({
                 </div>
 
                 {parsedProf && (
-                  <div className="flex items-center justify-between gap-3 border-t border-[var(--cv-hairline)] pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-[var(--cv-hairline)] pt-3">
                     <div
                       className="cv-proficiency-meter"
                       role="meter"
@@ -883,15 +883,15 @@ function CvBlockBody({
                     </div>
                   )}
                   {(liveHref || repoHref) && (
-                    <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-[var(--cv-hairline)] pt-3 text-xs font-semibold">
+                    <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-[var(--cv-hairline)] pt-3 text-xs font-semibold sm:gap-4">
                       {liveHref && (
                         <a
                           href={liveHref}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="cv-accent-text inline-flex items-center gap-1 hover:underline"
+                          className="cv-accent-text inline-flex min-h-[44px] items-center gap-1.5 py-1 hover:underline lg:min-h-0 lg:py-0"
                         >
-                          <ExternalLink className="h-3.5 w-3.5" />
+                          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
                           <span>Live Demo</span>
                         </a>
                       )}
@@ -900,9 +900,9 @@ function CvBlockBody({
                           href={repoHref}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[var(--cv-ink-secondary)] hover:text-[var(--cv-ink)] hover:underline"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 py-1 text-[var(--cv-ink-secondary)] hover:text-[var(--cv-ink)] hover:underline lg:min-h-0 lg:py-0"
                         >
-                          <Code2 className="h-3.5 w-3.5" />
+                          <Code2 className="h-3.5 w-3.5 shrink-0" />
                           <span>Source Code</span>
                         </a>
                       )}
@@ -1040,8 +1040,12 @@ function CvBlockBody({
       if (!items.length) return null;
       return (
         <div
-          className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${
-            items.length >= 3 && block.span === 'full' ? 'md:grid-cols-3' : ''
+          className={`grid grid-cols-1 gap-4 ${
+            block.span === 'half'
+              ? 'sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2'
+              : items.length >= 3
+                ? 'sm:grid-cols-2 md:grid-cols-3'
+                : 'sm:grid-cols-2'
           }`}
         >
           {items.map((item, idx) => (
@@ -1070,7 +1074,12 @@ function CvBlockBody({
       const gallery = data as Partial<IGalleryData>;
       const items = Array.isArray(gallery.items) ? gallery.items : [];
       if (!items.length) return null;
-      const cols = gallery.columns === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2';
+      const cols =
+        block.span === 'half'
+          ? 'lg:grid-cols-2'
+          : gallery.columns === 3
+            ? 'md:grid-cols-3'
+            : 'md:grid-cols-2';
       return (
         <div className={`grid grid-cols-1 gap-4 ${cols}`}>
           {items.map((item, idx) => {
@@ -1152,10 +1161,10 @@ function CvBlockBody({
               rel={
                 btnHref.startsWith('http') ? 'noopener noreferrer' : undefined
               }
-              className="cv-accent-btn inline-flex shrink-0 items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-semibold transition-opacity"
+              className="cv-accent-btn inline-flex min-h-[44px] max-w-full items-center justify-center gap-1.5 whitespace-normal rounded-full px-5 py-2.5 text-center text-sm font-semibold transition-opacity sm:shrink-0"
             >
-              <span>{callout.buttonLabel}</span>
-              <ArrowUpRight className="h-4 w-4" />
+              <span className="break-words">{callout.buttonLabel}</span>
+              <ArrowUpRight className="h-4 w-4 shrink-0" />
             </a>
           )}
         </div>
@@ -1171,14 +1180,14 @@ function CvBlockBody({
           {items.map((item, idx) => {
             const href = safeHref(item.url);
             const content = (
-              <div className="group flex items-center justify-between gap-3 rounded-2xl border border-[var(--cv-hairline)] bg-[var(--cv-surface-elevated)] px-4 py-3.5 transition-colors hover:border-[var(--cv-hairline-strong)]">
-                <div className="min-w-0">
+              <div className="group flex min-h-[52px] items-center justify-between gap-3 rounded-2xl border border-[var(--cv-hairline)] bg-[var(--cv-surface-elevated)] px-4 py-3.5 transition-colors hover:border-[var(--cv-hairline-strong)]">
+                <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="truncate font-medium text-[var(--cv-ink)]">
                       {item.title || 'Untitled Link'}
                     </span>
                     {item.badge && (
-                      <span className="cv-accent-badge rounded-full px-2 py-0.5 text-[11px] font-medium">
+                      <span className="cv-accent-badge shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium">
                         {item.badge}
                       </span>
                     )}
@@ -1219,9 +1228,11 @@ function CvBlockBody({
       const colClass =
         custom.columns === 1
           ? 'grid-cols-1'
-          : custom.columns === 2
-            ? 'grid-cols-1 md:grid-cols-2'
-            : 'grid-cols-1 md:grid-cols-3';
+          : block.span === 'half'
+            ? 'grid-cols-1 xl:grid-cols-2'
+            : custom.columns === 2
+              ? 'grid-cols-1 md:grid-cols-2'
+              : 'grid-cols-1 md:grid-cols-3';
       return (
         <div className={`grid gap-4 ${colClass}`}>
           {items.map((item, idx) => {
@@ -1258,7 +1269,7 @@ function CvBlockBody({
                         ? 'noopener noreferrer'
                         : undefined
                     }
-                    className="cv-accent-text mt-3.5 inline-flex items-center gap-1 text-xs font-semibold hover:underline"
+                    className="cv-accent-text mt-3.5 inline-flex min-h-[44px] items-center gap-1 py-1 text-xs font-semibold hover:underline lg:min-h-0 lg:py-0"
                   >
                     <span>{item.linkText || copy.explore}</span>
                     <ArrowUpRight className="h-3.5 w-3.5" />
@@ -1358,39 +1369,39 @@ export default function CvRenderer({
         } flex flex-wrap items-center text-sm text-[var(--cv-ink-secondary)]`}
       >
         {cv.location && (
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
             <MapPin
               className={`${
                 isApple ? 'text-[var(--cv-ink-tertiary)]' : 'cv-accent-text'
               } h-4 w-4 shrink-0`}
             />
-            <span>{cv.location}</span>
+            <span className="break-words">{cv.location}</span>
           </span>
         )}
         {cv.publicEmail && (
           <a
             href={`mailto:${cv.publicEmail}`}
-            className="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--cv-ink)]"
+            className="inline-flex min-h-[44px] min-w-0 max-w-full items-center gap-1.5 py-1 transition-colors hover:text-[var(--cv-ink)] lg:min-h-0 lg:py-0"
           >
             <Mail
               className={`${
                 isApple ? 'text-[var(--cv-ink-tertiary)]' : 'cv-accent-text'
               } h-4 w-4 shrink-0`}
             />
-            <span>{cv.publicEmail}</span>
+            <span className="break-all">{cv.publicEmail}</span>
           </a>
         )}
         {cv.phone && (
           <a
             href={`tel:${cv.phone}`}
-            className="cv-tabular inline-flex items-center gap-1.5 transition-colors hover:text-[var(--cv-ink)]"
+            className="cv-tabular inline-flex min-h-[44px] min-w-0 max-w-full items-center gap-1.5 py-1 transition-colors hover:text-[var(--cv-ink)] lg:min-h-0 lg:py-0"
           >
             <Phone
               className={`${
                 isApple ? 'text-[var(--cv-ink-tertiary)]' : 'cv-accent-text'
               } h-4 w-4 shrink-0`}
             />
-            <span>{cv.phone}</span>
+            <span className="break-words">{cv.phone}</span>
           </a>
         )}
         {websiteHref && (
@@ -1398,14 +1409,16 @@ export default function CvRenderer({
             href={websiteHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--cv-ink)]"
+            className="inline-flex min-h-[44px] min-w-0 max-w-full items-center gap-1.5 py-1 transition-colors hover:text-[var(--cv-ink)] lg:min-h-0 lg:py-0"
           >
             <Globe
               className={`${
                 isApple ? 'text-[var(--cv-ink-tertiary)]' : 'cv-accent-text'
               } h-4 w-4 shrink-0`}
             />
-            <span>{cv.website.replace(/^https?:\/\//i, '')}</span>
+            <span className="break-all">
+              {cv.website.replace(/^https?:\/\//i, '')}
+            </span>
           </a>
         )}
         {resumeHref && (
@@ -1413,7 +1426,7 @@ export default function CvRenderer({
             href={resumeHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="cv-accent-text inline-flex items-center gap-1.5 font-semibold hover:underline"
+            className="cv-accent-text inline-flex min-h-[44px] min-w-0 max-w-full items-center gap-1.5 py-1 font-semibold hover:underline lg:min-h-0 lg:py-0"
           >
             <Download className="h-4 w-4 shrink-0" />
             <span>CV PDF</span>
@@ -1459,7 +1472,7 @@ export default function CvRenderer({
               href={href}
               target={href.startsWith('http') ? '_blank' : undefined}
               rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--cv-hairline-strong)] px-3 py-1 text-xs font-medium text-[var(--cv-ink)] transition-colors hover:border-[var(--cv-accent-ink)] hover:text-[var(--cv-accent-ink)]"
+              className="inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-full border border-[var(--cv-hairline-strong)] px-3.5 py-2 text-xs font-medium text-[var(--cv-ink)] transition-colors hover:border-[var(--cv-accent-ink)] hover:text-[var(--cv-accent-ink)] lg:min-h-0 lg:px-3 lg:py-1"
             >
               <Link2 className="h-3.5 w-3.5" />
               <span>{label}</span>
@@ -1483,7 +1496,7 @@ export default function CvRenderer({
           variant="outline"
           size="sm"
           onClick={handleCopyLink}
-          className="gap-1.5"
+          className="min-h-[44px] gap-1.5 lg:min-h-[36px]"
         >
           {copied ? (
             <>
@@ -1502,13 +1515,17 @@ export default function CvRenderer({
           variant="outline"
           size="sm"
           onClick={handlePrint}
-          className="gap-1.5"
+          className="min-h-[44px] gap-1.5 lg:min-h-[36px]"
         >
           <Printer className="h-3.5 w-3.5" />
           <span>{copy.print}</span>
         </Button>
         {isOwner && (
-          <Button asChild size="sm" className="cv-accent-btn gap-1.5 border">
+          <Button
+            asChild
+            size="sm"
+            className="cv-accent-btn min-h-[44px] gap-1.5 border lg:min-h-[36px]"
+          >
             <Link href="/cv-studio">
               <Pencil className="h-3.5 w-3.5" />
               <span>{copy.edit}</span>
@@ -1565,16 +1582,18 @@ export default function CvRenderer({
             <button
               type="button"
               onClick={handleCopyLink}
+              aria-label={copied ? copy.copied : copy.share}
+              title={copied ? copy.copied : copy.share}
               className="cv-apple-floatbar__btn"
             >
               {copied ? (
                 <>
-                  <Check className="h-3.5 w-3.5 text-emerald-500" />
+                  <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
                   <span className="hidden sm:inline">{copy.copied}</span>
                 </>
               ) : (
                 <>
-                  <Share2 className="h-3.5 w-3.5" />
+                  <Share2 className="h-3.5 w-3.5 shrink-0" />
                   <span className="hidden sm:inline">{copy.share}</span>
                 </>
               )}
@@ -1582,18 +1601,22 @@ export default function CvRenderer({
             <button
               type="button"
               onClick={handlePrint}
+              aria-label={copy.print}
+              title={copy.print}
               className="cv-apple-floatbar__btn"
             >
-              <Printer className="h-3.5 w-3.5" />
+              <Printer className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden sm:inline">{copy.print}</span>
             </button>
             {isOwner && (
               <Link
                 href="/cv-studio"
+                aria-label={copy.edit}
+                title={copy.edit}
                 className="cv-apple-floatbar__btn cv-apple-floatbar__btn--primary"
               >
-                <Pencil className="h-3.5 w-3.5" />
-                <span>{copy.edit}</span>
+                <Pencil className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden sm:inline">{copy.edit}</span>
               </Link>
             )}
           </div>
@@ -1668,9 +1691,11 @@ export default function CvRenderer({
       >
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="flex items-center gap-2 text-2xl font-bold tracking-[-0.025em] text-[var(--cv-ink)]">
-              <FileText className="cv-accent-text h-5 w-5" />
-              <span>{copy.postsTitle(user.username)}</span>
+            <h2 className="flex items-center gap-2 break-words text-2xl font-bold tracking-[-0.025em] text-[var(--cv-ink)]">
+              <FileText className="cv-accent-text h-5 w-5 shrink-0" />
+              <span className="min-w-0 break-words">
+                {copy.postsTitle(user.username)}
+              </span>
             </h2>
             <p className="mt-1 text-sm text-[var(--cv-ink-secondary)]">
               {copy.postsSubtitle}
@@ -1748,7 +1773,9 @@ export default function CvRenderer({
 
                   <div className="min-w-0 flex-1 space-y-2.5">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="cv-neutral-chip">@{user.username}</span>
+                      <span className="cv-neutral-chip max-w-full break-all">
+                        @{user.username}
+                      </span>
                       {cv.availability && (
                         <span className="cv-availability-pill">
                           <span className="cv-availability-dot" />
@@ -1833,7 +1860,7 @@ export default function CvRenderer({
                         </span>
                       )}
                     </div>
-                    <h1 className="text-2xl font-bold tracking-[-0.025em] text-[var(--cv-ink)]">
+                    <h1 className="break-words text-2xl font-bold tracking-[-0.025em] text-[var(--cv-ink)]">
                       {displayName}
                     </h1>
                     {cv.headline && (
@@ -1888,7 +1915,7 @@ export default function CvRenderer({
               )}
               <div className="cv-hero-body">
                 <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+                  <div className="flex min-w-0 flex-1 flex-col gap-4 sm:flex-row sm:items-end">
                     <div
                       className={`cv-avatar-ring ${
                         showCover ? 'cv-avatar-ring--pulled' : ''
@@ -1907,9 +1934,9 @@ export default function CvRenderer({
                         </span>
                       )}
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <span className="cv-neutral-chip">
+                        <span className="cv-neutral-chip max-w-full break-all">
                           /{user.username}
                         </span>
                         {cv.availability && (
@@ -1919,11 +1946,11 @@ export default function CvRenderer({
                           </span>
                         )}
                       </div>
-                      <h1 className="text-3xl font-bold tracking-[-0.03em] text-[var(--cv-ink)] md:text-4xl">
+                      <h1 className="break-words text-3xl font-bold tracking-[-0.03em] text-[var(--cv-ink)] md:text-4xl">
                         {displayName}
                       </h1>
                       {cv.headline && (
-                        <p className="cv-accent-text text-base font-semibold md:text-lg">
+                        <p className="cv-accent-text break-words text-base font-semibold md:text-lg">
                           {cv.headline}
                         </p>
                       )}

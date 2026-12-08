@@ -39,7 +39,7 @@ export default function SharedPostCard({
         isOwnMessage
           ? 'border-white/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-sm hover:border-[var(--color-02)]'
           : 'border-[var(--border-color-01)]/20 bg-[var(--color-11)] text-[var(--color-01)] shadow-sm hover:border-[var(--color-02)]'
-      } ${compact ? 'max-w-[260px]' : 'max-w-[320px]'}`}
+      } ${compact ? 'w-full max-w-[260px]' : 'w-full max-w-[280px] sm:max-w-[320px]'}`}
     >
       <div className="flex items-center gap-1.5 border-b border-[var(--border-color-01)]/15 bg-[var(--color-02)]/10 px-3 py-1.5 text-[11px] font-semibold text-[var(--color-02)]">
         <FileText className="h-3.5 w-3.5 shrink-0" />
@@ -63,7 +63,7 @@ export default function SharedPostCard({
 
       <div className="space-y-1.5 p-3">
         <h4
-          className={`line-clamp-2 font-semibold leading-snug text-[var(--color-01)] group-hover:text-[var(--color-02)] ${
+          className={`line-clamp-2 break-words font-semibold leading-snug text-[var(--color-01)] group-hover:text-[var(--color-02)] ${
             compact ? 'text-[13px]' : 'text-sm'
           }`}
         >
@@ -71,19 +71,21 @@ export default function SharedPostCard({
         </h4>
 
         {post.description && (
-          <p className="line-clamp-2 text-xs leading-relaxed text-[var(--color-05)]">
+          <p className="line-clamp-2 break-words text-xs leading-relaxed text-[var(--color-05)]">
             {post.description}
           </p>
         )}
 
         {(post.authorFullName || post.authorUsername) && (
-          <div className="flex flex-wrap items-center gap-1 text-[11px] text-[var(--color-05)]">
+          <div className="flex flex-wrap items-center gap-1 break-words text-[11px] text-[var(--color-05)]">
             {post.authorFullName && (
-              <span className="font-medium text-[var(--color-01)]">
+              <span className="break-words font-medium text-[var(--color-01)]">
                 {post.authorFullName}
               </span>
             )}
-            {post.authorUsername && <span>@{post.authorUsername}</span>}
+            {post.authorUsername && (
+              <span className="break-words">@{post.authorUsername}</span>
+            )}
           </div>
         )}
 
@@ -101,7 +103,7 @@ export default function SharedPostCard({
         )}
 
         <div className="flex items-center justify-end gap-1 pt-1 text-xs font-semibold text-[var(--color-02)]">
-          <span>Đọc bài viết ↗</span>
+          <span>Đọc bài viết</span>
           <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
         </div>
       </div>

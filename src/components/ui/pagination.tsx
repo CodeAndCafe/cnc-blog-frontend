@@ -57,6 +57,7 @@ const PaginationLink = ({
       variant: isActive ? 'outline' : 'ghost',
       size,
     }),
+    'min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px]',
     disabled && 'pointer-events-none opacity-50',
     className,
   );
@@ -110,11 +111,11 @@ const PaginationPrevious = ({
     rel={!disabled && href ? 'prev' : undefined}
     disabled={disabled}
     href={href}
-    className={cn('gap-1 pl-2.5', className)}
+    className={cn('gap-1 px-2.5 sm:pl-2.5 sm:pr-4', className)}
     {...props}
   >
     <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-    <span>Previous</span>
+    <span className="hidden sm:inline">Previous</span>
   </PaginationLink>
 );
 PaginationPrevious.displayName = 'PaginationPrevious';
@@ -131,10 +132,10 @@ const PaginationNext = ({
     rel={!disabled && href ? 'next' : undefined}
     disabled={disabled}
     href={href}
-    className={cn('gap-1 pr-2.5', className)}
+    className={cn('gap-1 px-2.5 sm:pl-4 sm:pr-2.5', className)}
     {...props}
   >
-    <span>Next</span>
+    <span className="hidden sm:inline">Next</span>
     <ChevronRight className="h-4 w-4" aria-hidden="true" />
   </PaginationLink>
 );
@@ -146,7 +147,10 @@ const PaginationEllipsis = ({
 }: React.ComponentProps<'span'>) => (
   <span
     aria-hidden
-    className={cn('flex h-9 w-9 items-center justify-center', className)}
+    className={cn(
+      'flex h-11 w-7 items-center justify-center sm:h-9 sm:w-9',
+      className,
+    )}
     {...props}
   >
     <MoreHorizontal className="h-4 w-4" />
