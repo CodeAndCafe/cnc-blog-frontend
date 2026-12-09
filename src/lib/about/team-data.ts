@@ -3,14 +3,8 @@ import { DEFAULT_SITE_URL } from '@/lib/seo/site';
 import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
 
 import type {
-  IAppleBentoData,
-  ICredentialsBarData,
   ICvBlock,
   ICvEnvelopeResponse,
-  IExperienceData,
-  IImpactSpotlightData,
-  IProjectsData,
-  IQuoteManifestoData,
   ISkillsData,
   ITechStackData,
   TechStackTier,
@@ -18,80 +12,385 @@ import type {
 
 export type AboutLocale = 'vi' | 'en' | 'ja';
 
-export const TEAM_USERNAMES = {
-  lead: 'minhhieudn98',
+export type TeamMemberKey = 'phuoc' | 'nguyen' | 'hieu';
+
+export type StackLayerId =
+  'clients' | 'realtime' | 'rust-core' | 'security' | 'data-runtime';
+
+export type BriefTrackId =
+  'web_product' | 'realtime_platform' | 'mobile_app' | 'arch_review';
+
+export type BriefTimelineId = 'sprint_2w' | 'mvp_4_6w' | 'ongoing';
+
+export type BriefSquadId = 'full_trio' | 'ui_fullstack' | 'core_fullstack';
+
+export const TEAM_USERNAMES: Record<TeamMemberKey, string> = {
   phuoc: 'thanhphuocho11',
   nguyen: 'nguyen123mitu',
-} as const;
+  hieu: 'minhhieudn98',
+};
 
-export type TeamMemberKey = keyof typeof TEAM_USERNAMES;
+export const TEAM_MEMBER_ORDER: readonly TeamMemberKey[] = [
+  'phuoc',
+  'nguyen',
+  'hieu',
+];
 
-export interface ISanitizedExperience {
-  id: string;
-  role: string;
-  company: string;
-  period: string;
-  location: string;
-  description: string;
-  highlights: string[];
-}
-
-export interface ISanitizedSpotlight {
-  id: string;
-  eyebrow: string;
-  title: string;
-  subtitle: string;
-  role: string;
-  period: string;
-  challenge: string;
-  architecture: string;
-  outcome: string;
-  metrics: Array<{ label: string; value: string }>;
-  techStack: string[];
-}
-
-export interface ISanitizedTechGroup {
-  id: string;
-  category: string;
-  summary: string;
-  items: Array<{ name: string; tier: TechStackTier; note?: string }>;
-}
-
-export interface ISanitizedFeaturedPost {
-  title: string;
-  slug: string;
-  description: string;
-  categories: string[];
-}
-
-export interface ISanitizedMemberProfile {
+export interface ISanitizedMemberCv {
   username: string;
   fullName: string;
   headline: string;
-  bio: string;
-  location: string;
-  availability: string;
-  avatarUrl: string;
-  isCustomized: boolean;
-  githubUrl?: string;
-  linkedinUrl?: string;
+  avatarUrl: string | null;
+  bio: string | null;
   skills: string[];
-  experiences: ISanitizedExperience[];
-  spotlights: ISanitizedSpotlight[];
-  techStackGroups: ISanitizedTechGroup[];
-  featuredPost?: ISanitizedFeaturedPost;
-  quote?: {
-    quote: string;
-    author: string;
-    role: string;
-  };
+  githubUrl: string | null;
+  linkedinUrl: string | null;
+  websiteUrl: string | null;
+  cvUrl: string;
+  hasPublicCv: boolean;
 }
 
 export interface IAboutTeamPayload {
-  lead: ISanitizedMemberProfile | null;
-  phuoc: ISanitizedMemberProfile | null;
-  nguyen: ISanitizedMemberProfile | null;
+  phuoc: ISanitizedMemberCv;
+  nguyen: ISanitizedMemberCv;
+  hieu: ISanitizedMemberCv;
 }
+
+export interface ITeamMemberProfile {
+  key: TeamMemberKey;
+  username: string;
+  fullName: string;
+  shortName: string;
+  accentHexDark: string;
+  accentHexLight: string;
+  roleBadge: string;
+  roleTitle: string;
+  summary: string;
+  codeAndCafeFocus: string;
+  skills: string[];
+  labId: TeamMemberKey;
+  labShortLabel: string;
+  cvUrl: string;
+}
+
+export interface IArchitectureLayer {
+  id: StackLayerId;
+  index: number;
+  code: string;
+  title: string;
+  subtitle: string;
+  protocol: string;
+  stackTags: string[];
+  decision: string;
+  contributors: TeamMemberKey[];
+  livePath: string;
+  liveLabel: string;
+}
+
+export interface IGeneratedBrief {
+  trackLabel: string;
+  timelineLabel: string;
+  squadLabel: string;
+  stack: string[];
+  allocations: Array<{
+    memberKey: TeamMemberKey;
+    name: string;
+    role: string;
+    focus: string;
+  }>;
+  phases: string[];
+  copyText: string;
+}
+
+export interface IAboutCopy {
+  nav: {
+    ariaLabel: string;
+    localeGroupAriaLabel: string;
+    items: {
+      stage: string;
+      labs: string;
+      architecture: string;
+      team: string;
+    };
+    memberLinks: {
+      cvStudio: string;
+      myCv: string;
+      backBlog: string;
+    };
+  };
+  hero: {
+    kicker: string;
+    title: string;
+    subtitle: string;
+    primaryCta: string;
+    secondaryCta: string;
+    interactionHint: string;
+    memberNodeLabels: Record<TeamMemberKey, string>;
+    coreNodeLabel: string;
+    modeLabels: {
+      solid: string;
+      wireframe: string;
+      points: string;
+    };
+    controls: {
+      zoomIn: string;
+      zoomOut: string;
+      resetCamera: string;
+      openLab: string;
+      inspectArchitecture: string;
+    };
+    telemetryLabels: {
+      fps: string;
+      frameMs: string;
+      tris: string;
+      drawCalls: string;
+      camera: string;
+      renderer: string;
+    };
+  };
+  labs: {
+    kicker: string;
+    title: string;
+    subtitle: string;
+    tabLabels: Record<TeamMemberKey, string>;
+    tabSubtitles: Record<TeamMemberKey, string>;
+    phuoc: {
+      title: string;
+      subtitle: string;
+      stiffnessLabel: string;
+      dampingLabel: string;
+      massLabel: string;
+      tiltLabel: string;
+      blurLabel: string;
+      alphaLabel: string;
+      surfaceToggleLabel: string;
+      lightSurfaceLabel: string;
+      darkSurfaceLabel: string;
+      presetsLabel: string;
+      presets: {
+        tactile: string;
+        snappy: string;
+        elastic: string;
+        crisp: string;
+      };
+      metrics: {
+        dampingRatio: string;
+        overshoot: string;
+        settlingTime: string;
+        contrastRatio: string;
+      };
+      preview: {
+        cardTitle: string;
+        cardMeta: string;
+        dragHint: string;
+        buttonLabel: string;
+        toggleLabel: string;
+        segments: [string, string, string];
+        curveTitle: string;
+      };
+    };
+    nguyen: {
+      title: string;
+      subtitle: string;
+      loadLabel: string;
+      workersLabel: string;
+      poolLabel: string;
+      cacheHitLabel: string;
+      policyLabel: string;
+      policies: {
+        semaphore: string;
+        dropTail: string;
+        adaptiveShed: string;
+      };
+      presetsLabel: string;
+      presets: {
+        blogRead: string;
+        sseFanout: string;
+        chatBurst: string;
+        coldCache: string;
+      };
+      burstButtonLabel: string;
+      resetButtonLabel: string;
+      pauseLabel: string;
+      resumeLabel: string;
+      metrics: {
+        throughput: string;
+        p50: string;
+        p95: string;
+        p99: string;
+        queueDepth: string;
+        poolUtil: string;
+        shedRate: string;
+      };
+      pipelineStages: {
+        router: string;
+        cache: string;
+        workers: string;
+        pgPool: string;
+        egress: string;
+      };
+    };
+    hieu: {
+      title: string;
+      subtitle: string;
+      pingButtonLabel: string;
+      pingingLabel: string;
+      autoPollLabel: string;
+      flowsLabel: string;
+      flows: {
+        ssrBlog: { label: string; summary: string; hops: string[] };
+        sseMessenger: { label: string; summary: string; hops: string[] };
+        oidcPkce: { label: string; summary: string; hops: string[] };
+        lynxAndroid: { label: string; summary: string; hops: string[] };
+      };
+      endpoints: {
+        webHealthLabel: string;
+        apiHealthLabel: string;
+      };
+      statusLabels: {
+        idle: string;
+        checking: string;
+        healthy: string;
+        degraded: string;
+        offline: string;
+      };
+      metrics: {
+        rtt: string;
+        minP50Max: string;
+        httpStatus: string;
+        uptime: string;
+        payloadToggle: string;
+        emptyProbeHint: string;
+      };
+    };
+  };
+  architecture: {
+    kicker: string;
+    title: string;
+    subtitle: string;
+    explodeLabel: string;
+    interactionHint: string;
+    presets: {
+      isometric: string;
+      side: string;
+      top: string;
+      reset: string;
+    };
+    inspector: {
+      protocolLabel: string;
+      stackLabel: string;
+      decisionLabel: string;
+      contributorsLabel: string;
+      openLiveLabel: string;
+      layerSelectAriaLabel: string;
+    };
+    layers: IArchitectureLayer[];
+  };
+  team: {
+    kicker: string;
+    title: string;
+    subtitle: string;
+    openCvLabel: string;
+    openLabLabel: string;
+    focusLabel: string;
+    liveCvBadge: string;
+    githubLabel: string;
+    linkedinLabel: string;
+    websiteLabel: string;
+    members: ITeamMemberProfile[];
+  };
+  brief: {
+    kicker: string;
+    title: string;
+    subtitle: string;
+    trackLabel: string;
+    timelineLabel: string;
+    squadLabel: string;
+    noteLabel: string;
+    notePlaceholder: string;
+    tracks: Record<BriefTrackId, { label: string; hint: string }>;
+    timelines: Record<BriefTimelineId, string>;
+    squads: Record<BriefSquadId, { label: string; hint: string }>;
+    previewTitle: string;
+    stackLabel: string;
+    allocationLabel: string;
+    phasesLabel: string;
+    copyCta: string;
+    copiedCta: string;
+    copyFailedCta: string;
+    messengerCta: string;
+    signInMessengerCta: string;
+    cvLinksHeading: string;
+    privacyNote: string;
+  };
+}
+
+export const ABOUT_METADATA: Record<
+  AboutLocale,
+  { title: string; description: string; keywords: string[] }
+> = {
+  vi: {
+    title: 'Nhóm kỹ sư Code & Cafe',
+    description:
+      'Ba kỹ sư cùng phát triển Code & Cafe: Hồ Thanh Phước (UI/UX & Frontend), Nguyễn Đắc Khôi Nguyên (Core & Systems) và Lương Minh Hiếu (Full-Stack & Tech Lead), kèm mô hình kiến trúc 5 tầng và phòng thử kỹ thuật.',
+    keywords: [
+      'Code & Cafe',
+      'Hồ Thanh Phước',
+      'Nguyễn Đắc Khôi Nguyên',
+      'Lương Minh Hiếu',
+      'Next.js',
+      'Rust Axum',
+      'PostgreSQL 18',
+      'ReactLynx',
+      'WebGL2',
+    ],
+  },
+  en: {
+    title: 'Code & Cafe Engineering Team',
+    description:
+      'Three engineers building Code & Cafe: Ho Thanh Phuoc (UI/UX & Frontend), Nguyen Dac Khoi Nguyen (Core & Systems), and Luong Minh Hieu (Full-Stack & Tech Lead), with a 3D 5-layer stack view and interactive technical labs.',
+    keywords: [
+      'Code & Cafe',
+      'Ho Thanh Phuoc',
+      'Nguyen Dac Khoi Nguyen',
+      'Luong Minh Hieu',
+      'Next.js',
+      'Rust Axum',
+      'PostgreSQL 18',
+      'ReactLynx',
+      'WebGL2',
+    ],
+  },
+  ja: {
+    title: 'Code & Cafe 開発チーム',
+    description:
+      'Code & Cafe を開発するエンジニア3名（Ho Thanh Phuoc：UI/UX・フロントエンド、Nguyen Dac Khoi Nguyen：コア・バックエンド、Luong Minh Hieu：フルスタック・テックリード）と5層アーキテクチャ、技術ラボを紹介します。',
+    keywords: [
+      'Code & Cafe',
+      'Ho Thanh Phuoc',
+      'Nguyen Dac Khoi Nguyen',
+      'Luong Minh Hieu',
+      'Next.js',
+      'Rust Axum',
+      'PostgreSQL 18',
+      'ReactLynx',
+      'WebGL2',
+    ],
+  },
+};
+
+export function normalizeAboutLocale(raw?: string | null): AboutLocale {
+  if (!raw || typeof raw !== 'string') return 'vi';
+  const base = raw.trim().toLowerCase().split(/[-_]/)[0];
+  if (base === 'en' || base === 'ja' || base === 'vi') {
+    return base;
+  }
+  return 'vi';
+}
+
+/* ============================================================================
+ * Public CV Sanitization (strict PII stripping: no email, phone, address, docs)
+ * ========================================================================== */
 
 const STARTER_BIO_SIGNATURES = [
   'khởi tạo tự động từ tài khoản cnc blog',
@@ -102,6 +401,7 @@ const STARTER_BIO_SIGNATURES = [
 const PRIVATE_DOCUMENT_EXT_RE = /\.(pdf|docx?|xlsx?|pptx?|zip|rar)(\?.*)?$/i;
 const INLINE_EMAIL_RE = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 const INLINE_MAILTO_RE = /mailto:[^\s)]+/gi;
+const INLINE_TEL_RE = /tel:[^\s)]+/gi;
 const INLINE_PHONE_RE =
   /(?:\(\+?\d{1,4}\)|\+\d{1,3}|(?<!\d)0\d{1,2})[\s.-]?\d{2,4}[\s.-]?\d{3}[\s.-]?\d{3,4}\b/g;
 
@@ -109,51 +409,11 @@ function stripPersonalContacts(raw?: string | null): string {
   if (!raw || typeof raw !== 'string') return '';
   return raw
     .replace(INLINE_MAILTO_RE, '')
+    .replace(INLINE_TEL_RE, '')
     .replace(INLINE_EMAIL_RE, '')
     .replace(INLINE_PHONE_RE, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
-}
-
-function isSafePublicProfileUrl(raw?: string | null): string | undefined {
-  if (!raw || typeof raw !== 'string') return undefined;
-  const trimmed = raw.trim();
-  if (!trimmed || !/^https:\/\//i.test(trimmed)) return undefined;
-  if (PRIVATE_DOCUMENT_EXT_RE.test(trimmed)) return undefined;
-
-  try {
-    const parsed = new URL(trimmed);
-    const host = parsed.hostname.toLowerCase();
-    const isAllowedHost =
-      host === 'github.com' ||
-      host.endsWith('.github.com') ||
-      host === 'linkedin.com' ||
-      host.endsWith('.linkedin.com');
-    return isAllowedHost ? parsed.toString() : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function isSafeImageUrl(raw?: string | null): string {
-  const resolved = resolveMediaUrl(raw);
-  if (!resolved) return '';
-
-  if (/^https?:\/\//i.test(resolved)) {
-    try {
-      const parsed = new URL(resolved);
-      const host = parsed.hostname.toLowerCase();
-      // Reject auto-generated starter cartoon avatars so uncustomized profiles
-      // render crisp architectural monograms until a real photo is uploaded.
-      if (host === 'dicebear.com' || host.endsWith('.dicebear.com')) {
-        return '';
-      }
-    } catch {
-      return '';
-    }
-  }
-
-  return resolved;
 }
 
 function looksLikeStarterCopy(text?: string | null): boolean {
@@ -161,6 +421,69 @@ function looksLikeStarterCopy(text?: string | null): boolean {
   const normalized = text.trim().toLowerCase();
   if (!normalized) return true;
   return STARTER_BIO_SIGNATURES.some((sig) => normalized.includes(sig));
+}
+
+function isSafeSocialUrl(
+  raw: string | null | undefined,
+  allowedDomains: readonly string[],
+): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || !/^https:\/\//i.test(trimmed)) return null;
+  if (PRIVATE_DOCUMENT_EXT_RE.test(trimmed)) return null;
+
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    const matched = allowedDomains.some(
+      (domain) => host === domain || host.endsWith(`.${domain}`),
+    );
+    return matched ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function isSafeWebsiteUrl(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || !/^https:\/\//i.test(trimmed)) return null;
+  if (PRIVATE_DOCUMENT_EXT_RE.test(trimmed)) return null;
+
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    if (
+      !host ||
+      host === 'localhost' ||
+      host.endsWith('.local') ||
+      /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)
+    ) {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+function isSafeAvatarUrl(raw?: string | null): string | null {
+  const resolved = resolveMediaUrl(raw);
+  if (!resolved) return null;
+
+  if (/^https?:\/\//i.test(resolved)) {
+    try {
+      const parsed = new URL(resolved);
+      const host = parsed.hostname.toLowerCase();
+      if (host === 'dicebear.com' || host.endsWith('.dicebear.com')) {
+        return null;
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  return resolved;
 }
 
 function extractSkillNames(blocks: ICvBlock[]): string[] {
@@ -202,15 +525,14 @@ function extractSkillNames(blocks: ICvBlock[]): string[] {
     }
   }
 
-  // Round-robin across skill groups so top-6 slices span full-stack domains
   const skills = new Set<string>();
   const maxDepth = buckets.reduce((max, arr) => Math.max(max, arr.length), 0);
-  for (let depth = 0; depth < maxDepth && skills.size < 18; depth += 1) {
+  for (let depth = 0; depth < maxDepth && skills.size < 12; depth += 1) {
     for (const bucket of buckets) {
       const candidate = bucket[depth];
       if (candidate) {
         skills.add(candidate);
-        if (skills.size >= 18) break;
+        if (skills.size >= 12) break;
       }
     }
   }
@@ -218,2674 +540,1843 @@ function extractSkillNames(blocks: ICvBlock[]): string[] {
   return Array.from(skills);
 }
 
+function isCvEnvelope(raw: unknown): raw is ICvEnvelopeResponse {
+  if (!raw || typeof raw !== 'object') return false;
+  const record = raw as Record<string, unknown>;
+  return (
+    Boolean(record.cv) &&
+    typeof record.cv === 'object' &&
+    Boolean(record.user) &&
+    typeof record.user === 'object'
+  );
+}
+
 /**
  * Sanitize a public CV envelope for `/about`.
- * Strictly omits personal contact details (email, phone, downloadable personal CV files)
- * so private contact information stays managed solely on individual CV pages / DB.
+ * Strictly strips email, phone, street address, and downloadable personal files.
  */
 export function sanitizeCvForAbout(
-  envelope: ICvEnvelopeResponse | null | undefined,
-  fallbackUsername: string,
-): ISanitizedMemberProfile | null {
-  if (!envelope || !envelope.cv || !envelope.user) {
-    return null;
+  username: string,
+  rawCv: unknown,
+  fallbackName: string,
+): ISanitizedMemberCv {
+  const safeUsername = (username || '').trim();
+  const fallback: ISanitizedMemberCv = {
+    username: safeUsername,
+    fullName: fallbackName,
+    headline: '',
+    avatarUrl: null,
+    bio: null,
+    skills: [],
+    githubUrl: null,
+    linkedinUrl: null,
+    websiteUrl: null,
+    cvUrl: `/${safeUsername}`,
+    hasPublicCv: false,
+  };
+
+  if (!isCvEnvelope(rawCv)) {
+    return fallback;
   }
 
-  if (envelope.cv.isPublished === false) {
-    return null;
+  if (rawCv.cv.isPublished === false) {
+    return fallback;
   }
 
-  const username = envelope.user.username?.trim() || fallbackUsername;
-  const isCustomized = Boolean(envelope.isCustomized);
-  const blocks = Array.isArray(envelope.cv.blocks)
-    ? envelope.cv.blocks.filter((b) => Boolean(b?.visible))
+  const resolvedUsername = rawCv.user.username?.trim() || safeUsername;
+  const isCustomized = Boolean(rawCv.isCustomized);
+  const blocks = Array.isArray(rawCv.cv.blocks)
+    ? rawCv.cv.blocks.filter((b) => Boolean(b?.visible))
     : [];
 
-  let githubUrl: string | undefined;
-  let linkedinUrl: string | undefined;
-  if (Array.isArray(envelope.cv.socialLinks)) {
-    for (const link of envelope.cv.socialLinks) {
-      const safe = isSafePublicProfileUrl(link?.url);
-      if (!safe) continue;
-      if (!githubUrl && safe.toLowerCase().includes('github.com')) {
-        githubUrl = safe;
-      } else if (!linkedinUrl && safe.toLowerCase().includes('linkedin.com')) {
-        linkedinUrl = safe;
+  let githubUrl: string | null = null;
+  let linkedinUrl: string | null = null;
+
+  if (Array.isArray(rawCv.cv.socialLinks)) {
+    for (const link of rawCv.cv.socialLinks) {
+      if (!githubUrl) {
+        githubUrl = isSafeSocialUrl(link?.url, ['github.com']);
+      }
+      if (!linkedinUrl) {
+        linkedinUrl = isSafeSocialUrl(link?.url, ['linkedin.com']);
       }
     }
   }
 
-  const experiences: ISanitizedExperience[] = [];
-  const spotlights: ISanitizedSpotlight[] = [];
-  const techStackGroups: ISanitizedTechGroup[] = [];
-  let quote: ISanitizedMemberProfile['quote'];
-
-  for (const block of blocks) {
-    if (!block.data) continue;
-
-    if (block.type === 'experience') {
-      const data = block.data as Partial<IExperienceData>;
-      if (Array.isArray(data.items)) {
-        for (const item of data.items) {
-          if (!item?.role && !item?.company) continue;
-          experiences.push({
-            id: item.id || `${item.company}-${item.period}`,
-            role: item.role?.trim() || '',
-            company: item.company?.trim() || '',
-            period: item.period?.trim() || '',
-            location: item.location?.trim() || '',
-            description: item.description?.trim() || '',
-            highlights: Array.isArray(item.highlights)
-              ? item.highlights
-                  .map((h) => (typeof h === 'string' ? h.trim() : ''))
-                  .filter(Boolean)
-              : [],
-          });
-        }
-      }
-    } else if (block.type === 'impact_spotlight') {
-      const data = block.data as Partial<IImpactSpotlightData>;
-      if (Array.isArray(data.items)) {
-        for (const item of data.items) {
-          if (!item?.title) continue;
-          spotlights.push({
-            id: item.id || item.title,
-            eyebrow: item.eyebrow?.trim() || '',
-            title: item.title.trim(),
-            subtitle: item.subtitle?.trim() || '',
-            role: item.role?.trim() || '',
-            period: item.period?.trim() || '',
-            challenge: item.challenge?.trim() || '',
-            architecture: item.architecture?.trim() || '',
-            outcome: item.outcome?.trim() || '',
-            metrics: Array.isArray(item.metrics)
-              ? item.metrics
-                  .filter((m) => m?.label && m?.value)
-                  .map((m) => ({
-                    label: String(m.label).trim(),
-                    value: String(m.value).trim(),
-                  }))
-              : [],
-            techStack: Array.isArray(item.techStack)
-              ? item.techStack
-                  .map((t) => (typeof t === 'string' ? t.trim() : ''))
-                  .filter(Boolean)
-              : [],
-          });
-        }
-      }
-    } else if (block.type === 'tech_stack') {
-      const data = block.data as Partial<ITechStackData>;
-      if (Array.isArray(data.groups)) {
-        for (const group of data.groups) {
-          if (!group?.category || !Array.isArray(group.items)) continue;
-          techStackGroups.push({
-            id: group.id || group.category,
-            category: group.category.trim(),
-            summary: group.summary?.trim() || '',
-            items: group.items
-              .filter((it) => typeof it?.name === 'string' && it.name.trim())
-              .map((it) => ({
-                name: it.name.trim(),
-                tier: it.tier || 'proficient',
-                ...(it.note?.trim() ? { note: it.note.trim() } : {}),
-              })),
-          });
-        }
-      }
-    } else if (block.type === 'quote_manifesto' && !quote) {
-      const data = block.data as Partial<IQuoteManifestoData>;
-      if (data.quote?.trim()) {
-        quote = {
-          quote: data.quote.trim(),
-          author: data.author?.trim() || '',
-          role: data.role?.trim() || '',
-        };
-      }
-    }
-  }
-
-  // Keep Apple Bento & Projects typed imports referenced cleanly for future hydration
-  void (null as IAppleBentoData | IProjectsData | ICredentialsBarData | null);
-
-  let featuredPost: ISanitizedFeaturedPost | undefined;
-  if (Array.isArray(envelope.posts) && envelope.posts.length > 0) {
-    const first = envelope.posts.find((p) => p?.slug && p?.title);
-    if (first && first.slug) {
-      featuredPost = {
-        title: first.title.trim(),
-        slug: first.slug.trim(),
-        description: first.description?.trim() || '',
-        categories: Array.isArray(first.categories)
-          ? first.categories.filter(Boolean).slice(0, 5)
-          : [],
-      };
-    }
-  }
-
-  const rawHeadline = stripPersonalContacts(envelope.cv.headline);
-  const rawBio = stripPersonalContacts(envelope.cv.bio);
+  const websiteUrl = isSafeWebsiteUrl(rawCv.cv.website);
+  const rawHeadline = stripPersonalContacts(rawCv.cv.headline);
+  const rawBio = stripPersonalContacts(rawCv.cv.bio);
+  const resolvedName =
+    stripPersonalContacts(rawCv.cv.fullName) ||
+    stripPersonalContacts(rawCv.user.fullName) ||
+    fallbackName;
 
   return {
-    username,
-    fullName:
-      envelope.cv.fullName?.trim() ||
-      envelope.user.fullName?.trim() ||
-      username,
+    username: resolvedUsername,
+    fullName: resolvedName,
     headline:
       isCustomized && !looksLikeStarterCopy(rawHeadline) ? rawHeadline : '',
-    bio: isCustomized && !looksLikeStarterCopy(rawBio) ? rawBio : '',
-    location: stripPersonalContacts(envelope.cv.location),
-    availability: stripPersonalContacts(envelope.cv.availability),
-    avatarUrl: isSafeImageUrl(
-      envelope.cv.avatarUrl || envelope.user.avatarImageUrl,
-    ),
-    isCustomized,
-    ...(githubUrl ? { githubUrl } : {}),
-    ...(linkedinUrl ? { linkedinUrl } : {}),
+    avatarUrl: isSafeAvatarUrl(rawCv.cv.avatarUrl || rawCv.user.avatarImageUrl),
+    bio: isCustomized && !looksLikeStarterCopy(rawBio) ? rawBio : null,
     skills: isCustomized ? extractSkillNames(blocks) : [],
-    experiences: isCustomized ? experiences : [],
-    spotlights: isCustomized ? spotlights : [],
-    techStackGroups: isCustomized ? techStackGroups : [],
-    ...(featuredPost ? { featuredPost } : {}),
-    ...(quote
-      ? {
-          quote: {
-            quote: stripPersonalContacts(quote.quote),
-            author: stripPersonalContacts(quote.author),
-            role: stripPersonalContacts(quote.role),
-          },
-        }
-      : {}),
+    githubUrl,
+    linkedinUrl,
+    websiteUrl,
+    cvUrl: `/${resolvedUsername}`,
+    hasPublicCv: true,
   };
-}
-
-export function normalizeAboutLocale(raw?: string | null): AboutLocale {
-  if (!raw || typeof raw !== 'string') return 'vi';
-  const base = raw.trim().toLowerCase().split(/[-_]/)[0];
-  if (base === 'en' || base === 'ja' || base === 'vi') {
-    return base;
-  }
-  return 'vi';
-}
-
-export const ABOUT_METADATA: Record<
-  AboutLocale,
-  { title: string; description: string }
-> = {
-  vi: {
-    title: 'Nhóm Code & Cafe — Đội ngũ Outsource 3 Kỹ sư',
-    description:
-      'Giới thiệu nhóm lập trình Code & Cafe gồm Lương Minh Hiếu (Technical Lead, 6+ năm .NET/React/Python/Azure), Hồ Thanh Phước và Nguyễn Đắc Khôi Nguyên — nhận outsource dự án Enterprise Web, Document AI và Cloud Modernization trực tiếp không qua trung gian.',
-  },
-  en: {
-    title: 'Code & Cafe Squad — Direct 3-Engineer Outsourcing Team',
-    description:
-      'Meet the 3-developer Code & Cafe outsourcing squad: Luong Minh Hieu (Technical Lead, 6+ yrs .NET/React/Python/Azure), Ho Thanh Phuoc, and Nguyen Dac Khoi Nguyen — shipping Enterprise Web, Document AI, and Azure Cloud directly from Da Nang.',
-  },
-  ja: {
-    title: 'Code & Cafe 開発チーム — エンジニア3名直結の受託・オフショア開発',
-    description:
-      '米国顧客・日本オンショア実績6年以上のテックリード Luong Minh Hieu を中心に、Ho Thanh Phuoc・Nguyen Dac Khoi Nguyen の3名で業務Web・Document AI・クラウド刷新を直接受託します。',
-  },
-};
-
-const TECH_CATEGORY_I18N: Record<
-  string,
-  Record<AboutLocale, { category: string; summary: string }>
-> = {
-  languages: {
-    vi: {
-      category: 'Ngôn ngữ lập trình',
-      summary: 'Hệ ngôn ngữ lõi cho backend doanh nghiệp, web & tự động hóa',
-    },
-    en: {
-      category: 'Languages',
-      summary: 'Primary enterprise backend, web, and automation stack',
-    },
-    ja: {
-      category: '開発言語',
-      summary: '業務バックエンド・Web・自動化を支える主力言語',
-    },
-  },
-  'backend & apis': {
-    vi: {
-      category: 'Backend & APIs',
-      summary: 'Dịch vụ REST tải cao, xử lý bất đồng bộ & tích hợp hệ thống',
-    },
-    en: {
-      category: 'Backend & APIs',
-      summary: 'High-throughput REST services, async workers & integrations',
-    },
-    ja: {
-      category: 'バックエンド & API',
-      summary: '高負荷REST API・非同期ワーカー・外部システム連携',
-    },
-  },
-  'frontend & forms': {
-    vi: {
-      category: 'Frontend & Form nghiệp vụ',
-      summary:
-        'Giao diện dữ liệu kiểm soát revision & đồ thị quy trình tương tác',
-    },
-    en: {
-      category: 'Frontend & Forms',
-      summary: 'Revision-aware business UIs and interactive graph workflows',
-    },
-    ja: {
-      category: 'フロントエンド & 業務フォーム',
-      summary: '競合制御付き業務フォームおよびインタラクティブ図表UI',
-    },
-  },
-  'databases & storage': {
-    vi: {
-      category: 'Cơ sở dữ liệu & Lưu trữ',
-      summary: 'Thiết kế quan hệ, tối ưu Stored Procedure & tìm kiếm trigram',
-    },
-    en: {
-      category: 'Databases & Storage',
-      summary: 'Relational modeling, stored procedure tuning & trigram search',
-    },
-    ja: {
-      category: 'データベース & ストレージ',
-      summary: 'RDB設計・ストアド最適化・トライグラム類似検索',
-    },
-  },
-  'cloud & devops': {
-    vi: {
-      category: 'Cloud & DevOps',
-      summary: 'Hiện đại hóa Azure, pipeline dữ liệu & đóng gói Docker CI/CD',
-    },
-    en: {
-      category: 'Cloud & DevOps',
-      summary: 'Azure modernization, data pipelines & containerized CI/CD',
-    },
-    ja: {
-      category: 'クラウド & DevOps',
-      summary: 'Azure移行・データパイプライン・Docker / CI/CD構築',
-    },
-  },
-  'practices & applied ai': {
-    vi: {
-      category: 'Quy trình & AI ứng dụng',
-      summary: 'Bàn giao xuyên biên giới, luồng dev AI & ML chạy CPU nhẹ',
-    },
-    en: {
-      category: 'Practices & Applied AI',
-      summary: 'Cross-border delivery, AI-assisted dev & zero-GPU ML',
-    },
-    ja: {
-      category: '開発プラクティス & 応用AI',
-      summary: 'クロスボーダー開発・AI支援ワークフロー・省コストCPU推論',
-    },
-  },
-};
-
-export function localizeTechGroups(
-  groups: ISanitizedTechGroup[],
-  locale: AboutLocale,
-): ISanitizedTechGroup[] {
-  return groups.map((group) => {
-    const key = group.category.trim().toLowerCase();
-    const mapped = TECH_CATEGORY_I18N[key]?.[locale];
-    if (!mapped) return group;
-    return {
-      ...group,
-      category: mapped.category,
-      summary: mapped.summary,
-    };
-  });
 }
 
 /* ============================================================================
- * Outsource Brief Builder Domain Model & Deterministic Generator
+ * Balanced 3-Engineer Team Copy & Code & Cafe 5-Layer Architecture
  * ========================================================================== */
 
-export type ProjectCategoryId =
-  'enterprise_erp' | 'document_ai' | 'cloud_modernization' | 'product_mvp';
+const MEMBER_ACCENTS: Record<TeamMemberKey, { light: string; dark: string }> = {
+  phuoc: { light: '#6941c6', dark: '#b692f6' },
+  nguyen: { light: '#026aa2', dark: '#38bdf8' },
+  hieu: { light: '#b82d08', dark: '#fb923c' },
+};
 
-export type SquadSetupId = 'lead_advisory' | 'duo_pod' | 'full_trio';
-
-export type TimelineId = 'sprint_2_4w' | 'release_1_3m' | 'long_term';
-
-export type MarketId = 'vn' | 'jp' | 'us_global';
-
-export interface IBriefConfig {
-  category: ProjectCategoryId;
-  squad: SquadSetupId;
-  timeline: TimelineId;
-  market: MarketId;
-  note: string;
-}
-
-export interface IGeneratedBrief {
-  title: string;
-  summary: string;
-  recommendedStack: string[];
-  allocations: Array<{
-    name: string;
-    username: string;
-    role: string;
-    focus: string;
-  }>;
-  milestones: Array<{
-    phase: string;
-    deliverable: string;
-  }>;
-  copyText: string;
-}
-
-export interface ILeadPillar {
-  eyebrow: string;
-  title: string;
-  metric: string;
-  badge: string;
-  description: string;
-  size: 'wide' | 'square';
-  tone: 'accent' | 'elevated' | 'surface';
-}
-
-export interface ICaseStudyItem {
-  id: string;
-  eyebrow: string;
-  title: string;
-  subtitle: string;
-  period: string;
-  role: string;
-  challenge: string;
-  architecture: string;
-  outcome: string;
-  metrics: Array<{ value: string; label: string }>;
-  techStack: string[];
-  liveHref?: string;
-  liveLabel?: string;
-}
-
-export interface IOutsourceService {
-  id: ProjectCategoryId;
-  tag: string;
-  title: string;
-  pitch: string;
-  deliverables: string[];
-  stack: string[];
-}
-
-export interface IEngagementModel {
-  id: string;
-  name: string;
-  tag: string;
-  fitFor: string;
-  highlights: string[];
-}
-
-export interface ITeamMemberCardCopy {
-  key: TeamMemberKey;
-  displayName: string;
-  username: string;
-  initials: string;
-  badge: string;
-  roleTitle: string;
-  summary: string;
-  strengths: string[];
-  defaultSkills: string[];
-  isLead?: boolean;
-}
-
-export interface IAboutCopy {
-  nav: {
-    overview: string;
-    lead: string;
-    squad: string;
-    work: string;
-    services: string;
-    brief: string;
-    primaryCta: string;
-    ariaLabel: string;
-    localeGroupAriaLabel: string;
-    localeCycleAriaLabel: string;
-  };
-  hero: {
-    statusBadge: string;
-    headlineLine1: string;
-    headlineAccent: string;
-    headlineLine2: string;
-    subtitle: string;
-    ctaPrimary: string;
-    ctaSecondary: string;
-    scrollHint: string;
-    stageBadge: string;
-    scrollDepthLabel: string;
-    stackAriaLabel: string;
-    canvasBeacons: [string, string, string];
-    stageLayers: Array<{
-      index: string;
-      name: string;
-      tech: string;
-      owner: string;
-      beat: string;
-    }>;
-    stats: Array<{ value: string; label: string; detail: string }>;
-  };
-  leadSection: {
-    eyebrow: string;
-    title: string;
-    subtitle: string;
-    badge: string;
-    locationLabel: string;
-    degreeTitle: string;
-    degreeOrg: string;
-    languagesLabel: string;
-    viewCvCta: string;
-    pillars: ILeadPillar[];
-    timelineHeading: string;
-    timelineSubheading: string;
-    experiences: ISanitizedExperience[];
-    specHeading: string;
-    specSubheading: string;
-    tierLabels: Record<TechStackTier, string>;
-    techGroups: ISanitizedTechGroup[];
-    quoteEyebrow: string;
-    quoteText: string;
-    quoteAuthor: string;
-    quoteRole: string;
-  };
-  squadSection: {
-    eyebrow: string;
-    title: string;
-    subtitle: string;
-    viewProfile: string;
-    liveCvSyncedBadge: string;
-    squadBuiltBadge: string;
-    members: ITeamMemberCardCopy[];
-    workflowHeading: string;
-    workflowSteps: Array<{
-      step: string;
-      title: string;
-      detail: string;
-      owner: string;
-    }>;
-  };
-  workSection: {
-    eyebrow: string;
-    title: string;
-    subtitle: string;
-    challengeLabel: string;
-    architectureLabel: string;
-    outcomeLabel: string;
-    readArticleLabel: string;
-    caseStudies: ICaseStudyItem[];
-  };
-  servicesSection: {
-    eyebrow: string;
-    title: string;
-    subtitle: string;
-    selectForBrief: string;
-    services: IOutsourceService[];
-    modelsHeading: string;
-    models: IEngagementModel[];
-  };
-  briefSection: {
-    eyebrow: string;
-    title: string;
-    subtitle: string;
-    categoryLabel: string;
-    squadLabel: string;
-    timelineLabel: string;
-    marketLabel: string;
-    noteLabel: string;
-    notePlaceholder: string;
-    categories: Record<ProjectCategoryId, { label: string; hint: string }>;
-    squads: Record<SquadSetupId, { label: string; hint: string }>;
-    timelines: Record<TimelineId, string>;
-    markets: Record<MarketId, string>;
-    blueprintTitle: string;
-    stackHeading: string;
-    allocationHeading: string;
-    roadmapHeading: string;
-    noteHeading: string;
-    copyBrief: string;
-    copiedBrief: string;
-    copyFailed: string;
-    contactLeadCta: string;
-    openMessengerCta: string;
-    signInMessengerCta: string;
-    privacyNote: string;
-  };
-  memberBar: {
-    title: string;
-    userIdLabel: string;
-    publicCvLabel: string;
-    cvStudioCta: string;
-    myCvCta: string;
-    backBlogCta: string;
-  };
-}
-
-const LEAD_FALLBACK_TECH_GROUPS: ISanitizedTechGroup[] = [
-  {
-    id: 'ts-languages',
-    category: 'Languages',
-    summary: 'Primary enterprise backend, web, and automation stack',
-    items: [
-      { name: 'C#', tier: 'core', note: '6+ yrs' },
-      { name: 'TypeScript', tier: 'core', note: 'React / Next' },
-      { name: 'JavaScript', tier: 'core', note: 'ESNext' },
-      { name: 'Python', tier: 'proficient', note: 'FastAPI / ML' },
-      { name: 'Rust', tier: 'proficient', note: 'Axum / CNC' },
-    ],
-  },
-  {
-    id: 'ts-backend',
-    category: 'Backend & APIs',
-    summary: 'High-throughput REST services, async workers & integrations',
-    items: [
-      { name: '.NET Core / .NET 8 & 10', tier: 'core', note: 'MVC / Web API' },
-      { name: 'Entity Framework Core', tier: 'core', note: 'ORM' },
-      { name: 'FastAPI & Flask', tier: 'proficient', note: 'Python APIs' },
-      {
-        name: 'RabbitMQ & OpenSearch',
-        tier: 'proficient',
-        note: 'Async / Search',
-      },
-    ],
-  },
-  {
-    id: 'ts-frontend',
-    category: 'Frontend & Forms',
-    summary: 'Revision-aware business UIs and interactive graph workflows',
-    items: [
-      { name: 'React & Next.js', tier: 'core', note: 'App Router' },
-      { name: 'JSON Schema / RJSF', tier: 'core', note: '3-Way Merge' },
-      { name: 'DevExtreme & React Flow', tier: 'proficient', note: 'Data UI' },
-      {
-        name: 'Vue.js / Angular / Xamarin',
-        tier: 'familiar',
-        note: 'Legacy & Mobile',
-      },
-    ],
-  },
-  {
-    id: 'ts-databases',
-    category: 'Databases & Storage',
-    summary: 'Relational modeling, stored procedure tuning & trigram search',
-    items: [
-      { name: 'SQL Server', tier: 'core', note: 'Stored Procs' },
-      { name: 'PostgreSQL & pg_trgm', tier: 'core', note: 'JSONB / Search' },
-      { name: 'MySQL', tier: 'proficient' },
-      { name: 'Redis', tier: 'proficient', note: 'Caching' },
-    ],
-  },
-  {
-    id: 'ts-cloud',
-    category: 'Cloud & DevOps',
-    summary: 'Azure modernization, data pipelines & containerized CI/CD',
-    items: [
-      { name: 'Microsoft Azure', tier: 'core', note: 'AWS -> Azure' },
-      { name: 'Azure Functions', tier: 'core', note: 'Isolated Worker' },
-      { name: 'Azure Data Factory', tier: 'proficient', note: 'ETL Pipelines' },
-      { name: 'Docker & AKS', tier: 'proficient', note: 'GitLab CI / ADO' },
-    ],
-  },
-  {
-    id: 'ts-practices',
-    category: 'Practices & Applied AI',
-    summary: 'Cross-border delivery, AI-assisted dev & zero-GPU ML',
-    items: [
-      { name: 'Agile / Scrum / Kanban', tier: 'core', note: 'Direct Clients' },
-      { name: 'AI-Assisted Workflows', tier: 'core', note: 'Copilot / Spec' },
-      {
-        name: 'GitHub / GitLab / Azure Repos',
-        tier: 'core',
-        note: 'Code Review',
-      },
-      {
-        name: 'Applied ML (NumPy / AUC)',
-        tier: 'proficient',
-        note: 'Risk Scoring',
-      },
-    ],
-  },
-];
-
-export const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
+const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
   vi: {
     nav: {
-      overview: 'Tổng quan',
-      lead: 'Tech Lead',
-      squad: 'Đội ngũ 3 Dev',
-      work: 'Thực chiến',
-      services: 'Gói Outsource',
-      brief: 'Tạo Brief',
-      primaryCta: 'Đặt bài toán',
-      ariaLabel: 'Điều hướng trang giới thiệu nhóm Code & Cafe',
-      localeGroupAriaLabel: 'Chọn ngôn ngữ hiển thị',
-      localeCycleAriaLabel: 'Chuyển ngôn ngữ hiển thị (hiện tại: VI)',
+      ariaLabel: 'Điều hướng trang giới thiệu',
+      localeGroupAriaLabel: 'Chọn ngôn ngữ',
+      items: {
+        stage: 'Mô hình 3D',
+        labs: 'Phòng thử',
+        architecture: 'Code & Cafe',
+        team: 'Nhóm & phạm vi',
+      },
+      memberLinks: {
+        cvStudio: 'CV Studio',
+        myCv: 'CV cá nhân',
+        backBlog: 'Về trang blog',
+      },
     },
     hero: {
-      statusBadge: 'Đà Nẵng (GMT+7) · Nhận dự án Outsource trực tiếp',
-      headlineLine1: '3 chàng lập trình.',
-      headlineAccent: '0 tầng trung gian.',
-      headlineLine2: 'Ship thẳng production.',
+      kicker: 'Code & Cafe · 3 kỹ sư',
+      title: 'Ba kỹ sư trực tiếp xây dựng Code\u00A0&\u00A0Cafe',
       subtitle:
-        'Code & Cafe là nhóm 3 anh em kỹ sư chuyên nhận outsource phần mềm: Lương Minh Hiếu (Tech Lead, 6+ năm làm hệ thống doanh nghiệp Mỹ & Nhật), Hồ Thanh Phước và Nguyễn Đắc Khôi Nguyên. Bạn trao đổi thẳng với người vẽ kiến trúc và người gõ từng dòng code.',
-      ctaPrimary: 'Lên Brief dự án ngay',
-      ctaSecondary: 'Xem CV Tech Lead (@minhhieudn98)',
-      scrollHint: 'Cuộn để mở kiến trúc 3 tầng 3D',
-      stageBadge: 'Trio Engineering Rig · 3D Live',
-      scrollDepthLabel: 'Tầng 3D đang bung',
-      stackAriaLabel: 'Kiến trúc kỹ thuật 3 tầng của nhóm',
-      canvasBeacons: ['Hiếu · Lead', 'Phước · Core', 'Nguyên · UI'],
-      stageLayers: [
-        {
-          index: '01',
-          name: 'Interface & Interactive Forms',
-          tech: 'React · Next.js · TypeScript · RJSF · React Flow',
-          owner: 'Khôi Nguyên · Minh Hiếu',
-          beat: 'Giao diện nghiệp vụ phản hồi tức thì, form dữ liệu nhiều tầng và tối ưu trải nghiệm đa thiết bị.',
-        },
-        {
-          index: '02',
-          name: 'Enterprise API & Document AI Core',
-          tech: '.NET 8/10 · Python FastAPI · Rust Axum · 3-Way Merge',
-          owner: 'Minh Hiếu (Lead) · Thanh Phước',
-          beat: 'Tầng lõi API phân quyền chặt, gộp dữ liệu 3 chiều không mất sửa tay và xử lý AI có dẫn chứng nguồn.',
-        },
-        {
-          index: '03',
-          name: 'Data, Cloud & Zero-Downtime Delivery',
-          tech: 'SQL Server · PostgreSQL · Azure AKS · Docker · CI/CD',
-          owner: 'Full Squad · Code & Cafe',
-          beat: 'CSDL tối ưu truy vấn, đóng gói Docker tái lập 100% và triển khai CI/CD lên Azure/VPS ổn định.',
-        },
-      ],
-      stats: [
-        {
-          value: '3 Dev',
-          label: '100% viết code',
-          detail: 'Không sale rườm rà, không đẩy junior làm thay',
-        },
-        {
-          value: '6+ Năm',
-          label: 'Kinh nghiệm Lead',
-          detail: '.NET, React/Next.js, Python, SQL & Azure',
-        },
-        {
-          value: '8 Hệ thống',
-          label: 'Enterprise đã ship',
-          detail: 'Document AI, LegalTech, Y tế Mỹ, BĐS Mỹ, Bảo hiểm Nhật',
-        },
-        {
-          value: 'US · JP · VN',
-          label: 'Bàn giao xuyên múi giờ',
-          detail: 'Chốt yêu cầu & hỗ trợ live trực tiếp bằng tiếng Anh',
-        },
-      ],
-    },
-    leadSection: {
-      eyebrow: 'Đầu tàu kỹ thuật · CV thực chiến',
-      title: 'Lương Minh Hiếu — Technical Lead',
-      subtitle:
-        'Dự án outsource dễ trượt tiến độ nhất ở khâu kiến trúc và kiểm soát chất lượng. Minh Hiếu đứng mũi chịu sào từ bước phân tích nghiệp vụ, chốt thiết kế CSDL/API, viết các module lõi khó nhất cho đến review từng pull request của nhóm.',
-      badge: 'Technical Lead · Full-Stack Architect',
-      locationLabel: 'Đà Nẵng, Việt Nam (GMT+7)',
-      degreeTitle: 'Cử nhân Kỹ thuật Phần mềm (2016 – 2020)',
-      degreeOrg: 'Đại học Duy Tân · Đà Nẵng',
-      languagesLabel:
-        'Tiếng Việt (Bản ngữ) · Tiếng Anh (Làm việc trực tiếp khách Mỹ & Onshore Nhật)',
-      viewCvCta: 'Mở trọn bộ CV của Hiếu (/minhhieudn98)',
-      pillars: [
-        {
-          eyebrow: 'Năng lực lõi',
-          title: 'Kiến trúc Enterprise Full-Stack',
-          metric: '6+ năm',
-          badge: 'Core Craft',
-          description:
-            'Xây dựng và hiện đại hóa ứng dụng nghiệp vụ chạy hằng ngày với .NET 8/10, Python/FastAPI, React/TypeScript, SQL Server và PostgreSQL.',
-          size: 'wide',
-          tone: 'accent',
-        },
-        {
-          eyebrow: 'Thực chiến sản phẩm',
-          title: 'Hệ thống Enterprise đã bàn giao',
-          metric: '8',
-          badge: 'Production',
-          description:
-            'Từ Document AI, quản trị Sở hữu trí tuệ (IPMS) tới Y tế Mỹ, Công chứng BĐS Mỹ và Bảo hiểm Nhật.',
-          size: 'square',
-          tone: 'elevated',
-        },
-        {
-          eyebrow: 'Làm việc trực tiếp',
-          title: 'Khách hàng Mỹ & Onshore Nhật',
-          metric: 'US · JP',
-          badge: 'GMT+7',
-          description:
-            'Tự làm rõ nghiệp vụ, họp kỹ thuật, phối hợp release và xử lý sự cố production không cần thông dịch trung gian.',
-          size: 'square',
-          tone: 'surface',
-        },
-        {
-          eyebrow: 'Bài toán khó gần nhất',
-          title: 'Form Revision-Aware & Document AI Grounding',
-          metric: '3-Way Merge',
-          badge: 'H-DP & IPMS',
-          description:
-            'Thiết kế form JSON Schema/RJSF đối chiếu source-span, gộp 3 chiều bảo toàn 100% sửa tay khi AI trích xuất bất đồng bộ, kèm chấm điểm rủi ro bằng CPU NumPy.',
-          size: 'wide',
-          tone: 'elevated',
-        },
-      ],
-      timelineHeading: 'Lộ trình kinh nghiệm của Tech Lead',
-      timelineSubheading:
-        'Dữ liệu tổng hợp trực tiếp từ hồ sơ CV của Lương Minh Hiếu qua Hypertek, FPT Software và Ugotechs.',
-      experiences: [
-        {
-          id: 'exp-hypertek',
-          role: 'Full-stack Software Engineer',
-          company: 'Hypertek',
-          period: '04/2026 – Hiện tại',
-          location: 'Đà Nẵng, Việt Nam',
-          description:
-            'Phát triển hai hệ thống doanh nghiệp mũi nhọn H-DP (Số hóa & Lưu trữ Tài liệu AI) và IPMS (Quản trị Sở hữu Trí tuệ) trên .NET 10, Python/FastAPI và React/Next.js.',
-          highlights: [
-            'H-DP: Xây dựng form JSON Schema/RJSF có map bằng chứng nguồn (source-span) nối thẳng API trích xuất .NET 10.',
-            'H-DP: Thiết kế cơ chế 3-Way Merge (local, server cũ, dữ liệu AI mới) kèm kiểm tra expected-revision để giữ nguyên 100% chỉnh sửa thủ công và audit log.',
-            'IPMS: Xây dựng module FastAPI + Next.js + đồ thị React Flow, luồng import Excel kiểm tra trước khi chạy và gợi ý rủi ro 5 tín hiệu bằng CPU NumPy + rule fallback.',
-          ],
-        },
-        {
-          id: 'exp-fpt',
-          role: 'Software Engineer',
-          company: 'FPT Software',
-          period: '04/2021 – 06/2026',
-          location: 'Đà Nẵng · Khách hàng Mỹ & Nhật',
-          description:
-            'Hơn 5 năm làm trực tiếp các hệ thống bảo hiểm Nhật, y tế Mỹ, công chứng bất động sản Mỹ và microservices B2B.',
-          highlights: [
-            'Bảo hiểm Nhật (03/2026 – 06/2026): Phân tích nghiệp vụ Microsoft Access cũ, chuyển đổi lên .NET MVC & tối ưu SQL Server cùng team onshore Nhật.',
-            'Y tế Mỹ (09/2025 – 02/2026): Dựng pipeline Azure Data Factory, nâng cấp Azure Functions lên isolated worker và lịch chiến dịch .NET Core + Angular.',
-            'Công chứng BĐS Mỹ (03/2022 – 09/2025): 3.5 năm làm REST API .NET 8/.NET Framework MVC, Vue.js/DevExtreme, tối ưu stored procedures SQL Server và hỗ trợ chuyển dịch AWS sang Azure.',
-            'B2B Microservices (04/2021 – 01/2022): Thiết kế CSDL SQL Server, dịch vụ Python/Flask và tích hợp PayPal REST APIs.',
-          ],
-        },
-        {
-          id: 'exp-ugotechs',
-          role: 'Software Engineer',
-          company: 'Ugotechs',
-          period: '06/2020 – 03/2021',
-          location: 'Đà Nẵng, Việt Nam',
-          description:
-            'Phát triển hệ thống web quản lý chi nhánh nội bộ và ứng dụng di động thông báo y tế cộng đồng.',
-          highlights: [
-            'Quản lý chi nhánh & tổ chức: Phân tích yêu cầu với khách, thiết kế SQL Server và xây dựng web C# .NET Framework MVC.',
-            'Ứng dụng thông báo COVID-19: Thiết kế màn hình, logic Xamarin.Android (.NET Framework 4.8), viết unit test và xử lý lỗi thực tế.',
-          ],
-        },
-      ],
-      specHeading: 'Ma trận công nghệ chuẩn Production',
-      specSubheading:
-        'Những công nghệ Tech Lead và nhóm dùng hằng ngày trên hệ thống thật, phân rõ mức độ làm chủ.',
-      tierLabels: {
-        core: 'Cốt lõi',
-        proficient: 'Thành thạo',
-        familiar: 'Thực chiến',
+        'Hồ Thanh Phước phụ trách UI/UX và Frontend, Nguyễn Đắc Khôi Nguyên lo tầng lõi Rust cùng dữ liệu, Lương Minh Hiếu nối full-stack và quy trình phát hành. Xoay mô hình 3D bên dưới hoặc mở thẳng phòng thử để xem cách nhóm viết code thật.',
+      primaryCta: 'Mở phòng thử kỹ thuật',
+      secondaryCta: 'Xem kiến trúc 5 tầng',
+      interactionHint:
+        'Kéo để xoay 360°, bấm vào từng kỹ sư để nhảy sang lab tương ứng',
+      memberNodeLabels: {
+        phuoc: 'Phước · UI/UX',
+        nguyen: 'Nguyên · Core',
+        hieu: 'Hiếu · Full-Stack',
       },
-      techGroups: LEAD_FALLBACK_TECH_GROUPS,
-      quoteEyebrow: 'Kỷ luật kỹ thuật của nhóm',
-      quoteText:
-        'Clean code is not written by following a set of rules. Professionalism and craftsmanship come from values that drive disciplines.',
-      quoteAuthor: 'Robert C. Martin',
-      quoteRole: 'Trích từ trang CV của Lương Minh Hiếu',
+      coreNodeLabel: 'Lõi Code & Cafe',
+      modeLabels: {
+        solid: 'Khối PBR',
+        wireframe: 'Khung CAD',
+        points: 'Đám mây điểm',
+      },
+      controls: {
+        zoomIn: 'Phóng to',
+        zoomOut: 'Thu nhỏ',
+        resetCamera: 'Đặt lại góc nhìn',
+        openLab: 'Mở lab',
+        inspectArchitecture: 'Xem 5 tầng',
+      },
+      telemetryLabels: {
+        fps: 'FPS',
+        frameMs: 'Khung hình',
+        tris: 'Tam giác',
+        drawCalls: 'Draw call',
+        camera: 'Góc máy',
+        renderer: 'Bộ dựng',
+      },
     },
-    squadSection: {
-      eyebrow: 'Bộ ba Code & Cafe',
-      title: 'Ba chàng kỹ sư, một nhịp ship gọn gàng',
+    labs: {
+      kicker: 'Phòng thử kỹ thuật',
+      title: 'Thử trực tiếp ba mảng kỹ thuật chính',
       subtitle:
-        'Đủ gọn để không tốn chi phí quản lý cồng kềnh, đủ dày để chia song song Backend, Frontend, Database và Deploy. Ai cũng có trang CV công khai ngay trên nền tảng này để bạn kiểm chứng.',
-      viewProfile: 'Mở trang CV',
-      liveCvSyncedBadge: 'Đồng bộ từ CV thật',
-      squadBuiltBadge: 'Thành viên Code & Cafe',
+        'Mỗi tab gắn với chuyên môn của từng người trong nhóm. Chỉnh thông số để thấy phản hồi tính toán trực tiếp trên trình duyệt.',
+      tabLabels: {
+        phuoc: 'Phước · Spring & kính quang học',
+        nguyen: 'Nguyên · Hàng đợi Rust/Tokio',
+        hieu: 'Hiếu · Kiểm tra stack sống',
+      },
+      tabSubtitles: {
+        phuoc: 'UI/UX & Frontend',
+        nguyen: 'Core & Systems',
+        hieu: 'Full-Stack & Tech Lead',
+      },
+      phuoc: {
+        title: 'Mô phỏng lò xo, kính mờ và độ tương phản',
+        subtitle:
+          'Chỉnh độ cứng, độ cản, góc nghiêng 3D và độ mờ nền trên thẻ giao diện Code & Cafe, theo dõi đường cong dao động và chuẩn WCAG.',
+        stiffnessLabel: 'Độ cứng (k)',
+        dampingLabel: 'Độ cản (c)',
+        massLabel: 'Khối lượng (m)',
+        tiltLabel: 'Góc nghiêng 3D',
+        blurLabel: 'Độ mờ nền',
+        alphaLabel: 'Độ đục bề mặt',
+        surfaceToggleLabel: 'Nền thử nghiệm',
+        lightSurfaceLabel: 'Nền sáng',
+        darkSurfaceLabel: 'Nền tối',
+        presetsLabel: 'Mẫu thông số',
+        presets: {
+          tactile: 'Chắc tay',
+          snappy: 'Dứt khoát',
+          elastic: 'Đàn hồi',
+          crisp: 'Gọn nét',
+        },
+        metrics: {
+          dampingRatio: 'Hệ số cản ζ',
+          overshoot: 'Độ vọt lố',
+          settlingTime: 'Thời gian ổn định',
+          contrastRatio: 'Tương phản WCAG',
+        },
+        preview: {
+          cardTitle: 'Thẻ bài viết Code & Cafe',
+          cardMeta: 'Next.js 14 · SCSS · Sáng/Tối',
+          dragHint: 'Kéo thẻ để thử phản hồi lò xo',
+          buttonLabel: 'Thử độ nảy',
+          toggleLabel: 'Kính mờ',
+          segments: ['Bài viết', 'Phỏng vấn', 'CV'],
+          curveTitle: 'Đường cong phản hồi x(t) trong 1.2s',
+        },
+      },
+      nguyen: {
+        title: 'Mô phỏng luồng xử lý Rust Axum & Tokio',
+        subtitle:
+          'Tăng tải req/s, đổi số worker Tokio, kích thước pool PostgreSQL và tỉ lệ trúng cache để quan sát p95, p99 và hàng đợi.',
+        loadLabel: 'Tải vào (req/s)',
+        workersLabel: 'Worker Tokio',
+        poolLabel: 'Pool PostgreSQL',
+        cacheHitLabel: 'Tỉ lệ trúng cache',
+        policyLabel: 'Chính sách quá tải',
+        policies: {
+          semaphore: 'Chờ Semaphore',
+          dropTail: 'Cắt đuôi 503',
+          adaptiveShed: 'Xả tải thích ứng',
+        },
+        presetsLabel: 'Kịch bản tải',
+        presets: {
+          blogRead: 'Đọc blog',
+          sseFanout: 'Đẩy SSE',
+          chatBurst: 'Bùng nổ chat',
+          coldCache: 'Cache nguội',
+        },
+        burstButtonLabel: 'Đẩy đột biến 3x',
+        resetButtonLabel: 'Đặt lại',
+        pauseLabel: 'Tạm dừng',
+        resumeLabel: 'Chạy tiếp',
+        metrics: {
+          throughput: 'Thông lượng',
+          p50: 'p50',
+          p95: 'p95',
+          p99: 'p99',
+          queueDepth: 'Hàng đợi',
+          poolUtil: 'Dùng PG pool',
+          shedRate: 'Tỉ lệ xả 503',
+        },
+        pipelineStages: {
+          router: 'Axum Router',
+          cache: 'Cache nhanh',
+          workers: 'Tokio Workers',
+          pgPool: 'PG Pool',
+          egress: 'Phản hồi 200/503',
+        },
+      },
+      hieu: {
+        title: 'Kiểm tra trạng thái thực tế Code & Cafe',
+        subtitle:
+          'Gửi yêu cầu đo độ trễ thật tới Next.js và API Rust Axum đang chạy, đồng thời lần theo đường đi yêu cầu từ client xuống PostgreSQL.',
+        pingButtonLabel: 'Đo stack đang chạy',
+        pingingLabel: 'Đang đo...',
+        autoPollLabel: 'Tự đo mỗi 5s',
+        flowsLabel: 'Luồng yêu cầu thực tế',
+        flows: {
+          ssrBlog: {
+            label: 'Blog SSR',
+            summary:
+              'Trang chủ và bài viết dựng HTML trên Next.js 14 rồi lấy dữ liệu từ API Rust.',
+            hops: [
+              'Trình duyệt',
+              'Next.js 14 SSR',
+              'Rust Axum /api/posts',
+              'PostgreSQL 18',
+            ],
+          },
+          sseMessenger: {
+            label: 'Messenger SSE',
+            summary:
+              'Tin nhắn gửi qua REST rồi đẩy tức thời tới mọi tab đang mở bằng kênh broadcast Tokio.',
+            hops: [
+              'Giao diện chat',
+              'POST /api/chat',
+              'Tokio SSE Hub',
+              'PostgreSQL 18',
+            ],
+          },
+          oidcPkce: {
+            label: 'Rauthy OIDC PKCE',
+            summary:
+              'Đăng nhập qua mã hóa PKCE, đổi token ở backend Rust và cấp cookie HttpOnly.',
+            hops: ['Client', 'Rauthy OIDC', 'Axum Callback', 'Cookie HttpOnly'],
+          },
+          lynxAndroid: {
+            label: 'Android ReactLynx',
+            summary:
+              'App Android biên dịch bằng Rspeedy gọi thẳng REST API Rust dùng chung với bản web.',
+            hops: [
+              'Android APK',
+              'ReactLynx',
+              'Rust Axum API',
+              'PostgreSQL 18',
+            ],
+          },
+        },
+        endpoints: {
+          webHealthLabel: 'Next.js Web /api/health',
+          apiHealthLabel: 'Rust Axum /health',
+        },
+        statusLabels: {
+          idle: 'Chưa đo',
+          checking: 'Đang kiểm tra',
+          healthy: 'Ổn định',
+          degraded: 'Chậm hoặc lỗi một phần',
+          offline: 'Mất kết nối',
+        },
+        metrics: {
+          rtt: 'Độ trễ RTT',
+          minP50Max: 'Min / p50 / Max',
+          httpStatus: 'Mã HTTP',
+          uptime: 'Uptime Rust',
+          payloadToggle: 'Xem JSON phản hồi',
+          emptyProbeHint:
+            'Bấm nút đo để gửi yêu cầu thật tới endpoint sức khỏe.',
+        },
+      },
+    },
+    architecture: {
+      kicker: 'Sản phẩm chung',
+      title: 'Kiến trúc 5 tầng của Code & Cafe',
+      subtitle:
+        'Blog kỹ thuật, Messenger SSE, mục phỏng vấn, CV Studio và app Android ReactLynx chạy chung trên kiến trúc năm tầng. Kéo thanh tách lớp hoặc bấm thẳng vào từng tầng 3D để xem chi tiết.',
+      explodeLabel: 'Độ tách tầng',
+      interactionHint: 'Kéo để xoay mô hình, bấm từng tấm để xem thông số',
+      presets: {
+        isometric: 'Góc chéo',
+        side: 'Mặt ngang',
+        top: 'Từ trên',
+        reset: 'Đặt lại',
+      },
+      inspector: {
+        protocolLabel: 'Giao thức',
+        stackLabel: 'Công nghệ',
+        decisionLabel: 'Lý do chọn',
+        contributorsLabel: 'Phụ trách',
+        openLiveLabel: 'Mở tính năng thật',
+        layerSelectAriaLabel: 'Chọn tầng kiến trúc',
+      },
+      layers: [
+        {
+          id: 'clients',
+          index: 1,
+          code: 'L1',
+          title: 'Giao diện web & Android',
+          subtitle:
+            'Next.js 14 App Router và app Android ReactLynx dùng chung ngôn ngữ giao diện.',
+          protocol: 'HTTPS · RSC · ReactLynx',
+          stackTags: [
+            'Next.js 14',
+            'React 18',
+            'TypeScript',
+            'SCSS',
+            'ReactLynx',
+            'Rspeedy',
+          ],
+          decision:
+            'Dựng SSR cho blog và CV để tải trang đầu nhanh, còn bản Android đóng gói riêng bằng ReactLynx thành APK.',
+          contributors: ['phuoc', 'hieu'],
+          livePath: '/cv-studio',
+          liveLabel: 'Mở CV Studio',
+        },
+        {
+          id: 'realtime',
+          index: 2,
+          code: 'L2',
+          title: 'Luồng realtime SSE',
+          subtitle:
+            'Messenger, trạng thái trực tuyến và thanh chat bên phải đồng bộ qua Server-Sent Events.',
+          protocol: 'HTTP/1.1 SSE · Tokio Broadcast',
+          stackTags: ['Axum SSE', 'Tokio Sync', 'EventSource', 'Redux Toolkit'],
+          decision:
+            'Chọn SSE để dễ đi qua reverse proxy, tự nối lại phiên và giữ mức dùng RAM gọn trên từng kết nối mở.',
+          contributors: ['nguyen', 'phuoc'],
+          livePath: '/messenger',
+          liveLabel: 'Mở Messenger',
+        },
+        {
+          id: 'rust-core',
+          index: 3,
+          code: 'L3',
+          title: 'API lõi Rust Axum',
+          subtitle:
+            'Phục vụ bài viết, bình luận, mục phỏng vấn và hồ sơ CV qua router bất đồng bộ.',
+          protocol: 'REST JSON · Tokio Multi-Thread',
+          stackTags: ['Rust', 'Axum 0.8', 'Tokio', 'Tower HTTP', 'Serde'],
+          decision:
+            'Chạy binary Rust biên dịch tĩnh với kiểm tra kiểu chặt, giữ độ trễ ổn định và tốn ít tài nguyên trong container.',
+          contributors: ['nguyen', 'hieu'],
+          livePath: '/interviews',
+          liveLabel: 'Xem mục phỏng vấn',
+        },
+        {
+          id: 'security',
+          index: 4,
+          code: 'L4',
+          title: 'Xác thực & bảo mật',
+          subtitle:
+            'Đăng nhập tập trung qua Rauthy OIDC PKCE, phiên cookie ký và lọc dữ liệu đầu vào.',
+          protocol: 'OIDC PKCE · HttpOnly Cookie · JWT',
+          stackTags: [
+            'Rauthy OIDC',
+            'PKCE S256',
+            'axum-extra',
+            'jsonwebtoken',
+            'bcrypt',
+          ],
+          decision:
+            'Tách xác thực sang Rauthy OIDC kèm PKCE, không lưu token phiên trong localStorage để giảm rủi ro XSS.',
+          contributors: ['nguyen', 'hieu'],
+          livePath: '/cv-studio',
+          liveLabel: 'Mở khu vực CV Studio',
+        },
+        {
+          id: 'data-runtime',
+          index: 5,
+          code: 'L5',
+          title: 'Dữ liệu & vận hành',
+          subtitle:
+            'PostgreSQL 18 nối qua pool bất đồng bộ và chạy đồng bộ bằng Docker Compose.',
+          protocol: 'PostgreSQL 18 · Deadpool · Docker',
+          stackTags: [
+            'PostgreSQL 18',
+            'tokio-postgres',
+            'deadpool-postgres',
+            'Docker Compose',
+            'GitHub CI',
+          ],
+          decision:
+            'Dùng pool kết nối cố định và chỉ mục SQL rõ ràng, đóng gói web cùng backend thành image độc lập để dễ cập nhật.',
+          contributors: ['phuoc', 'nguyen', 'hieu'],
+          livePath: '/',
+          liveLabel: 'Về trang blog',
+        },
+      ],
+    },
+    team: {
+      kicker: 'Ba thành viên',
+      title: 'Ba người, ba mảng phụ trách rõ ràng',
+      subtitle:
+        'Hồ sơ CV công khai cập nhật thẳng từ CV Studio trên Code & Cafe.',
+      openCvLabel: 'Xem CV công khai',
+      openLabLabel: 'Mở lab',
+      focusLabel: 'Đóng góp tại Code & Cafe',
+      liveCvBadge: 'Đồng bộ CV',
+      githubLabel: 'GitHub',
+      linkedinLabel: 'LinkedIn',
+      websiteLabel: 'Website',
       members: [
         {
-          key: 'lead',
-          displayName: 'Lương Minh Hiếu',
-          username: TEAM_USERNAMES.lead,
-          initials: 'LH',
-          badge: 'Technical Lead · Founder',
-          roleTitle: 'Kiến trúc hệ thống, Enterprise Backend, AI & Bàn giao',
-          summary:
-            '6+ năm full-stack .NET, Python/FastAPI, React/Next.js và Azure. Trực tiếp nắm bài toán nghiệp vụ với khách hàng, thiết kế kiến trúc CSDL/API, giải các nút thắt kỹ thuật khó và bảo chứng chất lượng trước khi go-live.',
-          strengths: [
-            'Thiết kế kiến trúc .NET 8/10, FastAPI, Rust & SQL/PostgreSQL',
-            'Form nghiệp vụ phức tạp (RJSF 3-Way Merge) & Document AI',
-            'Giao tiếp trực tiếp khách Mỹ & đội Onshore Nhật',
-          ],
-          defaultSkills: [
-            'C# / .NET 10',
-            'React & Next.js',
-            'Python FastAPI',
-            'SQL Server / PostgreSQL',
-            'Azure & Docker',
-            'Rust Axum',
-          ],
-          isLead: true,
-        },
-        {
           key: 'phuoc',
-          displayName: 'Hồ Thanh Phước',
           username: TEAM_USERNAMES.phuoc,
-          initials: 'TP',
-          badge: 'Core Software Engineer',
-          roleTitle: 'Xây dựng nghiệp vụ lõi, API & System Design',
+          fullName: 'Hồ Thanh Phước',
+          shortName: 'Phước',
+          accentHexDark: MEMBER_ACCENTS.phuoc.dark,
+          accentHexLight: MEMBER_ACCENTS.phuoc.light,
+          roleBadge: 'UI/UX & Frontend',
+          roleTitle: 'Thiết kế giao diện & Frontend',
           summary:
-            'Mảnh ghép giữ nhịp triển khai bền bỉ cho phần lõi kỹ thuật. Phối hợp sát cùng Tech Lead dựng API sạch, mô hình hóa luồng dữ liệu, tối ưu logic nghiệp vụ và đảm bảo codebase dễ bảo trì về sau.',
-          strengths: [
-            'Triển khai backend, dịch vụ API và xử lý luồng dữ liệu rõ ràng',
-            'Cấu trúc module TypeScript & tư duy thiết kế hệ thống gọn',
-            'Review chéo, kiểm thử hồi quy và giữ tiến độ sprint chắc tay',
-          ],
-          defaultSkills: [
+            'Phụ trách hệ thống giao diện, chuyển động và bố cục đáp ứng trên web lẫn app Android Code & Cafe. Tập trung vào khả năng đọc rõ, độ tương phản và thao tác gọn trên màn hình nhỏ.',
+          codeAndCafeFocus:
+            'Thiết kế hệ thống component cho blog, CV Studio và giao diện chat trên Next.js lẫn ReactLynx.',
+          skills: [
+            'UI/UX',
+            'Design System',
+            'Next.js',
+            'React',
             'TypeScript',
-            'Backend & APIs',
-            'System Design',
-            'Rust',
-            'Clean Architecture',
+            'SCSS',
+            'ReactLynx',
           ],
+          labId: 'phuoc',
+          labShortLabel: 'Lab UI & chuyển động',
+          cvUrl: `/${TEAM_USERNAMES.phuoc}`,
         },
         {
           key: 'nguyen',
-          displayName: 'Nguyễn Đắc Khôi Nguyên',
           username: TEAM_USERNAMES.nguyen,
-          initials: 'KN',
-          badge: 'Product & Full-Stack Engineer',
-          roleTitle: 'Giao diện sản phẩm, tích hợp Full-Stack & Đóng gói',
+          fullName: 'Nguyễn Đắc Khôi Nguyên',
+          shortName: 'Nguyên',
+          accentHexDark: MEMBER_ACCENTS.nguyen.dark,
+          accentHexLight: MEMBER_ACCENTS.nguyen.light,
+          roleBadge: 'Core & Systems',
+          roleTitle: 'Hệ thống lõi & Backend',
           summary:
-            'Mảnh ghép biến bản vẽ kỹ thuật thành sản phẩm mượt tay người dùng cuối. Tập trung phát triển giao diện web hiện đại, kết nối API realtime, kiểm soát trải nghiệm đa thiết bị và tăng tốc bàn giao tính năng.',
-          strengths: [
-            'Hoàn thiện UI/UX web responsive, thao tác nhanh và dễ dùng',
-            'Tích hợp full-stack TypeScript giữa frontend và hệ thống API',
-            'Đồng hành sửa lỗi nhanh, đánh bóng chi tiết trước ngày bàn giao',
-          ],
-          defaultSkills: [
-            'TypeScript',
-            'Full-Stack Web',
-            'System Design',
-            'Product UI',
-            'API Integration',
-          ],
-        },
-      ],
-      workflowHeading: 'Cách 3 anh em nhận và chạy một dự án outsource',
-      workflowSteps: [
-        {
-          step: '01',
-          title: 'Ngồi nghe bài toán & chốt spec rõ ràng',
-          detail:
-            'Tech Lead Lương Minh Hiếu làm việc thẳng với bạn để bóc tách nghiệp vụ, vẽ sơ đồ dữ liệu, chia milestone và chốt ngân sách không mập mờ.',
-          owner: 'Minh Hiếu (Lead)',
-        },
-        {
-          step: '02',
-          title: 'Chia 3 mũi code song song, demo mỗi tuần',
-          detail:
-            'Kiến trúc lõi, API và giao diện chạy song song. Cuối mỗi tuần đều có bản dựng chạy thật trên môi trường staging để bạn bấm thử và góp ý ngay.',
-          owner: 'Hiếu · Phước · Nguyên',
-        },
-        {
-          step: '03',
-          title: 'Kiểm thử hồi quy & bàn giao trọn gói',
-          detail:
-            'Bàn giao đầy đủ mã nguồn sạch trên Git, Dockerfile chạy tái lập được, tài liệu triển khai và hỗ trợ ổn định sau ngày go-live.',
-          owner: 'Full Squad Handover',
-        },
-      ],
-    },
-    workSection: {
-      eyebrow: 'Bằng chứng thực tế',
-      title: 'Những hệ thống thật đứng sau lời chào hàng',
-      subtitle:
-        'Không dựng mockup để làm màu. Dưới đây là các hệ thống production mà Tech Lead đã trực tiếp xây dựng cùng nền tảng Code & Cafe đang chạy ngay dưới tay bạn.',
-      challengeLabel: 'Bài toán',
-      architectureLabel: 'Kiến trúc xử lý',
-      outcomeLabel: 'Kết quả',
-      readArticleLabel: 'Đọc bài ghi chép kiến trúc',
-      caseStudies: [
-        {
-          id: 'cs-hdp',
-          eyebrow: 'Flagship · Document AI & Archive',
-          title: 'H-DP — Nền tảng Số hóa & Lưu trữ Tài liệu Thông minh',
-          subtitle:
-            'Tiếp nhận hồ sơ, trích xuất metadata bằng AI, hậu kiểm dữ liệu theo bằng chứng nguồn và kho lưu trữ tìm kiếm tốc độ cao.',
-          period: '08/2026 – Hiện tại',
-          role: 'Lead Engineer Track · Hypertek',
-          challenge:
-            'Các pipeline AI chạy bất đồng bộ thường ghi đè mất dữ liệu mà nhân viên vận hành đã sửa tay hoặc xóa nhầm trường đã rà soát.',
-          architecture:
-            'Form React JSON Schema/RJSF map thẳng vùng văn bản nguồn (source-span), thuật toán 3-Way Merge kèm kiểm tra expected-revision trên API .NET 10, Python/FastAPI, RabbitMQ và OpenSearch.',
-          outcome:
-            'Bảo toàn 100% thao tác chỉnh sửa thủ công khi trích xuất lại bất đồng bộ, đi kèm bộ test hồi quy tự động và môi trường Docker tái lập.',
-          metrics: [
-            { value: '3-Way', label: 'Merge Engine' },
-            { value: '.NET 10', label: 'API Core' },
-            { value: '100%', label: 'Giữ sửa tay' },
-          ],
-          techStack: [
-            'C#',
-            '.NET 10',
-            'React',
-            'TypeScript',
-            'Python FastAPI',
-            'PostgreSQL',
-            'RabbitMQ',
-            'OpenSearch',
-            'Docker',
-          ],
-        },
-        {
-          id: 'cs-ipms',
-          eyebrow: 'Flagship · LegalTech & Applied ML',
-          title: 'IPMS — Hệ thống Quản trị Sở hữu Trí tuệ & Cảnh báo Rủi ro',
-          subtitle:
-            'Quản trị tài sản trí tuệ, phân quyền sâu theo module, sơ đồ quan hệ React Flow và chấm điểm rủi ro thương hiệu không cần GPU.',
-          period: '04/2026 – 07/2026',
-          role: 'Software Engineer · Hypertek',
-          challenge:
-            'Đội pháp chế cần nhập dữ liệu Excel số lượng lớn nhưng không được làm hỏng dữ liệu thật, đồng thời cần chấm điểm rủi ro giải thích được mà không tốn chi phí máy chủ GPU.',
-          architecture:
-            'FastAPI + Next.js với job kiểm tra toàn bộ file Excel trước khi ghi, tìm kiếm tương đồng pg_trgm, mô hình 5 tín hiệu chạy NumPy trên CPU kèm luật dự phòng xác định và lịch sử đánh giá append-only.',
-          outcome:
-            'Chạy ổn định trên pod CPU AKS tiêu chuẩn, không có điểm chết đơn lẻ ở mô hình ML và giữ trọn vết kiểm toán pháp lý.',
-          metrics: [
-            { value: '5 Tín hiệu', label: 'Chấm điểm rủi ro' },
-            { value: 'CPU NumPy', label: 'Không cần GPU' },
-            { value: 'Append-Only', label: 'Vết kiểm toán' },
-          ],
-          techStack: [
-            'Python',
-            'FastAPI',
-            'NumPy',
-            'Next.js',
-            'React Flow',
-            'PostgreSQL',
-            'AKS',
-            'GitLab CI',
-          ],
-        },
-        {
-          id: 'cs-us-jp',
-          eyebrow: '5+ Năm · Cross-Border US & Japan',
-          title: 'Hệ thống Công chứng BĐS Mỹ, Y tế Mỹ & Bảo hiểm Nhật',
-          subtitle:
-            'Chuỗi dự án chuyển đổi số và hiện đại hóa hạ tầng đám mây dài hơi tại FPT Software cho khách hàng doanh nghiệp Mỹ & Nhật.',
-          period: '04/2021 – 06/2026',
-          role: 'Full-stack Engineer · FPT Software',
-          challenge:
-            'Hệ thống nghiệp vụ lưu lượng cao và di sản Microsoft Access cần hiện đại hóa sang kiến trúc web/cloud nhưng không được đứt quãng vận hành.',
-          architecture:
-            'Xây REST API .NET 8 / .NET MVC, tối ưu stored procedures SQL Server, chuyển Azure Functions sang isolated worker, dựng Azure Data Factory và chuyển dịch hạ tầng AWS sang Azure.',
-          outcome:
-            'Vận hành bền bỉ suốt 3.5 năm ở mảng công chứng BĐS Mỹ, rút ngắn thời gian đồng bộ dữ liệu y tế và bàn giao mượt với đội onshore Nhật.',
-          metrics: [
-            { value: '3.5 Năm', label: 'US Real Estate' },
-            { value: 'AWS → Azure', label: 'Cloud Migration' },
-            { value: 'US · JP', label: 'Direct Delivery' },
-          ],
-          techStack: [
-            '.NET 8',
-            '.NET MVC',
-            'SQL Server',
-            'Azure Data Factory',
-            'Azure Functions',
-            'Vue.js',
-            'Angular',
-          ],
-        },
-        {
-          id: 'cs-cnc',
-          eyebrow: 'Live Production · Chính website này',
-          title: 'Code & Cafe — Blog Kỹ thuật, Chat Realtime & CV Studio',
-          subtitle:
-            'Sản phẩm nhà trồng để bạn kiểm chứng thẳng chất lượng code, tốc độ tải trang và kỷ luật bảo mật của nhóm ngay trong trình duyệt.',
-          period: '2026 – Đang chạy thật',
-          role: 'Code & Cafe Engineering Squad',
-          challenge:
-            'Cần một nền tảng đủ nhanh trên VPS cấu hình vừa, hỗ trợ đọc bài chuẩn SEO, dựng CV tùy biến JSONB, cập nhật chat/bình luận/thông báo realtime qua SSE và đăng nhập an toàn.',
-          architecture:
-            'Backend thuần Rust + Axum, Frontend Next.js 14 App Router nhúng trực tiếp cấu hình runtime lúc SSR vào window.__CNC_RUNTIME_CONFIG__ (không file script chặn render), Server-Sent Events (SSE) cho chat/bình luận/thông báo, PostgreSQL 18 (UUID v4 + JSONB) mạng nội bộ kín và Rauthy OIDC + PKCE S256.',
-          outcome:
-            'Gọn nhẹ bộ nhớ, tách 5 lớp phòng vệ bảo mật ngay từ đầu (non-root container, parameterized SQL, HTML sanitizer, strict CORS, fail-fast secrets).',
-          metrics: [
-            { value: 'Rust Axum', label: 'Single Binary API' },
-            { value: '5 Lớp', label: 'Hàng rào bảo mật' },
-            { value: 'OIDC PKCE', label: 'Rauthy SSO' },
-          ],
-          techStack: [
+            'Xây dựng tầng lõi Rust Axum, PostgreSQL 18 và kênh đẩy tin realtime SSE cho Code & Cafe. Chú trọng độ trễ thấp, kiểm soát tải đồng thời và an toàn phiên đăng nhập.',
+          codeAndCafeFocus:
+            'Phát triển API Rust Axum, pool PostgreSQL, hàng đợi SSE Messenger và luồng Rauthy OIDC PKCE.',
+          skills: [
             'Rust',
             'Axum',
-            'Next.js 14',
-            'TypeScript',
+            'Tokio',
             'PostgreSQL 18',
-            'Rauthy SSO',
-            'Docker',
             'SSE',
+            'OIDC Security',
           ],
+          labId: 'nguyen',
+          labShortLabel: 'Lab Rust & Tokio',
+          cvUrl: `/${TEAM_USERNAMES.nguyen}`,
+        },
+        {
+          key: 'hieu',
+          username: TEAM_USERNAMES.hieu,
+          fullName: 'Lương Minh Hiếu',
+          shortName: 'Hiếu',
+          accentHexDark: MEMBER_ACCENTS.hieu.dark,
+          accentHexLight: MEMBER_ACCENTS.hieu.light,
+          roleBadge: 'Full-Stack & Tech Lead',
+          roleTitle: 'Full-Stack & điều phối kỹ thuật',
+          summary:
+            'Nối mảng web Next.js, app Android ReactLynx và API Rust thành luồng chạy thống nhất, giữ nhịp review code, Docker CI/CD và tiến độ bàn giao cùng nhóm.',
+          codeAndCafeFocus:
+            'Kết nối full-stack cho mục phỏng vấn, CV Studio, đóng gói Docker và quy trình phát hành web lẫn Android.',
+          skills: [
+            'TypeScript',
+            'Next.js',
+            'Rust',
+            'ReactLynx',
+            'Docker',
+            'CI/CD',
+          ],
+          labId: 'hieu',
+          labShortLabel: 'Kiểm tra stack sống',
+          cvUrl: `/${TEAM_USERNAMES.hieu}`,
         },
       ],
     },
-    servicesSection: {
-      eyebrow: 'Thực đơn Outsource',
-      title: 'Nhóm tôi nhận làm những bài toán nào?',
+    brief: {
+      kicker: 'Trao đổi kỹ thuật',
+      title: 'Tạo nhanh bản tóm tắt phạm vi dự án',
       subtitle:
-        'Chúng tôi không nhận dàn trải mọi thứ trên đời. Nhóm chỉ nhận đúng 4 mảng mà bộ ba đã có kinh nghiệm làm ra sản phẩm chạy thật.',
-      selectForBrief: 'Chọn gói này vào Brief',
-      services: [
-        {
-          id: 'enterprise_erp',
-          tag: 'Thế mạnh #1 của Lead',
-          title: 'Web Doanh nghiệp, ERP & Cổng nghiệp vụ',
-          pitch:
-            'Hệ thống quản trị nội bộ, form dữ liệu phức tạp nhiều tầng phê duyệt, nhập/xuất Excel hàng loạt có báo lỗi từng dòng và phân quyền chặt.',
-          deliverables: [
-            'Kiến trúc API .NET 8/10 hoặc FastAPI kèm phân quyền theo module',
-            'Giao diện React/Next.js thao tác nhanh, lọc & xử lý bảng lớn mượt',
-            'CSDL SQL Server / PostgreSQL tối ưu truy vấn và nhật ký kiểm toán',
-          ],
-          stack: ['.NET 10', 'React / Next.js', 'SQL Server', 'PostgreSQL'],
-        },
-        {
-          id: 'document_ai',
-          tag: 'AI ứng dụng thực tế',
-          title: 'Số hóa Tài liệu, Document AI & Tự động hóa',
-          pitch:
-            'Trích xuất dữ liệu từ hồ sơ PDF/ảnh có đối chiếu bằng chứng nguồn, màn hình hậu kiểm không mất công sửa tay và chấm điểm rủi ro tiết kiệm hạ tầng.',
-          deliverables: [
-            'Pipeline Python/FastAPI trích xuất có gắn tọa độ bằng chứng (source-span)',
-            'Giao diện hậu kiểm RJSF với thuật toán gộp 3 chiều bảo toàn dữ liệu',
-            'Hàng đợi bất đồng bộ RabbitMQ, tìm kiếm OpenSearch & báo cáo tự động',
-          ],
-          stack: [
-            'Python FastAPI',
-            '.NET 10',
-            'RJSF 3-Way Merge',
-            'OpenSearch',
-          ],
-        },
-        {
-          id: 'cloud_modernization',
-          tag: 'Nâng cấp & Giải cứu',
-          title: 'Hiện đại hóa Hệ thống cũ & Cloud Azure/Docker',
-          pitch:
-            'Đưa ứng dụng cũ (Microsoft Access, .NET Framework, web chậm/nghẽn SQL) lên kiến trúc hiện đại, chuyển đổi cloud và tự động hóa CI/CD.',
-          deliverables: [
-            'Phân tích nghiệp vụ hệ thống cũ, giữ nguyên logic quan trọng khi migrate',
-            'Tối ưu SQL Server Stored Procedures, nâng cấp Azure Functions / Data Factory',
-            'Đóng gói Docker, pipeline CI/CD và tài liệu vận hành gọn gàng',
-          ],
-          stack: ['Azure', 'Azure Functions', 'Data Factory', 'Docker / AKS'],
-        },
-        {
-          id: 'product_mvp',
-          tag: 'Full Squad 3 Dev',
-          title: 'Đóng gói Product / SaaS MVP từ con số 0',
-          pitch:
-            'Thuê trọn bộ 3 kỹ sư Hiếu · Phước · Nguyên dựng nhanh bản sản phẩm hoàn chỉnh trong 4–8 tuần để gọi vốn hoặc ra mắt khách hàng thật.',
-          deliverables: [
-            'Web App chuẩn SEO, giao diện sắc nét cả Light/Dark và di động',
-            'Backend API nhanh gọn (Rust Axum / .NET / Node-TS), Auth/SSO bảo mật',
-            'Triển khai hoàn chỉnh lên VPS/Cloud với monitoring và bàn giao 100% source',
-          ],
-          stack: ['Next.js 14', 'TypeScript', 'Rust / .NET', 'PostgreSQL'],
-        },
-      ],
-      modelsHeading: 'Hình thức hợp tác linh hoạt',
-      models: [
-        {
-          id: 'fixed-sprint',
-          name: 'Fixed-Scope Sprint',
-          tag: 'Rõ ngân sách · Rõ ngày bàn giao',
-          fitFor:
-            'Phù hợp khi bạn đã có bài toán cụ thể, cần ra bản chạy thật trong 3–8 tuần.',
-          highlights: [
-            'Chốt phạm vi, bản vẽ màn hình & tiêu chí nghiệm thu trước khi code',
-            'Thanh toán theo từng milestone đã demo chạy thật',
-            'Bàn giao 100% mã nguồn Git + Docker + bảo hành lỗi sau go-live',
-          ],
-        },
-        {
-          id: 'dedicated-pod',
-          name: 'Dedicated 3-Dev Pod',
-          tag: 'Phổ biến cho sản phẩm dài hơi',
-          fitFor:
-            'Phù hợp cho startup hoặc doanh nghiệp cần 1 đội kỹ thuật cắm chốt làm liên tục.',
-          highlights: [
-            'Tech Lead giữ kiến trúc + 2 kỹ sư đẩy tiến độ tính năng hằng tuần',
-            'Họp trực tiếp trên Slack/Teams/Discord, cập nhật minh bạch từng PR',
-            'Tiết kiệm thời gian tuyển dụng, vận hành mượt ngay tuần đầu tiên',
-          ],
-        },
-        {
-          id: 'lead-audit',
-          name: 'Architecture & Rescue Audit',
-          tag: 'Gọn trong 1–2 tuần',
-          fitFor:
-            'Phù hợp khi hệ thống hiện tại đang chậm, lỗi vặt hoặc khó mở rộng thêm tính năng.',
-          highlights: [
-            'Tech Lead rà soát codebase, nút thắt SQL/API và lỗ hổng bảo mật',
-            'Trả báo cáo ưu tiên khắc phục kèm bản vá cho các điểm nóng nhất',
-            'Có thể chuyển tiếp sang đội 3 người thực thi nếu bạn muốn nâng cấp trọn gói',
-          ],
-        },
-      ],
-    },
-    briefSection: {
-      eyebrow: 'Bàn đặt bài toán tương tác',
-      title: 'Tự lắp Brief dự án trong 30 giây',
-      subtitle:
-        'Chọn nhu cầu bên trái, hệ thống tự dựng bản đề xuất công nghệ, phân công 3 anh em và lộ trình mẫu bên phải. Chép một chạm rồi gửi thẳng cho Tech Lead.',
-      categoryLabel: '1. Loại dự án bạn đang cần',
-      squadLabel: '2. Đội hình mong muốn',
-      timelineLabel: '3. Nhịp triển khai',
-      marketLabel: '4. Múi giờ & ngôn ngữ làm việc',
-      noteLabel: '5. Ghi chú thêm về bài toán của bạn (tùy chọn)',
+        'Chọn loại sản phẩm, thời gian dự kiến và nhóm phụ trách để xuất bản mô tả ngắn trước khi trao đổi qua Messenger.',
+      trackLabel: 'Loại sản phẩm',
+      timelineLabel: 'Thời gian dự kiến',
+      squadLabel: 'Thành phần nhóm',
+      noteLabel: 'Ghi chú ngắn (tùy chọn)',
       notePlaceholder:
-        'Ví dụ: Cần làm portal nội bộ quản lý đơn hàng cho 80 nhân sự, import Excel và phân quyền 3 cấp...',
-      categories: {
-        enterprise_erp: {
-          label: 'Web Doanh nghiệp / ERP',
-          hint: '.NET / FastAPI · Form & phân quyền',
+        'Ví dụ: cần trang web quản lý nội bộ kèm chat realtime...',
+      tracks: {
+        web_product: {
+          label: 'Sản phẩm web',
+          hint: 'Next.js, giao diện đáp ứng, SEO và bộ component dùng lại',
         },
-        document_ai: {
-          label: 'Document AI & Số hóa',
-          hint: 'Trích xuất AI · 3-Way Merge',
+        realtime_platform: {
+          label: 'Hệ thống realtime & API',
+          hint: 'Rust Axum, SSE/WebSocket, PostgreSQL và kiểm soát tải',
         },
-        cloud_modernization: {
-          label: 'Nâng cấp Legacy / Cloud',
-          hint: 'Migrate .NET · Azure · SQL Tuning',
+        mobile_app: {
+          label: 'Ứng dụng di động',
+          hint: 'Android ReactLynx nối chung API backend và hệ thống thiết kế',
         },
-        product_mvp: {
-          label: 'Product / SaaS MVP',
-          hint: 'Next.js · Rust/.NET · Ra mắt nhanh',
-        },
-      },
-      squads: {
-        lead_advisory: {
-          label: 'Tech Lead Audit / Kiến trúc',
-          hint: 'Lương Minh Hiếu trực tiếp cố vấn & mở khóa nút thắt',
-        },
-        duo_pod: {
-          label: 'Lead + 1 Kỹ sư (2 người)',
-          hint: 'Gọn nhẹ cho sprint tập trung hoặc nâng cấp module',
-        },
-        full_trio: {
-          label: 'Full Squad 3 Dev (Khuyên dùng)',
-          hint: 'Hiếu · Phước · Nguyên chạy song song trọn quy trình',
+        arch_review: {
+          label: 'Rà soát kiến trúc & hiệu năng',
+          hint: 'Đo độ trễ API, tổ chức lại frontend và quy trình Docker CI/CD',
         },
       },
       timelines: {
-        sprint_2_4w: 'Sprint nhanh 2–4 tuần',
-        release_1_3m: 'Bản phát hành 1–3 tháng',
-        long_term: 'Đồng hành dài hạn (Retainer)',
+        sprint_2w: 'Sprint 2 tuần',
+        mvp_4_6w: 'Bản MVP 4-6 tuần',
+        ongoing: 'Phát triển theo tháng',
       },
-      markets: {
-        vn: 'Việt Nam (GMT+7 · Tiếng Việt)',
-        jp: 'Nhật Bản (JST · Phối hợp Onshore)',
-        us_global: 'Mỹ / Quốc tế (EN · Overlap giờ họp)',
+      squads: {
+        full_trio: {
+          label: 'Cả 3 kỹ sư',
+          hint: 'Phước (UI/UX), Nguyên (Core Rust) và Hiếu (Full-Stack)',
+        },
+        ui_fullstack: {
+          label: 'UI/UX + Full-Stack',
+          hint: 'Phước phụ trách giao diện, Hiếu nối API và phát hành',
+        },
+        core_fullstack: {
+          label: 'Core Backend + Full-Stack',
+          hint: 'Nguyên xây tầng lõi, Hiếu ghép giao diện và CI/CD',
+        },
       },
-      blueprintTitle: 'Đề xuất triển khai tức thì',
-      stackHeading: 'Công nghệ đề xuất',
-      allocationHeading: 'Phân công đội hình',
-      roadmapHeading: 'Lộ trình bàn giao mẫu',
-      noteHeading: 'Ghi chú bài toán',
-      copyBrief: 'Sao chép Brief gửi nhóm',
-      copiedBrief: 'Đã sao chép Brief!',
-      copyFailed:
-        'Trình duyệt chặn tự động chép — hãy mở CV Lead để gửi trực tiếp.',
-      contactLeadCta: 'Mở CV & Liên hệ Lead (@minhhieudn98)',
-      openMessengerCta: 'Nhắn thẳng qua Messenger',
-      signInMessengerCta: 'Đăng nhập để nhắn Messenger',
+      previewTitle: 'Bản tóm tắt phạm vi',
+      stackLabel: 'Stack đề xuất',
+      allocationLabel: 'Phân công nhóm',
+      phasesLabel: 'Mốc công việc',
+      copyCta: 'Chép bản tóm tắt',
+      copiedCta: 'Đã chép',
+      copyFailedCta: 'Chép thủ công từ khung trên',
+      messengerCta: 'Mở Messenger Code & Cafe',
+      signInMessengerCta: 'Đăng nhập để nhắn qua Messenger',
+      cvLinksHeading: 'Xem CV công khai của từng kỹ sư',
       privacyNote:
-        'Thông tin liên hệ trực tiếp của Tech Lead được quản lý tập trung trên trang CV cá nhân /minhhieudn98 để luôn cập nhật và bảo mật.',
+        'Thông tin liên hệ cá nhân không hiển thị tại đây. Xem trực tiếp trên từng trang CV công khai hoặc nhắn qua Messenger.',
     },
-    memberBar: {
-      title: 'Tài khoản của bạn trên Code & Cafe',
-      userIdLabel: 'User ID',
-      publicCvLabel: 'Trang CV công khai',
-      cvStudioCta: 'Mở CV Studio',
-      myCvCta: 'Xem CV của tôi',
-      backBlogCta: 'Về trang bài viết',
+  },
+
+  en: {
+    nav: {
+      ariaLabel: 'About page navigation',
+      localeGroupAriaLabel: 'Select language',
+      items: {
+        stage: '3D Stage',
+        labs: 'Tech Labs',
+        architecture: 'Code & Cafe',
+        team: 'Team & Scope',
+      },
+      memberLinks: {
+        cvStudio: 'CV Studio',
+        myCv: 'My CV',
+        backBlog: 'Back to blog',
+      },
+    },
+    hero: {
+      kicker: 'Code & Cafe · 3 Engineers',
+      title: 'Three engineers building Code\u00A0&\u00A0Cafe together',
+      subtitle:
+        'Ho Thanh Phuoc owns UI/UX and Frontend, Nguyen Dac Khoi Nguyen runs the Rust core and data layer, and Luong Minh Hieu ties together full-stack delivery and CI/CD. Drag the 3D model or open each lab to test how we build.',
+      primaryCta: 'Open tech labs',
+      secondaryCta: 'Inspect 5-layer stack',
+      interactionHint:
+        'Drag to orbit 360°, click any engineer node to jump into their lab',
+      memberNodeLabels: {
+        phuoc: 'Phuoc · UI/UX',
+        nguyen: 'Nguyen · Core',
+        hieu: 'Hieu · Full-Stack',
+      },
+      coreNodeLabel: 'Code & Cafe Core',
+      modeLabels: {
+        solid: 'PBR Solid',
+        wireframe: 'CAD Wire',
+        points: 'Point Cloud',
+      },
+      controls: {
+        zoomIn: 'Zoom in',
+        zoomOut: 'Zoom out',
+        resetCamera: 'Reset camera',
+        openLab: 'Open lab',
+        inspectArchitecture: 'Inspect 5 layers',
+      },
+      telemetryLabels: {
+        fps: 'FPS',
+        frameMs: 'Frame',
+        tris: 'Tris',
+        drawCalls: 'Draws',
+        camera: 'Orbit',
+        renderer: 'Renderer',
+      },
+    },
+    labs: {
+      kicker: 'Interactive Tech Labs',
+      title: 'Test all three engineering tracks live',
+      subtitle:
+        'Each tab maps directly to one engineer discipline. Adjust parameters and inspect live browser calculations.',
+      tabLabels: {
+        phuoc: 'Phuoc · Spring & Optical Glass',
+        nguyen: 'Nguyen · Rust/Tokio Queue',
+        hieu: 'Hieu · Live Stack Probe',
+      },
+      tabSubtitles: {
+        phuoc: 'UI/UX & Frontend',
+        nguyen: 'Core & Systems',
+        hieu: 'Full-Stack & Tech Lead',
+      },
+      phuoc: {
+        title: 'Spring physics, optical glass & WCAG contrast lab',
+        subtitle:
+          'Tune stiffness, damping, 3D tilt, and surface alpha on a live Code & Cafe card while tracking the harmonic curve and contrast ratio.',
+        stiffnessLabel: 'Stiffness (k)',
+        dampingLabel: 'Damping (c)',
+        massLabel: 'Mass (m)',
+        tiltLabel: '3D tilt',
+        blurLabel: 'Glass blur',
+        alphaLabel: 'Surface alpha',
+        surfaceToggleLabel: 'Preview surface',
+        lightSurfaceLabel: 'Light',
+        darkSurfaceLabel: 'Dark',
+        presetsLabel: 'Presets',
+        presets: {
+          tactile: 'Tactile',
+          snappy: 'Snappy CAD',
+          elastic: 'Elastic',
+          crisp: 'Crisp',
+        },
+        metrics: {
+          dampingRatio: 'Damping ratio ζ',
+          overshoot: 'Overshoot',
+          settlingTime: 'Settling time',
+          contrastRatio: 'WCAG contrast',
+        },
+        preview: {
+          cardTitle: 'Code & Cafe Article Card',
+          cardMeta: 'Next.js 14 · SCSS · Light/Dark',
+          dragHint: 'Drag card to feel spring response',
+          buttonLabel: 'Trigger spring',
+          toggleLabel: 'Glass blur',
+          segments: ['Blog', 'Interviews', 'CV'],
+          curveTitle: 'Step response x(t) over 1.2s',
+        },
+      },
+      nguyen: {
+        title: 'Rust Axum & Tokio async pipeline simulator',
+        subtitle:
+          'Sweep request rate, Tokio workers, deadpool-postgres connections, and cache hit ratio to inspect p95/p99 latency and backpressure.',
+        loadLabel: 'Incoming load (req/s)',
+        workersLabel: 'Tokio workers',
+        poolLabel: 'PG pool size',
+        cacheHitLabel: 'Cache hit rate',
+        policyLabel: 'Backpressure policy',
+        policies: {
+          semaphore: 'Semaphore Wait',
+          dropTail: 'Drop-Tail 503',
+          adaptiveShed: 'Adaptive Shed',
+        },
+        presetsLabel: 'Workload presets',
+        presets: {
+          blogRead: 'Blog Read',
+          sseFanout: 'SSE Fan-Out',
+          chatBurst: 'Chat Burst',
+          coldCache: 'Cold Cache',
+        },
+        burstButtonLabel: '+3x Burst',
+        resetButtonLabel: 'Reset',
+        pauseLabel: 'Pause',
+        resumeLabel: 'Resume',
+        metrics: {
+          throughput: 'Throughput',
+          p50: 'p50',
+          p95: 'p95',
+          p99: 'p99',
+          queueDepth: 'Queue depth',
+          poolUtil: 'PG pool util',
+          shedRate: '503 shed rate',
+        },
+        pipelineStages: {
+          router: 'Axum Router',
+          cache: 'Cache Fast-Path',
+          workers: 'Tokio Workers',
+          pgPool: 'PG Pool',
+          egress: '200 / 503 Egress',
+        },
+      },
+      hieu: {
+        title: 'Code & Cafe live stack health probe',
+        subtitle:
+          'Fire real uncached health probes against Next.js and Rust Axum, and trace production request paths down to PostgreSQL.',
+        pingButtonLabel: 'Ping live stack',
+        pingingLabel: 'Probing...',
+        autoPollLabel: 'Auto-poll (5s)',
+        flowsLabel: 'Request flow tracer',
+        flows: {
+          ssrBlog: {
+            label: 'SSR Blog',
+            summary:
+              'Next.js 14 renders blog HTML on the server using typed responses from Rust Axum.',
+            hops: [
+              'Browser',
+              'Next.js 14 SSR',
+              'Rust Axum /api/posts',
+              'PostgreSQL 18',
+            ],
+          },
+          sseMessenger: {
+            label: 'SSE Messenger',
+            summary:
+              'Messages persist over REST and fan out immediately to active tabs via Tokio broadcast.',
+            hops: [
+              'Chat UI',
+              'POST /api/chat',
+              'Tokio SSE Hub',
+              'PostgreSQL 18',
+            ],
+          },
+          oidcPkce: {
+            label: 'Rauthy OIDC PKCE',
+            summary:
+              'PKCE code exchange runs on the Rust backend and issues signed HttpOnly session cookies.',
+            hops: ['Client', 'Rauthy OIDC', 'Axum Callback', 'HttpOnly Cookie'],
+          },
+          lynxAndroid: {
+            label: 'Lynx Android APK',
+            summary:
+              'ReactLynx Android app bundled with Rspeedy talks directly to the shared Rust API.',
+            hops: [
+              'Android APK',
+              'ReactLynx',
+              'Rust Axum API',
+              'PostgreSQL 18',
+            ],
+          },
+        },
+        endpoints: {
+          webHealthLabel: 'Next.js Web /api/health',
+          apiHealthLabel: 'Rust Axum /health',
+        },
+        statusLabels: {
+          idle: 'Idle',
+          checking: 'Checking',
+          healthy: 'Healthy',
+          degraded: 'Degraded',
+          offline: 'Offline',
+        },
+        metrics: {
+          rtt: 'Measured RTT',
+          minP50Max: 'Min / p50 / Max',
+          httpStatus: 'HTTP status',
+          uptime: 'Rust uptime',
+          payloadToggle: 'Inspect JSON payload',
+          emptyProbeHint:
+            'Run a live probe to measure real endpoint round-trip time.',
+        },
+      },
+    },
+    architecture: {
+      kicker: 'Shared Product',
+      title: 'Code & Cafe 5-layer architecture',
+      subtitle:
+        'Technical blog, SSE Messenger, interview archive, CV Studio, and ReactLynx Android APK run on one five-layer stack. Slide explode depth or click any 3D plate.',
+      explodeLabel: 'Explode depth',
+      interactionHint: 'Drag to orbit, click any plate to isolate layer specs',
+      presets: {
+        isometric: 'Isometric',
+        side: 'Side',
+        top: 'Top',
+        reset: 'Reset',
+      },
+      inspector: {
+        protocolLabel: 'Protocol',
+        stackLabel: 'Stack',
+        decisionLabel: 'Design choice',
+        contributorsLabel: 'Owners',
+        openLiveLabel: 'Open live route',
+        layerSelectAriaLabel: 'Select architecture layer',
+      },
+      layers: [
+        {
+          id: 'clients',
+          index: 1,
+          code: 'L1',
+          title: 'Web & Android Clients',
+          subtitle:
+            'Next.js 14 App Router web app and ReactLynx Android APK sharing one UI language.',
+          protocol: 'HTTPS · RSC · ReactLynx',
+          stackTags: [
+            'Next.js 14',
+            'React 18',
+            'TypeScript',
+            'SCSS',
+            'ReactLynx',
+            'Rspeedy',
+          ],
+          decision:
+            'SSR keeps blog articles and public CVs fast on initial paint, while ReactLynx packages the Android client cleanly.',
+          contributors: ['phuoc', 'hieu'],
+          livePath: '/cv-studio',
+          liveLabel: 'Open CV Studio',
+        },
+        {
+          id: 'realtime',
+          index: 2,
+          code: 'L2',
+          title: 'SSE Realtime Bus',
+          subtitle:
+            'Messenger, online presence, and the right-hand chat dock stay synced over Server-Sent Events.',
+          protocol: 'HTTP/1.1 SSE · Tokio Broadcast',
+          stackTags: ['Axum SSE', 'Tokio Sync', 'EventSource', 'Redux Toolkit'],
+          decision:
+            'SSE passes cleanly through reverse proxies, reconnects automatically, and keeps per-connection memory tight.',
+          contributors: ['nguyen', 'phuoc'],
+          livePath: '/messenger',
+          liveLabel: 'Open Messenger',
+        },
+        {
+          id: 'rust-core',
+          index: 3,
+          code: 'L3',
+          title: 'Rust Axum API Core',
+          subtitle:
+            'Serves posts, comments, interview notes, and public CV envelopes over an async router.',
+          protocol: 'REST JSON · Tokio Multi-Thread',
+          stackTags: ['Rust', 'Axum 0.8', 'Tokio', 'Tower HTTP', 'Serde'],
+          decision:
+            'A single statically compiled Rust binary gives predictable latency, strict typing, and low container memory overhead.',
+          contributors: ['nguyen', 'hieu'],
+          livePath: '/interviews',
+          liveLabel: 'Open Interviews',
+        },
+        {
+          id: 'security',
+          index: 4,
+          code: 'L4',
+          title: 'Identity & Security',
+          subtitle:
+            'Centralized Rauthy OIDC PKCE sign-in, signed cookies, and strict input sanitization.',
+          protocol: 'OIDC PKCE · HttpOnly Cookie · JWT',
+          stackTags: [
+            'Rauthy OIDC',
+            'PKCE S256',
+            'axum-extra',
+            'jsonwebtoken',
+            'bcrypt',
+          ],
+          decision:
+            'Moving auth to Rauthy OIDC with PKCE keeps session tokens out of localStorage and limits XSS exposure.',
+          contributors: ['nguyen', 'hieu'],
+          livePath: '/cv-studio',
+          liveLabel: 'Open Member Studio',
+        },
+        {
+          id: 'data-runtime',
+          index: 5,
+          code: 'L5',
+          title: 'Data & Runtime Ops',
+          subtitle:
+            'PostgreSQL 18 behind an async connection pool, packaged with Docker Compose.',
+          protocol: 'PostgreSQL 18 · Deadpool · Docker',
+          stackTags: [
+            'PostgreSQL 18',
+            'tokio-postgres',
+            'deadpool-postgres',
+            'Docker Compose',
+            'GitHub CI',
+          ],
+          decision:
+            'Bounded connection pooling, explicit SQL indexes, and separate web/API images keep deployments repeatable.',
+          contributors: ['phuoc', 'nguyen', 'hieu'],
+          livePath: '/',
+          liveLabel: 'Open Blog Home',
+        },
+      ],
+    },
+    team: {
+      kicker: 'The Trio',
+      title: 'Three engineers, three clear domains',
+      subtitle:
+        'Public developer profiles sync directly from Code & Cafe CV Studio.',
+      openCvLabel: 'View public CV',
+      openLabLabel: 'Open lab',
+      focusLabel: 'Code & Cafe ownership',
+      liveCvBadge: 'Live CV',
+      githubLabel: 'GitHub',
+      linkedinLabel: 'LinkedIn',
+      websiteLabel: 'Website',
+      members: [
+        {
+          key: 'phuoc',
+          username: TEAM_USERNAMES.phuoc,
+          fullName: 'Ho Thanh Phuoc',
+          shortName: 'Phuoc',
+          accentHexDark: MEMBER_ACCENTS.phuoc.dark,
+          accentHexLight: MEMBER_ACCENTS.phuoc.light,
+          roleBadge: 'UI/UX & Frontend',
+          roleTitle: 'UI/UX & Frontend Engineer',
+          summary:
+            'Owns the design system, motion language, and responsive layouts across Code & Cafe web and Android screens. Focuses on typography, contrast, and clean mobile ergonomics.',
+          codeAndCafeFocus:
+            'Component architecture for the blog, CV Studio, and Messenger UI on Next.js and ReactLynx.',
+          skills: [
+            'UI/UX',
+            'Design System',
+            'Next.js',
+            'React',
+            'TypeScript',
+            'SCSS',
+            'ReactLynx',
+          ],
+          labId: 'phuoc',
+          labShortLabel: 'Motion & Glass Lab',
+          cvUrl: `/${TEAM_USERNAMES.phuoc}`,
+        },
+        {
+          key: 'nguyen',
+          username: TEAM_USERNAMES.nguyen,
+          fullName: 'Nguyen Dac Khoi Nguyen',
+          shortName: 'Nguyen',
+          accentHexDark: MEMBER_ACCENTS.nguyen.dark,
+          accentHexLight: MEMBER_ACCENTS.nguyen.light,
+          roleBadge: 'Core & Systems',
+          roleTitle: 'Core & Backend Systems Engineer',
+          summary:
+            'Builds the Rust Axum backend, PostgreSQL 18 schema, and SSE realtime hub powering Code & Cafe. Focuses on low tail latency, safe concurrency, and session security.',
+          codeAndCafeFocus:
+            'Rust Axum APIs, PostgreSQL pooling, Messenger SSE fan-out, and Rauthy OIDC PKCE security.',
+          skills: [
+            'Rust',
+            'Axum',
+            'Tokio',
+            'PostgreSQL 18',
+            'SSE',
+            'OIDC Security',
+          ],
+          labId: 'nguyen',
+          labShortLabel: 'Rust & Tokio Lab',
+          cvUrl: `/${TEAM_USERNAMES.nguyen}`,
+        },
+        {
+          key: 'hieu',
+          username: TEAM_USERNAMES.hieu,
+          fullName: 'Luong Minh Hieu',
+          shortName: 'Hieu',
+          accentHexDark: MEMBER_ACCENTS.hieu.dark,
+          accentHexLight: MEMBER_ACCENTS.hieu.light,
+          roleBadge: 'Full-Stack & Tech Lead',
+          roleTitle: 'Full-Stack Engineer & Tech Lead',
+          summary:
+            'Connects Next.js web, ReactLynx Android, and Rust APIs into one shipping pipeline while coordinating reviews, Docker CI/CD, and delivery scope with the team.',
+          codeAndCafeFocus:
+            'Full-stack integration for Interviews, CV Studio, Docker builds, and web/Android release flow.',
+          skills: [
+            'TypeScript',
+            'Next.js',
+            'Rust',
+            'ReactLynx',
+            'Docker',
+            'CI/CD',
+          ],
+          labId: 'hieu',
+          labShortLabel: 'Live Stack Probe',
+          cvUrl: `/${TEAM_USERNAMES.hieu}`,
+        },
+      ],
+    },
+    brief: {
+      kicker: 'Technical Scope',
+      title: 'Draft a quick project brief',
+      subtitle:
+        'Pick a product track, target timeline, and squad split to generate a concise technical brief before messaging the team.',
+      trackLabel: 'Product track',
+      timelineLabel: 'Target timeline',
+      squadLabel: 'Squad split',
+      noteLabel: 'Short note (optional)',
+      notePlaceholder:
+        'Example: internal web workspace with live SSE notifications...',
+      tracks: {
+        web_product: {
+          label: 'Web Product',
+          hint: 'Next.js, responsive UI system, SEO, and reusable components',
+        },
+        realtime_platform: {
+          label: 'Realtime & Core API',
+          hint: 'Rust Axum, SSE/WebSocket hub, PostgreSQL, and load control',
+        },
+        mobile_app: {
+          label: 'Mobile App',
+          hint: 'Android ReactLynx sharing APIs and visual tokens with web',
+        },
+        arch_review: {
+          label: 'Architecture Review',
+          hint: 'API latency profiling, frontend cleanup, and Docker CI/CD',
+        },
+      },
+      timelines: {
+        sprint_2w: '2-week sprint',
+        mvp_4_6w: '4-6 week MVP',
+        ongoing: 'Monthly cadence',
+      },
+      squads: {
+        full_trio: {
+          label: 'Full Trio (3 engineers)',
+          hint: 'Phuoc (UI/UX), Nguyen (Rust Core), and Hieu (Full-Stack)',
+        },
+        ui_fullstack: {
+          label: 'UI/UX + Full-Stack',
+          hint: 'Phuoc leads interface work, Hieu integrates APIs and delivery',
+        },
+        core_fullstack: {
+          label: 'Core Backend + Full-Stack',
+          hint: 'Nguyen builds core services, Hieu handles web and CI/CD',
+        },
+      },
+      previewTitle: 'Scope Preview',
+      stackLabel: 'Suggested stack',
+      allocationLabel: 'Team split',
+      phasesLabel: 'Milestones',
+      copyCta: 'Copy brief',
+      copiedCta: 'Copied',
+      copyFailedCta: 'Copy manually from preview',
+      messengerCta: 'Open Code & Cafe Messenger',
+      signInMessengerCta: 'Sign in to use Messenger',
+      cvLinksHeading: 'Public CVs for all three engineers',
+      privacyNote:
+        'Personal contact details stay private here. Check each public CV or reach out via Messenger.',
+    },
+  },
+
+  ja: {
+    nav: {
+      ariaLabel: 'チーム紹介ナビゲーション',
+      localeGroupAriaLabel: '言語を切り替え',
+      items: {
+        stage: '3Dステージ',
+        labs: '技術ラボ',
+        architecture: 'Code & Cafe',
+        team: 'メンバーと相談',
+      },
+      memberLinks: {
+        cvStudio: 'CV Studio',
+        myCv: '自分のCV',
+        backBlog: 'ブログへ戻る',
+      },
+    },
+    hero: {
+      kicker: 'Code & Cafe · エンジニア3名',
+      title: 'Code\u00A0&\u00A0Cafe を開発する3名のエンジニア',
+      subtitle:
+        'Ho Thanh Phuoc が UI/UX とフロントエンド、Nguyen Dac Khoi Nguyen が Rust コアとデータ層、Luong Minh Hieu がフルスタック連携と CI/CD を担当します。3Dモデルを操作するか、各ラボで実装を試せます。',
+      primaryCta: '技術ラボを開く',
+      secondaryCta: '5層アーキテクチャを見る',
+      interactionHint:
+        'ドラッグで360°回転、各メンバーをクリックして対応ラボへ移動',
+      memberNodeLabels: {
+        phuoc: 'Phuoc · UI/UX',
+        nguyen: 'Nguyen · Core',
+        hieu: 'Hieu · Full-Stack',
+      },
+      coreNodeLabel: 'Code & Cafe コア',
+      modeLabels: {
+        solid: 'PBRソリッド',
+        wireframe: 'CADワイヤー',
+        points: 'ポイントクラウド',
+      },
+      controls: {
+        zoomIn: '拡大',
+        zoomOut: '縮小',
+        resetCamera: '視点リセット',
+        openLab: 'ラボを開く',
+        inspectArchitecture: '5層を見る',
+      },
+      telemetryLabels: {
+        fps: 'FPS',
+        frameMs: 'フレーム',
+        tris: 'ポリゴン',
+        drawCalls: '描画回数',
+        camera: '角度',
+        renderer: '描画方式',
+      },
+    },
+    labs: {
+      kicker: 'インタラクティブ技術ラボ',
+      title: '3つの専門領域をブラウザで試す',
+      subtitle:
+        '各タブは3名それぞれの担当領域に対応しています。パラメータを変えて挙動をその場で確認できます。',
+      tabLabels: {
+        phuoc: 'Phuoc · スプリング＆光学ガラス',
+        nguyen: 'Nguyen · Rust/Tokio キュー',
+        hieu: 'Hieu · 稼働スタック計測',
+      },
+      tabSubtitles: {
+        phuoc: 'UI/UX・フロントエンド',
+        nguyen: 'コア・システム',
+        hieu: 'フルスタック・テックリード',
+      },
+      phuoc: {
+        title: 'スプリング物理・ガラス表現・WCAGコントラスト検証',
+        subtitle:
+          'Code & Cafe のUIカード上で剛性・減衰・3Dチルト・透過率を調整し、応答曲線とコントラスト比をリアルタイム確認します。',
+        stiffnessLabel: '剛性 (k)',
+        dampingLabel: '減衰 (c)',
+        massLabel: '質量 (m)',
+        tiltLabel: '3Dチルト',
+        blurLabel: 'ぼかし量',
+        alphaLabel: '不透明度',
+        surfaceToggleLabel: '背景モード',
+        lightSurfaceLabel: 'ライト',
+        darkSurfaceLabel: 'ダーク',
+        presetsLabel: 'プリセット',
+        presets: {
+          tactile: 'タクタイル',
+          snappy: 'キビキビ',
+          elastic: '弾性',
+          crisp: 'シャープ',
+        },
+        metrics: {
+          dampingRatio: '減衰比 ζ',
+          overshoot: 'オーバーシュート',
+          settlingTime: '整定時間',
+          contrastRatio: 'WCAGコントラスト',
+        },
+        preview: {
+          cardTitle: 'Code & Cafe 記事カード',
+          cardMeta: 'Next.js 14 · SCSS · ライト/ダーク',
+          dragHint: 'カードをドラッグして反発を確認',
+          buttonLabel: 'スプリング実行',
+          toggleLabel: 'ガラス効果',
+          segments: ['記事', '面接記録', 'CV'],
+          curveTitle: '1.2秒間のステップ応答 x(t)',
+        },
+      },
+      nguyen: {
+        title: 'Rust Axum & Tokio 非同期パイプライン検証',
+        subtitle:
+          '負荷 req/s、Tokioワーカー数、PostgreSQL接続プール、キャッシュ命中率を変えて p95/p99 遅延とバックプレッシャーを観察します。',
+        loadLabel: '入力負荷 (req/s)',
+        workersLabel: 'Tokio ワーカー数',
+        poolLabel: 'PG プール数',
+        cacheHitLabel: 'キャッシュ命中率',
+        policyLabel: '過負荷制御',
+        policies: {
+          semaphore: 'Semaphore 待機',
+          dropTail: 'Drop-Tail 503',
+          adaptiveShed: '適応ロードシェッド',
+        },
+        presetsLabel: '負荷プリセット',
+        presets: {
+          blogRead: 'ブログ閲覧',
+          sseFanout: 'SSE 配信',
+          chatBurst: 'チャット急増',
+          coldCache: 'コールドキャッシュ',
+        },
+        burstButtonLabel: '3倍バースト',
+        resetButtonLabel: 'リセット',
+        pauseLabel: '一時停止',
+        resumeLabel: '再開',
+        metrics: {
+          throughput: 'スループット',
+          p50: 'p50',
+          p95: 'p95',
+          p99: 'p99',
+          queueDepth: 'キュー長',
+          poolUtil: 'PG使用率',
+          shedRate: '503制御率',
+        },
+        pipelineStages: {
+          router: 'Axum Router',
+          cache: '高速キャッシュ',
+          workers: 'Tokio Workers',
+          pgPool: 'PG Pool',
+          egress: '200 / 503 応答',
+        },
+      },
+      hieu: {
+        title: 'Code & Cafe 実稼働スタック計測プローブ',
+        subtitle:
+          '稼働中の Next.js と Rust Axum へ実測リクエストを送り、クライアントから PostgreSQL までの処理経路を確認します。',
+        pingButtonLabel: '実稼働を計測',
+        pingingLabel: '計測中...',
+        autoPollLabel: '5秒ごとに自動計測',
+        flowsLabel: 'リクエスト経路トレース',
+        flows: {
+          ssrBlog: {
+            label: 'SSR ブログ',
+            summary:
+              'Next.js 14 が Rust Axum の型付き応答を受け取りサーバー側でHTMLを描画します。',
+            hops: [
+              'ブラウザ',
+              'Next.js 14 SSR',
+              'Rust Axum /api/posts',
+              'PostgreSQL 18',
+            ],
+          },
+          sseMessenger: {
+            label: 'SSE メッセンジャー',
+            summary:
+              'REST で保存したメッセージを Tokio broadcast 経由で全タブへ即時配信します。',
+            hops: [
+              'チャットUI',
+              'POST /api/chat',
+              'Tokio SSE Hub',
+              'PostgreSQL 18',
+            ],
+          },
+          oidcPkce: {
+            label: 'Rauthy OIDC PKCE',
+            summary:
+              'PKCE 認可コードを Rust バックエンドで検証し、署名付き HttpOnly Cookie を発行します。',
+            hops: [
+              'クライアント',
+              'Rauthy OIDC',
+              'Axum Callback',
+              'HttpOnly Cookie',
+            ],
+          },
+          lynxAndroid: {
+            label: 'Android ReactLynx',
+            summary:
+              'Rspeedy でビルドした Android APK が Web と共通の Rust API へ直接接続します。',
+            hops: [
+              'Android APK',
+              'ReactLynx',
+              'Rust Axum API',
+              'PostgreSQL 18',
+            ],
+          },
+        },
+        endpoints: {
+          webHealthLabel: 'Next.js Web /api/health',
+          apiHealthLabel: 'Rust Axum /health',
+        },
+        statusLabels: {
+          idle: '未計測',
+          checking: '確認中',
+          healthy: '正常',
+          degraded: '遅延または一部エラー',
+          offline: 'オフライン',
+        },
+        metrics: {
+          rtt: '実測 RTT',
+          minP50Max: 'Min / p50 / Max',
+          httpStatus: 'HTTP ステータス',
+          uptime: 'Rust 稼働時間',
+          payloadToggle: 'JSON応答を表示',
+          emptyProbeHint:
+            '計測ボタンを押すと実エンドポイントの応答時間を取得します。',
+        },
+      },
+    },
+    architecture: {
+      kicker: '共通プロダクト',
+      title: 'Code & Cafe の5層アーキテクチャ',
+      subtitle:
+        '技術ブログ、SSEメッセンジャー、面接体験記、CV Studio、ReactLynx Android アプリを共通の5層構成で運用しています。分解スライダーまたは各3Dプレートをクリックして確認できます。',
+      explodeLabel: '層の展開度',
+      interactionHint: 'ドラッグで回転、各プレートをクリックして詳細を表示',
+      presets: {
+        isometric: '斜め視点',
+        side: '側面',
+        top: '上面',
+        reset: 'リセット',
+      },
+      inspector: {
+        protocolLabel: 'プロトコル',
+        stackLabel: '使用技術',
+        decisionLabel: '設計理由',
+        contributorsLabel: '担当',
+        openLiveLabel: '実画面を開く',
+        layerSelectAriaLabel: 'アーキテクチャ層を選択',
+      },
+      layers: [
+        {
+          id: 'clients',
+          index: 1,
+          code: 'L1',
+          title: 'Web・Android クライアント',
+          subtitle:
+            'Next.js 14 App Router と ReactLynx Android APK が共通デザイン言語で動作します。',
+          protocol: 'HTTPS · RSC · ReactLynx',
+          stackTags: [
+            'Next.js 14',
+            'React 18',
+            'TypeScript',
+            'SCSS',
+            'ReactLynx',
+            'Rspeedy',
+          ],
+          decision:
+            'ブログと公開CVはSSRで初期表示を速く保ち、Android版はReactLynxで専用APKとして配布します。',
+          contributors: ['phuoc', 'hieu'],
+          livePath: '/cv-studio',
+          liveLabel: 'CV Studio を開く',
+        },
+        {
+          id: 'realtime',
+          index: 2,
+          code: 'L2',
+          title: 'SSE リアルタイム配信層',
+          subtitle:
+            'メッセンジャー、オンライン状態、右ドックのチャットを Server-Sent Events で同期します。',
+          protocol: 'HTTP/1.1 SSE · Tokio Broadcast',
+          stackTags: ['Axum SSE', 'Tokio Sync', 'EventSource', 'Redux Toolkit'],
+          decision:
+            'リバースプロキシ越えや自動再接続が扱いやすく、接続あたりのメモリ消費も抑えられるためSSEを採用しました。',
+          contributors: ['nguyen', 'phuoc'],
+          livePath: '/messenger',
+          liveLabel: 'メッセンジャーを開く',
+        },
+        {
+          id: 'rust-core',
+          index: 3,
+          code: 'L3',
+          title: 'Rust Axum コアAPI',
+          subtitle:
+            '記事、コメント、面接記録、公開CVを非同期ルーターで一貫処理します。',
+          protocol: 'REST JSON · Tokio Multi-Thread',
+          stackTags: ['Rust', 'Axum 0.8', 'Tokio', 'Tower HTTP', 'Serde'],
+          decision:
+            '静的リンクされた単一Rustバイナリにより、厳格な型検証と安定したレイテンシ、省メモリ運用を両立しています。',
+          contributors: ['nguyen', 'hieu'],
+          livePath: '/interviews',
+          liveLabel: '面接体験記を見る',
+        },
+        {
+          id: 'security',
+          index: 4,
+          code: 'L4',
+          title: '認証・セキュリティ層',
+          subtitle:
+            'Rauthy OIDC PKCE ログイン、署名付きCookieセッション、入力サニタイズを担います。',
+          protocol: 'OIDC PKCE · HttpOnly Cookie · JWT',
+          stackTags: [
+            'Rauthy OIDC',
+            'PKCE S256',
+            'axum-extra',
+            'jsonwebtoken',
+            'bcrypt',
+          ],
+          decision:
+            'PKCE付きOIDCで認証を分離し、トークンを localStorage に保存しない構成でXSSリスクを抑えています。',
+          contributors: ['nguyen', 'hieu'],
+          livePath: '/cv-studio',
+          liveLabel: 'CV Studio へ',
+        },
+        {
+          id: 'data-runtime',
+          index: 5,
+          code: 'L5',
+          title: 'データ基盤・運用',
+          subtitle:
+            'PostgreSQL 18 を非同期プールで接続し、Docker Compose で一貫デプロイします。',
+          protocol: 'PostgreSQL 18 · Deadpool · Docker',
+          stackTags: [
+            'PostgreSQL 18',
+            'tokio-postgres',
+            'deadpool-postgres',
+            'Docker Compose',
+            'GitHub CI',
+          ],
+          decision:
+            '上限付き接続プールと明示的なSQLインデックス、分離されたDockerイメージで更新時の再現性を保ちます。',
+          contributors: ['phuoc', 'nguyen', 'hieu'],
+          livePath: '/',
+          liveLabel: 'ブログトップへ',
+        },
+      ],
+    },
+    team: {
+      kicker: 'メンバー3名',
+      title: '3名それぞれが明確な領域を担当',
+      subtitle:
+        '公開プロフィールは Code & Cafe の CV Studio から自動同期されます。',
+      openCvLabel: '公開CVを見る',
+      openLabLabel: 'ラボを開く',
+      focusLabel: 'Code & Cafe での担当',
+      liveCvBadge: 'CV同期済み',
+      githubLabel: 'GitHub',
+      linkedinLabel: 'LinkedIn',
+      websiteLabel: 'Webサイト',
+      members: [
+        {
+          key: 'phuoc',
+          username: TEAM_USERNAMES.phuoc,
+          fullName: 'Ho Thanh Phuoc',
+          shortName: 'Phuoc',
+          accentHexDark: MEMBER_ACCENTS.phuoc.dark,
+          accentHexLight: MEMBER_ACCENTS.phuoc.light,
+          roleBadge: 'UI/UX・フロントエンド',
+          roleTitle: 'UI/UX・フロントエンドエンジニア',
+          summary:
+            'Code & Cafe の Web と Android 全体でデザインシステム、モーション、レスポンシブ設計を担当。可読性、コントラスト、モバイル操作性を重視します。',
+          codeAndCafeFocus:
+            'Next.js と ReactLynx 上のブログ、CV Studio、チャット画面のコンポーネント設計。',
+          skills: [
+            'UI/UX',
+            'Design System',
+            'Next.js',
+            'React',
+            'TypeScript',
+            'SCSS',
+            'ReactLynx',
+          ],
+          labId: 'phuoc',
+          labShortLabel: 'UI・モーションラボ',
+          cvUrl: `/${TEAM_USERNAMES.phuoc}`,
+        },
+        {
+          key: 'nguyen',
+          username: TEAM_USERNAMES.nguyen,
+          fullName: 'Nguyen Dac Khoi Nguyen',
+          shortName: 'Nguyen',
+          accentHexDark: MEMBER_ACCENTS.nguyen.dark,
+          accentHexLight: MEMBER_ACCENTS.nguyen.light,
+          roleBadge: 'コア・システム',
+          roleTitle: 'コア・バックエンドシステムエンジニア',
+          summary:
+            'Rust Axum バックエンド、PostgreSQL 18 設計、SSE リアルタイム基盤を担当。低遅延、安全な並行処理、認証セッション保護に注力します。',
+          codeAndCafeFocus:
+            'Rust Axum API、PostgreSQL プール、SSE メッセンジャー基盤、Rauthy OIDC PKCE 実装。',
+          skills: [
+            'Rust',
+            'Axum',
+            'Tokio',
+            'PostgreSQL 18',
+            'SSE',
+            'OIDC Security',
+          ],
+          labId: 'nguyen',
+          labShortLabel: 'Rust・Tokioラボ',
+          cvUrl: `/${TEAM_USERNAMES.nguyen}`,
+        },
+        {
+          key: 'hieu',
+          username: TEAM_USERNAMES.hieu,
+          fullName: 'Luong Minh Hieu',
+          shortName: 'Hieu',
+          accentHexDark: MEMBER_ACCENTS.hieu.dark,
+          accentHexLight: MEMBER_ACCENTS.hieu.light,
+          roleBadge: 'フルスタック・テックリード',
+          roleTitle: 'フルスタックエンジニア・テックリード',
+          summary:
+            'Next.js、ReactLynx Android、Rust API の結合と Docker CI/CD、コードレビュー、進行管理をチームと並走して担当します。',
+          codeAndCafeFocus:
+            '面接体験記や CV Studio のフルスタック統合、Docker ビルド、Web/Android リリース整備。',
+          skills: [
+            'TypeScript',
+            'Next.js',
+            'Rust',
+            'ReactLynx',
+            'Docker',
+            'CI/CD',
+          ],
+          labId: 'hieu',
+          labShortLabel: '実稼働スタック計測',
+          cvUrl: `/${TEAM_USERNAMES.hieu}`,
+        },
+      ],
+    },
+    brief: {
+      kicker: 'スコープ整理',
+      title: '技術相談の簡易ブリーフを作成',
+      subtitle:
+        '対象領域・期間・体制を選ぶと、メッセンジャー相談前に共有できる短い技術メモを作成します。',
+      trackLabel: '対象領域',
+      timelineLabel: '想定期間',
+      squadLabel: '参加体制',
+      noteLabel: '補足メモ（任意）',
+      notePlaceholder: '例：リアルタイム通知付きのWeb管理ツールを作りたい...',
+      tracks: {
+        web_product: {
+          label: 'Webプロダクト',
+          hint: 'Next.js、レスポンシブUI設計、SEO、共通コンポーネント',
+        },
+        realtime_platform: {
+          label: 'リアルタイム・コアAPI',
+          hint: 'Rust Axum、SSE/WebSocket、PostgreSQL、負荷制御',
+        },
+        mobile_app: {
+          label: 'モバイルアプリ',
+          hint: 'Android ReactLynx と Web 共通API・デザイン連携',
+        },
+        arch_review: {
+          label: '設計・性能レビュー',
+          hint: 'API遅延計測、フロント整理、Docker CI/CD 改善',
+        },
+      },
+      timelines: {
+        sprint_2w: '2週間スプリント',
+        mvp_4_6w: '4-6週間 MVP',
+        ongoing: '月次継続開発',
+      },
+      squads: {
+        full_trio: {
+          label: 'エンジニア3名全員',
+          hint: 'Phuoc（UI/UX）・Nguyen（Rustコア）・Hieu（フルスタック）',
+        },
+        ui_fullstack: {
+          label: 'UI/UX + フルスタック',
+          hint: 'Phuoc が画面設計、Hieu がAPI結合とリリースを担当',
+        },
+        core_fullstack: {
+          label: 'コアバックエンド + フルスタック',
+          hint: 'Nguyen が基盤実装、Hieu が画面統合と CI/CD を担当',
+        },
+      },
+      previewTitle: 'ブリーフプレビュー',
+      stackLabel: '想定スタック',
+      allocationLabel: '担当分担',
+      phasesLabel: '進行ステップ',
+      copyCta: 'ブリーフをコピー',
+      copiedCta: 'コピー済み',
+      copyFailedCta: 'プレビューから手動コピーしてください',
+      messengerCta: 'Code & Cafe メッセンジャーを開く',
+      signInMessengerCta: 'ログインしてメッセンジャーで相談',
+      cvLinksHeading: 'メンバー3名の公開CV',
+      privacyNote:
+        '個人連絡先はここには表示しません。各メンバーの公開CVまたはメッセンジャーからご連絡ください。',
+    },
+  },
+};
+
+export function getAboutCopy(locale: AboutLocale): IAboutCopy {
+  return ABOUT_COPY[locale] || ABOUT_COPY.vi;
+}
+
+/* ============================================================================
+ * Deterministic Project Brief Generator (Balanced across all 3 engineers)
+ * ========================================================================== */
+
+const TRACK_STACKS: Record<BriefTrackId, string[]> = {
+  web_product: [
+    'Next.js 14',
+    'React 18',
+    'TypeScript',
+    'SCSS',
+    'Rust Axum',
+    'PostgreSQL 18',
+  ],
+  realtime_platform: [
+    'Rust',
+    'Axum 0.8',
+    'Tokio SSE',
+    'PostgreSQL 18',
+    'deadpool-postgres',
+    'Rauthy OIDC PKCE',
+  ],
+  mobile_app: [
+    'ReactLynx',
+    'Rspeedy',
+    'TypeScript',
+    'Android APK',
+    'Rust Axum API',
+    'PostgreSQL 18',
+  ],
+  arch_review: [
+    'Rust Axum',
+    'Next.js 14',
+    'PostgreSQL 18',
+    'Docker Compose',
+    'GitHub CI',
+    'WebGL2 / Profiling',
+  ],
+};
+
+const MEMBER_ALLOCATION_FOCUS: Record<
+  AboutLocale,
+  Record<TeamMemberKey, Record<BriefTrackId, string>>
+> = {
+  vi: {
+    phuoc: {
+      web_product: 'Thiết kế hệ thống component, luồng UI và responsive.',
+      realtime_platform:
+        'Dựng giao diện chat, trạng thái realtime và cảnh báo.',
+      mobile_app: 'Thiết kế màn hình ReactLynx và tối ưu thao tác cảm ứng.',
+      arch_review: 'Rà bố cục, độ tương phản WCAG và hiệu năng render UI.',
+    },
+    nguyen: {
+      web_product: 'Xây API Rust Axum, schema PostgreSQL và bảo mật phiên.',
+      realtime_platform: 'Thiết kế kênh SSE Tokio, kiểm soát tải và pool DB.',
+      mobile_app: 'Phát triển REST API dùng chung và xác thực OIDC PKCE.',
+      arch_review: 'Đo độ trễ p95/p99, tối ưu truy vấn SQL và concurrency.',
+    },
+    hieu: {
+      web_product:
+        'Nối frontend với API, giữ nhịp review code và Docker CI/CD.',
+      realtime_platform:
+        'Ghép luồng client realtime, kiểm thử tải và phát hành.',
+      mobile_app: 'Tích hợp bản build Android ReactLynx với backend và CI.',
+      arch_review: 'Rà hợp đồng API, pipeline đóng gói và kế hoạch nâng cấp.',
     },
   },
   en: {
-    nav: {
-      overview: 'Overview',
-      lead: 'Tech Lead',
-      squad: 'The 3 Devs',
-      work: 'Case Studies',
-      services: 'Services',
-      brief: 'Scope Brief',
-      primaryCta: 'Book the Squad',
-      ariaLabel: 'Code & Cafe team page navigation',
-      localeGroupAriaLabel: 'Select display language',
-      localeCycleAriaLabel: 'Switch display language (current: EN)',
+    phuoc: {
+      web_product:
+        'Design system components, UX flows, and responsive layouts.',
+      realtime_platform:
+        'Realtime UI state, chat views, and connection status.',
+      mobile_app: 'ReactLynx screens, touch ergonomics, and shared UI tokens.',
+      arch_review: 'Layout audit, WCAG contrast checks, and render profiling.',
     },
-    hero: {
-      statusBadge: 'Da Nang (GMT+7) · Available for Direct Outsourcing',
-      headlineLine1: 'Three engineers.',
-      headlineAccent: 'Zero agency layers.',
-      headlineLine2: 'Straight to production.',
-      subtitle:
-        'Code & Cafe is a focused 3-developer engineering squad: Luong Minh Hieu (Technical Lead, 6+ yrs building enterprise systems for US & Japan), Ho Thanh Phuoc, and Nguyen Dac Khoi Nguyen. Talk directly to the people designing your architecture and shipping every commit.',
-      ctaPrimary: 'Build a Project Brief',
-      ctaSecondary: 'Inspect Lead CV (@minhhieudn98)',
-      scrollHint: 'Scroll to expand our 3-layer stack in 3D',
-      stageBadge: 'Trio Engineering Rig · 3D Live',
-      scrollDepthLabel: '3D Layer Focus',
-      stackAriaLabel: '3-layer engineering architecture',
-      canvasBeacons: ['Hieu · Lead', 'Phuoc · Core', 'Nguyen · UI'],
-      stageLayers: [
-        {
-          index: '01',
-          name: 'Interface & Interactive Forms',
-          tech: 'React · Next.js · TypeScript · RJSF · React Flow',
-          owner: 'Khoi Nguyen · Minh Hieu',
-          beat: 'High-clarity web interfaces, complex revision-aware forms, and fast responsive workflows.',
-        },
-        {
-          index: '02',
-          name: 'Enterprise API & Document AI Core',
-          tech: '.NET 8/10 · Python FastAPI · Rust Axum · 3-Way Merge',
-          owner: 'Minh Hieu (Lead) · Thanh Phuoc',
-          beat: 'Strict RBAC business APIs, 3-way merge concurrency safety, and source-grounded Document AI.',
-        },
-        {
-          index: '03',
-          name: 'Data, Cloud & Zero-Downtime Delivery',
-          tech: 'SQL Server · PostgreSQL · Azure AKS · Docker · CI/CD',
-          owner: 'Full Squad · Code & Cafe',
-          beat: 'Tuned SQL/PostgreSQL data models, reproducible Docker images, and Azure/VPS CI/CD pipelines.',
-        },
-      ],
-      stats: [
-        {
-          value: '3 Devs',
-          label: '100% hands-on code',
-          detail: 'No account-manager telephone game, no bait-and-switch',
-        },
-        {
-          value: '6+ Yrs',
-          label: 'Lead experience',
-          detail: '.NET, React/Next.js, Python, SQL & Microsoft Azure',
-        },
-        {
-          value: '8 Systems',
-          label: 'Enterprise shipped',
-          detail:
-            'Document AI, LegalTech, US Healthcare & Real Estate, JP Insurance',
-        },
-        {
-          value: 'US · JP · VN',
-          label: 'Cross-border delivery',
-          detail: 'Direct English requirement discovery & onshore coordination',
-        },
-      ],
+    nguyen: {
+      web_product: 'Rust Axum APIs, PostgreSQL schema, and session security.',
+      realtime_platform: 'Tokio SSE hub, backpressure limits, and DB pooling.',
+      mobile_app: 'Shared REST endpoints and Rauthy OIDC PKCE authentication.',
+      arch_review: 'p95/p99 latency profiling, SQL indexing, and concurrency.',
     },
-    leadSection: {
-      eyebrow: 'Technical Leadership · Verified CV Track',
-      title: 'Luong Minh Hieu — Technical Lead',
-      subtitle:
-        'Outsourced software rarely fails from a lack of typists — it fails from weak architecture. Hieu personally owns discovery, schema & API design, complex core modules, and every pull request shipped by the squad.',
-      badge: 'Technical Lead · Full-Stack Architect',
-      locationLabel: 'Da Nang, Vietnam (GMT+7)',
-      degreeTitle: 'Bachelor of Software Engineering (2016 – 2020)',
-      degreeOrg: 'Duy Tan University · Da Nang, Vietnam',
-      languagesLabel:
-        'Vietnamese (Native) · English (Direct US Clients & Japanese Onshore Teams)',
-      viewCvCta: 'Open Full Interactive CV (/minhhieudn98)',
-      pillars: [
-        {
-          eyebrow: 'Core Craft',
-          title: 'Enterprise Full-Stack Engineering',
-          metric: '6+ yrs',
-          badge: 'Lead Track',
-          description:
-            'Architecting .NET 8/10, Python/FastAPI, React/TypeScript, SQL Server, and PostgreSQL applications built for daily business-critical workloads.',
-          size: 'wide',
-          tone: 'accent',
-        },
-        {
-          eyebrow: 'Portfolio',
-          title: 'Enterprise Systems Shipped',
-          metric: '8',
-          badge: 'Production',
-          description:
-            'Document AI, LegalTech IPMS, US Healthcare, Japanese Insurance modernization, US Real Estate & B2B.',
-          size: 'square',
-          tone: 'elevated',
-        },
-        {
-          eyebrow: 'Global Delivery',
-          title: 'Direct Cross-Border Teams',
-          metric: 'US · JP',
-          badge: 'GMT+7',
-          description:
-            'Direct requirement discovery, architecture reviews, release coordination, and live production support with US and Japanese teams.',
-          size: 'square',
-          tone: 'surface',
-        },
-        {
-          eyebrow: 'Recent Architecture',
-          title: 'Revision-Aware Forms & Source-Grounded AI',
-          metric: '3-Way Merge',
-          badge: 'H-DP & IPMS',
-          description:
-            'JSON Schema/RJSF forms with expected-revision concurrency guards, source-span extraction review, and zero-GPU CPU NumPy scoring with deterministic fallbacks.',
-          size: 'wide',
-          tone: 'elevated',
-        },
-      ],
-      timelineHeading: 'Technical Lead Career Timeline',
-      timelineSubheading:
-        'Distilled directly from Luong Minh Hieu’s verified engineering track across Hypertek, FPT Software, and Ugotechs.',
-      experiences: [
-        {
-          id: 'exp-hypertek',
-          role: 'Full-stack Software Engineer',
-          company: 'Hypertek',
-          period: 'Apr 2026 – Present',
-          location: 'Da Nang, Vietnam',
-          description:
-            'Building enterprise web platforms including H-DP (Document Digitization & Digital Archive) and IPMS (Intellectual Property Management System) with .NET 10, Python/FastAPI, and React/Next.js.',
-          highlights: [
-            'H-DP: Built JSON Schema/RJSF React forms with source-span evidence mapping wired to .NET 10 extraction APIs.',
-            'H-DP: Engineered a three-way merge (local, prior-server, incoming) with expected-revision payloads preserving 100% of manual edits across async re-extraction.',
-            'IPMS: Delivered FastAPI + Next.js modules, React Flow graphs, validation-before-execution Excel imports, and 5-signal CPU NumPy risk advice with deterministic rule fallback.',
-          ],
-        },
-        {
-          id: 'exp-fpt',
-          role: 'Software Engineer',
-          company: 'FPT Software',
-          period: 'Apr 2021 – Jun 2026',
-          location: 'Da Nang · US & Japan Clients',
-          description:
-            '5+ years delivering across Japanese insurance modernization, US healthcare outreach, US real-estate notarization, and B2B microservices.',
-          highlights: [
-            'Legacy Insurance Modernization (Japan): Migrated Microsoft Access business logic to .NET MVC, optimized SQL Server, and coordinated releases directly with Japanese onshore teams.',
-            'US Healthcare Patient-Outreach: Built Azure Data Factory pipelines, migrated Azure Functions to isolated worker, and shipped .NET Core + Angular scheduling.',
-            'US Real-Estate Notarization (3.5 yrs): Built high-volume .NET 8 / MVC REST APIs, Vue.js/DevExtreme UIs, SQL stored-procedure optimizations, and AWS-to-Azure cloud migration.',
-            'B2B Microservices: Designed SQL Server schemas, Python/Flask services, and PayPal REST API integrations.',
-          ],
-        },
-        {
-          id: 'exp-ugotechs',
-          role: 'Software Engineer',
-          company: 'Ugotechs',
-          period: 'Jun 2020 – Mar 2021',
-          location: 'Da Nang, Vietnam',
-          description:
-            'Full-stack web and Android mobile engineering for internal organization management and public health notification apps.',
-          highlights: [
-            'Branch & Organization Management: Client requirement analysis, SQL Server design, and C# .NET Framework MVC delivery.',
-            'COVID-19 Notification App: Designed Xamarin.Android (.NET Framework 4.8) screens, unit tests, and production troubleshooting.',
-          ],
-        },
-      ],
-      specHeading: 'Production Tech Specifications',
-      specSubheading:
-        'Battle-tested technologies our Lead and squad ship with every day.',
-      tierLabels: {
-        core: 'Core',
-        proficient: 'Proficient',
-        familiar: 'Familiar',
-      },
-      techGroups: LEAD_FALLBACK_TECH_GROUPS,
-      quoteEyebrow: 'Engineering Philosophy',
-      quoteText:
-        'Clean code is not written by following a set of rules. Professionalism and craftsmanship come from values that drive disciplines.',
-      quoteAuthor: 'Robert C. Martin',
-      quoteRole: 'From Luong Minh Hieu’s CV Manifesto',
-    },
-    squadSection: {
-      eyebrow: 'The Code & Cafe Trio',
-      title: 'Three developers built to ship as one unit',
-      subtitle:
-        'Lean enough to skip agency overhead, complete enough to run backend, frontend, database, and DevOps in parallel. Every member has a live public CV right on this platform.',
-      viewProfile: 'View Public CV',
-      liveCvSyncedBadge: 'Synced from Live CV',
-      squadBuiltBadge: 'Code & Cafe Engineer',
-      members: [
-        {
-          key: 'lead',
-          displayName: 'Luong Minh Hieu',
-          username: TEAM_USERNAMES.lead,
-          initials: 'LH',
-          badge: 'Technical Lead · Founder',
-          roleTitle: 'Systems Architecture, Enterprise Backend, AI & Delivery',
-          summary:
-            '6+ years full-stack across .NET, Python/FastAPI, React/Next.js, and Azure. Leads client discovery, core architecture, complex data workflows, and production quality sign-off.',
-          strengths: [
-            'Enterprise .NET 8/10, FastAPI, Rust & SQL/PostgreSQL design',
-            'Revision-aware RJSF forms (3-Way Merge) & Document AI pipelines',
-            'Direct communication with US clients & Japanese onshore teams',
-          ],
-          defaultSkills: [
-            'C# / .NET 10',
-            'React & Next.js',
-            'Python FastAPI',
-            'SQL Server / PostgreSQL',
-            'Azure & Docker',
-            'Rust Axum',
-          ],
-          isLead: true,
-        },
-        {
-          key: 'phuoc',
-          displayName: 'Ho Thanh Phuoc',
-          username: TEAM_USERNAMES.phuoc,
-          initials: 'TP',
-          badge: 'Core Software Engineer',
-          roleTitle: 'Core Engineering, APIs & System Design',
-          summary:
-            'Drives dependable execution across core application modules. Partners closely with the Lead on clean backend services, data flow design, and maintainable TypeScript/systems code.',
-          strengths: [
-            'Clean backend business logic and resilient API delivery',
-            'Structured TypeScript modules and pragmatic system design',
-            'Cross-reviews, regression discipline, and steady sprint cadence',
-          ],
-          defaultSkills: [
-            'TypeScript',
-            'Backend & APIs',
-            'System Design',
-            'Rust',
-            'Clean Architecture',
-          ],
-        },
-        {
-          key: 'nguyen',
-          displayName: 'Nguyen Dac Khoi Nguyen',
-          username: TEAM_USERNAMES.nguyen,
-          initials: 'KN',
-          badge: 'Product & Full-Stack Engineer',
-          roleTitle: 'Product Interfaces, Full-Stack Integration & Shipping',
-          summary:
-            'Turns architecture specs into responsive, user-ready interfaces. Focuses on modern web product flows, end-to-end API integration, and rapid polish before every milestone handoff.',
-          strengths: [
-            'Responsive web UI/UX craft across desktop and mobile',
-            'End-to-end TypeScript integration between UI and backend APIs',
-            'Fast defect turnaround and release readiness verification',
-          ],
-          defaultSkills: [
-            'TypeScript',
-            'Full-Stack Web',
-            'System Design',
-            'Product UI',
-            'API Integration',
-          ],
-        },
-      ],
-      workflowHeading: 'How our 3-engineer pod delivers your project',
-      workflowSteps: [
-        {
-          step: '01',
-          title: 'Direct discovery & concrete technical spec',
-          detail:
-            'Tech Lead Luong Minh Hieu works directly with you to clarify scope, data models, milestones, and transparent pricing.',
-          owner: 'Minh Hieu (Lead)',
-        },
-        {
-          step: '02',
-          title: 'Parallel 3-track build with weekly live demos',
-          detail:
-            'Core APIs, UI workflows, and infrastructure advance in parallel — with working staging builds every week for real feedback.',
-          owner: 'Hieu · Phuoc · Nguyen',
-        },
-        {
-          step: '03',
-          title: 'Regression testing & reproducible handover',
-          detail:
-            'Clean Git history, reproducible Docker/CI-CD deployment, documentation, and post-launch stabilization.',
-          owner: 'Full Squad Handover',
-        },
-      ],
-    },
-    workSection: {
-      eyebrow: 'Verified Track Record',
-      title: 'Production systems behind the pitch',
-      subtitle:
-        'Real shipped engineering — from Lead’s enterprise case studies to the live Code & Cafe platform you are browsing right now.',
-      challengeLabel: 'Challenge',
-      architectureLabel: 'Architecture',
-      outcomeLabel: 'Impact',
-      readArticleLabel: 'Read Architecture Post',
-      caseStudies: [
-        {
-          id: 'cs-hdp',
-          eyebrow: 'Flagship · Document AI & Archive',
-          title: 'H-DP — Document Digitization & Digital Archive Platform',
-          subtitle:
-            'End-to-end document intake, source-grounded AI extraction, operator quality review, and searchable archive.',
-          period: 'Aug 2026 – Present',
-          role: 'Full-stack Engineer · Hypertek',
-          challenge:
-            'Async AI extraction pipelines overwrote manual operator edits and cleared reviewed fields on complex business documents.',
-          architecture:
-            'JSON Schema/RJSF React forms with source-span evidence mapping, 3-way merge (local, prior-server, incoming), expected-revision payloads, .NET 10 APIs, Python FastAPI, RabbitMQ, and OpenSearch.',
-          outcome:
-            'Preserved 100% of reviewed manual edits during async re-extraction, verified with automated regression tests and reproducible Docker demos.',
-          metrics: [
-            { value: '3-Way', label: 'Merge Engine' },
-            { value: '.NET 10', label: 'Modular API' },
-            { value: '100%', label: 'Edit Preservation' },
-          ],
-          techStack: [
-            'C#',
-            '.NET 10',
-            'React',
-            'TypeScript',
-            'Python FastAPI',
-            'PostgreSQL',
-            'RabbitMQ',
-            'OpenSearch',
-            'Docker',
-          ],
-        },
-        {
-          id: 'cs-ipms',
-          eyebrow: 'Flagship · LegalTech & Applied ML',
-          title: 'IPMS — Intellectual Property Management System',
-          subtitle:
-            'Enterprise IP governance with permission-enforced workflows, React Flow relationship graphs, and zero-GPU risk advice.',
-          period: 'Apr 2026 – Jul 2026',
-          role: 'Software Engineer · Hypertek',
-          challenge:
-            'Legal teams needed safe bulk Excel imports, strict workflow permissions, and explainable risk scoring without expensive GPU nodes.',
-          architecture:
-            'FastAPI + Next.js with validation-before-execution Excel import jobs, pg_trgm brand matching, 5-signal CPU NumPy logistic inference with deterministic rule fallback, and append-only audit history.',
-          outcome:
-            'Shipped auditable IP workflows and resilient risk recommendations on standard CPU AKS pods with zero single-point model failure.',
-          metrics: [
-            { value: '5 Signals', label: 'Weighted Risk' },
-            { value: 'CPU NumPy', label: 'Zero-GPU ML' },
-            { value: 'Append-Only', label: 'Audit Trail' },
-          ],
-          techStack: [
-            'Python',
-            'FastAPI',
-            'NumPy',
-            'Next.js',
-            'React Flow',
-            'PostgreSQL',
-            'AKS',
-            'GitLab CI',
-          ],
-        },
-        {
-          id: 'cs-us-jp',
-          eyebrow: '5+ Years · US & Japan Enterprise',
-          title: 'US Real Estate Notarization, US Healthcare & JP Insurance',
-          subtitle:
-            'Long-running enterprise modernization and cloud migration engagements at FPT Software.',
-          period: 'Apr 2021 – Jun 2026',
-          role: 'Software Engineer · FPT Software',
-          challenge:
-            'High-volume notarization workflows and legacy Microsoft Access insurance tools required cloud modernization with zero business disruption.',
-          architecture:
-            '.NET 8 & MVC REST APIs, SQL Server stored-procedure tuning, Azure Data Factory sync pipelines, isolated-worker Azure Functions, and AWS-to-Azure migration.',
-          outcome:
-            'Supported 3.5 years of high-volume US real-estate transactions, modernized healthcare outreach, and delivered cleanly alongside Japanese onshore teams.',
-          metrics: [
-            { value: '3.5 Yrs', label: 'US Real Estate' },
-            { value: 'AWS → Azure', label: 'Cloud Migration' },
-            { value: 'US · JP', label: 'Direct Delivery' },
-          ],
-          techStack: [
-            '.NET 8',
-            '.NET MVC',
-            'SQL Server',
-            'Azure Data Factory',
-            'Azure Functions',
-            'Vue.js',
-            'Angular',
-          ],
-        },
-        {
-          id: 'cs-cnc',
-          eyebrow: 'Live Proof · This Website',
-          title: 'Code & Cafe — Technical Blog, Realtime Chat & CV Studio',
-          subtitle:
-            'Our own live production platform — inspect our architecture, speed, SEO, and security craftsmanship firsthand.',
-          period: '2026 – Live',
-          role: 'Code & Cafe Squad',
-          challenge:
-            'Run SSR SEO publishing, JSONB customizable CVs, real-time SSE chat/comments/notifications, and SSO smoothly on a lean VPS budget.',
-          architecture:
-            'Pure Rust Axum API, Next.js 14 App Router with inline SSR runtime config injection (window.__CNC_RUNTIME_CONFIG__, zero render-blocking env script), Server-Sent Events (SSE) for real-time chat/comments/notifications, internal PostgreSQL 18 (UUID v4 + JSONB), and Rauthy OIDC + PKCE S256.',
-          outcome:
-            'Low memory footprint and 5 built-in production defense layers (non-root containers, parameterized SQL, multi-pass HTML sanitization, strict CORS, fail-fast secrets).',
-          metrics: [
-            { value: 'Rust Axum', label: 'Single Binary' },
-            { value: '5 Layers', label: 'Security Hardened' },
-            { value: 'OIDC PKCE', label: 'Rauthy SSO' },
-          ],
-          techStack: [
-            'Rust',
-            'Axum',
-            'Next.js 14',
-            'TypeScript',
-            'PostgreSQL 18',
-            'Rauthy SSO',
-            'Docker',
-            'SSE',
-          ],
-        },
-      ],
-    },
-    servicesSection: {
-      eyebrow: 'Outsourcing Menu',
-      title: 'Four engineering engagements we do best',
-      subtitle:
-        'We do not pitch everything under the sun. We take on the four problem spaces where our Lead and squad already have live production proof.',
-      selectForBrief: 'Load into Brief Builder',
-      services: [
-        {
-          id: 'enterprise_erp',
-          tag: 'Lead Specialty #1',
-          title: 'Enterprise Web Apps, ERP & Business Portals',
-          pitch:
-            'Internal operations systems, multi-step approval workflows, safe bulk Excel import/export, and strict role-based permissions.',
-          deliverables: [
-            '.NET 8/10 or Python FastAPI backend with module-level access control',
-            'High-density React/Next.js business interfaces and data grids',
-            'Tuned SQL Server / PostgreSQL schemas with full audit trails',
-          ],
-          stack: ['.NET 10', 'React / Next.js', 'SQL Server', 'PostgreSQL'],
-        },
-        {
-          id: 'document_ai',
-          tag: 'Applied Production AI',
-          title: 'Document AI, Extraction & Human-in-the-Loop UI',
-          pitch:
-            'Source-grounded PDF/document extraction, revision-safe review forms that never clobber human edits, and cost-efficient CPU scoring.',
-          deliverables: [
-            'Python/FastAPI extraction pipeline with source-span evidence grounding',
-            'JSON Schema/RJSF review UI with 3-way merge concurrency safety',
-            'Async queues (RabbitMQ), OpenSearch indexing & regression test suites',
-          ],
-          stack: [
-            'Python FastAPI',
-            '.NET 10',
-            'RJSF 3-Way Merge',
-            'OpenSearch',
-          ],
-        },
-        {
-          id: 'cloud_modernization',
-          tag: 'Upgrade & Rescue',
-          title: 'Legacy Modernization & Azure/Docker Cloud',
-          pitch:
-            'Migrate Microsoft Access, legacy .NET Framework, or slow SQL systems to modern web APIs, Azure cloud services, and automated CI/CD.',
-          deliverables: [
-            'Legacy logic reverse-engineering with zero workflow regression',
-            'SQL stored-procedure optimization, Azure Functions & Data Factory',
-            'Reproducible Docker containers, CI/CD pipelines & handover docs',
-          ],
-          stack: ['Azure', 'Azure Functions', 'Data Factory', 'Docker / AKS'],
-        },
-        {
-          id: 'product_mvp',
-          tag: 'Full 3-Dev Squad',
-          title: 'Zero-to-One Product / SaaS MVP Delivery',
-          pitch:
-            'Hire all three engineers (Hieu · Phuoc · Nguyen) to take a product from idea to deployed production MVP in 4–8 weeks.',
-          deliverables: [
-            'SEO-ready Next.js web app polished for Light/Dark & mobile',
-            'Fast, secure backend API (Rust Axum / .NET / TypeScript) with SSO',
-            'Full production deployment, monitoring & 100% source ownership',
-          ],
-          stack: ['Next.js 14', 'TypeScript', 'Rust / .NET', 'PostgreSQL'],
-        },
-      ],
-      modelsHeading: 'Engagement models',
-      models: [
-        {
-          id: 'fixed-sprint',
-          name: 'Fixed-Scope Sprint',
-          tag: 'Clear budget · Clear deadline',
-          fitFor:
-            'Best when you have a concrete spec and need production code in 3–8 weeks.',
-          highlights: [
-            'Written technical spec & acceptance criteria before sprint 1',
-            'Milestone payments tied to live staging demos',
-            '100% Git source ownership, Docker setup & post-launch warranty',
-          ],
-        },
-        {
-          id: 'dedicated-pod',
-          name: 'Dedicated 3-Dev Pod',
-          tag: 'Best for ongoing roadmaps',
-          fitFor:
-            'Best for startups & teams wanting a cohesive embedded engineering squad.',
-          highlights: [
-            'Tech Lead owns architecture while all 3 engineers ship weekly',
-            'Direct Slack/Teams collaboration with transparent PR cadence',
-            'Zero recruiting delay — productive from week one',
-          ],
-        },
-        {
-          id: 'lead-audit',
-          name: 'Architecture & Rescue Audit',
-          tag: '1–2 week tactical sprint',
-          fitFor:
-            'Best when an existing system is slow, fragile, or stuck in technical debt.',
-          highlights: [
-            'Lead reviews architecture, SQL/API bottlenecks & security posture',
-            'Actionable remediation roadmap plus fixes for top critical bottlenecks',
-            'Seamless transition into full squad execution if desired',
-          ],
-        },
-      ],
-    },
-    briefSection: {
-      eyebrow: 'Interactive Scope Configurator',
-      title: 'Build your outsource brief in 30 seconds',
-      subtitle:
-        'Pick your project shape on the left to generate a tailored tech blueprint, 3-developer allocation, and copy-ready project brief on the right.',
-      categoryLabel: '1. Project type',
-      squadLabel: '2. Squad setup',
-      timelineLabel: '3. Delivery pace',
-      marketLabel: '4. Market & timezone',
-      noteLabel: '5. Optional project context',
-      notePlaceholder:
-        'Example: Need an internal ERP portal for 80 staff with bulk Excel validation and role-based approvals...',
-      categories: {
-        enterprise_erp: {
-          label: 'Enterprise Web / ERP',
-          hint: '.NET / FastAPI · Forms & RBAC',
-        },
-        document_ai: {
-          label: 'Document AI & Automation',
-          hint: 'Source-grounded AI · 3-Way Merge',
-        },
-        cloud_modernization: {
-          label: 'Legacy / Cloud Upgrade',
-          hint: '.NET Migration · Azure · SQL Tuning',
-        },
-        product_mvp: {
-          label: 'Product / SaaS MVP',
-          hint: 'Next.js · Rust/.NET · Fast launch',
-        },
-      },
-      squads: {
-        lead_advisory: {
-          label: 'Tech Lead Audit / Architecture',
-          hint: 'Luong Minh Hieu directly advises & unblocks architecture',
-        },
-        duo_pod: {
-          label: 'Lead + 1 Engineer (2 Devs)',
-          hint: 'Focused pod for module delivery or targeted sprints',
-        },
-        full_trio: {
-          label: 'Full 3-Dev Squad (Recommended)',
-          hint: 'Hieu · Phuoc · Nguyen executing end-to-end in parallel',
-        },
-      },
-      timelines: {
-        sprint_2_4w: 'Fast Sprint (2–4 weeks)',
-        release_1_3m: 'Production Release (1–3 months)',
-        long_term: 'Long-Term Retainer Pod',
-      },
-      markets: {
-        vn: 'Vietnam (GMT+7 · Vietnamese)',
-        jp: 'Japan (JST · Onshore Bridge)',
-        us_global: 'US / Global (English · Overlap)',
-      },
-      blueprintTitle: 'Instant delivery blueprint',
-      stackHeading: 'Recommended stack',
-      allocationHeading: 'Squad ownership',
-      roadmapHeading: 'Sample milestone cadence',
-      noteHeading: 'Project notes',
-      copyBrief: 'Copy Project Brief',
-      copiedBrief: 'Brief Copied!',
-      copyFailed:
-        'Clipboard access was blocked — open the Lead CV to send directly.',
-      contactLeadCta: 'View Lead CV & Contact (@minhhieudn98)',
-      openMessengerCta: 'Message on Code & Cafe Messenger',
-      signInMessengerCta: 'Sign in to Message Directly',
-      privacyNote:
-        'Direct contact channels for our Technical Lead are maintained live on /minhhieudn98 so details stay accurate and private.',
-    },
-    memberBar: {
-      title: 'Your Code & Cafe Account',
-      userIdLabel: 'User ID',
-      publicCvLabel: 'Public CV',
-      cvStudioCta: 'Open CV Studio',
-      myCvCta: 'View My CV',
-      backBlogCta: 'Back to Blog',
+    hieu: {
+      web_product: 'End-to-end API wiring, code reviews, and Docker CI/CD.',
+      realtime_platform: 'Client stream integration, load checks, and release.',
+      mobile_app: 'Android ReactLynx build pipeline and backend integration.',
+      arch_review: 'API contracts, container packaging, and rollout plan.',
     },
   },
   ja: {
-    nav: {
-      overview: '概要',
-      lead: 'テックリード',
-      squad: '開発チーム',
-      work: '開発実績',
-      services: '受託メニュー',
-      brief: '要件作成',
-      primaryCta: '相談・要件作成',
-      ariaLabel: 'Code & Cafe チーム紹介ナビゲーション',
-      localeGroupAriaLabel: '表示言語を選択',
-      localeCycleAriaLabel: '表示言語を切り替え（現在: JA）',
+    phuoc: {
+      web_product: 'デザインシステム、画面遷移、レスポンシブ実装を担当。',
+      realtime_platform: 'チャットUI、リアルタイム状態表示、操作性を担当。',
+      mobile_app: 'ReactLynx 画面設計とモバイル操作性の最適化を担当。',
+      arch_review: '画面構成、WCAGコントラスト、描画負荷の点検を担当。',
     },
-    hero: {
-      statusBadge: 'ダナン (GMT+7 / JST-2) · 直接受託・オフショア開発受付中',
-      headlineLine1: 'エンジニア3名直結。',
-      headlineAccent: '仲介ゼロ。',
-      headlineLine2: '設計から本番運用まで。',
-      subtitle:
-        'Code & Cafe は3名の実務エンジニアによる精鋭開発チームです。米国顧客・日本オンショア連携で6年以上の実績を持つテックリード Luong Minh Hieu（ルオン・ミン・ヒエウ）を中心に、Ho Thanh Phuoc・Nguyen Dac Khoi Nguyen と一貫して設計・実装・納品を担います。',
-      ctaPrimary: '30秒で案件ブリーフを作成',
-      ctaSecondary: 'リードのCVを見る (@minhhieudn98)',
-      scrollHint: 'スクロールで3層アーキテクチャを3D展開',
-      stageBadge: 'Trio Engineering Rig · 3D Live',
-      scrollDepthLabel: '3Dレイヤー展開',
-      stackAriaLabel: '3層エンジニアリングアーキテクチャ',
-      canvasBeacons: ['Hieu · リード', 'Phuoc · コア', 'Nguyen · UI'],
-      stageLayers: [
-        {
-          index: '01',
-          name: 'UI & 業務フォーム設計',
-          tech: 'React · Next.js · TypeScript · RJSF · React Flow',
-          owner: 'Khoi Nguyen · Minh Hieu',
-          beat: '高速な業務画面、競合を防ぐ複雑な入力フォーム、マルチデバイス対応UIを構築。',
-        },
-        {
-          index: '02',
-          name: '業務API & Document AI コア',
-          tech: '.NET 8/10 · Python FastAPI · Rust Axum · 3-Way Merge',
-          owner: 'Minh Hieu (Lead) · Thanh Phuoc',
-          beat: '厳格な権限制御API、手動編集を保全する3-Way Merge、根拠付き文書AIを実装。',
-        },
-        {
-          index: '03',
-          name: 'DB・Azureクラウド・CI/CD納品',
-          tech: 'SQL Server · PostgreSQL · Azure AKS · Docker · CI/CD',
-          owner: 'Full Squad · Code & Cafe',
-          beat: 'SQL性能最適化、再現可能なDocker構成、Azure/VPSへの安定したCI/CD納品。',
-        },
-      ],
-      stats: [
-        {
-          value: '3名体制',
-          label: '全員が実装担当',
-          detail: '営業クッションなし・設計者が直接コードを書く体制',
-        },
-        {
-          value: '6年以上',
-          label: 'リード実務経験',
-          detail: '.NET・React/Next.js・Python・SQL Server・Azure',
-        },
-        {
-          value: '8案件',
-          label: '企業システム本番納品',
-          detail: '文書AI・知財管理・日本保険刷新・米国医療/不動産',
-        },
-        {
-          value: 'JST -2h',
-          label: '日本オンショア連携実績',
-          detail: '要件定義・品質レビュー・リリース調整を英語で直接対応',
-        },
-      ],
+    nguyen: {
+      web_product: 'Rust Axum API、PostgreSQL 設計、セッション保護を担当。',
+      realtime_platform: 'Tokio SSE 配信基盤、過負荷制御、DBプールを担当。',
+      mobile_app: 'Web共通 REST API と Rauthy OIDC PKCE 認証を担当。',
+      arch_review: 'p95/p99 計測、SQLインデックス、並行処理の改善を担当。',
     },
-    leadSection: {
-      eyebrow: '技術責任者 · 公開CVベースの実績',
-      title: 'Luong Minh Hieu — テックリード',
-      subtitle:
-        'オフショア開発の品質は「最初の設計」と「コードレビューの基準」で決まります。Minh Hieu が要件整理、DB/API設計、難易度の高いコア機能実装、全PRの品質保証まで直接責任を持ちます。',
-      badge: 'Technical Lead · Full-Stack Architect',
-      locationLabel: 'ベトナム・ダナン (GMT+7 / 日本との時差2時間)',
-      degreeTitle: 'ソフトウェア工学学士 (2016 – 2020)',
-      degreeOrg: 'ズイタン大学 · ベトナム・ダナン',
-      languagesLabel:
-        'ベトナム語（母語）· 英語（米国顧客・日本オンショアチームと直接連携）',
-      viewCvCta: 'リードのインタラクティブCVを見る (/minhhieudn98)',
-      pillars: [
-        {
-          eyebrow: 'コア技術',
-          title: 'エンタープライズ フルスタック設計',
-          metric: '6+年',
-          badge: 'Lead Track',
-          description:
-            '.NET 8/10、Python/FastAPI、React/TypeScript、SQL Server/PostgreSQL で日常業務を支える基幹Webシステムを設計・構築。',
-          size: 'wide',
-          tone: 'accent',
-        },
-        {
-          eyebrow: '本番実績',
-          title: '納品済みエンタープライズ案件',
-          metric: '8件',
-          badge: 'Production',
-          description:
-            '文書AI、知財管理 (IPMS)、日本農業・畜産保険刷新、米国医療・不動産公証など。',
-          size: 'square',
-          tone: 'elevated',
-        },
-        {
-          eyebrow: 'クロスボーダー',
-          title: '日米オンショア直接連携',
-          metric: 'US · JP',
-          badge: 'JST -2h',
-          description:
-            '日本オンショア開発チームおよび米国クライアントと直接要件確認・リリース調整・本番保守を担当。',
-          size: 'square',
-          tone: 'surface',
-        },
-        {
-          eyebrow: '最新アーキテクチャ',
-          title: '3-Way Merge フォーム & 根拠付き文書AI',
-          metric: '100%保全',
-          badge: 'H-DP & IPMS',
-          description:
-            'JSON Schema/RJSF フォームとAI再抽出の競合を防ぐ3-Way Merge、さらにGPU不要のCPU NumPyリスク推論を本番構築。',
-          size: 'wide',
-          tone: 'elevated',
-        },
-      ],
-      timelineHeading: 'テックリード経歴タイムライン',
-      timelineSubheading:
-        'Hypertek・FPT Software・Ugotechs における公開CVベースの実務経歴。',
-      experiences: [
-        {
-          id: 'exp-hypertek',
-          role: 'フルスタック・ソフトウェアエンジニア',
-          company: 'Hypertek',
-          period: '2026年4月 – 現在',
-          location: 'ベトナム・ダナン',
-          description:
-            '文書デジタル化プラットフォーム H-DP および知財管理システム IPMS を .NET 10・Python/FastAPI・React/Next.js で構築。',
-          highlights: [
-            'H-DP: 根拠スパン付き JSON Schema/RJSF フォームと .NET 10 API を連携し、3-Way Merge で手動修正を100%保全。',
-            'IPMS: 事前バリデーション付きExcel一括取込、React Flow 関連図、CPU NumPy 5指標リスク推論＋決定論ルールフォールバックを実装。',
-          ],
-        },
-        {
-          id: 'exp-fpt',
-          role: 'ソフトウェアエンジニア',
-          company: 'FPT Software',
-          period: '2021年4月 – 2026年6月',
-          location: 'ダナン · 日本・米国クライアント案件',
-          description:
-            '5年以上にわたり日本向け保険刷新、米国医療・不動産公証、B2Bマイクロサービスを担当。',
-          highlights: [
-            '日本向けレガシー保険システム刷新: Microsoft Access の業務ロジックを解析し .NET MVC へ移行、SQL Server を最適化し日本オンショアチームと直接リリース連携。',
-            '米国医療アウトリーチ基盤: Azure Data Factory パイプライン構築、Azure Functions の isolated worker 移行、.NET Core + Angular 開発。',
-            '米国不動産公証プラットフォーム (3.5年): 高負荷 .NET 8 / MVC API、Vue/DevExtreme、SQLストアド最適化、AWS→Azure 移行支援。',
-          ],
-        },
-        {
-          id: 'exp-ugotechs',
-          role: 'ソフトウェアエンジニア',
-          company: 'Ugotechs',
-          period: '2020年6月 – 2021年3月',
-          location: 'ベトナム・ダナン',
-          description:
-            '支社・組織管理Webシステム（C# .NET MVC / SQL Server）および Xamarin.Android 向け通知アプリを開発。',
-          highlights: [
-            '顧客ヒアリングから SQL Server 設計、.NET MVC 実装、本番障害対応まで一貫担当。',
-          ],
-        },
-      ],
-      specHeading: '本番技術スペック',
-      specSubheading: 'チームが日々の本番開発で使いこなす技術スタック。',
-      tierLabels: {
-        core: '主力',
-        proficient: '実務熟練',
-        familiar: '対応可能',
-      },
-      techGroups: LEAD_FALLBACK_TECH_GROUPS,
-      quoteEyebrow: '開発哲学',
-      quoteText:
-        'Clean code is not written by following a set of rules. Professionalism and craftsmanship come from values that drive disciplines.',
-      quoteAuthor: 'Robert C. Martin',
-      quoteRole: 'Luong Minh Hieu 公開CVより',
-    },
-    squadSection: {
-      eyebrow: 'Code & Cafe 3名チーム',
-      title: '少数精鋭で、速く確実に納品する3名体制',
-      subtitle:
-        '大手にありがちな管理オーバーヘッドを省き、バックエンド・フロントエンド・インフラを並列推進。3名全員の公開CVを本サイト上で確認できます。',
-      viewProfile: '公開CVを見る',
-      liveCvSyncedBadge: '公開CVと連携中',
-      squadBuiltBadge: 'Code & Cafe メンバー',
-      members: [
-        {
-          key: 'lead',
-          displayName: 'Luong Minh Hieu',
-          username: TEAM_USERNAMES.lead,
-          initials: 'LH',
-          badge: 'テックリード · 創設者',
-          roleTitle: 'システム設計・基幹バックエンド・AI・品質統括',
-          summary:
-            '.NET・Python/FastAPI・React/Next.js・Azure 6年以上のフルスタックリード。要件定義から難所実装、日米チームとの進行管理まで直接担います。',
-          strengths: [
-            '.NET 8/10・FastAPI・Rust・SQL/PostgreSQL 設計',
-            'RJSF 3-Way Merge フォーム & Document AI パイプライン',
-            '日本オンショア・米国顧客との直接折衝とリリース管理',
-          ],
-          defaultSkills: [
-            'C# / .NET 10',
-            'React & Next.js',
-            'Python FastAPI',
-            'SQL Server / PostgreSQL',
-            'Azure & Docker',
-            'Rust Axum',
-          ],
-          isLead: true,
-        },
-        {
-          key: 'phuoc',
-          displayName: 'Ho Thanh Phuoc',
-          username: TEAM_USERNAMES.phuoc,
-          initials: 'TP',
-          badge: 'コアエンジニア',
-          roleTitle: '業務ロジック実装・API・システム設計',
-          summary:
-            'バックエンドの業務処理と堅牢なAPI実装を支える実務メンバー。リードと密に連携し、保守しやすいコード構造と安定したスプリント消化を担います。',
-          strengths: [
-            '明確な業務ロジックと安定したAPI設計・実装',
-            'TypeScript モジュール設計と堅実なシステム構成',
-            '相互レビュー・回帰テストによる品質維持',
-          ],
-          defaultSkills: [
-            'TypeScript',
-            'Backend & APIs',
-            'System Design',
-            'Rust',
-            'Clean Architecture',
-          ],
-        },
-        {
-          key: 'nguyen',
-          displayName: 'Nguyen Dac Khoi Nguyen',
-          username: TEAM_USERNAMES.nguyen,
-          initials: 'KN',
-          badge: 'プロダクト・フルスタックエンジニア',
-          roleTitle: 'Web UI・フルスタック連携・リリース仕上げ',
-          summary:
-            '設計仕様を直感的で軽快なWeb画面へ落とし込むメンバー。モダンUI構築、API結合、マルチデバイス検証までスピード感を持って仕上げます。',
-          strengths: [
-            'レスポンシブで操作性の高いWeb UI/UX実装',
-            'フロントエンド〜API間のTypeScript一貫結合',
-            '迅速な不具合改修とリリース前ポリッシュ',
-          ],
-          defaultSkills: [
-            'TypeScript',
-            'Full-Stack Web',
-            'System Design',
-            'Product UI',
-            'API Integration',
-          ],
-        },
-      ],
-      workflowHeading: '3名体制での開発プロセス',
-      workflowSteps: [
-        {
-          step: '01',
-          title: '直接ヒアリング & 仕様・見積の明確化',
-          detail:
-            'テックリード Luong Minh Hieu が直接ご要件を整理し、データ設計・マイルストーン・費用感を明示します。',
-          owner: 'Minh Hieu (Lead)',
-        },
-        {
-          step: '02',
-          title: '3トラック並列実装 & 毎週の動作デモ',
-          detail:
-            'API・画面・インフラを並列で進め、毎週末にステージング環境で実機確認いただける状態を維持します。',
-          owner: 'Hieu · Phuoc · Nguyen',
-        },
-        {
-          step: '03',
-          title: '回帰検証 & Docker一式でのクリーン納品',
-          detail:
-            'Gitソースコード一式、再現可能なDocker/CI-CD構成、手順書を納品し、本番稼働後の安定化まで伴走します。',
-          owner: 'Full Squad Handover',
-        },
-      ],
-    },
-    workSection: {
-      eyebrow: '本番実績',
-      title: '言葉より先に、動いているシステムで証明します',
-      subtitle:
-        'テックリードのエンタープライズ実績と、いま閲覧している Code & Cafe 本番プラットフォーム。',
-      challengeLabel: '課題',
-      architectureLabel: '設計アプローチ',
-      outcomeLabel: '成果',
-      readArticleLabel: '設計記事を読む',
-      caseStudies: [
-        {
-          id: 'cs-hdp',
-          eyebrow: 'Flagship · Document AI',
-          title: 'H-DP — 文書デジタル化 & AIアーカイブ基盤',
-          subtitle:
-            '文書取込・AIメタデータ抽出・根拠付きレビュー画面・高速検索アーカイブを一貫構築。',
-          period: '2026年8月 – 現在',
-          role: 'Full-stack Engineer · Hypertek',
-          challenge:
-            '非同期AI抽出がオペレーターの手動修正を上書き・消去してしまうデータ競合問題。',
-          architecture:
-            '根拠スパン付き RJSF React フォーム、3-Way Merge、expected-revision 検証付き .NET 10 API、Python/FastAPI、RabbitMQ、OpenSearch。',
-          outcome:
-            '非同期再抽出でも手動編集を100%保全。自動回帰テストとDocker再現デモまで整備。',
-          metrics: [
-            { value: '3-Way', label: 'マージエンジン' },
-            { value: '.NET 10', label: 'モジュラーAPI' },
-            { value: '100%', label: '手動編集保全' },
-          ],
-          techStack: [
-            'C#',
-            '.NET 10',
-            'React',
-            'TypeScript',
-            'Python FastAPI',
-            'PostgreSQL',
-            'RabbitMQ',
-            'OpenSearch',
-            'Docker',
-          ],
-        },
-        {
-          id: 'cs-ipms',
-          eyebrow: 'Flagship · LegalTech & Applied ML',
-          title: 'IPMS — 知的財産管理 & リスク判定システム',
-          subtitle:
-            '厳密な権限管理、React Flow 関連図、GPU不要のリスク推奨エンジンを搭載。',
-          period: '2026年4月 – 2026年7月',
-          role: 'Software Engineer · Hypertek',
-          challenge:
-            '大量Excel取込の安全性確保と、高価なGPUなしで説明可能なブランドリスク判定を両立する必要があった。',
-          architecture:
-            '事前検証型Excelジョブ、PostgreSQL pg_trgm、CPU NumPy 5指標ロジスティック推論＋決定論フォールバック、追記専用監査履歴。',
-          outcome:
-            '標準CPU AKSポッド上で安定稼働し、監査要件とコスト効率を両立。',
-          metrics: [
-            { value: '5指標', label: 'リスクモデル' },
-            { value: 'CPU NumPy', label: 'GPU不要推論' },
-            { value: '追記専用', label: '監査ログ' },
-          ],
-          techStack: [
-            'Python',
-            'FastAPI',
-            'NumPy',
-            'Next.js',
-            'React Flow',
-            'PostgreSQL',
-            'AKS',
-            'GitLab CI',
-          ],
-        },
-        {
-          id: 'cs-us-jp',
-          eyebrow: '5年以上 · 日米エンタープライズ',
-          title: '日本レガシー保険刷新・米国医療 & 不動産公証基盤',
-          subtitle:
-            'FPT Software にて日米クライアントの業務刷新・クラウド移行を長期担当。',
-          period: '2021年4月 – 2026年6月',
-          role: 'Software Engineer · FPT Software',
-          challenge:
-            'Microsoft Access などのレガシー資産や高負荷業務を無停止でモダンWeb/Azure環境へ移行。',
-          architecture:
-            '.NET 8 / .NET MVC、SQL Server ストアド最適化、Azure Data Factory、Isolated Azure Functions、AWS→Azure 移行。',
-          outcome:
-            '米国不動産公証3.5年運用、日本オンショアとの円滑なリリース連携を実現。',
-          metrics: [
-            { value: '3.5年', label: '米国不動産本番' },
-            { value: 'AWS → Azure', label: 'クラウド移行' },
-            { value: '日本連携', label: 'オンショア協業' },
-          ],
-          techStack: [
-            '.NET 8',
-            '.NET MVC',
-            'SQL Server',
-            'Azure Data Factory',
-            'Azure Functions',
-            'Vue.js',
-            'Angular',
-          ],
-        },
-        {
-          id: 'cs-cnc',
-          eyebrow: 'Live Proof · 本サイト自体',
-          title: 'Code & Cafe — 技術ブログ・リアルタイムチャット & CV Studio',
-          subtitle:
-            '本サイト自身が私たちのコード品質・応答速度・セキュリティ設計の稼働デモです。',
-          period: '2026年 – 本番稼働中',
-          role: 'Code & Cafe Squad',
-          challenge:
-            '省リソースVPS上でSEO対応SSR、JSONB CVビルダー、SSEリアルタイムチャット・コメント・通知、SSO認証を高速稼働。',
-          architecture:
-            'Rust + Axum API、Next.js 14 App Router（SSRインライン設定注入 window.__CNC_RUNTIME_CONFIG__・描画ブロックなし）、Server-Sent Events (SSE) によるリアルタイムチャット・コメント・通知、内部ネットワーク限定 PostgreSQL 18、Rauthy OIDC + PKCE S256。',
-          outcome:
-            '5層の本番セキュリティ（非rootコンテナ、パラメータSQL、HTMLサニタイズ、厳格CORS、fail-fast起動）を標準装備。',
-          metrics: [
-            { value: 'Rust Axum', label: '単一バイナリ' },
-            { value: '5層防御', label: '本番セキュリティ' },
-            { value: 'OIDC PKCE', label: 'Rauthy SSO' },
-          ],
-          techStack: [
-            'Rust',
-            'Axum',
-            'Next.js 14',
-            'TypeScript',
-            'PostgreSQL 18',
-            'Rauthy SSO',
-            'Docker',
-            'SSE',
-          ],
-        },
-      ],
-    },
-    servicesSection: {
-      eyebrow: '受託開発メニュー',
-      title: '私たちが最も力を発揮できる4領域',
-      subtitle:
-        '何でも屋ではなく、本番実績で裏付けられた4分野に特化して受託します。',
-      selectForBrief: 'この領域をブリーフに反映',
-      services: [
-        {
-          id: 'enterprise_erp',
-          tag: 'リード最得意領域',
-          title: '業務Webシステム・ERP・管理ポータル',
-          pitch:
-            '複雑な承認フロー、大量Excel事前検証取込、モジュール別権限制御を備えた基幹Webシステム。',
-          deliverables: [
-            '.NET 8/10 または Python FastAPI による堅牢な業務API',
-            'React/Next.js の高速業務画面と監査ログ設計',
-            'SQL Server / PostgreSQL 性能チューニング',
-          ],
-          stack: ['.NET 10', 'React / Next.js', 'SQL Server', 'PostgreSQL'],
-        },
-        {
-          id: 'document_ai',
-          tag: '実務向けAI導入',
-          title: '文書デジタル化・Document AI・人手確認UI',
-          pitch:
-            '根拠スパン付きAI抽出と、手動修正を壊さない3-Way Mergeレビュー画面、省コストCPU推論。',
-          deliverables: [
-            'Python/FastAPI 根拠付き抽出パイプライン',
-            'RJSF 3-Way Merge レビュー画面と自動回帰テスト',
-            'RabbitMQ 非同期処理・OpenSearch 全文検索基盤',
-          ],
-          stack: [
-            'Python FastAPI',
-            '.NET 10',
-            'RJSF 3-Way Merge',
-            'OpenSearch',
-          ],
-        },
-        {
-          id: 'cloud_modernization',
-          tag: '刷新・性能改善',
-          title: 'レガシー刷新 & Azure / Docker クラウド移行',
-          pitch:
-            'Microsoft Access や旧 .NET Framework、ボトルネック化したSQLシステムを安全に現代化。',
-          deliverables: [
-            '既存業務ロジック解析と無事故マイグレーション',
-            'Azure Functions / Data Factory / SQL チューニング',
-            '再現可能なDocker化・CI/CD構築と運用手順書',
-          ],
-          stack: ['Azure', 'Azure Functions', 'Data Factory', 'Docker / AKS'],
-        },
-        {
-          id: 'product_mvp',
-          tag: '3名フル体制',
-          title: '新規プロダクト / SaaS MVP の短期立ち上げ',
-          pitch:
-            '3名全員で4〜8週間でMVPを本番公開。SEO・認証・リアルタイム機能まで一括構築。',
-          deliverables: [
-            'Light/Dark・モバイル対応の Next.js 14 Webアプリ',
-            'Rust Axum / .NET による高速API & OIDC SSO',
-            '本番デプロイ一式と100%ソースコード納品',
-          ],
-          stack: ['Next.js 14', 'TypeScript', 'Rust / .NET', 'PostgreSQL'],
-        },
-      ],
-      modelsHeading: '契約・協業形態',
-      models: [
-        {
-          id: 'fixed-sprint',
-          name: '固定スコープ・スプリント',
-          tag: '予算・納期明確',
-          fitFor: '要件が定まっており3〜8週間で動く成果物が必要な案件に最適。',
-          highlights: [
-            '着工前に技術仕様と検収条件を明文化',
-            'ステージング動作デモに連動したマイルストーン精算',
-            'Gitソース一式・Docker構成・リリース後安定化サポート',
-          ],
-        },
-        {
-          id: 'dedicated-pod',
-          name: '専属3名ラボ型 (Dedicated Pod)',
-          tag: '継続開発におすすめ',
-          fitFor: '自社開発チームの延長として継続的に機能追加したい企業向け。',
-          highlights: [
-            'リードが設計統括し、3名で毎週リリースサイクルを回す',
-            'Slack/Teams で直接やり取りしPR単位で進捗を可視化',
-            '採用コスト不要で初週から稼働可能',
-          ],
-        },
-        {
-          id: 'lead-audit',
-          name: '設計監査 & ボトルネック改善',
-          tag: '1〜2週間スポット',
-          fitFor:
-            '既存システムの遅延・障害・技術負債を短期間で診断したい場合。',
-          highlights: [
-            'リードがコード・SQL・API・セキュリティを直接診断',
-            '優先度付き改善計画と最重要ボトルネックの修正実装',
-            '必要に応じてそのまま3名体制での改修へ移行可能',
-          ],
-        },
-      ],
-    },
-    briefSection: {
-      eyebrow: 'インタラクティブ要件ビルダー',
-      title: '30秒で開発ブリーフを自動生成',
-      subtitle:
-        '左の条件を選ぶだけで、推奨スタック・3名の役割分担・概算ロードマップを即座に生成。コピーしてそのままリードへ送れます。',
-      categoryLabel: '1. 開発カテゴリ',
-      squadLabel: '2. 希望体制',
-      timelineLabel: '3. スケジュール感',
-      marketLabel: '4. 拠点・言語',
-      noteLabel: '5. 補足メモ（任意）',
-      notePlaceholder:
-        '例：社員80名向けの社内ポータル刷新、Excel一括取込と3段階承認が必要...',
-      categories: {
-        enterprise_erp: {
-          label: '業務Web / ERP',
-          hint: '.NET / FastAPI · 権限 & フォーム',
-        },
-        document_ai: {
-          label: 'Document AI・自動化',
-          hint: '根拠付き抽出 · 3-Way Merge',
-        },
-        cloud_modernization: {
-          label: 'レガシー刷新 / Azure',
-          hint: 'Access/.NET移行 · SQL最適化',
-        },
-        product_mvp: {
-          label: 'プロダクト / SaaS MVP',
-          hint: 'Next.js · Rust/.NET · 短期公開',
-        },
-      },
-      squads: {
-        lead_advisory: {
-          label: 'テックリード監査・設計支援',
-          hint: 'Luong Minh Hieu が直接設計レビュー・課題解消',
-        },
-        duo_pod: {
-          label: 'リード + エンジニア1名 (2名)',
-          hint: '機能追加・特定モジュール改修に最適',
-        },
-        full_trio: {
-          label: 'フル体制 3名（推奨）',
-          hint: 'Hieu · Phuoc · Nguyen が並列で一気通貫開発',
-        },
-      },
-      timelines: {
-        sprint_2_4w: '短期スプリント (2〜4週間)',
-        release_1_3m: '本番リリース (1〜3ヶ月)',
-        long_term: '継続ラボ型パートナー',
-      },
-      markets: {
-        vn: 'ベトナム (GMT+7 · ベトナム語)',
-        jp: '日本 (JST · オンショア連携)',
-        us_global: '米国・グローバル (英語)',
-      },
-      blueprintTitle: '自動生成ブループリント',
-      stackHeading: '推奨技術スタック',
-      allocationHeading: '担当アサイン案',
-      roadmapHeading: '納品ステップ案',
-      noteHeading: '補足メモ',
-      copyBrief: '案件ブリーフをコピー',
-      copiedBrief: 'コピーしました！',
-      copyFailed:
-        'クリップボードへの書き込みが制限されています。リードのCVからご連絡ください。',
-      contactLeadCta: 'リードCV・連絡先を見る (@minhhieudn98)',
-      openMessengerCta: 'Messenger で直接連絡',
-      signInMessengerCta: 'ログインしてメッセージ送信',
-      privacyNote:
-        'テックリードの直接連絡先は常に最新かつ安全に保つため、公開CV (/minhhieudn98) 上で一元管理しています。',
-    },
-    memberBar: {
-      title: 'あなたの Code & Cafe アカウント',
-      userIdLabel: 'User ID',
-      publicCvLabel: '公開CV',
-      cvStudioCta: 'CV Studio を開く',
-      myCvCta: '自分のCVを見る',
-      backBlogCta: 'ブログ一覧へ戻る',
+    hieu: {
+      web_product: '画面とAPIの結合、コードレビュー、Docker CI/CD を担当。',
+      realtime_platform: 'クライアント接続統合、負荷確認、リリース整備を担当。',
+      mobile_app: 'Android ReactLynx ビルド連携とバックエンド統合を担当。',
+      arch_review: 'API契約整理、コンテナ構成、段階リリース計画を担当。',
     },
   },
 };
 
-const BRIEF_STACK_MAP: Record<ProjectCategoryId, string[]> = {
-  enterprise_erp: [
-    'C# / .NET 10',
-    'EF Core',
-    'React / Next.js',
-    'TypeScript',
-    'SQL Server / PostgreSQL',
-    'Docker CI/CD',
-  ],
-  document_ai: [
-    'Python FastAPI',
-    '.NET 10 API Core',
-    'React + JSON Schema / RJSF',
-    '3-Way Merge Engine',
-    'RabbitMQ + OpenSearch',
-    'PostgreSQL + Docker',
-  ],
-  cloud_modernization: [
-    '.NET 8 / 10 Migration',
-    'Microsoft Azure',
-    'Azure Functions (Isolated)',
-    'Azure Data Factory',
-    'SQL Server Tuning',
-    'AKS / GitLab CI',
-  ],
-  product_mvp: [
-    'Next.js 14 App Router',
-    'TypeScript + Tailwind',
-    'Rust Axum / .NET API',
-    'PostgreSQL 18 (JSONB)',
-    'OIDC PKCE SSO',
-    'Docker Standalone',
-  ],
+const TIMELINE_PHASES: Record<
+  AboutLocale,
+  Record<BriefTimelineId, string[]>
+> = {
+  vi: {
+    sprint_2w: [
+      'Tuần 1: Chốt phạm vi, hợp đồng API và giao diện chính.',
+      'Tuần 2: Ghép end-to-end, kiểm thử và đóng gói bàn giao.',
+    ],
+    mvp_4_6w: [
+      'Tuần 1: Chốt luồng người dùng, schema PostgreSQL và cấu trúc repo.',
+      'Tuần 2-4: Phát triển song song giao diện, API Rust và tích hợp.',
+      'Tuần 5-6: Kiểm thử thực tế, tối ưu độ trễ và triển khai Docker.',
+    ],
+    ongoing: [
+      'Chu kỳ 1: Rà codebase hiện tại, lập danh sách ưu tiên kỹ thuật.',
+      'Chu kỳ 2+: Triển khai từng sprint hai tuần, review và phát hành đều.',
+    ],
+  },
+  en: {
+    sprint_2w: [
+      'Week 1: Lock scope, API contracts, and core UI layout.',
+      'Week 2: End-to-end wiring, verification, and release handoff.',
+    ],
+    mvp_4_6w: [
+      'Week 1: Finalize user flows, PostgreSQL schema, and repo setup.',
+      'Weeks 2-4: Build UI, Rust APIs, and integrations in parallel.',
+      'Weeks 5-6: Real-device QA, latency tuning, and Docker deployment.',
+    ],
+    ongoing: [
+      'Cycle 1: Audit existing codebase and align technical priorities.',
+      'Cycle 2+: Ship in 2-week sprints with reviews and steady releases.',
+    ],
+  },
+  ja: {
+    sprint_2w: [
+      '1週目：要件・API契約・主要画面の構成を確定。',
+      '2週目：結合実装、動作検証、リリース引き渡し。',
+    ],
+    mvp_4_6w: [
+      '1週目：画面フロー、PostgreSQL スキーマ、リポジトリ構成を確定。',
+      '2-4週目：UI、Rust API、結合実装を並行して進行。',
+      '5-6週目：実機確認、遅延チューニング、Docker デプロイ。',
+    ],
+    ongoing: [
+      '第1期：既存コードベースの点検と優先課題の整理。',
+      '第2期以降：2週間スプリントでレビューと継続リリースを実施。',
+    ],
+  },
 };
 
-function normalizeBriefOrigin(origin?: string): string {
-  const trimmed = (origin || '').trim().replace(/\/+$/, '');
-  if (!trimmed) return DEFAULT_SITE_URL;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return trimmed;
-    }
-  } catch {
-    // Fall back to default site URL
-  }
-  return DEFAULT_SITE_URL;
-}
+const SQUAD_MEMBERS: Record<BriefSquadId, TeamMemberKey[]> = {
+  full_trio: ['phuoc', 'nguyen', 'hieu'],
+  ui_fullstack: ['phuoc', 'hieu'],
+  core_fullstack: ['nguyen', 'hieu'],
+};
 
-export function generateOutsourceBrief(
-  config: IBriefConfig,
+export function generateProjectBrief(
   locale: AboutLocale,
-  siteOrigin?: string,
+  track: BriefTrackId,
+  timeline: BriefTimelineId,
+  squad: BriefSquadId,
+  note?: string,
 ): IGeneratedBrief {
-  const copy = ABOUT_COPY[locale].briefSection;
-  const categoryMeta = copy.categories[config.category];
-  const squadMeta = copy.squads[config.squad];
-  const timelineLabel = copy.timelines[config.timeline];
-  const marketLabel = copy.markets[config.market];
-  const recommendedStack = BRIEF_STACK_MAP[config.category];
+  const copy = getAboutCopy(locale);
+  const trackLabel = copy.brief.tracks[track].label;
+  const timelineLabel = copy.brief.timelines[timeline];
+  const squadLabel = copy.brief.squads[squad].label;
+  const stack = TRACK_STACKS[track];
+  const memberKeys = SQUAD_MEMBERS[squad];
+  const phases = TIMELINE_PHASES[locale][timeline];
 
-  const isVi = locale === 'vi';
-  const isJa = locale === 'ja';
+  const allocations = memberKeys.map((memberKey) => {
+    const profile = copy.team.members.find((m) => m.key === memberKey);
+    return {
+      memberKey,
+      name: profile?.fullName || memberKey,
+      role: profile?.roleBadge || '',
+      focus: MEMBER_ALLOCATION_FOCUS[locale][memberKey][track],
+    };
+  });
 
-  const leadAllocation = {
-    name: isVi ? 'Lương Minh Hiếu' : 'Luong Minh Hieu',
-    username: TEAM_USERNAMES.lead,
-    role: 'Technical Lead',
-    focus: isVi
-      ? 'Chốt kiến trúc, thiết kế DB/API lõi, review toàn bộ PR và làm đầu mối kỹ thuật trực tiếp.'
-      : isJa
-        ? '要件整理・DB/APIアーキテクチャ設計・全PR品質レビュー・顧客窓口を統括。'
-        : 'Owns technical discovery, core schema/API architecture, PR review & direct client delivery.',
-  };
+  const cleanNote = (note || '').trim();
+  const baseUrl = DEFAULT_SITE_URL.replace(/\/+$/, '');
+  const cvLine = TEAM_MEMBER_ORDER.map(
+    (key) => `${baseUrl}/${TEAM_USERNAMES[key]}`,
+  ).join(' | ');
 
-  const phuocAllocation = {
-    name: isVi ? 'Hồ Thanh Phước' : 'Ho Thanh Phuoc',
-    username: TEAM_USERNAMES.phuoc,
-    role: 'Core Software Engineer',
-    focus: isVi
-      ? 'Triển khai module nghiệp vụ backend, API endpoints, luồng dữ liệu và test hồi quy.'
-      : isJa
-        ? '業務バックエンド・APIエンドポイント・データ処理および回帰テストを担当。'
-        : 'Implements backend business modules, resilient APIs, data flows & regression tests.',
-  };
+  const lines: string[] = [];
 
-  const nguyenAllocation = {
-    name: isVi ? 'Nguyễn Đắc Khôi Nguyên' : 'Nguyen Dac Khoi Nguyen',
-    username: TEAM_USERNAMES.nguyen,
-    role: 'Product & Full-Stack Engineer',
-    focus: isVi
-      ? 'Xây giao diện sản phẩm responsive, kết nối API full-stack, tối ưu trải nghiệm và đánh bóng bản release.'
-      : isJa
-        ? 'Web UI構築・API結合・マルチデバイス最適化およびリリース仕上げを担当。'
-        : 'Builds responsive product UI, full-stack API integration & release readiness polish.',
-  };
-
-  const allocations =
-    config.squad === 'lead_advisory'
-      ? [leadAllocation]
-      : config.squad === 'duo_pod'
-        ? [leadAllocation, phuocAllocation]
-        : [leadAllocation, phuocAllocation, nguyenAllocation];
-
-  const milestones = isVi
-    ? [
-        {
-          phase: 'Tuần 1 · Discovery & Architecture',
-          deliverable:
-            'Chốt đặc tả nghiệp vụ, sơ đồ CSDL/API, kế hoạch bảo mật & bộ khung repo Docker.',
-        },
-        {
-          phase:
-            config.timeline === 'sprint_2_4w'
-              ? 'Tuần 2–3 · Core Build & Staging Demo'
-              : 'Sprint 2–N · Iterative Delivery',
-          deliverable:
-            'Code song song Backend + Frontend, demo bản chạy thật mỗi cuối tuần để chốt chỉnh sửa sớm.',
-        },
-        {
-          phase: 'Bàn giao · QA, Docker & Handover',
-          deliverable:
-            'Test hồi quy, tối ưu hiệu năng, đóng gói CI/CD & chuyển giao 100% mã nguồn + tài liệu.',
-        },
-      ]
-    : isJa
-      ? [
-          {
-            phase: 'Week 1 · 要件整理 & 設計確定',
-            deliverable:
-              '仕様確定、DB/API設計、セキュリティ要件、Dockerリポジトリ初期構築。',
-          },
-          {
-            phase:
-              config.timeline === 'sprint_2_4w'
-                ? 'Week 2–3 · コア実装 & 実機デモ'
-                : 'Sprint 2–N · 週次インクリメンタル納品',
-            deliverable:
-              'バックエンド・フロントエンド並列開発、毎週末ステージング確認。',
-          },
-          {
-            phase: '納品 · 結合検証 & 引き継ぎ',
-            deliverable:
-              '回帰検証、性能確認、CI/CD整備およびソースコード・手順書一式の納品。',
-          },
-        ]
-      : [
-          {
-            phase: 'Week 1 · Discovery & Spec',
-            deliverable:
-              'Concrete scope spec, database/API contracts, security checklist & Docker repo bootstrap.',
-          },
-          {
-            phase:
-              config.timeline === 'sprint_2_4w'
-                ? 'Weeks 2–3 · Core Build & Live Demo'
-                : 'Sprints 2–N · Weekly Staging Releases',
-            deliverable:
-              'Parallel backend + frontend execution with clickable staging builds every Friday.',
-          },
-          {
-            phase: 'Handover · QA, CI/CD & Launch',
-            deliverable:
-              'Regression verification, performance check, reproducible Docker deployment & full Git ownership.',
-          },
-        ];
-
-  const title = `${categoryMeta.label} — ${squadMeta.label}`;
-  const summary = isVi
-    ? `Đề xuất cho bài toán ${categoryMeta.label} theo nhịp "${timelineLabel}", làm việc theo múi giờ ${marketLabel}.`
-    : isJa
-      ? `${categoryMeta.label} 向け構成案（${timelineLabel}・${marketLabel}）。`
-      : `Tailored delivery setup for ${categoryMeta.label} on a ${timelineLabel} cadence (${marketLabel}).`;
-
-  const cleanNote = config.note.trim();
-  const resolvedOrigin = normalizeBriefOrigin(siteOrigin);
-
-  const teamList = allocations
-    .map((a) => `${a.name} @${a.username}`)
-    .join(', ');
-
-  const copyLines = isVi
-    ? [
-        `# Code & Cafe — Brief Dự Án Outsource`,
-        `- Loại dự án: ${categoryMeta.label}`,
-        `- Đội hình: ${squadMeta.label} (${teamList})`,
-        `- Nhịp triển khai: ${timelineLabel}`,
-        `- Múi giờ / Thị trường: ${marketLabel}`,
-        `- Công nghệ đề xuất: ${recommendedStack.join(', ')}`,
-        ...(cleanNote ? [`- Ghi chú bài toán: ${cleanNote}`] : []),
-        `- Tham khảo: ${resolvedOrigin}/about | CV Tech Lead: ${resolvedOrigin}/${TEAM_USERNAMES.lead}`,
-      ]
-    : isJa
-      ? [
-          `# Code & Cafe — 受託開発プロジェクトブリーフ`,
-          `- 開発カテゴリ: ${categoryMeta.label}`,
-          `- 希望体制: ${squadMeta.label} (${teamList})`,
-          `- スケジュール感: ${timelineLabel}`,
-          `- 拠点・言語: ${marketLabel}`,
-          `- 推奨スタック: ${recommendedStack.join(', ')}`,
-          ...(cleanNote ? [`- 補足メモ: ${cleanNote}`] : []),
-          `- 参照: ${resolvedOrigin}/about | リードCV: ${resolvedOrigin}/${TEAM_USERNAMES.lead}`,
-        ]
-      : [
-          `# Code & Cafe — Outsource Project Brief`,
-          `- Project Type: ${categoryMeta.label}`,
-          `- Squad Setup: ${squadMeta.label} (${teamList})`,
-          `- Timeline: ${timelineLabel}`,
-          `- Market / Timezone: ${marketLabel}`,
-          `- Recommended Stack: ${recommendedStack.join(', ')}`,
-          ...(cleanNote ? [`- Project Notes: ${cleanNote}`] : []),
-          `- Reference: ${resolvedOrigin}/about | Lead CV: ${resolvedOrigin}/${TEAM_USERNAMES.lead}`,
-        ];
+  if (locale === 'vi') {
+    lines.push('[Code & Cafe - Tóm tắt phạm vi kỹ thuật]');
+    lines.push(`- Loại sản phẩm: ${trackLabel}`);
+    lines.push(`- Thời gian dự kiến: ${timelineLabel}`);
+    lines.push(`- Thành phần nhóm: ${squadLabel}`);
+    lines.push(`- Stack đề xuất: ${stack.join(', ')}`);
+    lines.push('- Phân công:');
+    for (const item of allocations) {
+      lines.push(`  * ${item.name} (${item.role}): ${item.focus}`);
+    }
+    lines.push('- Mốc công việc:');
+    phases.forEach((phase, idx) => {
+      lines.push(`  ${idx + 1}. ${phase}`);
+    });
+    if (cleanNote) {
+      lines.push(`- Ghi chú: ${cleanNote}`);
+    }
+    lines.push(`- Trang giới thiệu: ${baseUrl}/about`);
+    lines.push(`- CV công khai nhóm: ${cvLine}`);
+  } else if (locale === 'ja') {
+    lines.push('[Code & Cafe - 技術スコープメモ]');
+    lines.push(`- 対象領域: ${trackLabel}`);
+    lines.push(`- 想定期間: ${timelineLabel}`);
+    lines.push(`- 参加体制: ${squadLabel}`);
+    lines.push(`- 想定スタック: ${stack.join(', ')}`);
+    lines.push('- 担当分担:');
+    for (const item of allocations) {
+      lines.push(`  * ${item.name} (${item.role}): ${item.focus}`);
+    }
+    lines.push('- 進行ステップ:');
+    phases.forEach((phase, idx) => {
+      lines.push(`  ${idx + 1}. ${phase}`);
+    });
+    if (cleanNote) {
+      lines.push(`- 補足メモ: ${cleanNote}`);
+    }
+    lines.push(`- チーム紹介: ${baseUrl}/about`);
+    lines.push(`- 公開CV: ${cvLine}`);
+  } else {
+    lines.push('[Code & Cafe - Technical Scope Brief]');
+    lines.push(`- Product track: ${trackLabel}`);
+    lines.push(`- Timeline: ${timelineLabel}`);
+    lines.push(`- Squad split: ${squadLabel}`);
+    lines.push(`- Suggested stack: ${stack.join(', ')}`);
+    lines.push('- Team split:');
+    for (const item of allocations) {
+      lines.push(`  * ${item.name} (${item.role}): ${item.focus}`);
+    }
+    lines.push('- Milestones:');
+    phases.forEach((phase, idx) => {
+      lines.push(`  ${idx + 1}. ${phase}`);
+    });
+    if (cleanNote) {
+      lines.push(`- Note: ${cleanNote}`);
+    }
+    lines.push(`- Team page: ${baseUrl}/about`);
+    lines.push(`- Public CVs: ${cvLine}`);
+  }
 
   return {
-    title,
-    summary,
-    recommendedStack,
+    trackLabel,
+    timelineLabel,
+    squadLabel,
+    stack,
     allocations,
-    milestones,
-    copyText: copyLines.join('\n'),
+    phases,
+    copyText: lines.join('\n'),
   };
 }

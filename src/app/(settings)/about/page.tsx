@@ -49,6 +49,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: meta.title,
     description: meta.description,
+    keywords: meta.keywords,
     alternates: {
       canonical: '/about',
     },
@@ -67,7 +68,7 @@ export async function generateMetadata(): Promise<Metadata> {
           url: '/brand/og-default.png',
           width: 1200,
           height: 630,
-          alt: `About ${SITE_NAME} Engineering Squad`,
+          alt: `${SITE_NAME} Engineering Team`,
         },
       ],
     },
@@ -81,25 +82,28 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 async function fetchAboutTeamServer(): Promise<IAboutTeamPayload> {
-  const [leadRes, phuocRes, nguyenRes] = await Promise.allSettled([
-    fetchPublicCvServer(TEAM_USERNAMES.lead),
+  const [phuocRes, nguyenRes, hieuRes] = await Promise.allSettled([
     fetchPublicCvServer(TEAM_USERNAMES.phuoc),
     fetchPublicCvServer(TEAM_USERNAMES.nguyen),
+    fetchPublicCvServer(TEAM_USERNAMES.hieu),
   ]);
 
   return {
-    lead:
-      leadRes.status === 'fulfilled'
-        ? sanitizeCvForAbout(leadRes.value.data, TEAM_USERNAMES.lead)
-        : null,
-    phuoc:
-      phuocRes.status === 'fulfilled'
-        ? sanitizeCvForAbout(phuocRes.value.data, TEAM_USERNAMES.phuoc)
-        : null,
-    nguyen:
-      nguyenRes.status === 'fulfilled'
-        ? sanitizeCvForAbout(nguyenRes.value.data, TEAM_USERNAMES.nguyen)
-        : null,
+    phuoc: sanitizeCvForAbout(
+      TEAM_USERNAMES.phuoc,
+      phuocRes.status === 'fulfilled' ? phuocRes.value.data : null,
+      'Hồ Thanh Phước',
+    ),
+    nguyen: sanitizeCvForAbout(
+      TEAM_USERNAMES.nguyen,
+      nguyenRes.status === 'fulfilled' ? nguyenRes.value.data : null,
+      'Nguyễn Đắc Khôi Nguyên',
+    ),
+    hieu: sanitizeCvForAbout(
+      TEAM_USERNAMES.hieu,
+      hieuRes.status === 'fulfilled' ? hieuRes.value.data : null,
+      'Lương Minh Hiếu',
+    ),
   };
 }
 
@@ -113,7 +117,7 @@ export default async function AboutPage() {
     <>
       <JsonLd
         id="jsonld-about-page"
-        data={buildAboutPageJsonLd(siteUrl, initialLocale)}
+        data={buildAboutPageJsonLd(siteUrl, initialLocale, initialTeam)}
       />
       <JsonLd
         id="jsonld-about-breadcrumb"

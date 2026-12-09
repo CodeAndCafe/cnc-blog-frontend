@@ -11,8 +11,9 @@ type TrackedEntry = {
   settled: boolean;
 };
 
-// Shared singleton scroll choreography manager — 1 passive scroll listener for the whole page
-const trackedElements = new Set<TrackedEntry>();
+// Active (unsettled) scroll reveal entries. Once an element settles, it is
+// removed immediately so scroll events never trigger layout reads on settled DOM.
+const activeEntries = new Set<TrackedEntry>();
 let scrollRaf = 0;
 let listenersBound = false;
 let reducedMotion = false;
@@ -29,42 +30,74 @@ function easeOutCubic(t: number): number {
   return 1 - inv * inv * inv;
 }
 
+function detachListenersIfIdle() {
+  if (activeEntries.size > 0 || !listenersBound) return;
+  listenersBound = false;
+  motionMq?.removeEventListener?.('change', handleMotionPreferenceChange);
+  motionMq = null;
+  window.removeEventListener('scroll', scheduleRevealUpdate);
+  window.removeEventListener('resize', scheduleRevealUpdate);
+  if (scrollRaf) {
+    window.cancelAnimationFrame(scrollRaf);
+    scrollRaf = 0;
+  }
+}
+
+function settleEntry(entry: TrackedEntry) {
+  entry.settled = true;
+  entry.target.style.setProperty('--reveal-p', '1');
+  entry.target.style.willChange = 'auto';
+  entry.target.setAttribute('data-settled', 'true');
+  activeEntries.delete(entry);
+}
+
 function updateTrackedReveals() {
   scrollRaf = 0;
-  const vh = window.innerHeight || 800;
+  if (activeEntries.size === 0) {
+    detachListenersIfIdle();
+    return;
+  }
 
-  trackedElements.forEach((entry) => {
-    if (reducedMotion) {
-      entry.target.style.setProperty('--reveal-p', '1');
-      entry.target.setAttribute('data-settled', 'true');
-      entry.settled = true;
+  const vh = window.innerHeight || 800;
+  // Batch reads before writes to avoid layout thrashing
+  const snapshot: Array<{ entry: TrackedEntry; top: number }> = [];
+
+  activeEntries.forEach((entry) => {
+    if (entry.settled) {
+      activeEntries.delete(entry);
       return;
     }
+    if (reducedMotion) {
+      settleEntry(entry);
+      return;
+    }
+    snapshot.push({
+      entry,
+      top: entry.sentinel.getBoundingClientRect().top,
+    });
+  });
 
-    // Measure untransformed outer sentinel to avoid feedback jumps from 3D translate/rotate
-    const rect = entry.sentinel.getBoundingClientRect();
-    const staggerShift = Math.min(entry.delayIndex, 4) * 34;
+  for (let i = 0; i < snapshot.length; i += 1) {
+    const { entry, top } = snapshot[i];
+    const staggerShift = Math.min(entry.delayIndex, 3) * 28;
     const startY = vh * 0.99 - staggerShift;
-    const endY = vh * 0.68 - staggerShift * 0.5;
-    const raw = (startY - rect.top) / Math.max(1, startY - endY);
+    const endY = vh * 0.72 - staggerShift * 0.5;
+    const raw = (startY - top) / Math.max(1, startY - endY);
     const eased = easeOutCubic(clamp01(raw));
 
-    // Once scrolled past top or fully revealed, keep crisp at 1 and release GPU layer hint
-    const nextVal =
-      rect.top <= endY ? 1 : Math.max(entry.settled ? 1 : 0, eased);
-    if (nextVal >= 0.995) {
-      entry.settled = true;
-      entry.target.style.setProperty('--reveal-p', '1');
-      entry.target.setAttribute('data-settled', 'true');
+    if (top <= endY || eased >= 0.995) {
+      settleEntry(entry);
     } else {
-      entry.target.removeAttribute('data-settled');
-      entry.target.style.setProperty('--reveal-p', nextVal.toFixed(4));
+      entry.target.style.willChange = 'transform, opacity';
+      entry.target.style.setProperty('--reveal-p', eased.toFixed(4));
     }
-  });
+  }
+
+  detachListenersIfIdle();
 }
 
 function scheduleRevealUpdate() {
-  if (!scrollRaf) {
+  if (!scrollRaf && activeEntries.size > 0) {
     scrollRaf = window.requestAnimationFrame(updateTrackedReveals);
   }
 }
@@ -85,32 +118,34 @@ function registerRevealElement(
     delayIndex,
     settled: false,
   };
-  trackedElements.add(entry);
 
-  if (!listenersBound && typeof window !== 'undefined') {
-    listenersBound = true;
-    motionMq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    reducedMotion = motionMq.matches;
-    motionMq.addEventListener?.('change', handleMotionPreferenceChange);
-    window.addEventListener('scroll', scheduleRevealUpdate, { passive: true });
-    window.addEventListener('resize', scheduleRevealUpdate, { passive: true });
+  if (typeof window !== 'undefined') {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    reducedMotion = mq.matches;
+    if (reducedMotion) {
+      settleEntry(entry);
+      return () => undefined;
+    }
+
+    activeEntries.add(entry);
+    if (!listenersBound) {
+      listenersBound = true;
+      motionMq = mq;
+      motionMq.addEventListener?.('change', handleMotionPreferenceChange);
+      window.addEventListener('scroll', scheduleRevealUpdate, {
+        passive: true,
+      });
+      window.addEventListener('resize', scheduleRevealUpdate, {
+        passive: true,
+      });
+    }
+    scheduleRevealUpdate();
   }
 
-  scheduleRevealUpdate();
-
   return () => {
-    trackedElements.delete(entry);
-    if (trackedElements.size === 0 && listenersBound) {
-      listenersBound = false;
-      motionMq?.removeEventListener?.('change', handleMotionPreferenceChange);
-      motionMq = null;
-      window.removeEventListener('scroll', scheduleRevealUpdate);
-      window.removeEventListener('resize', scheduleRevealUpdate);
-      if (scrollRaf) {
-        window.cancelAnimationFrame(scrollRaf);
-        scrollRaf = 0;
-      }
-    }
+    activeEntries.delete(entry);
+    entry.target.style.willChange = 'auto';
+    detachListenersIfIdle();
   };
 }
 
@@ -159,7 +194,7 @@ interface TiltCard3DProps {
 export function TiltCard3D({
   children,
   className,
-  maxTilt = 6,
+  maxTilt = 5,
 }: TiltCard3DProps) {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const reducedRef = useRef(false);
