@@ -1,5 +1,6 @@
 'use client';
 
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -19,8 +20,6 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -47,9 +46,12 @@ import type { IChatUserDirectory, ISharedPostPreview } from '@/types/model/chat'
 type MessengerFilter = 'all' | 'unread' | 'group';
 
 export default function MessengerWorkspace() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const queryConversationId = searchParams?.get('c') || '';
+  const navigate = useNavigate();
+  const searchStr = useLocation({ select: (location) => location.searchStr });
+  const queryConversationId = useMemo(
+    () => new URLSearchParams(searchStr).get('c') || '',
+    [searchStr],
+  );
 
   const {
     mounted,
@@ -208,7 +210,12 @@ export default function MessengerWorkspace() {
 
       setQueryNotice(noticeMsg);
       dismissingQueryRef.current = queryConversationId;
-      router.replace('/messenger', { scroll: false });
+      void navigate({
+        to: '/messenger',
+        search: {},
+        replace: true,
+        resetScroll: false,
+      });
 
       if (!isDesktopRef.current) {
         setMobileShowThread(false);
@@ -232,7 +239,7 @@ export default function MessengerWorkspace() {
     activeConversationId,
     loadMessages,
     setActiveConversationId,
-    router,
+    navigate,
   ]);
 
   // Auto-select first conversation ONLY on desktop after initial conversation list finishes loading
@@ -441,7 +448,12 @@ export default function MessengerWorkspace() {
     setActiveConversationId(null);
     setResolvingQueryId(null);
     setMobileShowInfo(false);
-    router.replace('/messenger', { scroll: false });
+    void navigate({
+      to: '/messenger',
+      search: {},
+      replace: true,
+      resetScroll: false,
+    });
   };
 
   const handleSelectConversation = (conversationId: string) => {
@@ -451,8 +463,11 @@ export default function MessengerWorkspace() {
     setMobileShowThread(true);
     void loadMessages(conversationId);
     void markRead(conversationId);
-    router.replace(`/messenger?c=${encodeURIComponent(conversationId)}`, {
-      scroll: false,
+    void navigate({
+      to: '/messenger',
+      search: { c: conversationId },
+      replace: true,
+      resetScroll: false,
     });
   };
 
@@ -465,8 +480,11 @@ export default function MessengerWorkspace() {
         setSearchQuery('');
         setDirectoryUsers([]);
         setMobileShowThread(true);
-        router.replace(`/messenger?c=${encodeURIComponent(conv.id)}`, {
-          scroll: false,
+        void navigate({
+          to: '/messenger',
+          search: { c: conv.id },
+          replace: true,
+          resetScroll: false,
         });
       }
     } catch {
@@ -500,8 +518,11 @@ export default function MessengerWorkspace() {
         setNewGroupUserQuery('');
         setNewGroupSelectedIds([]);
         setMobileShowThread(true);
-        router.replace(`/messenger?c=${encodeURIComponent(created.id)}`, {
-          scroll: false,
+        void navigate({
+          to: '/messenger',
+          search: { c: created.id },
+          replace: true,
+          resetScroll: false,
         });
       }
     } catch (error: unknown) {
@@ -593,7 +614,10 @@ export default function MessengerWorkspace() {
           <button
             type="button"
             onClick={() =>
-              router.push(`/login?redirect=${encodeURIComponent(redirectTarget)}`)
+              void navigate({
+                to: '/login',
+                search: { redirect: redirectTarget },
+              })
             }
             className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--color-02)] px-6 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
           >
@@ -637,7 +661,8 @@ export default function MessengerWorkspace() {
 
           {activeConversation.kind === 'direct' && peerUsername && (
             <Link
-              href={`/${encodeURIComponent(peerUsername)}`}
+              to="/$username"
+              params={{ username: peerUsername }}
               className="mt-3.5 inline-flex items-center gap-1.5 rounded-full border border-[var(--color-02)]/40 bg-[var(--color-02)]/10 px-4 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
             >
               <span>Xem CV (@{peerUsername})</span>
@@ -715,7 +740,8 @@ export default function MessengerWorkspace() {
               {(activeConversation.members || []).map((member) => (
                 <Link
                   key={member.id}
-                  href={`/${encodeURIComponent(member.username)}`}
+                  to="/$username"
+                  params={{ username: member.username }}
                   className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-[var(--border-color-01)]/[0.08]"
                 >
                   <ChatUserAvatar user={member} size="sm" />
@@ -755,11 +781,12 @@ export default function MessengerWorkspace() {
             <div className="space-y-2">
               {sharedPostsInThread.map((post) => {
                 const thumb = resolveMediaUrl(post.image);
-                const href = `/blogs/${encodeURIComponent(post.slug || post.id)}`;
+                const blogId = post.slug || post.id;
                 return (
                   <Link
                     key={post.id || post.slug}
-                    href={href}
+                    to="/blogs/$blogId"
+                    params={{ blogId }}
                     className="group flex items-start gap-2.5 rounded-xl border border-[var(--border-color-01)]/15 p-2 transition-colors hover:border-[var(--color-02)]"
                   >
                     {thumb && (
@@ -1246,7 +1273,8 @@ export default function MessengerWorkspace() {
                   <div className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-[var(--color-05)]">
                     {activeConversation.kind === 'direct' && peerUsername ? (
                       <Link
-                        href={`/${encodeURIComponent(peerUsername)}`}
+                        to="/$username"
+                        params={{ username: peerUsername }}
                         className="inline-flex min-w-0 max-w-full items-center gap-1 font-medium text-[var(--color-02)] hover:underline"
                       >
                         <span className="truncate">@{peerUsername}</span>

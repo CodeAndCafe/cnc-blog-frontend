@@ -1,0 +1,184 @@
+import {
+  type ErrorComponentProps,
+  createRootRoute,
+  HeadContent,
+  Link,
+  Outlet,
+  Scripts,
+} from '@tanstack/react-router';
+import { ArrowLeft, RotateCcw } from 'lucide-react';
+import React, { useEffect } from 'react';
+
+import { buildWebSiteOrganizationJsonLd } from '@/lib/seo/jsonld';
+import {
+  DEFAULT_SITE_URL,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TAGLINE,
+} from '@/lib/seo/site';
+
+import { JsonLd, serializeJsonLd } from '@/components/seo/JsonLd';
+import { Button } from '@/components/ui/button';
+
+import MainLayout from '@/layouts/MainLayout';
+import { AppProviders } from '@/providers/providers';
+import {
+  type IRootShellLoaderData,
+  getRootShellDataFn,
+} from '@/server/loaders';
+import variablesCss from '@/styles/_variable.scss?url';
+import globalsCss from '@/styles/globals.scss?url';
+
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('theme');var d=t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d){document.documentElement.classList.add('dark');}else{document.documentElement.classList.remove('dark');}}catch(e){}})();`;
+
+export const Route = createRootRoute({
+  loader: () => getRootShellDataFn(),
+  head: () => {
+    const defaultTitle = `${SITE_NAME} — ${SITE_TAGLINE}`;
+    return {
+      meta: [
+        { charSet: 'utf-8' },
+        {
+          name: 'viewport',
+          content: 'width=device-width, initial-scale=1, viewport-fit=cover',
+        },
+        {
+          name: 'theme-color',
+          media: '(prefers-color-scheme: light)',
+          content: '#ffffff',
+        },
+        {
+          name: 'theme-color',
+          media: '(prefers-color-scheme: dark)',
+          content: '#090d1f',
+        },
+        {
+          name: 'format-detection',
+          content: 'email=no, address=no, telephone=no',
+        },
+        { title: defaultTitle },
+        { name: 'description', content: SITE_DESCRIPTION },
+        { name: 'application-name', content: SITE_NAME },
+        { name: 'author', content: SITE_NAME },
+        { name: 'creator', content: SITE_NAME },
+        { name: 'publisher', content: SITE_NAME },
+        { property: 'og:site_name', content: SITE_NAME },
+        { property: 'og:title', content: defaultTitle },
+        { property: 'og:description', content: SITE_DESCRIPTION },
+        { property: 'og:locale', content: 'vi_VN' },
+        { property: 'og:locale:alternate', content: 'en_US' },
+        { property: 'og:type', content: 'website' },
+        { name: 'twitter:card', content: 'summary_large_image' },
+        { name: 'twitter:title', content: defaultTitle },
+        { name: 'twitter:description', content: SITE_DESCRIPTION },
+      ],
+      links: [
+        { rel: 'stylesheet', href: globalsCss },
+        { rel: 'stylesheet', href: variablesCss },
+        { rel: 'icon', href: '/favicon.ico', sizes: 'any' },
+        { rel: 'icon', type: 'image/png', href: '/icon.png' },
+        { rel: 'apple-touch-icon', href: '/apple-icon.png' },
+        { rel: 'manifest', href: '/manifest.webmanifest' },
+      ],
+    };
+  },
+  shellComponent: RootShell,
+  component: RootComponent,
+  errorComponent: RootErrorComponent,
+  notFoundComponent: RootNotFoundComponent,
+});
+
+function RootShell({ children }: { children: React.ReactNode }) {
+  const loaderData = Route.useLoaderData() as IRootShellLoaderData | undefined;
+  const initialLang = loaderData?.initialLang ?? 'vi';
+  const siteUrl = loaderData?.siteUrl ?? DEFAULT_SITE_URL;
+  const runtimeConfig = loaderData?.runtimeConfig ?? {};
+
+  const runtimeConfigScript = `window.__CNC_RUNTIME_CONFIG__=window.__CNC_RUNTIME_CONFIG__||${serializeJsonLd(
+    runtimeConfig,
+  )};`;
+
+  return (
+    <html lang={initialLang} suppressHydrationWarning>
+      <head>
+        <HeadContent />
+        <script dangerouslySetInnerHTML={{ __html: runtimeConfigScript }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="font-sans antialiased">
+        <JsonLd
+          id="jsonld-website-organization"
+          data={buildWebSiteOrganizationJsonLd(siteUrl)}
+        />
+        <AppProviders initialLang={initialLang}>
+          <MainLayout>{children}</MainLayout>
+        </AppProviders>
+        <Scripts />
+      </body>
+    </html>
+  );
+}
+
+function RootComponent() {
+  return <Outlet />;
+}
+
+function RootErrorComponent({ error, reset }: ErrorComponentProps) {
+  useEffect(() => {
+    console.error(error);
+  }, [error]);
+
+  return (
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-5 px-6 py-24 text-center">
+      <p className="text-sm font-semibold uppercase tracking-widest text-[var(--color-02)]">
+        Error
+      </p>
+      <h1 className="text-3xl font-bold tracking-tight text-[var(--color-01)] md:text-4xl">
+        Something went wrong!
+      </h1>
+      <p className="max-w-md text-base text-[var(--color-05)]">
+        An unexpected error occurred while loading this page. Please try again
+        or return to the homepage.
+      </p>
+      <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+        {reset && (
+          <Button type="button" onClick={() => reset()} className="gap-2">
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            <span>Try Again</span>
+          </Button>
+        )}
+        <Button asChild variant="outline" className="gap-2">
+          <Link to="/">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Return Home</span>
+          </Link>
+        </Button>
+      </div>
+    </main>
+  );
+}
+
+function RootNotFoundComponent() {
+  return (
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-5 px-6 py-24 text-center">
+      <p className="text-sm font-semibold uppercase tracking-widest text-[var(--color-02)]">
+        404
+      </p>
+      <h1 className="text-3xl font-bold tracking-tight text-[var(--color-01)] md:text-4xl">
+        Page Not Found
+      </h1>
+      <p className="max-w-md text-base text-[var(--color-05)]">
+        We couldn&apos;t find the page or resource you were looking for. It may
+        have been moved or removed.
+      </p>
+      <div className="pt-2">
+        <Button asChild variant="outline" className="gap-2">
+          <Link to="/">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Return Home</span>
+          </Link>
+        </Button>
+      </div>
+    </main>
+  );
+}

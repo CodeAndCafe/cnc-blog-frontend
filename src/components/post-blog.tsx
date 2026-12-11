@@ -1,8 +1,8 @@
 'use client';
 
+import { Link } from '@tanstack/react-router';
 import dayjs from 'dayjs';
 import { ArrowUpRight } from 'lucide-react';
-import Link from 'next/link';
 import { useDispatch } from 'react-redux';
 
 import '@/styles/components/post-blog.scss';
@@ -44,9 +44,6 @@ export default function PostBlog({
     postItems.title ||
     String(postItems.id ?? postItems._id ?? '')
   ).trim();
-  const postHref = slugOrTitle
-    ? `/blogs/${encodeURIComponent(slugOrTitle)}`
-    : '/';
 
   const authorUsername = postItems.authorProfile?.username?.trim() || '';
   const hasPublicAuthorProfile = Boolean(
@@ -88,7 +85,8 @@ export default function PostBlog({
             {hasPublicAuthorProfile && (
               <>
                 <Link
-                  href={`/${encodeURIComponent(authorUsername)}`}
+                  to="/$username"
+                  params={{ username: authorUsername }}
                   className="relative z-10 inline-flex items-center hover:underline"
                 >
                   {authorDisplayName}
@@ -106,13 +104,24 @@ export default function PostBlog({
         {postItems.title && (
           <div className="post-title-row">
             <h3 className="post-title" title={postItems.title}>
-              <Link
-                href={postHref}
-                onClick={handleNavigate}
-                className="text-inherit no-underline after:absolute after:inset-0 after:z-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-[var(--color-02)]"
-              >
-                {postItems.title}
-              </Link>
+              {slugOrTitle ? (
+                <Link
+                  to="/blogs/$blogId"
+                  params={{ blogId: slugOrTitle }}
+                  onClick={handleNavigate}
+                  className="text-inherit no-underline after:absolute after:inset-0 after:z-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-[var(--color-02)]"
+                >
+                  {postItems.title}
+                </Link>
+              ) : (
+                <Link
+                  to="/"
+                  onClick={handleNavigate}
+                  className="text-inherit no-underline after:absolute after:inset-0 after:z-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-[var(--color-02)]"
+                >
+                  {postItems.title}
+                </Link>
+              )}
             </h3>
             <ArrowUpRight
               className="post-arrow h-5 w-5 shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"

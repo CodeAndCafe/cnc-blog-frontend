@@ -1,5 +1,6 @@
 'use client';
 
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
   Check,
   CornerDownRight,
@@ -13,8 +14,6 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
 import React, {
   useCallback,
   useEffect,
@@ -343,7 +342,8 @@ function renderCommentContentWithMentions(content: string): React.ReactNode[] {
     nodes.push(
       <Link
         key={`mention-${keyCounter++}`}
-        href={`/${encodeURIComponent(cleanUsername)}`}
+        to="/$username"
+        params={{ username: cleanUsername }}
         className="bg-[var(--color-02)]/[0.12] hover:bg-[var(--color-02)]/20 inline break-all rounded-md px-1.5 py-0.5 font-semibold text-[var(--color-02)] transition-colors hover:underline"
       >
         @{cleanUsername}
@@ -412,7 +412,8 @@ function CommentAvatar({
   if (author.username) {
     return (
       <Link
-        href={`/${encodeURIComponent(author.username)}`}
+        to="/$username"
+        params={{ username: author.username }}
         title={`Xem trang cá nhân của ${displayName}`}
         className="shrink-0 transition-opacity hover:opacity-85"
       >
@@ -429,8 +430,8 @@ export default function PostCommentsSection({
   postSlug,
   postAuthorId,
 }: PostCommentsSectionProps) {
-  const router = useRouter();
-  const pathname = usePathname();
+  const navigate = useNavigate();
+  const pathname = useLocation({ select: (location) => location.pathname });
   const reduxUser = useSelector((state: IUserState) => state.user);
   const [cookies] = useCookies([
     'userId',
@@ -512,7 +513,6 @@ export default function PostCommentsSection({
   const postRef = (postId || postSlug || '').trim();
   const redirectTarget =
     pathname || `/blogs/${encodeURIComponent(postSlug || postId)}`;
-  const loginHref = `/login?redirect=${encodeURIComponent(redirectTarget)}`;
 
   const totalCount = useMemo(() => countTreeComments(comments), [comments]);
 
@@ -764,7 +764,7 @@ export default function PostCommentsSection({
     const trimmed = newCommentText.trim();
     if (!trimmed || !postRef || isSubmittingMain) return;
     if (!isAuthenticated) {
-      router.push(loginHref);
+      void navigate({ to: '/login', search: { redirect: redirectTarget } });
       return;
     }
 
@@ -793,7 +793,7 @@ export default function PostCommentsSection({
 
   const handleOpenReply = (rootComment: ICommentItem, target: ICommentItem) => {
     if (!isAuthenticated) {
-      router.push(loginHref);
+      void navigate({ to: '/login', search: { redirect: redirectTarget } });
       return;
     }
 
@@ -844,7 +844,7 @@ export default function PostCommentsSection({
     const trimmed = replyText.trim();
     if (!trimmed || !replyTarget || !postRef || isSubmittingReply) return;
     if (!isAuthenticated) {
-      router.push(loginHref);
+      void navigate({ to: '/login', search: { redirect: redirectTarget } });
       return;
     }
 
@@ -878,7 +878,7 @@ export default function PostCommentsSection({
 
   const handleToggleLike = async (comment: ICommentItem) => {
     if (!isAuthenticated) {
-      router.push(loginHref);
+      void navigate({ to: '/login', search: { redirect: redirectTarget } });
       return;
     }
     if (likingIds[comment.id]) return;
@@ -1111,7 +1111,8 @@ export default function PostCommentsSection({
                 <div className="mb-1 flex flex-wrap items-center gap-1.5">
                   {authorUsername ? (
                     <Link
-                      href={`/${encodeURIComponent(authorUsername)}`}
+                      to="/$username"
+                      params={{ username: authorUsername }}
                       className="text-[13px] font-bold leading-snug text-[var(--color-01)] hover:underline"
                     >
                       {authorName}
@@ -1400,7 +1401,7 @@ export default function PostCommentsSection({
               asChild
               className="hover:bg-[var(--color-02)]/90 min-h-[44px] w-full gap-2 rounded-full bg-[var(--color-02)] text-white sm:w-auto"
             >
-              <Link href={loginHref}>
+              <Link to="/login" search={{ redirect: redirectTarget }}>
                 <LogIn className="h-4 w-4" />
                 <span>Đăng nhập để bình luận</span>
               </Link>

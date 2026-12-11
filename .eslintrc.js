@@ -4,11 +4,24 @@ module.exports = {
     es2021: true,
     node: true,
   },
+  ignorePatterns: [
+    '.output/**',
+    '.nitro/**',
+    '.tanstack/**',
+    'dist/**',
+    'src/routeTree.gen.ts',
+  ],
+  settings: {
+    react: {
+      version: 'detect',
+    },
+  },
   plugins: ['@typescript-eslint', 'simple-import-sort', 'unused-imports'],
   extends: [
     'eslint:recommended',
-    'next',
-    'next/core-web-vitals',
+    'plugin:react/recommended',
+    'plugin:react/jsx-runtime',
+    'plugin:react-hooks/recommended',
     'plugin:@typescript-eslint/recommended',
     'prettier',
   ],
@@ -17,6 +30,7 @@ module.exports = {
     'no-console': 'off',
     '@typescript-eslint/explicit-module-boundary-types': 'off',
     '@typescript-eslint/no-var-requires': 'off',
+    'react/prop-types': 'off',
     'react/no-unescaped-entities': 'off',
     'react/jsx-curly-brace-presence': [
       'warn',
@@ -29,7 +43,6 @@ module.exports = {
     '@typescript-eslint/no-empty-function': 'off',
     'unused-imports/no-unused-vars': 'off',
     'react-hooks/rules-of-hooks': 'off',
-    '@next/next/no-img-element': 'off',
     'no-useless-escape': 'off',
     //#endregion  //*======== Unused Import ===========
 

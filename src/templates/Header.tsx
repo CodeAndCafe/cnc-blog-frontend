@@ -1,5 +1,6 @@
 'use client';
 
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
   BriefcaseBusiness,
   Menu,
@@ -8,9 +9,6 @@ import {
   UserCircle2,
   X,
 } from 'lucide-react';
-import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { useTheme } from 'next-themes';
 import React, { useEffect, useState } from 'react';
 import { useCookies } from 'react-cookie';
 import { createPortal } from 'react-dom';
@@ -25,17 +23,29 @@ import { Button } from '@/components/ui/button';
 import { login, logout, setUsername } from '@/store/auth.store';
 
 import { useChat } from '@/providers/ChatProvider';
+import { useTheme } from '@/providers/theme-provider';
 import { getProfileRequest } from '@/requests/auth/loginRequest';
 import { logoutRequest } from '@/requests/auth/logoutRequest';
 import { isValidUuid } from '@/utils/auth';
 import { isApiError } from '@/utils/error';
 
-import { IPathType } from '@/types/layout';
+type HeaderNavPath =
+  | '/'
+  | '/about'
+  | '/new-post'
+  | '/cv-studio'
+  | '/interviews'
+  | '/messenger';
+
+interface HeaderNavItem {
+  name: string;
+  path: HeaderNavPath;
+}
 
 export default function Header() {
   const dispatch = useDispatch();
-  const pathName = usePathname();
-  const router = useRouter();
+  const pathName = useLocation({ select: (location) => location.pathname });
+  const navigate = useNavigate();
   const { totalUnread: chatUnreadCount } = useChat();
   const { setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
@@ -64,26 +74,26 @@ export default function Header() {
     : undefined;
   const currentTheme = mounted && resolvedTheme === 'dark' ? 'dark' : 'light';
 
-  const menuList: IPathType[] = [
+  const menuList: HeaderNavItem[] = [
     { name: 'About', path: '/about' },
     ...(isAuthenticated
       ? [
-          { name: 'Newsletter', path: '/new-post' },
-          { name: 'CV Studio', path: '/cv-studio' },
-          { name: 'Kinh nghiệm PV', path: '/interviews' },
+          { name: 'Newsletter', path: '/new-post' as const },
+          { name: 'CV Studio', path: '/cv-studio' as const },
+          { name: 'Kinh nghiệm PV', path: '/interviews' as const },
         ]
       : []),
   ];
 
-  const menuMobileList: IPathType[] = [
+  const menuMobileList: HeaderNavItem[] = [
     { name: 'Home', path: '/' },
     { name: 'About', path: '/about' },
     ...(isAuthenticated
       ? [
-          { name: 'Newsletter', path: '/new-post' },
-          { name: 'CV Studio', path: '/cv-studio' },
-          { name: 'Kinh nghiệm PV', path: '/interviews' },
-          { name: 'Messenger', path: '/messenger' },
+          { name: 'Newsletter', path: '/new-post' as const },
+          { name: 'CV Studio', path: '/cv-studio' as const },
+          { name: 'Kinh nghiệm PV', path: '/interviews' as const },
+          { name: 'Messenger', path: '/messenger' as const },
         ]
       : []),
   ];
@@ -122,7 +132,7 @@ export default function Header() {
       removeCookie('isLoggedIn', { path: '/' });
       dispatch(logout());
       setShowMenu(false);
-      router.push('/login');
+      void navigate({ to: '/login' });
     }
   };
 
@@ -220,7 +230,7 @@ export default function Header() {
       <header className="cv-no-print sticky top-0 z-40 w-full border-b border-[var(--border-subtle)] bg-[var(--surface-glass)] backdrop-blur-md">
         <div className="mx-auto flex h-[72px] w-full max-w-[1280px] items-center justify-between gap-2 px-4 sm:px-6 lg:px-5 xl:px-12">
           <Link
-            href="/"
+            to="/"
             aria-label="Code & Cafe — Home"
             className="inline-flex shrink-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-11)]"
           >
@@ -232,12 +242,12 @@ export default function Header() {
               aria-label="Primary navigation"
               className="hidden items-center lg:flex lg:gap-2 xl:gap-5"
             >
-              {menuList.map((item: IPathType) => {
+              {menuList.map((item: HeaderNavItem) => {
                 const active = isNavItemActive(item.path);
                 return (
                   <Link
                     key={item.path}
-                    href={item.path}
+                    to={item.path}
                     aria-current={active ? 'page' : undefined}
                     className="group whitespace-nowrap px-1 py-1 text-[13px] text-[var(--color-01)] transition-colors hover:text-[var(--brand-accent-ink)] xl:px-2 xl:text-sm"
                   >
@@ -265,7 +275,8 @@ export default function Header() {
               })}
               {isAuthenticated && currentUsername && (
                 <Link
-                  href={`/${encodeURIComponent(currentUsername)}`}
+                  to="/$username"
+                  params={{ username: currentUsername }}
                   aria-current={
                     activeLink === `/${currentUsername}` ? 'page' : undefined
                   }
@@ -288,7 +299,7 @@ export default function Header() {
 
             {isAuthenticated && (
               <Link
-                href="/messenger"
+                to="/messenger"
                 aria-current={isMessengerActive ? 'page' : undefined}
                 aria-label={
                   chatUnreadCount > 0
@@ -331,7 +342,7 @@ export default function Header() {
                   asChild
                   className="whitespace-nowrap px-2.5 xl:px-4"
                 >
-                  <Link href="/login">Log In</Link>
+                  <Link to="/login">Log In</Link>
                 </Button>
               )}
               <ToggleMode value={currentTheme} onChange={onToggle} />
@@ -371,7 +382,7 @@ export default function Header() {
 
             <div className="my-auto flex w-full max-w-xs flex-col items-center gap-5">
               <Link
-                href="/"
+                to="/"
                 onClick={handleCloseMenu}
                 aria-label="Code & Cafe — Home"
                 className="inline-flex min-h-[44px] items-center"
@@ -383,12 +394,12 @@ export default function Header() {
                 aria-label="Mobile navigation"
                 className="flex w-full flex-col items-center gap-2"
               >
-                {menuMobileList.map((item: IPathType) => {
+                {menuMobileList.map((item: HeaderNavItem) => {
                   const active = isNavItemActive(item.path);
                   return (
                     <Link
                       key={item.path}
-                      href={item.path}
+                      to={item.path}
                       onClick={handleCloseMenu}
                       aria-current={active ? 'page' : undefined}
                       className="group inline-flex min-h-[44px] items-center px-3 text-lg font-medium text-[var(--color-12)] transition-colors hover:text-[var(--brand-accent-ink)]"
@@ -428,7 +439,8 @@ export default function Header() {
                 })}
                 {isAuthenticated && currentUsername && (
                   <Link
-                    href={`/${encodeURIComponent(currentUsername)}`}
+                    to="/$username"
+                    params={{ username: currentUsername }}
                     onClick={handleCloseMenu}
                     className="mt-1 inline-flex min-h-[44px] max-w-full items-center justify-center overflow-hidden rounded-full border border-[var(--brand-accent-ink)] px-4 py-2 text-base font-medium text-[var(--brand-accent-ink)] transition-colors hover:bg-[#6941c6]/10 dark:hover:bg-[#9e77ed]/15"
                   >
@@ -450,7 +462,7 @@ export default function Header() {
                 </Button>
               ) : (
                 <Button variant="outline" asChild className="min-h-[44px] px-6">
-                  <Link href="/login" onClick={handleCloseMenu}>
+                  <Link to="/login" onClick={handleCloseMenu}>
                     Log In
                   </Link>
                 </Button>

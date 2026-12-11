@@ -1,5 +1,6 @@
 'use client';
 
+import { Link } from '@tanstack/react-router';
 import {
   ArrowUpRight,
   Award,
@@ -28,7 +29,6 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react';
-import Link from 'next/link';
 import React, { useMemo, useState } from 'react';
 
 import '@/styles/cv.scss';
@@ -1526,7 +1526,7 @@ export default function CvRenderer({
             size="sm"
             className="cv-accent-btn min-h-[44px] gap-1.5 border lg:min-h-[36px]"
           >
-            <Link href="/cv-studio">
+            <Link to="/cv-studio">
               <Pencil className="h-3.5 w-3.5" />
               <span>{copy.edit}</span>
             </Link>
@@ -1610,7 +1610,7 @@ export default function CvRenderer({
             </button>
             {isOwner && (
               <Link
-                href="/cv-studio"
+                to="/cv-studio"
                 aria-label={copy.edit}
                 title={copy.edit}
                 className="cv-apple-floatbar__btn cv-apple-floatbar__btn--primary"

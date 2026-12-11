@@ -9,7 +9,13 @@ import { ChatProvider } from '@/providers/ChatProvider';
 import { I18nProviders } from '@/providers/i18n-provider';
 import { ThemeProvider } from '@/providers/theme-provider';
 
-export function AppProviders({ children }: { children: React.ReactNode }) {
+export function AppProviders({
+  children,
+  initialLang,
+}: {
+  children: React.ReactNode;
+  initialLang?: string;
+}) {
   useEffect(() => {
     const state = persistor.getState();
     if (!state.bootstrapped && state.registry.length === 0) {
@@ -25,7 +31,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       disableTransitionOnChange
     >
       <Provider store={store}>
-        <I18nProviders>
+        <I18nProviders initialLang={initialLang}>
           <ChatProvider>{children}</ChatProvider>
         </I18nProviders>
       </Provider>

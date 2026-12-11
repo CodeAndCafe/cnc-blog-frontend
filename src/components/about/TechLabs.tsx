@@ -1947,7 +1947,7 @@ function HieuLiveStackProbeLab({
 
       {/* Real Health Probe Cards */}
       <div className="about-lab-probe__endpoints">
-        {/* Card 1: Next.js Web Health */}
+        {/* Card 1: TanStack Start Web Health */}
         <div
           className={cn('about-lab-probe__card', statusClass(webProbe.status))}
         >

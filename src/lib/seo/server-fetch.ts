@@ -1,5 +1,3 @@
-import { cache } from 'react';
-
 import { getRuntimeApiUrl } from '@/lib/runtime-config';
 import { isReservedUsername } from '@/lib/seo/site';
 
@@ -94,56 +92,57 @@ async function fetchJsonWithTimeout<T>(
   }
 }
 
-const fetchPostsServerCached = cache(
-  async (pageNumber: number, pageSize: number): Promise<IPostList | null> => {
-    const apiUrl = getRuntimeApiUrl();
-    if (!apiUrl) {
-      return null;
-    }
+async function fetchPostsServerInternal(
+  pageNumber: number,
+  pageSize: number,
+): Promise<IPostList | null> {
+  const apiUrl = getRuntimeApiUrl();
+  if (!apiUrl) {
+    return null;
+  }
 
-    const params = new URLSearchParams({
-      pageNumber: String(pageNumber),
-      pageSize: String(pageSize),
-    });
+  const params = new URLSearchParams({
+    pageNumber: String(pageNumber),
+    pageSize: String(pageSize),
+  });
 
-    const result = await fetchJsonWithTimeout<IRawPostsResponse>(
-      `${apiUrl}/api/posts?${params.toString()}`,
-    );
+  const result = await fetchJsonWithTimeout<IRawPostsResponse>(
+    `${apiUrl}/api/posts?${params.toString()}`,
+  );
 
-    if (!result.ok || !result.data || !Array.isArray(result.data.posts)) {
-      return null;
-    }
+  if (!result.ok || !result.data || !Array.isArray(result.data.posts)) {
+    return null;
+  }
 
-    const posts = result.data.posts;
-    const totalPosts =
-      typeof result.data.totalPosts === 'number' &&
-      Number.isFinite(result.data.totalPosts)
-        ? result.data.totalPosts
-        : posts.length;
-    const totalPage =
-      typeof result.data.totalPage === 'number' &&
-      Number.isFinite(result.data.totalPage)
-        ? result.data.totalPage
-        : totalPosts > 0
-          ? Math.ceil(totalPosts / pageSize)
-          : 0;
-    const currentPage =
-      typeof result.data.currentPage === 'number' &&
-      Number.isFinite(result.data.currentPage)
-        ? result.data.currentPage
-        : pageNumber;
+  const posts = result.data.posts;
+  const totalPosts =
+    typeof result.data.totalPosts === 'number' &&
+    Number.isFinite(result.data.totalPosts)
+      ? result.data.totalPosts
+      : posts.length;
+  const totalPage =
+    typeof result.data.totalPage === 'number' &&
+    Number.isFinite(result.data.totalPage)
+      ? result.data.totalPage
+      : totalPosts > 0
+        ? Math.ceil(totalPosts / pageSize)
+        : 0;
+  const currentPage =
+    typeof result.data.currentPage === 'number' &&
+    Number.isFinite(result.data.currentPage)
+      ? result.data.currentPage
+      : pageNumber;
 
-    return {
-      posts,
-      currentPage,
-      totalPage,
-      totalPosts,
-    };
-  },
-);
+  return {
+    posts,
+    currentPage,
+    totalPage,
+    totalPosts,
+  };
+}
 
 /**
- * Fetch paginated active posts on the server (deduplicated per request via React `cache()`).
+ * Fetch paginated active posts on the server (request-safe, uncached).
  */
 export async function fetchPostsServer(
   pageNumber = 1,
@@ -156,56 +155,18 @@ export async function fetchPostsServer(
       ? Math.min(Math.floor(pageSize), 200)
       : 10;
 
-  return fetchPostsServerCached(safePage, safeSize);
+  return fetchPostsServerInternal(safePage, safeSize);
 }
 
-const fetchRecentPostsServerCached = cache(
-  async (limit: number): Promise<IPostItem[]> => {
-    const list = await fetchPostsServerCached(1, limit);
-    return list?.posts ?? [];
-  },
-);
-
 /**
- * Fetch recent active posts on the server (deduplicated per request via React `cache()`).
+ * Fetch recent active posts on the server (request-safe, uncached).
  */
 export async function fetchRecentPostsServer(limit = 3): Promise<IPostItem[]> {
   const safeLimit =
     Number.isFinite(limit) && limit >= 1 ? Math.min(Math.floor(limit), 50) : 3;
-  return fetchRecentPostsServerCached(safeLimit);
+  const list = await fetchPostsServerInternal(1, safeLimit);
+  return list?.posts ?? [];
 }
-
-const fetchPostBySlugServerCached = cache(
-  async (
-    slugOrId: string,
-  ): Promise<{ status: number; data: IPostItemDetail | null }> => {
-    const apiUrl = getRuntimeApiUrl();
-    if (!apiUrl) {
-      return { status: 0, data: null };
-    }
-
-    const result = await fetchJsonWithTimeout<IPostItemDetail>(
-      `${apiUrl}/api/posts/${encodeURIComponent(slugOrId)}`,
-    );
-
-    if (
-      result.ok &&
-      result.data &&
-      typeof result.data === 'object' &&
-      typeof result.data.title === 'string'
-    ) {
-      return {
-        status: result.status,
-        data: result.data,
-      };
-    }
-
-    return {
-      status: result.status,
-      data: null,
-    };
-  },
-);
 
 /**
  * Fetch a single post detail by slug or ID on the server.
@@ -219,41 +180,32 @@ export async function fetchPostBySlugServer(
     return { status: 404, data: null };
   }
 
-  return fetchPostBySlugServerCached(normalized);
-}
+  const apiUrl = getRuntimeApiUrl();
+  if (!apiUrl) {
+    return { status: 0, data: null };
+  }
 
-const fetchPublicCvServerCached = cache(
-  async (
-    username: string,
-  ): Promise<{ status: number; data: ICvEnvelopeResponse | null }> => {
-    const apiUrl = getRuntimeApiUrl();
-    if (!apiUrl) {
-      return { status: 0, data: null };
-    }
+  const result = await fetchJsonWithTimeout<IPostItemDetail>(
+    `${apiUrl}/api/posts/${encodeURIComponent(normalized)}`,
+  );
 
-    const result = await fetchJsonWithTimeout<ICvEnvelopeResponse>(
-      `${apiUrl}/api/cv/${encodeURIComponent(username)}`,
-    );
-
-    if (
-      result.ok &&
-      result.data &&
-      typeof result.data === 'object' &&
-      result.data.user &&
-      result.data.cv
-    ) {
-      return {
-        status: result.status,
-        data: result.data,
-      };
-    }
-
+  if (
+    result.ok &&
+    result.data &&
+    typeof result.data === 'object' &&
+    typeof result.data.title === 'string'
+  ) {
     return {
       status: result.status,
-      data: null,
+      data: result.data,
     };
-  },
-);
+  }
+
+  return {
+    status: result.status,
+    data: null,
+  };
+}
 
 /**
  * Fetch a public CV envelope by username on the server.
@@ -267,7 +219,32 @@ export async function fetchPublicCvServer(
     return { status: 404, data: null };
   }
 
-  return fetchPublicCvServerCached(normalized);
+  const apiUrl = getRuntimeApiUrl();
+  if (!apiUrl) {
+    return { status: 0, data: null };
+  }
+
+  const result = await fetchJsonWithTimeout<ICvEnvelopeResponse>(
+    `${apiUrl}/api/cv/${encodeURIComponent(normalized)}`,
+  );
+
+  if (
+    result.ok &&
+    result.data &&
+    typeof result.data === 'object' &&
+    result.data.user &&
+    result.data.cv
+  ) {
+    return {
+      status: result.status,
+      data: result.data,
+    };
+  }
+
+  return {
+    status: result.status,
+    data: null,
+  };
 }
 
 /**
@@ -275,90 +252,88 @@ export async function fetchPublicCvServer(
  * Gracefully falls back to deduplicating `authorProfile.username` from `GET /api/posts`
  * if `/api/cv` returns 404 or an upstream error during a rolling deploy.
  */
-export const fetchPublicCvIndexServer = cache(
-  async (): Promise<Array<{ username: string; updatedAt?: string }>> => {
-    const apiUrl = getRuntimeApiUrl();
-    if (!apiUrl) {
-      return [];
+export async function fetchPublicCvIndexServer(): Promise<
+  Array<{ username: string; updatedAt?: string }>
+> {
+  const apiUrl = getRuntimeApiUrl();
+  if (!apiUrl) {
+    return [];
+  }
+
+  const indexResult = await fetchJsonWithTimeout<IRawCvIndexResponse>(
+    `${apiUrl}/api/cv`,
+  );
+
+  if (
+    indexResult.ok &&
+    indexResult.data &&
+    Array.isArray(indexResult.data.cvs)
+  ) {
+    const seen = new Set<string>();
+    const entries: IPublicCvIndexEntry[] = [];
+
+    for (const item of indexResult.data.cvs) {
+      const username =
+        typeof item?.username === 'string' ? item.username.trim() : '';
+      if (!username || isReservedUsername(username)) {
+        continue;
+      }
+      const key = username.toLowerCase();
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+
+      const updatedAt =
+        typeof item.updatedAt === 'string' && item.updatedAt.trim()
+          ? item.updatedAt.trim()
+          : undefined;
+      entries.push(updatedAt ? { username, updatedAt } : { username });
     }
 
-    const indexResult = await fetchJsonWithTimeout<IRawCvIndexResponse>(
-      `${apiUrl}/api/cv`,
+    return entries;
+  }
+
+  // Rolling-deploy fallback: derive active author usernames from public posts
+  const byKey = new Map<string, IPublicCvIndexEntry>();
+
+  for (let page = 1; page <= FALLBACK_CV_SCAN_MAX_PAGES; page += 1) {
+    const postList = await fetchPostsServerInternal(
+      page,
+      FALLBACK_CV_SCAN_PAGE_SIZE,
     );
-
-    if (
-      indexResult.ok &&
-      indexResult.data &&
-      Array.isArray(indexResult.data.cvs)
-    ) {
-      const seen = new Set<string>();
-      const entries: IPublicCvIndexEntry[] = [];
-
-      for (const item of indexResult.data.cvs) {
-        const username =
-          typeof item?.username === 'string' ? item.username.trim() : '';
-        if (!username || isReservedUsername(username)) {
-          continue;
-        }
-        const key = username.toLowerCase();
-        if (seen.has(key)) {
-          continue;
-        }
-        seen.add(key);
-
-        const updatedAt =
-          typeof item.updatedAt === 'string' && item.updatedAt.trim()
-            ? item.updatedAt.trim()
-            : undefined;
-        entries.push(updatedAt ? { username, updatedAt } : { username });
-      }
-
-      return entries;
+    if (!postList || postList.posts.length === 0) {
+      break;
     }
 
-    // Rolling-deploy fallback: derive active author usernames from public posts
-    const byKey = new Map<string, IPublicCvIndexEntry>();
-
-    for (let page = 1; page <= FALLBACK_CV_SCAN_MAX_PAGES; page += 1) {
-      const postList = await fetchPostsServerCached(
-        page,
-        FALLBACK_CV_SCAN_PAGE_SIZE,
-      );
-      if (!postList || postList.posts.length === 0) {
-        break;
+    for (const post of postList.posts) {
+      const username = post.authorProfile?.username?.trim() || '';
+      if (!username || isReservedUsername(username)) {
+        continue;
       }
+      const key = username.toLowerCase();
+      const postWithUpdated = post as IPostItem & { updatedAt?: string };
+      const candidateDate = postWithUpdated.updatedAt || post.createdAt;
+      const existing = byKey.get(key);
 
-      for (const post of postList.posts) {
-        const username = post.authorProfile?.username?.trim() || '';
-        if (!username || isReservedUsername(username)) {
-          continue;
-        }
-        const key = username.toLowerCase();
-        const postWithUpdated = post as IPostItem & { updatedAt?: string };
-        const candidateDate = postWithUpdated.updatedAt || post.createdAt;
-        const existing = byKey.get(key);
-
-        if (!existing) {
-          byKey.set(
-            key,
-            candidateDate
-              ? { username, updatedAt: candidateDate }
-              : { username },
-          );
-        } else if (
-          candidateDate &&
-          (!existing.updatedAt ||
-            Date.parse(candidateDate) > Date.parse(existing.updatedAt))
-        ) {
-          existing.updatedAt = candidateDate;
-        }
-      }
-
-      if (page >= postList.totalPage) {
-        break;
+      if (!existing) {
+        byKey.set(
+          key,
+          candidateDate ? { username, updatedAt: candidateDate } : { username },
+        );
+      } else if (
+        candidateDate &&
+        (!existing.updatedAt ||
+          Date.parse(candidateDate) > Date.parse(existing.updatedAt))
+      ) {
+        existing.updatedAt = candidateDate;
       }
     }
 
-    return Array.from(byKey.values());
-  },
-);
+    if (page >= postList.totalPage) {
+      break;
+    }
+  }
+
+  return Array.from(byKey.values());
+}

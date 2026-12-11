@@ -1,6 +1,6 @@
 'use client';
 
-import { usePathname, useRouter } from 'next/navigation';
+import { useLocation, useNavigate } from '@tanstack/react-router';
 import React, {
   createContext,
   useCallback,
@@ -171,8 +171,8 @@ interface IChatContextValue {
 const ChatContext = createContext<IChatContextValue | null>(null);
 
 export function ChatProvider({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
-  const pathname = usePathname();
+  const navigate = useNavigate();
+  const pathname = useLocation({ select: (location) => location.pathname });
   const [cookies] = useCookies([
     'accessToken',
     'ssoToken',
@@ -303,12 +303,12 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         target = fullPath;
       }
     }
-    const loginUrl =
-      target && target !== '/login'
-        ? `/login?redirect=${encodeURIComponent(target)}`
-        : '/login';
-    router.push(loginUrl);
-  }, [pathname, router]);
+    if (target && target !== '/login') {
+      void navigate({ to: '/login', search: { redirect: target } });
+    } else {
+      void navigate({ to: '/login' });
+    }
+  }, [pathname, navigate]);
 
   const refreshConversations = useCallback(async () => {
     if (!token) return;

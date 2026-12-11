@@ -15,8 +15,7 @@ import {
   Upload,
   Zap,
 } from 'lucide-react';
-import dynamic from 'next/dynamic';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
 import 'react-quill/dist/quill.snow.css';
 
@@ -84,15 +83,45 @@ const APPLE_BENTO_ICON_OPTIONS: Array<{
   { id: 'compass', label: 'Compass', Icon: Compass },
 ];
 
-const ReactQuill = dynamic(() => import('react-quill'), {
-  ssr: false,
-  loading: () => (
+const ReactQuillLazy = lazy(() => import('react-quill'));
+
+function ClientQuillEditor({
+  value,
+  onChange,
+  modules,
+}: {
+  value: string;
+  onChange: (val: string) => void;
+  modules: Record<string, unknown>;
+}) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const fallback = (
     <div className="border-[var(--border-color-01)]/20 flex items-center justify-center gap-2 rounded-lg border p-6 text-sm text-[var(--color-05)]">
       <Spinner />
       <span>Đang tải trình soạn thảo...</span>
     </div>
-  ),
-});
+  );
+
+  if (!mounted) {
+    return fallback;
+  }
+
+  return (
+    <Suspense fallback={fallback}>
+      <ReactQuillLazy
+        theme="snow"
+        value={value}
+        onChange={onChange}
+        modules={modules}
+      />
+    </Suspense>
+  );
+}
 
 interface CommaListInputProps {
   value: string[];
@@ -1155,8 +1184,7 @@ export default function CvBlockEditor({
             vào trang CV của bạn.
           </p>
           <div className="cv-studio-quill">
-            <ReactQuill
-              theme="snow"
+            <ClientQuillEditor
               value={html}
               onChange={(val) =>
                 onChangeData({

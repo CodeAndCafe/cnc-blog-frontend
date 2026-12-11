@@ -1,0 +1,392 @@
+import {
+  createFileRoute,
+  Link,
+  useNavigate,
+  useRouter,
+} from '@tanstack/react-router';
+import { ArrowLeft, KeyRound, Lock, UserRound } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useCookies } from 'react-cookie';
+import { useTranslation } from 'react-i18next';
+import { useDispatch } from 'react-redux';
+
+import {
+  getRuntimeApiUrl,
+  getRuntimeSsoAccountUrl,
+} from '@/lib/runtime-config';
+import { useLocale } from '@/hooks/useLocale';
+
+import BaseDialog from '@/components/base/BaseDialog';
+import BrandLogo from '@/components/brand/BrandLogo';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+
+import { login, setUsername } from '@/store/auth.store';
+
+import { getProfileRequest, loginRequest } from '@/requests/auth/loginRequest';
+import { isApiError } from '@/utils/error';
+
+import { ISelect } from '@/types/common/components';
+import { ILoginType } from '@/types/model/auth';
+
+type LoginSearch = {
+  error?: string;
+  token?: string;
+  userId?: string;
+  redirect?: string;
+};
+
+export const Route = createFileRoute('/_auth/login')({
+  validateSearch: (search: Record<string, unknown>): LoginSearch => ({
+    error: typeof search.error === 'string' ? search.error : undefined,
+    token: typeof search.token === 'string' ? search.token : undefined,
+    userId: typeof search.userId === 'string' ? search.userId : undefined,
+    redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
+  }),
+  head: () => ({
+    meta: [{ title: 'Sign In | Code & Cafe' }],
+  }),
+  component: LoginPage,
+});
+
+function LoginPage() {
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const router = useRouter();
+  const {
+    error: ssoError,
+    token: ssoToken,
+    userId: ssoUserId,
+    redirect: redirectParam,
+  } = Route.useSearch();
+
+  const [cookies, setCookie] = useCookies([
+    'userId',
+    'userRole',
+    'locale',
+    'ssoToken',
+    'accessToken',
+    'isLoggedIn',
+    'username',
+  ]);
+  const { t } = useTranslation();
+  const { changeLanguage } = useLocale();
+
+  const safeRedirectPath =
+    redirectParam &&
+    redirectParam.startsWith('/') &&
+    !redirectParam.startsWith('//')
+      ? redirectParam
+      : '/';
+
+  const [dataLogin, setDataLogin] = useState<ILoginType>({
+    username: '',
+    password: '',
+  });
+  const [dialogList, setDialogList] = useState({
+    visible: false,
+    message: '',
+    title: '',
+    submitBtn: 'Submit',
+  });
+  const [isSSOLoading, setIsSSOLoading] = useState(false);
+
+  const [language, setLanguage] = useState(cookies.locale || 'vi');
+  const languageList = useMemo(
+    () => [
+      { name: t('common.language.en'), value: 'en' },
+      { name: t('common.language.vi'), value: 'vi' },
+      { name: t('common.language.ja'), value: 'ja' },
+    ],
+    [t],
+  );
+
+  const selectedStatus = languageList.find((item) => item.value === language);
+
+  // Handle SSO callback
+  useEffect(() => {
+    if (ssoToken && ssoUserId) {
+      const cookieOpts = { path: '/', maxAge: 30 * 24 * 60 * 60 };
+      setCookie('userId', ssoUserId, cookieOpts);
+      setCookie('ssoToken', ssoToken, cookieOpts);
+      setCookie('accessToken', ssoToken, cookieOpts);
+      setCookie('isLoggedIn', true, cookieOpts);
+      dispatch(login(ssoUserId));
+
+      getProfileRequest(ssoToken)
+        .then((profile) => {
+          if (profile?.username) {
+            setCookie('username', profile.username, cookieOpts);
+            dispatch(setUsername(profile.username));
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          void router.navigate({ href: safeRedirectPath, replace: true });
+        });
+    }
+  }, [ssoToken, ssoUserId, dispatch, router, setCookie, safeRedirectPath]);
+
+  // Show SSO error if present
+  useEffect(() => {
+    if (ssoError === 'auth_failed') {
+      setDialogList((prev) => ({
+        ...prev,
+        visible: true,
+        message: t('pages.login.sso_error'),
+        title: 'Authentication Error',
+        submitBtn: 'OK',
+      }));
+      void navigate({ to: '/login', search: {}, replace: true });
+    }
+  }, [ssoError, t, navigate]);
+
+  const handleChangeInput = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    field: string,
+  ) => {
+    setDataLogin((prev) => ({ ...prev, [field]: e.target.value }));
+  };
+
+  const onChangeLanguage = (value: string) => {
+    setLanguage(value);
+    changeLanguage(value);
+  };
+
+  const handleSubmit = () => {
+    setDialogList((prev) => ({
+      ...prev,
+      visible: false,
+    }));
+  };
+
+  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const payload = {
+      username: dataLogin.username.trim(),
+      password: dataLogin.password,
+    };
+    try {
+      const response = await loginRequest(payload);
+      const userId = response.userId;
+      const userRole = response.userRole;
+      const token = response.token;
+      const cookieOpts = { path: '/', maxAge: 30 * 24 * 60 * 60 };
+
+      let canonicalUsername = payload.username;
+      if (token) {
+        setCookie('accessToken', token, cookieOpts);
+        try {
+          const profile = await getProfileRequest(token);
+          if (profile?.username) {
+            canonicalUsername = profile.username;
+          }
+        } catch {
+          // Fallback to submitted username if profile fetch fails
+        }
+      }
+
+      setCookie('userId', userId, cookieOpts);
+      if (userRole) {
+        setCookie('userRole', userRole, cookieOpts);
+      }
+      setCookie('username', canonicalUsername, cookieOpts);
+      setCookie('isLoggedIn', true, cookieOpts);
+
+      dispatch(login(userId));
+      dispatch(setUsername(canonicalUsername));
+      setDataLogin({
+        username: '',
+        password: '',
+      });
+      window.location.href = safeRedirectPath;
+    } catch (error: unknown) {
+      let message = 'Login failed. Please check your credentials.';
+      if (isApiError(error) && error.message) {
+        message = error.message;
+      }
+      setDialogList((prev) => ({
+        ...prev,
+        visible: true,
+        message,
+        title: 'Error',
+        submitBtn: 'Submit',
+      }));
+    }
+  };
+
+  const handleSSOLogin = () => {
+    setIsSSOLoading(true);
+    const apiBaseUrl = getRuntimeApiUrl();
+    window.location.href = `${apiBaseUrl}/auth/rauthy`;
+  };
+
+  const ssoAccountUrl = getRuntimeSsoAccountUrl();
+
+  return (
+    <main className="flex flex-1 flex-col justify-center px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
+      <div className="mx-auto w-full max-w-sm">
+        <Link
+          to="/"
+          className="mb-4 inline-flex min-h-[44px] items-center gap-2 text-sm text-[var(--color-05)] transition-colors hover:text-[var(--color-01)] sm:mb-6"
+        >
+          <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Back to Code &amp; Cafe</span>
+        </Link>
+        <div className="flex justify-center">
+          <Link
+            to="/"
+            aria-label="Code & Cafe — Home"
+            className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
+          >
+            <BrandLogo variant="lockup" size="md" showTagline />
+          </Link>
+        </div>
+      </div>
+
+      <div className="mx-auto mt-6 w-full max-w-sm sm:mt-8">
+        <Card className="shadow-2xl backdrop-blur-md">
+          <CardHeader className="px-4 pb-4 sm:px-6">
+            <h1 className="text-center text-xl font-bold leading-snug tracking-tight text-[var(--color-01)]">
+              {t('pages.login.title')}
+            </h1>
+          </CardHeader>
+          <CardContent className="px-4 sm:px-6">
+            <form onSubmit={handleLogin} className="space-y-5">
+              <div className="relative">
+                <UserRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-70" />
+                <Input
+                  id="username"
+                  name="username"
+                  type="text"
+                  required
+                  placeholder={t('pages.login.user_name')}
+                  autoComplete="username"
+                  value={dataLogin.username}
+                  onChange={(e) => handleChangeInput(e, 'username')}
+                  className="pl-10"
+                />
+              </div>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-70" />
+                <Input
+                  id="password"
+                  name="password"
+                  type="password"
+                  required
+                  placeholder={t('pages.login.password')}
+                  autoComplete="current-password"
+                  value={dataLogin.password}
+                  onChange={(e) => handleChangeInput(e, 'password')}
+                  className="pl-10"
+                />
+              </div>
+              <div>
+                <Button type="submit" size="full">
+                  {t('pages.login.submitBtn')}
+                </Button>
+              </div>
+            </form>
+
+            {/* SSO Login Section */}
+            <div className="mt-6">
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-gray-300 dark:border-gray-700" />
+                </div>
+                <div className="relative flex justify-center text-sm">
+                  <span className="bg-card px-2 text-gray-500">
+                    {t('pages.login.or_continue_with')}
+                  </span>
+                </div>
+              </div>
+              <div className="mt-5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="full"
+                  onClick={handleSSOLogin}
+                  disabled={isSSOLoading}
+                  className="flex items-center justify-center gap-2 border-2 border-[var(--color-01)] hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                  <KeyRound className="h-4 w-4" />
+                  {isSSOLoading ? 'Redirecting...' : t('pages.login.sso_login')}
+                </Button>
+                {ssoAccountUrl && (
+                  <div className="mt-2 text-center">
+                    <a
+                      href={ssoAccountUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[44px] items-center text-xs text-[var(--color-05)] underline-offset-4 hover:text-[var(--color-01)] hover:underline"
+                    >
+                      {t('pages.login.sso_account_portal')}
+                    </a>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center justify-between gap-4">
+              <div className="whitespace-nowrap text-sm text-[var(--color-01)]">
+                {t('pages.login.language')}
+              </div>
+              <Select value={language} onValueChange={onChangeLanguage}>
+                <SelectTrigger className="w-full min-w-0">
+                  <SelectValue>
+                    {selectedStatus && (
+                      <div className="flex items-center gap-2">
+                        <span>{selectedStatus.name}</span>
+                      </div>
+                    )}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {languageList.map((item: ISelect, index) => (
+                      <SelectItem key={index} value={item.value}>
+                        {item.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+          </CardContent>
+          <CardFooter className="flex w-full flex-col items-center gap-1 px-4 pt-2 text-center sm:px-6">
+            <Link
+              to="/forgot-password"
+              className="inline-flex min-h-[44px] items-center text-sm text-[var(--color-01)] hover:underline"
+            >
+              {t('pages.login.forgot_password')}
+            </Link>
+            <p className="flex flex-wrap items-center justify-center text-sm text-[var(--color-05)]">
+              <span className="pr-1">{t('pages.login.no_account')}</span>
+              <Link
+                to="/create-account"
+                className="inline-flex min-h-[44px] items-center font-medium text-primary hover:underline"
+              >
+                {t('pages.login.sign_up')}
+              </Link>
+            </p>
+          </CardFooter>
+        </Card>
+      </div>
+      <BaseDialog dialogList={dialogList} onSubmit={handleSubmit} />
+    </main>
+  );
+}

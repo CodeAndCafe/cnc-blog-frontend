@@ -1,29 +1,26 @@
 'use client';
 
-import dynamic from 'next/dynamic';
-import { usePathname } from 'next/navigation';
-import React, { useMemo } from 'react';
+import { useLocation } from '@tanstack/react-router';
+import React, { lazy, Suspense, useMemo } from 'react';
 
 import { LIST_NO_HEADER } from '@/constants/layout';
 import { useChat } from '@/providers/ChatProvider';
 import Footer from '@/templates/Footer';
 import Header from '@/templates/Header';
 
-const BlogChatRightDock = dynamic(
+const BlogChatRightDock = lazy(
   () => import('@/components/chat/BlogChatRightDock'),
-  { ssr: false },
 );
 
-const ForwardPostModal = dynamic(
+const ForwardPostModal = lazy(
   () => import('@/components/chat/ForwardPostModal'),
-  { ssr: false },
 );
 
 export default function MainLayout({
   children,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
-  const pathname = usePathname();
+  const pathname = useLocation({ select: (location) => location.pathname });
   const { mounted, isAuthenticated, forwardModalPost } = useChat();
 
   const showLayout = useMemo(
@@ -45,10 +42,10 @@ export default function MainLayout({
       </div>
       {showLayout && !isMessengerPage && <Footer />}
       {showAuthenticatedChat && (
-        <>
+        <Suspense fallback={null}>
           <BlogChatRightDock />
           {forwardModalPost ? <ForwardPostModal /> : null}
-        </>
+        </Suspense>
       )}
     </div>
   );

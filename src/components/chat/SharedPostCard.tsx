@@ -1,7 +1,7 @@
 'use client';
 
+import { Link } from '@tanstack/react-router';
 import { ArrowUpRight, FileText } from 'lucide-react';
-import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
 
 import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
@@ -21,7 +21,7 @@ export default function SharedPostCard({
 }: SharedPostCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const resolvedImage = resolveMediaUrl(post?.image);
-  const href = `/blogs/${encodeURIComponent(post.slug || post.id)}`;
+  const blogId = post.slug || post.id;
 
   useEffect(() => {
     setImgFailed(false);
@@ -33,7 +33,8 @@ export default function SharedPostCard({
 
   return (
     <Link
-      href={href}
+      to="/blogs/$blogId"
+      params={{ blogId }}
       onClick={(e) => e.stopPropagation()}
       className={`group block overflow-hidden rounded-xl border text-left transition-all ${
         isOwnMessage

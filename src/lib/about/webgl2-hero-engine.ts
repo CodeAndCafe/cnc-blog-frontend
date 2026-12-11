@@ -111,7 +111,7 @@ export const HERO_STACK_RINGS: ReadonlyArray<{
   darkRgb: [number, number, number];
 }> = [
   {
-    name: 'Next.js Web',
+    name: 'TanStack Web',
     radius: 1.06,
     tiltX: 0.48,
     tiltZ: 0.22,

@@ -2,10 +2,8 @@
 
 import { useEffect } from 'react';
 import { useCookies } from 'react-cookie';
+import { useTranslation } from 'react-i18next';
 
-import { initI18n } from '@/plugins/i18n';
-
-const i18n = initI18n();
 const SUPPORTED_HTML_LANGS = new Set(['vi', 'en', 'ja']);
 
 function normalizeHtmlLang(raw?: string | null): string | null {
@@ -17,6 +15,7 @@ function normalizeHtmlLang(raw?: string | null): string | null {
 }
 
 export function I18nClient({ children }: { children: React.ReactNode }) {
+  const { i18n } = useTranslation();
   const [cookies] = useCookies(['locale', 'i18next', 'NEXT_LOCALE']);
   const cookieLang = normalizeHtmlLang(
     cookies.locale || cookies.i18next || cookies.NEXT_LOCALE,
@@ -34,7 +33,7 @@ export function I18nClient({ children }: { children: React.ReactNode }) {
     if (document.documentElement.lang !== activeLang) {
       document.documentElement.lang = activeLang;
     }
-  }, [cookieLang]);
+  }, [cookieLang, i18n]);
 
   useEffect(() => {
     const syncDocumentLang = (lng?: string) => {
@@ -50,7 +49,7 @@ export function I18nClient({ children }: { children: React.ReactNode }) {
     return () => {
       i18n.off('languageChanged', syncDocumentLang);
     };
-  }, []);
+  }, [i18n]);
 
   return children;
 }

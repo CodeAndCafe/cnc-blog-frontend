@@ -1,0 +1,233 @@
+import { createServerFn } from '@tanstack/react-start';
+import { getCookie } from '@tanstack/react-start/server';
+
+import {
+  type AboutLocale,
+  type IAboutTeamPayload,
+  normalizeAboutLocale,
+  sanitizeCvForAbout,
+  TEAM_USERNAMES,
+} from '@/lib/about/team-data';
+import {
+  type IRuntimeConfig,
+  getServerRuntimeConfig,
+} from '@/lib/runtime-config';
+import {
+  fetchPostBySlugServer,
+  fetchPostsServer,
+  fetchPublicCvServer,
+  fetchRecentPostsServer,
+} from '@/lib/seo/server-fetch';
+import { getSiteUrl, isReservedUsername } from '@/lib/seo/site';
+
+import type { ICvEnvelopeResponse } from '@/types/model/cv';
+import type { IPostItem, IPostItemDetail } from '@/types/model/posts';
+
+const SUPPORTED_HTML_LANGS = new Set(['vi', 'en', 'ja']);
+
+function resolveLangFromCookies(): string {
+  const raw =
+    getCookie('locale') || getCookie('i18next') || getCookie('NEXT_LOCALE');
+
+  if (!raw) {
+    return 'vi';
+  }
+
+  const base = raw.trim().toLowerCase().split(/[-_]/)[0];
+  return SUPPORTED_HTML_LANGS.has(base) ? base : 'vi';
+}
+
+function decodeRouteParam(raw: string): string {
+  try {
+    return decodeURIComponent(raw || '').trim();
+  } catch {
+    return (raw || '').trim();
+  }
+}
+
+export interface IRootShellLoaderData {
+  initialLang: string;
+  runtimeConfig: IRuntimeConfig;
+  siteUrl: string;
+}
+
+export const getRootShellDataFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<IRootShellLoaderData> => {
+    return {
+      initialLang: resolveLangFromCookies(),
+      runtimeConfig: getServerRuntimeConfig(),
+      siteUrl: getSiteUrl(),
+    };
+  },
+);
+
+export interface IHomeLoaderData {
+  initialRecentPosts: IPostItem[] | null;
+  initialPosts: IPostItem[] | null;
+  initialPage: number;
+  initialTotalPages: number;
+  siteUrl: string;
+}
+
+export const getHomeDataFn = createServerFn({ method: 'GET' })
+  .validator((input: { page?: number }) => ({
+    page:
+      typeof input?.page === 'number' &&
+      Number.isFinite(input.page) &&
+      input.page >= 1
+        ? Math.floor(input.page)
+        : 1,
+  }))
+  .handler(async ({ data }): Promise<IHomeLoaderData> => {
+    const page = data.page;
+    const [recentPosts, postsResult] = await Promise.all([
+      fetchRecentPostsServer(3),
+      fetchPostsServer(page, 6),
+    ]);
+
+    const initialPosts = postsResult ? postsResult.posts : null;
+    const initialRecentPosts =
+      postsResult !== null || recentPosts.length > 0 ? recentPosts : null;
+    const initialTotalPages = postsResult
+      ? Math.max(
+          1,
+          postsResult.totalPage || Math.ceil((postsResult.totalPosts || 0) / 6),
+        )
+      : 1;
+
+    return {
+      initialRecentPosts,
+      initialPosts,
+      initialPage: page,
+      initialTotalPages,
+      siteUrl: getSiteUrl(),
+    };
+  });
+
+export interface IAboutLoaderData {
+  initialLocale: AboutLocale;
+  initialTeam: IAboutTeamPayload;
+  siteUrl: string;
+}
+
+export const getAboutDataFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<IAboutLoaderData> => {
+    const rawLocale =
+      getCookie('locale') || getCookie('i18next') || getCookie('NEXT_LOCALE');
+    const initialLocale = normalizeAboutLocale(rawLocale);
+
+    const [phuocRes, nguyenRes, hieuRes] = await Promise.allSettled([
+      fetchPublicCvServer(TEAM_USERNAMES.phuoc),
+      fetchPublicCvServer(TEAM_USERNAMES.nguyen),
+      fetchPublicCvServer(TEAM_USERNAMES.hieu),
+    ]);
+
+    const initialTeam: IAboutTeamPayload = {
+      phuoc: sanitizeCvForAbout(
+        TEAM_USERNAMES.phuoc,
+        phuocRes.status === 'fulfilled' ? phuocRes.value.data : null,
+        'Hồ Thanh Phước',
+      ),
+      nguyen: sanitizeCvForAbout(
+        TEAM_USERNAMES.nguyen,
+        nguyenRes.status === 'fulfilled' ? nguyenRes.value.data : null,
+        'Nguyễn Đắc Khôi Nguyên',
+      ),
+      hieu: sanitizeCvForAbout(
+        TEAM_USERNAMES.hieu,
+        hieuRes.status === 'fulfilled' ? hieuRes.value.data : null,
+        'Lương Minh Hiếu',
+      ),
+    };
+
+    return {
+      initialLocale,
+      initialTeam,
+      siteUrl: getSiteUrl(),
+    };
+  },
+);
+
+export interface IBlogDetailLoaderData {
+  status: number;
+  post: IPostItemDetail | null;
+  recentPosts: IPostItem[] | null;
+  slugParam: string;
+  siteUrl: string;
+}
+
+export const getBlogDetailDataFn = createServerFn({ method: 'GET' })
+  .validator((input: { blogId?: string }) => ({
+    blogId: typeof input?.blogId === 'string' ? input.blogId : '',
+  }))
+  .handler(async ({ data }): Promise<IBlogDetailLoaderData> => {
+    const decodedSlug = decodeRouteParam(data.blogId);
+    const siteUrl = getSiteUrl();
+
+    if (!decodedSlug) {
+      return {
+        status: 404,
+        post: null,
+        recentPosts: null,
+        slugParam: '',
+        siteUrl,
+      };
+    }
+
+    const [postResult, recentPosts] = await Promise.all([
+      fetchPostBySlugServer(decodedSlug),
+      fetchRecentPostsServer(3),
+    ]);
+
+    const post = postResult.data;
+    const initialRecentPosts =
+      post !== null || recentPosts.length > 0 ? recentPosts : null;
+
+    return {
+      status: postResult.status,
+      post,
+      recentPosts: initialRecentPosts,
+      slugParam: decodedSlug,
+      siteUrl,
+    };
+  });
+
+export interface IPublicCvLoaderData {
+  isReserved: boolean;
+  status: number;
+  data: ICvEnvelopeResponse | null;
+  username: string;
+  siteUrl: string;
+}
+
+export const getPublicCvDataFn = createServerFn({
+  method: 'GET',
+  strict: false,
+})
+  .validator((input: { username?: string }) => ({
+    username: typeof input?.username === 'string' ? input.username : '',
+  }))
+  .handler(async ({ data }): Promise<IPublicCvLoaderData> => {
+    const decodedUsername = decodeRouteParam(data.username);
+    const siteUrl = getSiteUrl();
+
+    if (!decodedUsername || isReservedUsername(decodedUsername)) {
+      return {
+        isReserved: true,
+        status: 404,
+        data: null,
+        username: decodedUsername,
+        siteUrl,
+      };
+    }
+
+    const cvResult = await fetchPublicCvServer(decodedUsername);
+
+    return {
+      isReserved: false,
+      status: cvResult.status,
+      data: cvResult.data,
+      username: decodedUsername,
+      siteUrl,
+    };
+  });

@@ -1,5 +1,6 @@
 'use client';
 
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
   ArrowLeft,
   Check,
@@ -16,8 +17,6 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -43,8 +42,8 @@ import type { IChatUserDirectory } from '@/types/model/chat';
 type DockFilter = 'all' | 'group' | 'unread';
 
 export default function BlogChatRightDock() {
-  const pathname = usePathname();
-  const router = useRouter();
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const navigate = useNavigate();
   const {
     mounted,
     isAuthenticated,
@@ -364,12 +363,15 @@ export default function BlogChatRightDock() {
   };
 
   const handleExpandMessenger = () => {
-    const targetUrl =
+    const activeId =
       dockView === 'thread' && activeConversation?.id
-        ? `/messenger?c=${encodeURIComponent(activeConversation.id)}`
-        : '/messenger';
+        ? activeConversation.id
+        : undefined;
     closeDock();
-    router.push(targetUrl);
+    void navigate({
+      to: '/messenger',
+      search: activeId ? { c: activeId } : {},
+    });
   };
 
   if (!mounted || isMessengerRoute) {
@@ -952,7 +954,8 @@ export default function BlogChatRightDock() {
                       {(activeConversation.members || []).map((member) => (
                         <Link
                           key={member.id}
-                          href={`/${encodeURIComponent(member.username)}`}
+                          to="/$username"
+                          params={{ username: member.username }}
                           className="flex items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-[var(--border-color-01)]/[0.08]"
                         >
                           <ChatUserAvatar user={member} size="xs" />

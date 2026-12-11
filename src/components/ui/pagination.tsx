@@ -1,5 +1,5 @@
+import { Link, useRouter } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
-import Link from 'next/link';
 import * as React from 'react';
 
 import { cn } from '@/lib/utils';
@@ -40,8 +40,10 @@ type PaginationLinkProps = {
   isActive?: boolean;
   disabled?: boolean;
   href?: string;
+  to?: '/';
+  search?: { page?: number };
 } & Pick<ButtonProps, 'size'> &
-  Omit<React.ComponentProps<'a'>, 'href'>;
+  Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>;
 
 const PaginationLink = ({
   className,
@@ -49,9 +51,13 @@ const PaginationLink = ({
   disabled,
   size = 'icon',
   href,
+  to,
+  search,
+  onClick,
   children,
   ...props
 }: PaginationLinkProps) => {
+  const router = useRouter();
   const classes = cn(
     buttonVariants({
       variant: isActive ? 'outline' : 'ghost',
@@ -74,10 +80,12 @@ const PaginationLink = ({
     );
   }
 
-  if (href) {
+  if (to) {
     return (
       <Link
-        href={href}
+        to={to}
+        search={search}
+        onClick={onClick}
         aria-current={isActive ? 'page' : undefined}
         className={classes}
         {...props}
@@ -87,8 +95,72 @@ const PaginationLink = ({
     );
   }
 
+  if (href) {
+    if (href.startsWith('/')) {
+      const parsedUrl = new URL(href, 'http://localhost');
+      if (parsedUrl.pathname === '/') {
+        const rawPage = parsedUrl.searchParams.get('page');
+        const parsedPage = rawPage ? Number(rawPage) : NaN;
+        const resolvedSearch =
+          Number.isFinite(parsedPage) && parsedPage > 1
+            ? { page: Math.floor(parsedPage) }
+            : {};
+        return (
+          <Link
+            to="/"
+            search={resolvedSearch}
+            onClick={onClick}
+            aria-current={isActive ? 'page' : undefined}
+            className={classes}
+            {...props}
+          >
+            {children}
+          </Link>
+        );
+      }
+
+      return (
+        <a
+          href={href}
+          aria-current={isActive ? 'page' : undefined}
+          className={classes}
+          onClick={(e) => {
+            onClick?.(e);
+            if (
+              !e.defaultPrevented &&
+              !e.metaKey &&
+              !e.ctrlKey &&
+              !e.shiftKey &&
+              !e.altKey &&
+              (!props.target || props.target === '_self')
+            ) {
+              e.preventDefault();
+              void router.navigate({ href });
+            }
+          }}
+          {...props}
+        >
+          {children}
+        </a>
+      );
+    }
+
+    return (
+      <a
+        href={href}
+        onClick={onClick}
+        aria-current={isActive ? 'page' : undefined}
+        className={classes}
+        {...props}
+      >
+        {children}
+      </a>
+    );
+  }
+
   return (
     <a
+      onClick={onClick}
       aria-current={isActive ? 'page' : undefined}
       className={classes}
       {...props}
@@ -103,14 +175,18 @@ const PaginationPrevious = ({
   className,
   disabled,
   href,
+  to,
+  search,
   ...props
 }: React.ComponentProps<typeof PaginationLink>) => (
   <PaginationLink
     aria-label="Go to previous page"
     size="default"
-    rel={!disabled && href ? 'prev' : undefined}
+    rel={!disabled && (href || to) ? 'prev' : undefined}
     disabled={disabled}
     href={href}
+    to={to}
+    search={search}
     className={cn('gap-1 px-2.5 sm:pl-2.5 sm:pr-4', className)}
     {...props}
   >
@@ -124,14 +200,18 @@ const PaginationNext = ({
   className,
   disabled,
   href,
+  to,
+  search,
   ...props
 }: React.ComponentProps<typeof PaginationLink>) => (
   <PaginationLink
     aria-label="Go to next page"
     size="default"
-    rel={!disabled && href ? 'next' : undefined}
+    rel={!disabled && (href || to) ? 'next' : undefined}
     disabled={disabled}
     href={href}
+    to={to}
+    search={search}
     className={cn('gap-1 px-2.5 sm:pl-4 sm:pr-2.5', className)}
     {...props}
   >

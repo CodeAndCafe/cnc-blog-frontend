@@ -1,0 +1,329 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import '@/styles/home.scss';
+
+import PostBlog from '@/components/post-blog';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '@/components/ui/pagination';
+import { Skeleton } from '@/components/ui/skeleton';
+
+import { getPostsRequest } from '@/requests/posts';
+
+import type { IPostItem } from '@/types/model/posts';
+
+export interface HomeClientProps {
+  initialRecentPosts: IPostItem[] | null;
+  initialPosts: IPostItem[] | null;
+  initialPage: number;
+  initialTotalPages: number;
+}
+
+function buildPageSearch(page: number): { page?: number } {
+  return page <= 1 ? {} : { page };
+}
+
+type PaginationEntry =
+  | { type: 'page'; page: number; desktopOnly?: boolean }
+  | { type: 'ellipsis'; key: string };
+
+function buildPaginationEntries(
+  currentPage: number,
+  totalPages: number,
+): PaginationEntry[] {
+  if (totalPages <= 5) {
+    return Array.from({ length: totalPages }, (_, index) => ({
+      type: 'page',
+      page: index + 1,
+    }));
+  }
+
+  const clampedCurrent = Math.min(Math.max(1, currentPage), totalPages);
+  const entries: PaginationEntry[] = [{ type: 'page', page: 1 }];
+
+  if (clampedCurrent <= 3) {
+    entries.push({ type: 'page', page: 2 });
+    entries.push({ type: 'page', page: 3 });
+    if (totalPages > 5) {
+      entries.push({ type: 'page', page: 4, desktopOnly: true });
+    }
+    entries.push({ type: 'ellipsis', key: 'ellipsis-right' });
+  } else if (clampedCurrent >= totalPages - 2) {
+    entries.push({ type: 'ellipsis', key: 'ellipsis-left' });
+    if (totalPages > 5) {
+      entries.push({
+        type: 'page',
+        page: totalPages - 3,
+        desktopOnly: true,
+      });
+    }
+    entries.push({ type: 'page', page: totalPages - 2 });
+    entries.push({ type: 'page', page: totalPages - 1 });
+  } else {
+    entries.push({ type: 'ellipsis', key: 'ellipsis-left' });
+    entries.push({
+      type: 'page',
+      page: clampedCurrent - 1,
+      desktopOnly: true,
+    });
+    entries.push({ type: 'page', page: clampedCurrent });
+    entries.push({
+      type: 'page',
+      page: clampedCurrent + 1,
+      desktopOnly: true,
+    });
+    entries.push({ type: 'ellipsis', key: 'ellipsis-right' });
+  }
+
+  entries.push({ type: 'page', page: totalPages });
+  return entries;
+}
+
+export default function HomeClient({
+  initialRecentPosts,
+  initialPosts,
+  initialPage,
+  initialTotalPages,
+}: HomeClientProps) {
+  const { t } = useTranslation();
+  const [fallbackRecentPosts, setFallbackRecentPosts] = useState<IPostItem[]>(
+    [],
+  );
+  const [fallbackListPost, setFallbackListPost] = useState<IPostItem[]>([]);
+  const [fallbackTotalPages, setFallbackTotalPages] = useState(
+    Math.max(1, initialTotalPages),
+  );
+  const [isRecentLoading, setIsRecentLoading] = useState(
+    initialRecentPosts === null,
+  );
+  const [isListLoading, setIsListLoading] = useState(initialPosts === null);
+
+  useEffect(() => {
+    if (initialRecentPosts !== null) {
+      setIsRecentLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsRecentLoading(true);
+    getPostsRequest(1, 3)
+      .then((response) => {
+        if (!cancelled) {
+          setFallbackRecentPosts(response?.posts || []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFallbackRecentPosts([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsRecentLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialRecentPosts]);
+
+  useEffect(() => {
+    if (initialPosts !== null) {
+      setIsListLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsListLoading(true);
+    getPostsRequest(initialPage, 6)
+      .then((response) => {
+        if (!cancelled) {
+          setFallbackListPost(response?.posts || []);
+          const computedPages = Math.max(
+            1,
+            response?.totalPage || Math.ceil((response?.totalPosts || 0) / 6),
+          );
+          setFallbackTotalPages(computedPages);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFallbackListPost([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsListLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialPosts, initialPage]);
+
+  const recentPosts = initialRecentPosts ?? fallbackRecentPosts;
+  const listPost = initialPosts ?? fallbackListPost;
+  const activeCurrentPage = initialPage;
+  const totalPage =
+    initialPosts !== null
+      ? Math.max(1, initialTotalPages)
+      : Math.max(1, fallbackTotalPages);
+
+  const recentCountClass = `recent-count-${Math.min(recentPosts?.length || 0, 3)}`;
+  const paginationEntries = buildPaginationEntries(
+    activeCurrentPage,
+    totalPage,
+  );
+
+  return (
+    <main className="blog-page">
+      <h1 className="blog-header">THE BLOG</h1>
+      <div className="blog-body">
+        <section className="recent-blog-post">
+          <h2 className="title" suppressHydrationWarning>
+            {t('pages.posts.recent_blog_posts')}
+          </h2>
+          {isRecentLoading ? (
+            <div className="recent-content recent-count-3">
+              <div className="post-0 flex flex-col gap-4 p-3 sm:p-4">
+                <Skeleton className="aspect-[16/10] w-full rounded-xl lg:aspect-auto lg:h-[260px]" />
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-7 w-3/4" />
+                <Skeleton className="h-12 w-full" />
+              </div>
+              <div className="post-1 flex flex-col gap-4 p-3 sm:p-4 lg:flex-row lg:gap-5">
+                <Skeleton className="aspect-[16/10] w-full shrink-0 rounded-xl lg:aspect-auto lg:h-[155px] lg:w-[210px]" />
+                <div className="flex min-w-0 flex-1 flex-col gap-3">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-6 w-full" />
+                  <Skeleton className="h-10 w-5/6" />
+                </div>
+              </div>
+              <div className="post-2 flex flex-col gap-4 p-3 sm:p-4 lg:flex-row lg:gap-5">
+                <Skeleton className="aspect-[16/10] w-full shrink-0 rounded-xl lg:aspect-auto lg:h-[155px] lg:w-[210px]" />
+                <div className="flex min-w-0 flex-1 flex-col gap-3">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-6 w-full" />
+                  <Skeleton className="h-10 w-5/6" />
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className={`recent-content ${recentCountClass}`}>
+              {recentPosts?.map((item: IPostItem, index: number) => (
+                <PostBlog
+                  key={item.id ?? item._id ?? `${item.title}-${index}`}
+                  postItems={item}
+                  customClass={`post-${index}`}
+                  priority={index === 0}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="all-blog-post">
+          <h2 className="title">All blog posts</h2>
+          {isListLoading ? (
+            <div className="all-content">
+              {Array.from({ length: 3 }).map((_, idx) => (
+                <div key={idx} className="flex flex-col gap-4 p-3 sm:p-4">
+                  <Skeleton className="aspect-[16/10] w-full rounded-xl" />
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-7 w-4/5" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <>
+              <div className="all-content">
+                {listPost?.map((item: IPostItem, index: number) => (
+                  <PostBlog
+                    key={item.id ?? item._id ?? `${item.title}-${index}`}
+                    postItems={item}
+                    customClass={`post-${index}`}
+                  />
+                ))}
+              </div>
+              {!listPost.length && (
+                <div className="py-12 text-center text-lg font-medium text-[var(--color-05)]">
+                  No posts
+                </div>
+              )}
+              {!!listPost.length && (
+                <div className="border-[var(--border-color-01)]/30 mt-4 border-t pt-6">
+                  <Pagination>
+                    <PaginationContent className="flex w-full items-center justify-between gap-1 sm:gap-2">
+                      <PaginationItem className="shrink-0">
+                        <PaginationPrevious
+                          disabled={activeCurrentPage <= 1}
+                          to={activeCurrentPage > 1 ? '/' : undefined}
+                          search={
+                            activeCurrentPage > 1
+                              ? buildPageSearch(activeCurrentPage - 1)
+                              : undefined
+                          }
+                        />
+                      </PaginationItem>
+                      <PaginationItem className="min-w-0 flex-1">
+                        <ul className="pagination m-0 list-none p-0">
+                          {paginationEntries.map((entry) =>
+                            entry.type === 'ellipsis' ? (
+                              <PaginationItem key={entry.key}>
+                                <PaginationEllipsis />
+                              </PaginationItem>
+                            ) : (
+                              <PaginationItem
+                                key={entry.page}
+                                className={
+                                  entry.desktopOnly
+                                    ? 'hidden sm:list-item'
+                                    : undefined
+                                }
+                              >
+                                <PaginationLink
+                                  to="/"
+                                  search={buildPageSearch(entry.page)}
+                                  isActive={activeCurrentPage === entry.page}
+                                >
+                                  {entry.page}
+                                </PaginationLink>
+                              </PaginationItem>
+                            ),
+                          )}
+                        </ul>
+                      </PaginationItem>
+                      <PaginationItem className="shrink-0">
+                        <PaginationNext
+                          disabled={activeCurrentPage >= totalPage}
+                          to={activeCurrentPage < totalPage ? '/' : undefined}
+                          search={
+                            activeCurrentPage < totalPage
+                              ? buildPageSearch(activeCurrentPage + 1)
+                              : undefined
+                          }
+                        />
+                      </PaginationItem>
+                    </PaginationContent>
+                  </Pagination>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}

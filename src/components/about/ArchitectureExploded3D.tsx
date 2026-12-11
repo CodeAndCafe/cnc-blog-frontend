@@ -1,7 +1,7 @@
 'use client';
 
+import { Link } from '@tanstack/react-router';
 import { ArrowUpRight, Layers, RotateCcw } from 'lucide-react';
-import Link from 'next/link';
 import React, {
   useCallback,
   useEffect,
@@ -1325,8 +1325,14 @@ export default function ArchitectureExploded3D({
           </div>
 
           <Link
-            href={selectedLayer.livePath}
-            prefetch={false}
+            to={
+              selectedLayer.livePath as
+                | '/'
+                | '/cv-studio'
+                | '/messenger'
+                | '/interviews'
+            }
+            preload={false}
             className="about-arch3d__live-link"
           >
             <span>{selectedLayer.liveLabel}</span>

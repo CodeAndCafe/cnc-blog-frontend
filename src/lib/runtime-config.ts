@@ -13,13 +13,14 @@ declare global {
 const stripTrailingSlashes = (value?: string | null): string =>
   (value || '').trim().replace(/\/+$/, '');
 
-// Build the prefix at runtime so Next.js SWC / webpack DefinePlugin can never
-// statically fold `NEXT_PUBLIC_*` build-time `.env.local` values into server bundles.
+// Build the prefixes at runtime so Vite / SWC / Rollup DefinePlugin can never
+// statically fold `NEXT_PUBLIC_*` or `VITE_*` build-time `.env.local` values into bundles.
 const PUBLIC_ENV_PREFIX = ['NEXT', 'PUBLIC'].join('_');
+const VITE_ENV_PREFIX = ['VI', 'TE'].join('');
 
 /**
  * Dynamically read a server environment variable at request time without allowing
- * compile-time constant folding. Checks `NEXT_PUBLIC_<suffix>` first, then `<suffix>`.
+ * compile-time constant folding. Checks `NEXT_PUBLIC_<suffix>`, `VITE_<suffix>`, then `<suffix>`.
  */
 export function readServerRuntimeEnv(suffix: string): string {
   const env =
@@ -35,6 +36,12 @@ export function readServerRuntimeEnv(suffix: string): string {
     return publicValue.trim();
   }
 
+  const viteKey = `${VITE_ENV_PREFIX}_${suffix}`;
+  const viteValue = Reflect.get(env, viteKey);
+  if (typeof viteValue === 'string' && viteValue.trim()) {
+    return viteValue.trim();
+  }
+
   const plainValue = Reflect.get(env, suffix);
   if (typeof plainValue === 'string' && plainValue.trim()) {
     return plainValue.trim();
@@ -45,7 +52,7 @@ export function readServerRuntimeEnv(suffix: string): string {
 
 /**
  * Resolve API base URL strictly from runtime environment configuration:
- * - Browser: injected synchronously by `RootLayout` (and `/runtime-env.js`) into
+ * - Browser: injected synchronously by `__root.tsx` (and `/runtime-env.js`) into
  *   `window.__CNC_RUNTIME_CONFIG__`.
  * - Server: read dynamically from `process.env` via `Reflect.get` (never baked at build time).
  */

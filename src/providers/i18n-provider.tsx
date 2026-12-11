@@ -1,14 +1,20 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { I18nextProvider } from 'react-i18next';
 
 import { I18nClient } from '@/components/I18nClient';
 
 import { initI18n } from '@/plugins/i18n';
 
-export function I18nProviders({ children }: { children: React.ReactNode }) {
-  const i18n = initI18n();
+export function I18nProviders({
+  children,
+  initialLang,
+}: {
+  children: React.ReactNode;
+  initialLang?: string;
+}) {
+  const i18n = useMemo(() => initI18n(initialLang), [initialLang]);
 
   return (
     <I18nextProvider i18n={i18n}>

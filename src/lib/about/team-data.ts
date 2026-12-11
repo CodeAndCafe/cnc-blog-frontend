@@ -15,10 +15,17 @@ export type AboutLocale = 'vi' | 'en' | 'ja';
 export type TeamMemberKey = 'phuoc' | 'nguyen' | 'hieu';
 
 export type StackLayerId =
-  'clients' | 'realtime' | 'rust-core' | 'security' | 'data-runtime';
+  | 'clients'
+  | 'realtime'
+  | 'rust-core'
+  | 'security'
+  | 'data-runtime';
 
 export type BriefTrackId =
-  'web_product' | 'realtime_platform' | 'mobile_app' | 'arch_review';
+  | 'web_product'
+  | 'realtime_platform'
+  | 'mobile_app'
+  | 'arch_review';
 
 export type BriefTimelineId = 'sprint_2w' | 'mvp_4_6w' | 'ongoing';
 
@@ -338,7 +345,7 @@ export const ABOUT_METADATA: Record<
       'Hồ Thanh Phước',
       'Nguyễn Đắc Khôi Nguyên',
       'Lương Minh Hiếu',
-      'Next.js',
+      'TanStack Start',
       'Rust Axum',
       'PostgreSQL 18',
       'ReactLynx',
@@ -354,7 +361,7 @@ export const ABOUT_METADATA: Record<
       'Ho Thanh Phuoc',
       'Nguyen Dac Khoi Nguyen',
       'Luong Minh Hieu',
-      'Next.js',
+      'TanStack Start',
       'Rust Axum',
       'PostgreSQL 18',
       'ReactLynx',
@@ -370,7 +377,7 @@ export const ABOUT_METADATA: Record<
       'Ho Thanh Phuoc',
       'Nguyen Dac Khoi Nguyen',
       'Luong Minh Hieu',
-      'Next.js',
+      'TanStack Start',
       'Rust Axum',
       'PostgreSQL 18',
       'ReactLynx',
@@ -733,7 +740,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
         },
         preview: {
           cardTitle: 'Thẻ bài viết Code & Cafe',
-          cardMeta: 'Next.js 14 · SCSS · Sáng/Tối',
+          cardMeta: 'TanStack Start · SCSS · Sáng/Tối',
           dragHint: 'Kéo thẻ để thử phản hồi lò xo',
           buttonLabel: 'Thử độ nảy',
           toggleLabel: 'Kính mờ',
@@ -786,7 +793,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       hieu: {
         title: 'Kiểm tra trạng thái thực tế Code & Cafe',
         subtitle:
-          'Gửi yêu cầu đo độ trễ thật tới Next.js và API Rust Axum đang chạy, đồng thời lần theo đường đi yêu cầu từ client xuống PostgreSQL.',
+          'Gửi yêu cầu đo độ trễ thật tới TanStack Start và API Rust Axum đang chạy, đồng thời lần theo đường đi yêu cầu từ client xuống PostgreSQL.',
         pingButtonLabel: 'Đo stack đang chạy',
         pingingLabel: 'Đang đo...',
         autoPollLabel: 'Tự đo mỗi 5s',
@@ -795,10 +802,10 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           ssrBlog: {
             label: 'Blog SSR',
             summary:
-              'Trang chủ và bài viết dựng HTML trên Next.js 14 rồi lấy dữ liệu từ API Rust.',
+              'Trang chủ và bài viết dựng HTML trên TanStack Start rồi lấy dữ liệu từ API Rust.',
             hops: [
               'Trình duyệt',
-              'Next.js 14 SSR',
+              'TanStack Start SSR',
               'Rust Axum /api/posts',
               'PostgreSQL 18',
             ],
@@ -833,7 +840,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           },
         },
         endpoints: {
-          webHealthLabel: 'Next.js Web /api/health',
+          webHealthLabel: 'TanStack Start Web /api/health',
           apiHealthLabel: 'Rust Axum /health',
         },
         statusLabels: {
@@ -882,10 +889,10 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           code: 'L1',
           title: 'Giao diện web & Android',
           subtitle:
-            'Next.js 14 App Router và app Android ReactLynx dùng chung ngôn ngữ giao diện.',
-          protocol: 'HTTPS · RSC · ReactLynx',
+            'TanStack Start SSR và app Android ReactLynx dùng chung ngôn ngữ giao diện.',
+          protocol: 'HTTPS · SSR · ReactLynx',
           stackTags: [
-            'Next.js 14',
+            'TanStack Start',
             'React 18',
             'TypeScript',
             'SCSS',
@@ -997,7 +1004,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           summary:
             'Phụ trách hệ thống giao diện, chuyển động và bố cục đáp ứng trên web lẫn app Android Code & Cafe. Tập trung vào khả năng đọc rõ, độ tương phản và thao tác gọn trên màn hình nhỏ.',
           codeAndCafeFocus:
-            'Thiết kế hệ thống component cho blog, CV Studio và giao diện chat trên Next.js lẫn ReactLynx.',
+            'Thiết kế hệ thống component cho blog, CV Studio và giao diện chat trên TanStack Start lẫn ReactLynx.',
           skills: [
             'UI/UX',
             'Design System',
@@ -1046,7 +1053,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           roleBadge: 'Full-Stack & Tech Lead',
           roleTitle: 'Full-Stack & điều phối kỹ thuật',
           summary:
-            'Nối mảng web Next.js, app Android ReactLynx và API Rust thành luồng chạy thống nhất, giữ nhịp review code, Docker CI/CD và tiến độ bàn giao cùng nhóm.',
+            'Nối mảng web TanStack Start, app Android ReactLynx và API Rust thành luồng chạy thống nhất, giữ nhịp review code, Docker CI/CD và tiến độ bàn giao cùng nhóm.',
           codeAndCafeFocus:
             'Kết nối full-stack cho mục phỏng vấn, CV Studio, đóng gói Docker và quy trình phát hành web lẫn Android.',
           skills: [
@@ -1077,7 +1084,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       tracks: {
         web_product: {
           label: 'Sản phẩm web',
-          hint: 'Next.js, giao diện đáp ứng, SEO và bộ component dùng lại',
+          hint: 'TanStack Start, giao diện đáp ứng, SEO và bộ component dùng lại',
         },
         realtime_platform: {
           label: 'Hệ thống realtime & API',
@@ -1221,7 +1228,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
         },
         preview: {
           cardTitle: 'Code & Cafe Article Card',
-          cardMeta: 'Next.js 14 · SCSS · Light/Dark',
+          cardMeta: 'TanStack Start · SCSS · Light/Dark',
           dragHint: 'Drag card to feel spring response',
           buttonLabel: 'Trigger spring',
           toggleLabel: 'Glass blur',
@@ -1274,7 +1281,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       hieu: {
         title: 'Code & Cafe live stack health probe',
         subtitle:
-          'Fire real uncached health probes against Next.js and Rust Axum, and trace production request paths down to PostgreSQL.',
+          'Fire real uncached health probes against TanStack Start and Rust Axum, and trace production request paths down to PostgreSQL.',
         pingButtonLabel: 'Ping live stack',
         pingingLabel: 'Probing...',
         autoPollLabel: 'Auto-poll (5s)',
@@ -1283,10 +1290,10 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           ssrBlog: {
             label: 'SSR Blog',
             summary:
-              'Next.js 14 renders blog HTML on the server using typed responses from Rust Axum.',
+              'TanStack Start renders blog HTML on the server using typed responses from Rust Axum.',
             hops: [
               'Browser',
-              'Next.js 14 SSR',
+              'TanStack Start SSR',
               'Rust Axum /api/posts',
               'PostgreSQL 18',
             ],
@@ -1321,7 +1328,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           },
         },
         endpoints: {
-          webHealthLabel: 'Next.js Web /api/health',
+          webHealthLabel: 'TanStack Start Web /api/health',
           apiHealthLabel: 'Rust Axum /health',
         },
         statusLabels: {
@@ -1370,10 +1377,10 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           code: 'L1',
           title: 'Web & Android Clients',
           subtitle:
-            'Next.js 14 App Router web app and ReactLynx Android APK sharing one UI language.',
-          protocol: 'HTTPS · RSC · ReactLynx',
+            'TanStack Start SSR web app and ReactLynx Android APK sharing one UI language.',
+          protocol: 'HTTPS · SSR · ReactLynx',
           stackTags: [
-            'Next.js 14',
+            'TanStack Start',
             'React 18',
             'TypeScript',
             'SCSS',
@@ -1485,7 +1492,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           summary:
             'Owns the design system, motion language, and responsive layouts across Code & Cafe web and Android screens. Focuses on typography, contrast, and clean mobile ergonomics.',
           codeAndCafeFocus:
-            'Component architecture for the blog, CV Studio, and Messenger UI on Next.js and ReactLynx.',
+            'Component architecture for the blog, CV Studio, and Messenger UI on TanStack Start and ReactLynx.',
           skills: [
             'UI/UX',
             'Design System',
@@ -1534,7 +1541,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           roleBadge: 'Full-Stack & Tech Lead',
           roleTitle: 'Full-Stack Engineer & Tech Lead',
           summary:
-            'Connects Next.js web, ReactLynx Android, and Rust APIs into one shipping pipeline while coordinating reviews, Docker CI/CD, and delivery scope with the team.',
+            'Connects TanStack Start web, ReactLynx Android, and Rust APIs into one shipping pipeline while coordinating reviews, Docker CI/CD, and delivery scope with the team.',
           codeAndCafeFocus:
             'Full-stack integration for Interviews, CV Studio, Docker builds, and web/Android release flow.',
           skills: [
@@ -1565,7 +1572,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       tracks: {
         web_product: {
           label: 'Web Product',
-          hint: 'Next.js, responsive UI system, SEO, and reusable components',
+          hint: 'TanStack Start, responsive UI system, SEO, and reusable components',
         },
         realtime_platform: {
           label: 'Realtime & Core API',
@@ -1709,7 +1716,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
         },
         preview: {
           cardTitle: 'Code & Cafe 記事カード',
-          cardMeta: 'Next.js 14 · SCSS · ライト/ダーク',
+          cardMeta: 'TanStack Start · SCSS · ライト/ダーク',
           dragHint: 'カードをドラッグして反発を確認',
           buttonLabel: 'スプリング実行',
           toggleLabel: 'ガラス効果',
@@ -1762,7 +1769,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       hieu: {
         title: 'Code & Cafe 実稼働スタック計測プローブ',
         subtitle:
-          '稼働中の Next.js と Rust Axum へ実測リクエストを送り、クライアントから PostgreSQL までの処理経路を確認します。',
+          '稼働中の TanStack Start と Rust Axum へ実測リクエストを送り、クライアントから PostgreSQL までの処理経路を確認します。',
         pingButtonLabel: '実稼働を計測',
         pingingLabel: '計測中...',
         autoPollLabel: '5秒ごとに自動計測',
@@ -1771,10 +1778,10 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           ssrBlog: {
             label: 'SSR ブログ',
             summary:
-              'Next.js 14 が Rust Axum の型付き応答を受け取りサーバー側でHTMLを描画します。',
+              'TanStack Start が Rust Axum の型付き応答を受け取りサーバー側でHTMLを描画します。',
             hops: [
               'ブラウザ',
-              'Next.js 14 SSR',
+              'TanStack Start SSR',
               'Rust Axum /api/posts',
               'PostgreSQL 18',
             ],
@@ -1814,7 +1821,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           },
         },
         endpoints: {
-          webHealthLabel: 'Next.js Web /api/health',
+          webHealthLabel: 'TanStack Start Web /api/health',
           apiHealthLabel: 'Rust Axum /health',
         },
         statusLabels: {
@@ -1863,10 +1870,10 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           code: 'L1',
           title: 'Web・Android クライアント',
           subtitle:
-            'Next.js 14 App Router と ReactLynx Android APK が共通デザイン言語で動作します。',
-          protocol: 'HTTPS · RSC · ReactLynx',
+            'TanStack Start SSR と ReactLynx Android APK が共通デザイン言語で動作します。',
+          protocol: 'HTTPS · SSR · ReactLynx',
           stackTags: [
-            'Next.js 14',
+            'TanStack Start',
             'React 18',
             'TypeScript',
             'SCSS',
@@ -1978,7 +1985,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           summary:
             'Code & Cafe の Web と Android 全体でデザインシステム、モーション、レスポンシブ設計を担当。可読性、コントラスト、モバイル操作性を重視します。',
           codeAndCafeFocus:
-            'Next.js と ReactLynx 上のブログ、CV Studio、チャット画面のコンポーネント設計。',
+            'TanStack Start と ReactLynx 上のブログ、CV Studio、チャット画面のコンポーネント設計。',
           skills: [
             'UI/UX',
             'Design System',
@@ -2027,7 +2034,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           roleBadge: 'フルスタック・テックリード',
           roleTitle: 'フルスタックエンジニア・テックリード',
           summary:
-            'Next.js、ReactLynx Android、Rust API の結合と Docker CI/CD、コードレビュー、進行管理をチームと並走して担当します。',
+            'TanStack Start、ReactLynx Android、Rust API の結合と Docker CI/CD、コードレビュー、進行管理をチームと並走して担当します。',
           codeAndCafeFocus:
             '面接体験記や CV Studio のフルスタック統合、Docker ビルド、Web/Android リリース整備。',
           skills: [
@@ -2057,7 +2064,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       tracks: {
         web_product: {
           label: 'Webプロダクト',
-          hint: 'Next.js、レスポンシブUI設計、SEO、共通コンポーネント',
+          hint: 'TanStack Start、レスポンシブUI設計、SEO、共通コンポーネント',
         },
         realtime_platform: {
           label: 'リアルタイム・コアAPI',
@@ -2117,7 +2124,7 @@ export function getAboutCopy(locale: AboutLocale): IAboutCopy {
 
 const TRACK_STACKS: Record<BriefTrackId, string[]> = {
   web_product: [
-    'Next.js 14',
+    'TanStack Start',
     'React 18',
     'TypeScript',
     'SCSS',
@@ -2142,7 +2149,7 @@ const TRACK_STACKS: Record<BriefTrackId, string[]> = {
   ],
   arch_review: [
     'Rust Axum',
-    'Next.js 14',
+    'TanStack Start',
     'PostgreSQL 18',
     'Docker Compose',
     'GitHub CI',

@@ -36,9 +36,14 @@ jspm_packages/
 .env.production.local
 .env.local
 
-# Next.js build output
+# Build output
 .next
 out
+.output
+.nitro
+.tanstack
+dist
+src/routeTree.gen.ts
 
 # yarn v2
 .yarn/cache

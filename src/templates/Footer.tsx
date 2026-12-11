@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { Link } from '@tanstack/react-router';
 
 import BrandLogo from '@/components/brand/BrandLogo';
 
@@ -8,7 +8,7 @@ export default function Footer() {
       <div className="mx-auto flex w-full max-w-[1280px] flex-col items-center justify-between gap-3 px-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] pt-6 text-sm text-[var(--color-05)] sm:flex-row sm:px-6 sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:px-12">
         <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
           <Link
-            href="/"
+            to="/"
             aria-label="Code & Cafe — Home"
             className="inline-flex min-h-[44px] items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
           >
@@ -27,13 +27,13 @@ export default function Footer() {
           className="flex items-center gap-2 sm:gap-4"
         >
           <Link
-            href="/"
+            to="/"
             className="inline-flex min-h-[44px] items-center px-2 transition-colors hover:text-[var(--color-01)]"
           >
             Home
           </Link>
           <Link
-            href="/about"
+            to="/about"
             className="inline-flex min-h-[44px] items-center px-2 transition-colors hover:text-[var(--color-01)]"
           >
             About

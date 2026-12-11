@@ -1,6 +1,6 @@
 # =============================================================================
 # CNC Blog Frontend — Pre-built GHCR Container Pull Compose (Coolify / Production)
-# All configuration is supplied strictly via Environment Variables (zero hidden defaults).
+# TanStack Start + Nitro Node server; all configuration supplied via Environment Variables.
 # =============================================================================
 
 services:

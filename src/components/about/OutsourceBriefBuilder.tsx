@@ -1,5 +1,6 @@
 'use client';
 
+import { Link } from '@tanstack/react-router';
 import {
   ArrowUpRight,
   Check,
@@ -9,7 +10,6 @@ import {
   MessageCircle,
   Users,
 } from 'lucide-react';
-import Link from 'next/link';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -284,7 +284,8 @@ export default function OutsourceBriefBuilder({
                 >
                   <div className="about-allocation-item__top">
                     <Link
-                      href={`/${encodeURIComponent(TEAM_USERNAMES[item.memberKey])}`}
+                      to="/$username"
+                      params={{ username: TEAM_USERNAMES[item.memberKey] }}
                       className="about-allocation-item__name"
                     >
                       {item.name}
@@ -333,17 +334,21 @@ export default function OutsourceBriefBuilder({
               </span>
             </button>
 
-            <Link
-              href={
-                isAuthenticated ? '/messenger' : '/login?redirect=%2Fmessenger'
-              }
-              className="about-btn about-btn--secondary"
-            >
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              <span>
-                {isAuthenticated ? copy.messengerCta : copy.signInMessengerCta}
-              </span>
-            </Link>
+            {isAuthenticated ? (
+              <Link to="/messenger" className="about-btn about-btn--secondary">
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                <span>{copy.messengerCta}</span>
+              </Link>
+            ) : (
+              <Link
+                to="/login"
+                search={{ redirect: '/messenger' }}
+                className="about-btn about-btn--secondary"
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                <span>{copy.signInMessengerCta}</span>
+              </Link>
+            )}
           </div>
 
           {copyStatus === 'failed' && (
@@ -359,7 +364,10 @@ export default function OutsourceBriefBuilder({
               {members.map((member) => (
                 <Link
                   key={member.key}
-                  href={member.cvUrl}
+                  to="/$username"
+                  params={{
+                    username: member.username || TEAM_USERNAMES[member.key],
+                  }}
                   className="about-brief-cv-link"
                   style={
                     {

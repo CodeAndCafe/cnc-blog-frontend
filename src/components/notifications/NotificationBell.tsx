@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocation, useRouter } from '@tanstack/react-router';
 import {
   AtSign,
   Bell,
@@ -10,7 +11,6 @@ import {
   Reply,
   X,
 } from 'lucide-react';
-import { usePathname, useRouter } from 'next/navigation';
 import React, {
   useCallback,
   useEffect,
@@ -148,7 +148,7 @@ function NotificationAvatar({
 
 export default function NotificationBell() {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = useLocation({ select: (location) => location.pathname });
   const [cookies] = useCookies(['accessToken', 'ssoToken', 'isLoggedIn']);
 
   const [mounted, setMounted] = useState(false);
@@ -426,7 +426,7 @@ export default function NotificationBell() {
       window.location.hash = `comment-${item.commentId}`;
       dispatchFocusCommentEvent(item.commentId);
     } else {
-      router.push(targetUrl);
+      void router.navigate({ href: targetUrl });
     }
   };
 

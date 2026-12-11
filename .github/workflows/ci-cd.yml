@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   web-verify:
-    name: Typecheck, Lint, Next.js Standalone Build & Runtime Env Smoke Test
+    name: Typecheck, Lint, TanStack Start Build & Runtime Env Smoke Test
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -23,10 +23,10 @@ jobs:
       - name: Checkout cnc-blog-frontend
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
 
       - name: Install Yarn Classic (1.22.22)
         run: npm install --global yarn@1.22.22
@@ -34,8 +34,8 @@ jobs:
       - name: Install dependencies (--frozen-lockfile)
         run: yarn install --frozen-lockfile --ignore-scripts
 
-      - name: TypeScript check (tsc --noEmit)
-        run: npx tsc --noEmit
+      - name: TypeScript check (tsr generate && tsc --noEmit)
+        run: yarn typecheck
 
       - name: ESLint check
         run: yarn lint
@@ -43,7 +43,7 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build Next.js standalone Docker image (with BuildKit GHA layer cache)
+      - name: Build TanStack Start Docker image (with BuildKit GHA layer cache)
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -65,8 +65,8 @@ jobs:
           set -euo pipefail
 
           img_user="$(docker image inspect cnc-blog-frontend:ci --format '{{.Config.User}}')"
-          if [ "${img_user}" != "nextjs" ]; then
-            echo "ERROR: Expected non-root image user 'nextjs', got '${img_user}'." >&2
+          if [ "${img_user}" != "nodejs" ]; then
+            echo "ERROR: Expected non-root image user 'nodejs', got '${img_user}'." >&2
             exit 1
           fi
 
