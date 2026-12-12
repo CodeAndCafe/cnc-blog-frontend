@@ -50,6 +50,15 @@ type FilterTab = 'all' | 'unread';
 const TOAST_TTL_MS = 6000;
 const MAX_VISIBLE_TOASTS = 3;
 const MAX_STORED_NOTIFICATIONS = 50;
+const DROPDOWN_MAX_WIDTH = 390;
+const DROPDOWN_VIEWPORT_PADDING = 12;
+const DROPDOWN_OFFSET_Y = 10;
+
+interface DropdownCoords {
+  top: number;
+  left: number;
+  width: number;
+}
 
 function getNotificationActionText(kind: NotificationKind): string {
   switch (kind) {
@@ -161,6 +170,9 @@ export default function NotificationBell() {
   const [sseConnected, setSseConnected] = useState(false);
   const [toasts, setToasts] = useState<INotificationItem[]>([]);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [dropdownCoords, setDropdownCoords] = useState<DropdownCoords | null>(
+    null,
+  );
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
@@ -351,6 +363,54 @@ export default function NotificationBell() {
     };
   }, [token, pushToast]);
 
+  const updateDropdownPosition = useCallback(() => {
+    if (typeof window === 'undefined' || !containerRef.current) return;
+
+    const rect = containerRef.current.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) {
+      setIsOpen(false);
+      return;
+    }
+
+    const viewportWidth = window.innerWidth;
+    const width = Math.min(
+      DROPDOWN_MAX_WIDTH,
+      Math.max(260, viewportWidth - DROPDOWN_VIEWPORT_PADDING * 2),
+    );
+    const preferredLeft = rect.right - width;
+    const maxLeft = viewportWidth - DROPDOWN_VIEWPORT_PADDING - width;
+    const left = Math.round(
+      Math.min(Math.max(DROPDOWN_VIEWPORT_PADDING, preferredLeft), maxLeft),
+    );
+    const top = Math.round(
+      Math.max(DROPDOWN_VIEWPORT_PADDING, rect.bottom + DROPDOWN_OFFSET_Y),
+    );
+
+    setDropdownCoords((prev) =>
+      prev && prev.top === top && prev.left === left && prev.width === width
+        ? prev
+        : { top, left, width },
+    );
+  }, []);
+
+  // Keep portaled dropdown anchored to the bell icon on resize/scroll
+  useEffect(() => {
+    if (!isOpen) return;
+
+    updateDropdownPosition();
+    window.addEventListener('resize', updateDropdownPosition);
+    window.addEventListener('scroll', updateDropdownPosition, {
+      passive: true,
+      capture: true,
+    });
+    return () => {
+      window.removeEventListener('resize', updateDropdownPosition);
+      window.removeEventListener('scroll', updateDropdownPosition, {
+        capture: true,
+      });
+    };
+  }, [isOpen, updateDropdownPosition]);
+
   // Close dropdown on click outside & Escape key
   useEffect(() => {
     if (!isOpen) return;
@@ -381,8 +441,11 @@ export default function NotificationBell() {
   const handleToggleDropdown = () => {
     setIsOpen((prev) => {
       const next = !prev;
-      if (next && token) {
-        fetchNotifications();
+      if (next) {
+        updateDropdownPosition();
+        if (token) {
+          fetchNotifications();
+        }
       }
       return next;
     });
@@ -488,16 +551,22 @@ export default function NotificationBell() {
         )}
       </button>
 
-      {/* Dropdown Panel (portaled to document.body to escape sticky header backdrop-blur and prevent viewport overflow) */}
+      {/* Dropdown Panel (portaled to document.body and anchored directly to the bell button) */}
       {mounted &&
         isOpen &&
+        dropdownCoords &&
         typeof document !== 'undefined' &&
         createPortal(
           <div
             ref={dropdownRef}
             role="dialog"
             aria-label="Danh sách thông báo"
-            className="border-[var(--border-color-01)]/25 fixed inset-x-3 top-[74px] z-50 overflow-hidden rounded-2xl border bg-[var(--color-11)] shadow-2xl sm:inset-x-auto sm:right-6 sm:w-[390px]"
+            style={{
+              top: `${dropdownCoords.top}px`,
+              left: `${dropdownCoords.left}px`,
+              width: `${dropdownCoords.width}px`,
+            }}
+            className="border-[var(--border-color-01)]/25 fixed z-50 overflow-hidden rounded-2xl border bg-[var(--color-11)] shadow-2xl"
           >
             {/* Panel Header */}
             <div className="border-[var(--border-color-01)]/15 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
