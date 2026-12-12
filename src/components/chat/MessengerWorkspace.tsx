@@ -42,7 +42,10 @@ import { isApiError } from '@/utils/error';
 import { formatFullTimestamp, formatRelativeTime } from '@/utils/realtimeUi';
 import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
 
-import type { IChatUserDirectory, ISharedPostPreview } from '@/types/model/chat';
+import type {
+  IChatUserDirectory,
+  ISharedPostPreview,
+} from '@/types/model/chat';
 
 type MessengerFilter = 'all' | 'unread' | 'group';
 
@@ -603,8 +606,8 @@ export default function MessengerWorkspace() {
       : '/messenger';
     return (
       <main className="flex h-[calc(100vh-73px)] items-center justify-center bg-[var(--color-11)] px-4 supports-[height:100dvh]:h-[calc(100dvh-73px)]">
-        <div className="w-full max-w-md rounded-2xl border border-[var(--border-color-01)]/20 bg-[var(--color-11)] p-6 text-center shadow-xl sm:p-8">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-02)]/15 text-[var(--color-02)]">
+        <div className="w-full max-w-md rounded-2xl border border-foreground/20 bg-[var(--color-11)] p-6 text-center shadow-xl sm:p-8">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15 text-[var(--color-02)]">
             <MessageCircle className="h-7 w-7" />
           </div>
           <h1 className="text-xl font-bold text-[var(--color-01)]">
@@ -648,7 +651,7 @@ export default function MessengerWorkspace() {
     return (
       <>
         {/* Profile / Group Summary */}
-        <div className="flex flex-col items-center border-b border-[var(--border-color-01)]/15 pb-5 text-center">
+        <div className="flex flex-col items-center border-b border-foreground/15 pb-5 text-center">
           <ChatConversationAvatar
             conversation={activeConversation}
             size="lg"
@@ -665,7 +668,7 @@ export default function MessengerWorkspace() {
             <Link
               to="/$username"
               params={{ username: peerUsername }}
-              className="mt-3.5 inline-flex items-center gap-1.5 rounded-full border border-[var(--color-02)]/40 bg-[var(--color-02)]/10 px-4 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
+              className="mt-3.5 inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-4 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
             >
               <span>{t('chat.viewCvUser', { username: peerUsername })}</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -675,7 +678,7 @@ export default function MessengerWorkspace() {
 
         {/* Group Members & "+ Thêm thành viên" */}
         {activeConversation.kind === 'group' && (
-          <div className="border-b border-[var(--border-color-01)]/15 py-4">
+          <div className="border-b border-foreground/15 py-4">
             <div className="mb-2.5 flex items-center justify-between gap-2">
               <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--color-05)]">
                 <Users className="h-3.5 w-3.5" />
@@ -695,7 +698,7 @@ export default function MessengerWorkspace() {
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                   showAddMembers
                     ? 'bg-[var(--color-02)] text-white'
-                    : 'bg-[var(--color-02)]/10 text-[var(--color-02)] hover:bg-[var(--color-02)] hover:text-white'
+                    : 'bg-primary/10 text-[var(--color-02)] hover:bg-[var(--color-02)] hover:text-white'
                 }`}
               >
                 <UserPlus className="h-3 w-3" />
@@ -745,7 +748,7 @@ export default function MessengerWorkspace() {
                   key={member.id}
                   to="/$username"
                   params={{ username: member.username }}
-                  className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-[var(--border-color-01)]/[0.08]"
+                  className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-foreground/[0.08]"
                 >
                   <ChatUserAvatar user={member} size="sm" />
                   <div className="min-w-0 flex-1">
@@ -757,7 +760,7 @@ export default function MessengerWorkspace() {
                     </p>
                   </div>
                   {member.role && member.role !== 'member' && (
-                    <span className="shrink-0 rounded-full bg-[var(--color-02)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--color-02)]">
+                    <span className="shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--color-02)]">
                       {member.role === 'owner' || member.role === 'admin'
                         ? t('chat.adminBadge')
                         : member.role}
@@ -781,7 +784,7 @@ export default function MessengerWorkspace() {
           </h4>
 
           {sharedPostsInThread.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-[var(--border-color-01)]/20 px-3 py-4 text-center text-xs text-[var(--color-05)]">
+            <p className="rounded-xl border border-dashed border-foreground/20 px-3 py-4 text-center text-xs text-[var(--color-05)]">
               {t('chat.noSharedPosts')}
             </p>
           ) : (
@@ -794,7 +797,7 @@ export default function MessengerWorkspace() {
                     key={post.id || post.slug}
                     to="/blogs/$blogId"
                     params={{ blogId }}
-                    className="group flex items-start gap-2.5 rounded-xl border border-[var(--border-color-01)]/15 p-2 transition-colors hover:border-[var(--color-02)]"
+                    className="group flex items-start gap-2.5 rounded-xl border border-foreground/15 p-2 transition-colors hover:border-[var(--color-02)]"
                   >
                     {thumb && (
                       <img
@@ -827,7 +830,7 @@ export default function MessengerWorkspace() {
     <main className="flex h-[calc(100vh-73px)] w-full overflow-hidden bg-[var(--color-11)] text-[var(--color-01)] supports-[height:100dvh]:h-[calc(100dvh-73px)]">
       {/* LEFT PANE: Conversations & Search */}
       <aside
-        className={`flex h-full w-full shrink-0 flex-col border-r border-[var(--border-color-01)]/15 bg-[var(--color-11)] min-[768px]:w-[290px] lg:w-[340px] ${
+        className={`flex h-full w-full shrink-0 flex-col border-r border-foreground/15 bg-[var(--color-11)] min-[768px]:w-[290px] lg:w-[340px] ${
           mobileShowThread ? 'hidden min-[768px]:flex' : 'flex'
         }`}
       >
@@ -856,7 +859,7 @@ export default function MessengerWorkspace() {
             className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
               showCreateGroupPanel
                 ? 'bg-[var(--color-02)] text-white'
-                : 'border border-[var(--color-02)]/30 bg-[var(--color-02)]/10 text-[var(--color-02)] hover:bg-[var(--color-02)] hover:text-white'
+                : 'border border-primary/30 bg-primary/10 text-[var(--color-02)] hover:bg-[var(--color-02)] hover:text-white'
             }`}
           >
             <Plus className="h-3.5 w-3.5" />
@@ -873,13 +876,13 @@ export default function MessengerWorkspace() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('chat.searchPlaceholder')}
-              className="w-full rounded-full border border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.06] py-2 pl-9 pr-3 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)] sm:text-sm"
+              className="w-full rounded-full border border-foreground/20 bg-foreground/[0.06] py-2 pl-9 pr-3 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)] sm:text-sm"
             />
           </div>
         </div>
 
         {/* Filter Tabs */}
-        <div className="flex items-center gap-1.5 border-b border-[var(--border-color-01)]/15 px-4 pb-3">
+        <div className="flex items-center gap-1.5 border-b border-foreground/15 px-4 pb-3">
           {(
             [
               { id: 'all', label: t('chat.all') },
@@ -893,8 +896,8 @@ export default function MessengerWorkspace() {
               onClick={() => setFilter(tab.id)}
               className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
                 filter === tab.id
-                  ? 'bg-[var(--color-02)]/15 text-[var(--color-02)]'
-                  : 'text-[var(--color-05)] hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)]'
+                  ? 'bg-primary/15 text-[var(--color-02)]'
+                  : 'text-[var(--color-05)] hover:bg-foreground/10 hover:text-[var(--color-01)]'
               }`}
             >
               {tab.label}
@@ -923,7 +926,7 @@ export default function MessengerWorkspace() {
         {showCreateGroupPanel && (
           <form
             onSubmit={handleCreateGroup}
-            className="max-h-[55%] shrink-0 space-y-2.5 overflow-y-auto border-b border-[var(--border-color-01)]/15 bg-[var(--color-02)]/[0.05] px-4 py-3"
+            className="max-h-[55%] shrink-0 space-y-2.5 overflow-y-auto border-b border-foreground/15 bg-primary/[0.05] px-4 py-3"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[var(--color-01)]">
@@ -945,7 +948,7 @@ export default function MessengerWorkspace() {
               onChange={(e) => setNewGroupTitle(e.target.value)}
               placeholder={t('chat.groupNamePlaceholder')}
               maxLength={80}
-              className="w-full rounded-xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
+              className="w-full rounded-xl border border-foreground/25 bg-[var(--color-11)] px-3 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
             />
 
             <input
@@ -953,7 +956,7 @@ export default function MessengerWorkspace() {
               value={newGroupUserQuery}
               onChange={(e) => setNewGroupUserQuery(e.target.value)}
               placeholder={t('chat.searchMemberPlaceholder')}
-              className="w-full rounded-xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
+              className="w-full rounded-xl border border-foreground/25 bg-[var(--color-11)] px-3 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
             />
 
             <div className="max-h-36 space-y-1 overflow-y-auto pr-1">
@@ -981,9 +984,7 @@ export default function MessengerWorkspace() {
                         )
                       }
                       className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs ${
-                        checked
-                          ? 'bg-[var(--color-02)]/15'
-                          : 'hover:bg-[var(--border-color-01)]/10'
+                        checked ? 'bg-primary/15' : 'hover:bg-foreground/10'
                       }`}
                     >
                       <ChatUserAvatar user={user} size="xs" />
@@ -999,7 +1000,7 @@ export default function MessengerWorkspace() {
                         className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                           checked
                             ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
-                            : 'border-[var(--border-color-01)]/40'
+                            : 'border-foreground/40'
                         }`}
                       >
                         {checked && <Check className="h-3 w-3" />}
@@ -1041,7 +1042,7 @@ export default function MessengerWorkspace() {
         {/* Scrollable Conversation & User List */}
         <div className="flex-1 overflow-y-auto p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {searchQuery.trim().length > 0 && (
-            <div className="mb-2.5 border-b border-[var(--border-color-01)]/15 pb-2.5">
+            <div className="mb-2.5 border-b border-foreground/15 pb-2.5">
               <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-05)]">
                 {t('chat.peopleOnSite')}
               </p>
@@ -1061,7 +1062,7 @@ export default function MessengerWorkspace() {
                       key={user.id}
                       type="button"
                       onClick={() => handleStartDirect(user.id)}
-                      className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[var(--border-color-01)]/10"
+                      className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-foreground/10"
                     >
                       <ChatUserAvatar user={user} size="sm" />
                       <div className="min-w-0 flex-1">
@@ -1072,7 +1073,7 @@ export default function MessengerWorkspace() {
                           @{user.username}
                         </p>
                       </div>
-                      <span className="rounded-full bg-[var(--color-02)]/10 px-2.5 py-1 text-[11px] font-semibold text-[var(--color-02)]">
+                      <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-[var(--color-02)]">
                         {t('chat.messageBtn')}
                       </span>
                     </button>
@@ -1097,7 +1098,7 @@ export default function MessengerWorkspace() {
             </div>
           ) : filteredConversations.length === 0 ? (
             <div className="px-4 py-12 text-center">
-              <MessageCircle className="mx-auto mb-2.5 h-9 w-9 text-[var(--color-05)]/40" />
+              <MessageCircle className="mx-auto mb-2.5 h-9 w-9 text-muted-foreground/40" />
               <p className="text-sm font-semibold text-[var(--color-01)]">
                 {filter === 'unread'
                   ? t('chat.emptyUnread')
@@ -1119,12 +1120,12 @@ export default function MessengerWorkspace() {
                     key={conv.id}
                     type="button"
                     onClick={() => handleSelectConversation(conv.id)}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
+                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       isSelected
-                        ? 'bg-[var(--color-02)]/15 ring-1 ring-[var(--color-02)]/30'
+                        ? 'bg-primary/15 ring-1 ring-primary/35'
                         : hasUnread
-                          ? 'bg-[var(--color-02)]/[0.06] hover:bg-[var(--border-color-01)]/[0.08]'
-                          : 'hover:bg-[var(--border-color-01)]/[0.08]'
+                          ? 'bg-primary/[0.06] hover:bg-foreground/[0.08]'
+                          : 'hover:bg-foreground/[0.08]'
                     }`}
                   >
                     <ChatConversationAvatar conversation={conv} size="md" />
@@ -1196,13 +1197,13 @@ export default function MessengerWorkspace() {
         {!activeConversation && isThreadLoading ? (
           <>
             {/* Thread Loading Skeleton Header with working mobile Back button */}
-            <header className="flex items-center justify-between gap-2 border-b border-[var(--border-color-01)]/15 px-2.5 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
+            <header className="flex items-center justify-between gap-2 border-b border-foreground/15 px-2.5 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
               <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                 <button
                   type="button"
                   onClick={handleBackToList}
                   aria-label={t('chat.backToListAria')}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)] min-[768px]:hidden"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)] min-[768px]:hidden"
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </button>
@@ -1222,14 +1223,14 @@ export default function MessengerWorkspace() {
               <Skeleton className="ml-auto h-10 w-2/5 rounded-2xl" />
             </div>
 
-            <div className="flex items-center gap-2 border-t border-[var(--border-color-01)]/15 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-4 sm:pt-3">
+            <div className="flex items-center gap-2 border-t border-foreground/15 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-4 sm:pt-3">
               <Skeleton className="h-10 flex-1 rounded-2xl" />
               <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
             </div>
           </>
         ) : !activeConversation ? (
           <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--color-02)]/15 text-[var(--color-02)]">
+            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/15 text-[var(--color-02)]">
               <MessageCircle className="h-8 w-8" />
             </div>
             <h2 className="text-lg font-bold text-[var(--color-01)]">
@@ -1242,7 +1243,7 @@ export default function MessengerWorkspace() {
               <button
                 type="button"
                 onClick={handleBackToList}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-4 py-2 text-xs font-semibold text-[var(--color-01)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)] min-[768px]:hidden"
+                className="inline-flex items-center gap-1.5 rounded-full border border-foreground/25 bg-[var(--color-11)] px-4 py-2 text-xs font-semibold text-[var(--color-01)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)] min-[768px]:hidden"
               >
                 <ArrowLeft className="h-4 w-4" />
                 <span>{t('chat.conversationListBtn')}</span>
@@ -1263,13 +1264,13 @@ export default function MessengerWorkspace() {
         ) : (
           <>
             {/* Thread Header */}
-            <header className="flex items-center justify-between gap-2 border-b border-[var(--border-color-01)]/15 px-2.5 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
+            <header className="flex items-center justify-between gap-2 border-b border-foreground/15 px-2.5 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
               <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                 <button
                   type="button"
                   onClick={handleBackToList}
                   aria-label={t('chat.backToListAria')}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)] min-[768px]:hidden"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)] min-[768px]:hidden"
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </button>
@@ -1302,7 +1303,7 @@ export default function MessengerWorkspace() {
                       </span>
                     )}
 
-                    <span className="hidden shrink-0 items-center gap-1 rounded-full border border-[var(--border-color-01)]/20 px-2 py-0.5 text-[10px] font-semibold sm:inline-flex">
+                    <span className="hidden shrink-0 items-center gap-1 rounded-full border border-foreground/20 px-2 py-0.5 text-[10px] font-semibold sm:inline-flex">
                       <span
                         className={`h-1.5 w-1.5 rounded-full ${
                           isConnected ? 'bg-emerald-500' : 'bg-amber-500'
@@ -1315,7 +1316,9 @@ export default function MessengerWorkspace() {
                             : 'text-[var(--color-05)]'
                         }
                       >
-                        {isConnected ? t('common.live') : t('common.connecting')}
+                        {isConnected
+                          ? t('common.live')
+                          : t('common.connecting')}
                       </span>
                     </span>
                   </div>
@@ -1332,7 +1335,7 @@ export default function MessengerWorkspace() {
                     className={`inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-full border p-0 text-xs font-semibold transition-colors sm:h-auto sm:w-auto sm:px-3 sm:py-1.5 ${
                       showAddMembers
                         ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
-                        : 'border-[var(--color-02)]/35 bg-[var(--color-02)]/10 text-[var(--color-02)] hover:bg-[var(--color-02)] hover:text-white'
+                        : 'border-primary/35 bg-primary/10 text-[var(--color-02)] hover:bg-[var(--color-02)] hover:text-white'
                     }`}
                   >
                     <UserPlus className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
@@ -1353,8 +1356,8 @@ export default function MessengerWorkspace() {
                   aria-label={t('chat.toggleInfoAria')}
                   className={`hidden h-9 w-9 items-center justify-center rounded-full border transition-colors lg:inline-flex ${
                     showInfoPane
-                      ? 'border-[var(--color-02)] bg-[var(--color-02)]/15 text-[var(--color-02)]'
-                      : 'border-[var(--border-color-01)]/25 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-02)]'
+                      ? 'border-[var(--color-02)] bg-primary/15 text-[var(--color-02)]'
+                      : 'border-foreground/25 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-02)]'
                   }`}
                 >
                   <PanelRight className="h-4 w-4" />
@@ -1367,8 +1370,8 @@ export default function MessengerWorkspace() {
                   aria-label={t('chat.openInfoAria')}
                   className={`inline-flex h-10 w-10 items-center justify-center rounded-full border transition-colors sm:h-9 sm:w-9 lg:hidden ${
                     mobileShowInfo
-                      ? 'border-[var(--color-02)] bg-[var(--color-02)]/15 text-[var(--color-02)]'
-                      : 'border-[var(--border-color-01)]/25 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-02)]'
+                      ? 'border-[var(--color-02)] bg-primary/15 text-[var(--color-02)]'
+                      : 'border-foreground/25 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-02)]'
                   }`}
                 >
                   <PanelRight className="h-4 w-4" />
@@ -1400,7 +1403,7 @@ export default function MessengerWorkspace() {
                     <button
                       type="button"
                       onClick={handleOpenAddMembers}
-                      className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-[var(--color-02)]/35 bg-[var(--color-02)]/10 px-4 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
+                      className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-4 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
                     >
                       <UserPlus className="h-3.5 w-3.5" />
                       <span>{t('chat.addMembersToGroupAria')}</span>
@@ -1495,13 +1498,13 @@ export default function MessengerWorkspace() {
             )}
 
             {/* Composer */}
-            <div className="flex items-end gap-2 border-t border-[var(--border-color-01)]/15 bg-[var(--color-11)] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-4 sm:pt-3">
+            <div className="flex items-end gap-2 border-t border-foreground/15 bg-[var(--color-11)] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-4 sm:pt-3">
               <button
                 type="button"
                 disabled
                 title={t('chat.attachmentsSoonTitle')}
                 aria-label={t('chat.attachFileSoonAria')}
-                className="hidden h-9 w-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-[var(--color-05)]/50 opacity-60 sm:inline-flex"
+                className="hidden h-9 w-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-muted-foreground/50 opacity-60 sm:inline-flex"
               >
                 <Paperclip className="h-[18px] w-[18px]" />
               </button>
@@ -1510,7 +1513,7 @@ export default function MessengerWorkspace() {
                 disabled
                 title={t('chat.attachmentsSoonTitle')}
                 aria-label={t('chat.emojiSoonAria')}
-                className="hidden h-9 w-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-[var(--color-05)]/50 opacity-60 sm:inline-flex"
+                className="hidden h-9 w-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-muted-foreground/50 opacity-60 sm:inline-flex"
               >
                 <Smile className="h-[18px] w-[18px]" />
               </button>
@@ -1549,7 +1552,7 @@ export default function MessengerWorkspace() {
 
       {/* RIGHT PANE: Conversation Info, Group Members, Shared Posts */}
       {showInfoPane && activeConversation && (
-        <aside className="hidden h-full w-[300px] shrink-0 flex-col overflow-y-auto border-l border-[var(--border-color-01)]/15 bg-[var(--color-11)] p-4 lg:flex xl:w-[320px]">
+        <aside className="hidden h-full w-[300px] shrink-0 flex-col overflow-y-auto border-l border-foreground/15 bg-[var(--color-11)] p-4 lg:flex xl:w-[320px]">
           {renderInfoPaneContent()}
         </aside>
       )}
@@ -1565,9 +1568,9 @@ export default function MessengerWorkspace() {
         >
           <aside
             onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-[min(90vw,340px)] flex-col overflow-y-auto border-l border-[var(--border-color-01)]/20 bg-[var(--color-11)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl"
+            className="flex h-full w-[min(90vw,340px)] flex-col overflow-y-auto border-l border-foreground/20 bg-[var(--color-11)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl"
           >
-            <div className="mb-3 flex items-center justify-between border-b border-[var(--border-color-01)]/15 pb-2.5">
+            <div className="mb-3 flex items-center justify-between border-b border-foreground/15 pb-2.5">
               <span className="text-sm font-bold text-[var(--color-01)]">
                 {t('chat.infoTitle')}
               </span>
@@ -1575,7 +1578,7 @@ export default function MessengerWorkspace() {
                 type="button"
                 onClick={() => setMobileShowInfo(false)}
                 aria-label={t('chat.closeInfo')}
-                className="rounded-full p-1 text-[var(--color-05)] hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)]"
+                className="rounded-full p-1 text-[var(--color-05)] hover:bg-foreground/10 hover:text-[var(--color-01)]"
               >
                 <X className="h-4 w-4" />
               </button>

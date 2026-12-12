@@ -1909,7 +1909,7 @@ export default function CvRenderer({
                     )}
                   </div>
                   {cv.bio && (
-                    <p className="text-[var(--cv-ink)]/90 mt-4 whitespace-pre-line text-sm leading-relaxed">
+                    <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-[var(--cv-ink)] opacity-90">
                       {cv.bio}
                     </p>
                   )}
@@ -2000,7 +2000,7 @@ export default function CvRenderer({
                 )}
 
                 {cv.bio && (
-                  <p className="cv-measure text-[var(--cv-ink)]/90 mt-3 whitespace-pre-line text-sm leading-7 md:text-base">
+                  <p className="cv-measure mt-3 whitespace-pre-line text-sm leading-7 text-[var(--cv-ink)] opacity-90 md:text-base">
                     {cv.bio}
                   </p>
                 )}

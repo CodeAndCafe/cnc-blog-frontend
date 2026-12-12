@@ -49,6 +49,9 @@ const config = {
           foreground: 'hsl(var(--card-foreground))',
         },
       },
+      ringColor: {
+        DEFAULT: 'hsl(var(--ring))',
+      },
       borderRadius: {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',

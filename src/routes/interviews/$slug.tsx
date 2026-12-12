@@ -310,7 +310,7 @@ function InterviewDetailPage() {
       {toastText && (
         <div
           role="status"
-          className="border-[var(--color-02)]/40 fixed inset-x-4 bottom-24 z-50 flex items-center gap-2 rounded-xl border bg-[var(--color-11)] px-4 py-3 text-sm font-medium text-[var(--color-01)] shadow-xl sm:inset-x-auto sm:bottom-6 sm:right-6 sm:max-w-md"
+          className="fixed inset-x-4 bottom-24 z-50 flex items-center gap-2 rounded-xl border border-primary/40 bg-[var(--color-11)] px-4 py-3 text-sm font-medium text-[var(--color-01)] shadow-xl sm:inset-x-auto sm:bottom-6 sm:right-6 sm:max-w-md"
         >
           <Check className="h-4 w-4 shrink-0 text-emerald-500" />
           <span className="min-w-0 break-words">{toastText}</span>
@@ -327,7 +327,7 @@ function InterviewDetailPage() {
           <span>{t('pages.interviews.backToList')}</span>
         </Link>
 
-        <span className="border-[var(--color-02)]/35 bg-[var(--color-02)]/10 inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold text-[var(--color-02)]">
+        <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3 py-1 text-xs font-semibold text-[var(--color-02)]">
           <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
           <span>{t('pages.interviews.membersOnlyShort')}</span>
         </span>
@@ -335,15 +335,15 @@ function InterviewDetailPage() {
 
       {/* Main Header Card */}
       <article className="flex min-w-0 flex-col gap-6">
-        <header className="border-[var(--border-color-01)]/25 min-w-0 space-y-5 overflow-hidden rounded-2xl border bg-[var(--color-11)] p-4 sm:p-6 md:p-8">
+        <header className="min-w-0 space-y-5 overflow-hidden rounded-2xl border border-foreground/25 bg-[var(--color-11)] p-4 sm:p-6 md:p-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="bg-[var(--color-02)]/10 inline-flex max-w-full items-center gap-1.5 rounded-lg px-3 py-1 text-sm font-semibold text-[var(--color-02)]">
+              <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-1 text-sm font-semibold text-[var(--color-02)]">
                 <Building2 className="h-4 w-4 shrink-0" />
                 <span className="break-words">{item.company}</span>
               </span>
               {item.level && (
-                <span className="border-[var(--border-color-01)]/25 rounded-lg border px-3 py-1 text-xs font-medium text-[var(--color-05)]">
+                <span className="rounded-lg border border-foreground/25 px-3 py-1 text-xs font-medium text-[var(--color-05)]">
                   {item.level}
                 </span>
               )}
@@ -400,11 +400,11 @@ function InterviewDetailPage() {
           </div>
 
           {/* Author + Share & Action Bar */}
-          <div className="border-[var(--border-color-01)]/15 flex flex-wrap items-center justify-between gap-4 border-t pt-5">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-foreground/15 pt-5">
             <div className="flex items-center gap-3">
               {item.author.isAnonymous ? (
                 <>
-                  <div className="bg-[var(--border-color-01)]/15 flex h-10 w-10 items-center justify-center rounded-full text-[var(--color-05)]">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground/15 text-[var(--color-05)]">
                     <EyeOff className="h-5 w-5" />
                   </div>
                   <div>
@@ -428,7 +428,7 @@ function InterviewDetailPage() {
                       }
                       loading="lazy"
                       decoding="async"
-                      className="border-[var(--border-color-01)]/25 h-10 w-10 rounded-full border object-cover"
+                      className="h-10 w-10 rounded-full border border-foreground/25 object-cover"
                     />
                   ) : (
                     <UserCircle2 className="h-9 w-9 text-[var(--color-02)]" />
@@ -461,7 +461,7 @@ function InterviewDetailPage() {
                 onClick={handleToggleHelpful}
                 className={`min-h-[44px] gap-2 sm:min-h-[40px] ${
                   item.hasMarkedHelpful
-                    ? 'bg-[var(--color-02)]/10 border-[var(--color-02)] text-[var(--color-02)]'
+                    ? 'border-[var(--color-02)] bg-primary/10 text-[var(--color-02)]'
                     : ''
                 }`}
               >
@@ -476,7 +476,7 @@ function InterviewDetailPage() {
               <Button
                 type="button"
                 onClick={handleCopyShareLink}
-                className="hover:bg-[var(--color-02)]/90 min-h-[44px] gap-2 bg-[var(--color-02)] text-white sm:min-h-[40px]"
+                className="min-h-[44px] gap-2 bg-[var(--color-02)] text-white hover:bg-primary/90 sm:min-h-[40px]"
               >
                 {copiedShare ? (
                   <Check className="h-4 w-4 shrink-0" />
@@ -519,7 +519,7 @@ function InterviewDetailPage() {
 
         {/* Rounds Summary */}
         {item.roundsSummary && (
-          <section className="border-[var(--color-02)]/25 bg-[var(--color-02)]/[0.05] min-w-0 overflow-hidden rounded-2xl border p-4 sm:p-6">
+          <section className="min-w-0 overflow-hidden rounded-2xl border border-primary/25 bg-primary/[0.05] p-4 sm:p-6">
             <h2 className="mb-2 flex items-center gap-2 text-base font-semibold text-[var(--color-01)]">
               <Layers className="h-4 w-4 shrink-0 text-[var(--color-02)]" />
               <span>{t('pages.interviews.processTitle')}</span>
@@ -532,7 +532,7 @@ function InterviewDetailPage() {
 
         {/* Detailed Story */}
         {item.content && (
-          <section className="border-[var(--border-color-01)]/20 min-w-0 space-y-3 overflow-hidden rounded-2xl border bg-[var(--color-11)] p-4 sm:p-6 md:p-8">
+          <section className="min-w-0 space-y-3 overflow-hidden rounded-2xl border border-foreground/20 bg-[var(--color-11)] p-4 sm:p-6 md:p-8">
             <h2 className="text-lg font-semibold text-[var(--color-01)]">
               {t('pages.interviews.experienceTitle')}
             </h2>
@@ -551,7 +551,7 @@ function InterviewDetailPage() {
 
         {/* Real Interview Questions & Hints */}
         {item.questions.length > 0 && (
-          <section className="border-[var(--border-color-01)]/20 min-w-0 space-y-4 overflow-hidden rounded-2xl border bg-[var(--color-11)] p-4 sm:p-6 md:p-8">
+          <section className="min-w-0 space-y-4 overflow-hidden rounded-2xl border border-foreground/20 bg-[var(--color-11)] p-4 sm:p-6 md:p-8">
             <h2 className="flex items-center gap-2 text-lg font-semibold text-[var(--color-01)]">
               <HelpCircle className="h-5 w-5 shrink-0 text-[var(--color-02)]" />
               <span>
@@ -565,7 +565,7 @@ function InterviewDetailPage() {
               {item.questions.map((qa, index) => (
                 <div
                   key={index}
-                  className="border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.02] min-w-0 space-y-2.5 overflow-hidden rounded-xl border p-4"
+                  className="min-w-0 space-y-2.5 overflow-hidden rounded-xl border border-foreground/20 bg-foreground/[0.02] p-4"
                 >
                   <div className="flex items-start gap-3">
                     <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-xs font-bold text-white">
@@ -576,7 +576,7 @@ function InterviewDetailPage() {
                     </h3>
                   </div>
                   {qa.answerHint && (
-                    <div className="bg-[var(--color-02)]/[0.06] ml-0 break-words rounded-lg border-l-2 border-[var(--color-02)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--color-05)] sm:ml-9">
+                    <div className="ml-0 break-words rounded-lg border-l-2 border-[var(--color-02)] bg-primary/[0.06] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--color-05)] sm:ml-9">
                       <span className="font-semibold text-[var(--color-01)]">
                         {t('pages.interviews.answerHintLabel')}{' '}
                       </span>
@@ -610,7 +610,7 @@ function InterviewDetailPage() {
             {item.tags.map((tag) => (
               <span
                 key={tag}
-                className="border-[var(--border-color-01)]/25 rounded-full border px-3 py-1 text-xs font-medium text-[var(--color-05)]"
+                className="rounded-full border border-foreground/25 px-3 py-1 text-xs font-medium text-[var(--color-05)]"
               >
                 #{tag}
               </span>

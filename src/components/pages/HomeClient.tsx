@@ -266,7 +266,7 @@ export default function HomeClient({
                 </div>
               )}
               {!!listPost.length && (
-                <div className="border-[var(--border-color-01)]/30 mt-4 border-t pt-6">
+                <div className="mt-4 border-t border-foreground/30 pt-6">
                   <Pagination>
                     <PaginationContent className="flex w-full items-center justify-between gap-1 sm:gap-2">
                       <PaginationItem className="shrink-0">

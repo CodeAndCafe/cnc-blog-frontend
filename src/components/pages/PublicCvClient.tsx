@@ -112,7 +112,7 @@ export default function PublicCvClient({
   if (!data) {
     return (
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-5 px-4 py-14 text-center sm:px-6 sm:py-20">
-        <div className="border-[var(--border-color-01)]/25 bg-[var(--color-02)]/10 flex h-16 w-16 items-center justify-center rounded-2xl border text-[var(--color-02)]">
+        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-foreground/25 bg-primary/10 text-[var(--color-02)]">
           <Sparkles className="h-8 w-8" />
         </div>
         <h1 className="max-w-full break-all text-3xl font-bold tracking-tight text-[var(--color-01)]">
@@ -172,7 +172,7 @@ export default function PublicCvClient({
       )}
 
       {isOwner && !data.isCustomized && (
-        <div className="cv-no-print border-[var(--color-02)]/25 bg-[var(--color-02)]/10 border-b px-4 py-3 text-sm text-[var(--color-01)]">
+        <div className="cv-no-print border-b border-primary/25 bg-primary/10 px-4 py-3 text-sm text-[var(--color-01)]">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-1 items-start gap-2 sm:items-center">
               <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-02)] sm:mt-0" />

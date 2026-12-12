@@ -303,12 +303,12 @@ export default function ForwardPostModal() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-[520px] flex-col overflow-hidden rounded-2xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl supports-[height:100dvh]:max-h-[90dvh]"
+        className="flex max-h-[90vh] w-full max-w-[520px] flex-col overflow-hidden rounded-2xl border border-foreground/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl supports-[height:100dvh]:max-h-[90dvh]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--border-color-01)]/15 px-4 py-3 sm:px-5 sm:py-3.5">
+        <div className="flex items-center justify-between border-b border-foreground/15 px-4 py-3 sm:px-5 sm:py-3.5">
           <div className="flex items-center gap-2">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-02)]/15 text-[var(--color-02)]">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 text-[var(--color-02)]">
               <Send className="h-4 w-4" />
             </span>
             <h2 className="text-base font-bold text-[var(--color-01)]">
@@ -320,7 +320,7 @@ export default function ForwardPostModal() {
             disabled={submitting}
             onClick={closeForwardModal}
             aria-label={t('chat.closeForwardAria')}
-            className="rounded-full p-1.5 text-[var(--color-05)] transition-colors hover:bg-[var(--border-color-01)]/15 hover:text-[var(--color-01)]"
+            className="rounded-full p-1.5 text-[var(--color-05)] transition-colors hover:bg-foreground/15 hover:text-[var(--color-01)]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -330,14 +330,14 @@ export default function ForwardPostModal() {
         <div className="flex-1 space-y-3.5 overflow-y-auto px-4 py-3.5 sm:px-5 sm:py-4">
           {/* Hint banner (e.g. own post fallback) */}
           {forwardModalHint && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-[var(--color-02)]/30 bg-[var(--color-02)]/10 px-3.5 py-2.5 text-xs leading-relaxed text-[var(--color-01)]">
+            <div className="flex items-start gap-2.5 rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-2.5 text-xs leading-relaxed text-[var(--color-01)]">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-02)]" />
               <span>{forwardModalHint}</span>
             </div>
           )}
 
           {/* Post Preview */}
-          <div className="flex items-start gap-3 rounded-xl border border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.04] p-3">
+          <div className="flex items-start gap-3 rounded-xl border border-foreground/20 bg-foreground/[0.04] p-3">
             {previewImage && !previewImgFailed && (
               <img
                 src={previewImage}
@@ -364,7 +364,7 @@ export default function ForwardPostModal() {
                 {previewCategories.map((cat, idx) => (
                   <span
                     key={`${cat}-${idx}`}
-                    className="rounded-full bg-[var(--color-02)]/10 px-2 py-0.5 text-[10px] font-medium text-[var(--color-02)]"
+                    className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-[var(--color-02)]"
                   >
                     {cat}
                   </span>
@@ -374,14 +374,14 @@ export default function ForwardPostModal() {
           </div>
 
           {/* Tabs */}
-          <div className="flex items-center gap-2 border-b border-[var(--border-color-01)]/15 pb-2.5">
+          <div className="flex items-center gap-2 border-b border-foreground/15 pb-2.5">
             <button
               type="button"
               onClick={() => setActiveTab('groups')}
               className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 activeTab === 'groups'
                   ? 'bg-[var(--color-02)] text-white'
-                  : 'bg-[var(--border-color-01)]/10 text-[var(--color-05)] hover:text-[var(--color-01)]'
+                  : 'bg-foreground/10 text-[var(--color-05)] hover:text-[var(--color-01)]'
               }`}
             >
               <Users className="h-3.5 w-3.5 shrink-0" />
@@ -394,7 +394,7 @@ export default function ForwardPostModal() {
               className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 activeTab === 'direct'
                   ? 'bg-[var(--color-02)] text-white'
-                  : 'bg-[var(--border-color-01)]/10 text-[var(--color-05)] hover:text-[var(--color-01)]'
+                  : 'bg-foreground/10 text-[var(--color-05)] hover:text-[var(--color-01)]'
               }`}
             >
               <MessageCircle className="h-3.5 w-3.5 shrink-0" />
@@ -414,7 +414,7 @@ export default function ForwardPostModal() {
                   ? t('chat.searchGroupsPlaceholder')
                   : t('chat.searchDirectPlaceholder')
               }
-              className="w-full rounded-xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] py-2 pl-9 pr-3 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-sm"
+              className="w-full rounded-xl border border-foreground/25 bg-[var(--color-11)] py-2 pl-9 pr-3 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-sm"
             />
           </div>
 
@@ -422,11 +422,11 @@ export default function ForwardPostModal() {
           {activeTab === 'groups' && (
             <div className="space-y-3">
               {/* Inline "+ Tạo nhóm mới" accordion */}
-              <div className="overflow-hidden rounded-xl border border-[var(--border-color-01)]/20">
+              <div className="overflow-hidden rounded-xl border border-foreground/20">
                 <button
                   type="button"
                   onClick={() => setShowCreateGroup((prev) => !prev)}
-                  className="flex w-full items-center justify-between bg-[var(--color-02)]/[0.06] px-3.5 py-2.5 text-left text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)]/10"
+                  className="flex w-full items-center justify-between bg-primary/[0.06] px-3.5 py-2.5 text-left text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-primary/10"
                 >
                   <span className="inline-flex items-center gap-1.5">
                     <Plus className="h-4 w-4" />
@@ -440,21 +440,21 @@ export default function ForwardPostModal() {
                 </button>
 
                 {showCreateGroup && (
-                  <div className="space-y-2.5 border-t border-[var(--border-color-01)]/15 bg-[var(--color-11)] p-3">
+                  <div className="space-y-2.5 border-t border-foreground/15 bg-[var(--color-11)] p-3">
                     <input
                       type="text"
                       value={newGroupTitle}
                       onChange={(e) => setNewGroupTitle(e.target.value)}
                       placeholder={t('chat.newGroupNamePlaceholder')}
                       maxLength={80}
-                      className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
+                      className="w-full rounded-lg border border-foreground/25 bg-[var(--color-11)] px-3 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
                     />
                     <input
                       type="text"
                       value={newGroupUserQuery}
                       onChange={(e) => setNewGroupUserQuery(e.target.value)}
                       placeholder={t('chat.searchMemberPlaceholder')}
-                      className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
+                      className="w-full rounded-lg border border-foreground/25 bg-[var(--color-11)] px-3 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
                     />
 
                     <div className="max-h-36 space-y-1 overflow-y-auto pr-1">
@@ -477,8 +477,8 @@ export default function ForwardPostModal() {
                               onClick={() => toggleNewGroupMember(user.id)}
                               className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors ${
                                 checked
-                                  ? 'bg-[var(--color-02)]/10'
-                                  : 'hover:bg-[var(--border-color-01)]/10'
+                                  ? 'bg-primary/10'
+                                  : 'hover:bg-foreground/10'
                               }`}
                             >
                               <ChatUserAvatar user={user} size="xs" />
@@ -494,7 +494,7 @@ export default function ForwardPostModal() {
                                 className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                                   checked
                                     ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
-                                    : 'border-[var(--border-color-01)]/40'
+                                    : 'border-foreground/40'
                                 }`}
                               >
                                 {checked && <Check className="h-3 w-3" />}
@@ -534,8 +534,8 @@ export default function ForwardPostModal() {
               {/* Existing groups list */}
               <div className="max-h-52 space-y-1.5 overflow-y-auto pr-1">
                 {groupConversations.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-[var(--border-color-01)]/25 px-4 py-6 text-center">
-                    <Users className="mx-auto mb-1.5 h-6 w-6 text-[var(--color-05)]/60" />
+                  <div className="rounded-xl border border-dashed border-foreground/25 px-4 py-6 text-center">
+                    <Users className="mx-auto mb-1.5 h-6 w-6 text-muted-foreground/60" />
                     <p className="text-xs font-medium text-[var(--color-01)]">
                       {t('chat.noMatchingGroups')}
                     </p>
@@ -553,8 +553,8 @@ export default function ForwardPostModal() {
                         onClick={() => toggleConversation(conv.id)}
                         className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition-colors ${
                           checked
-                            ? 'border-[var(--color-02)] bg-[var(--color-02)]/10'
-                            : 'border-[var(--border-color-01)]/15 hover:bg-[var(--border-color-01)]/[0.06]'
+                            ? 'border-[var(--color-02)] bg-primary/10'
+                            : 'border-foreground/15 hover:bg-foreground/[0.06]'
                         }`}
                       >
                         <ChatConversationAvatar conversation={conv} size="sm" />
@@ -570,7 +570,7 @@ export default function ForwardPostModal() {
                           className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
                             checked
                               ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
-                              : 'border-[var(--border-color-01)]/40'
+                              : 'border-foreground/40'
                           }`}
                         >
                           {checked && <Check className="h-3.5 w-3.5" />}
@@ -600,8 +600,8 @@ export default function ForwardPostModal() {
                         onClick={() => toggleConversation(conv.id)}
                         className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition-colors ${
                           checked
-                            ? 'border-[var(--color-02)] bg-[var(--color-02)]/10'
-                            : 'border-[var(--border-color-01)]/15 hover:bg-[var(--border-color-01)]/[0.06]'
+                            ? 'border-[var(--color-02)] bg-primary/10'
+                            : 'border-foreground/15 hover:bg-foreground/[0.06]'
                         }`}
                       >
                         <ChatConversationAvatar conversation={conv} size="sm" />
@@ -617,7 +617,7 @@ export default function ForwardPostModal() {
                           className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
                             checked
                               ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
-                              : 'border-[var(--border-color-01)]/40'
+                              : 'border-foreground/40'
                           }`}
                         >
                           {checked && <Check className="h-3.5 w-3.5" />}
@@ -653,8 +653,8 @@ export default function ForwardPostModal() {
                         onClick={() => toggleRecipientUser(user.id)}
                         className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition-colors ${
                           checked
-                            ? 'border-[var(--color-02)] bg-[var(--color-02)]/10'
-                            : 'border-[var(--border-color-01)]/15 hover:bg-[var(--border-color-01)]/[0.06]'
+                            ? 'border-[var(--color-02)] bg-primary/10'
+                            : 'border-foreground/15 hover:bg-foreground/[0.06]'
                         }`}
                       >
                         <ChatUserAvatar user={user} size="sm" />
@@ -670,7 +670,7 @@ export default function ForwardPostModal() {
                           className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
                             checked
                               ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
-                              : 'border-[var(--border-color-01)]/40'
+                              : 'border-foreground/40'
                           }`}
                         >
                           {checked && <Check className="h-3.5 w-3.5" />}
@@ -691,7 +691,7 @@ export default function ForwardPostModal() {
               onChange={(e) => setCaption(e.target.value)}
               maxLength={1000}
               placeholder={t('chat.forwardNotePlaceholder')}
-              className="w-full resize-none rounded-xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3.5 py-2.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-sm"
+              className="w-full resize-none rounded-xl border border-foreground/25 bg-[var(--color-11)] px-3.5 py-2.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-sm"
             />
           </div>
 
@@ -703,7 +703,7 @@ export default function ForwardPostModal() {
         </div>
 
         {/* Footer */}
-        <div className="flex flex-col gap-2.5 border-t border-[var(--border-color-01)]/15 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-3.5">
+        <div className="flex flex-col gap-2.5 border-t border-foreground/15 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-3.5">
           <span className="text-xs text-[var(--color-05)]">
             {totalSelected > 0
               ? t('chat.selectedConversations', { count: totalSelected })
@@ -715,7 +715,7 @@ export default function ForwardPostModal() {
               type="button"
               disabled={submitting}
               onClick={closeForwardModal}
-              className="shrink-0 whitespace-nowrap rounded-xl border border-[var(--border-color-01)]/25 px-3.5 py-2 text-xs font-semibold text-[var(--color-01)] transition-colors hover:bg-[var(--border-color-01)]/10 disabled:opacity-50"
+              className="shrink-0 whitespace-nowrap rounded-xl border border-foreground/25 px-3.5 py-2 text-xs font-semibold text-[var(--color-01)] transition-colors hover:bg-foreground/10 disabled:opacity-50"
             >
               {t('common.cancel')}
             </button>

@@ -224,11 +224,11 @@ export default function InterviewComposerModal({
       aria-modal="true"
       aria-labelledby="interview-composer-title"
     >
-      <div className="border-[var(--border-color-01)]/25 relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl">
+      <div className="relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-foreground/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl">
         {/* Modal Header */}
-        <div className="border-[var(--border-color-01)]/20 flex shrink-0 items-start justify-between gap-3 border-b px-4 py-4 sm:gap-4 sm:px-6">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-foreground/20 px-4 py-4 sm:gap-4 sm:px-6">
           <div className="min-w-0 space-y-1">
-            <div className="border-[var(--color-02)]/30 bg-[var(--color-02)]/10 inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium text-[var(--color-02)]">
+            <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-[var(--color-02)]">
               <Lock className="h-3 w-3 shrink-0" />
               <span>{t('pages.interviews.membersOnlyShort')}</span>
             </div>
@@ -249,7 +249,7 @@ export default function InterviewComposerModal({
             onClick={onClose}
             disabled={submitting}
             aria-label={t('common.close')}
-            className="hover:bg-[var(--border-color-01)]/10 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--color-05)] transition-colors hover:text-[var(--color-01)]"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)]"
           >
             <X className="h-5 w-5" />
           </button>
@@ -384,7 +384,7 @@ export default function InterviewComposerModal({
                       className={`inline-flex min-h-[40px] items-center rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors sm:min-h-[36px] ${
                         difficulty === item.value
                           ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
-                          : 'border-[var(--border-color-01)]/30 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
+                          : 'border-foreground/30 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
                       }`}
                     >
                       {getDifficultyLabel(item.value, t)}
@@ -405,7 +405,7 @@ export default function InterviewComposerModal({
                       className={`inline-flex min-h-[40px] items-center rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors sm:min-h-[36px] ${
                         outcome === item.value
                           ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
-                          : 'border-[var(--border-color-01)]/30 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
+                          : 'border-foreground/30 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
                       }`}
                     >
                       {getOutcomeLabel(item.value, t)}
@@ -432,7 +432,7 @@ export default function InterviewComposerModal({
             </div>
 
             {/* Real Q&A Section */}
-            <div className="border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.03] space-y-3 rounded-xl border p-3.5 sm:p-4">
+            <div className="space-y-3 rounded-xl border border-foreground/20 bg-foreground/[0.03] p-3.5 sm:p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-01)]">
                   <HelpCircle className="h-4 w-4 shrink-0 text-[var(--color-02)]" />
@@ -457,7 +457,7 @@ export default function InterviewComposerModal({
                 {questions.map((item, index) => (
                   <div
                     key={index}
-                    className="border-[var(--border-color-01)]/20 space-y-2 rounded-lg border bg-[var(--color-11)] p-3"
+                    className="space-y-2 rounded-lg border border-foreground/20 bg-[var(--color-11)] p-3"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-02)]">
@@ -545,7 +545,7 @@ export default function InterviewComposerModal({
                   value={tagsInput}
                   onChange={(e) => setTagsInput(e.target.value)}
                 />
-                <label className="border-[var(--border-color-01)]/25 hover:border-[var(--color-02)]/60 mt-3 flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors">
+                <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-foreground/25 p-3 transition-colors hover:border-primary/60">
                   <input
                     id="interview-anonymous"
                     type="checkbox"
@@ -568,7 +568,7 @@ export default function InterviewComposerModal({
           </div>
 
           {/* Pinned Non-Scrolling Footer Actions */}
-          <div className="border-[var(--border-color-01)]/20 flex shrink-0 flex-wrap items-center justify-end gap-3 border-t bg-[var(--color-11)] px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-foreground/20 bg-[var(--color-11)] px-4 py-3.5 sm:px-6 sm:py-4">
             <Button
               type="button"
               variant="outline"

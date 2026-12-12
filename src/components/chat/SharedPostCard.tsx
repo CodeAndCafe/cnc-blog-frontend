@@ -41,17 +41,17 @@ export default function SharedPostCard({
       className={`group block overflow-hidden rounded-xl border text-left transition-all ${
         isOwnMessage
           ? 'border-white/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-sm hover:border-[var(--color-02)]'
-          : 'border-[var(--border-color-01)]/20 bg-[var(--color-11)] text-[var(--color-01)] shadow-sm hover:border-[var(--color-02)]'
+          : 'border-foreground/20 bg-[var(--color-11)] text-[var(--color-01)] shadow-sm hover:border-[var(--color-02)]'
       } ${compact ? 'w-full max-w-[260px]' : 'w-full max-w-[280px] sm:max-w-[320px]'}`}
     >
-      <div className="flex items-center gap-1.5 border-b border-[var(--border-color-01)]/15 bg-[var(--color-02)]/10 px-3 py-1.5 text-[11px] font-semibold text-[var(--color-02)]">
+      <div className="flex items-center gap-1.5 border-b border-foreground/15 bg-primary/10 px-3 py-1.5 text-[11px] font-semibold text-[var(--color-02)]">
         <FileText className="h-3.5 w-3.5 shrink-0" />
         <span>{t('chat.sharedPostBadge')}</span>
       </div>
 
       {resolvedImage && !imgFailed && (
         <div
-          className={`w-full overflow-hidden bg-[var(--border-color-01)]/10 ${
+          className={`w-full overflow-hidden bg-foreground/10 ${
             compact ? 'h-28' : 'h-36'
           }`}
         >
@@ -97,7 +97,7 @@ export default function SharedPostCard({
             {categories.map((cat, idx) => (
               <span
                 key={`${cat}-${idx}`}
-                className="rounded-full bg-[var(--color-02)]/10 px-2 py-0.5 text-[10px] font-medium text-[var(--color-02)]"
+                className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-[var(--color-02)]"
               >
                 {cat}
               </span>

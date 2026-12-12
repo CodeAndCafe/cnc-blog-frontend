@@ -179,7 +179,13 @@ export default function BlogChatRightDock() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [dockOpen, showCreateGroup, isAuthenticated, groupUserQuery, currentUserId]);
+  }, [
+    dockOpen,
+    showCreateGroup,
+    isAuthenticated,
+    groupUserQuery,
+    currentUserId,
+  ]);
 
   const activeMessages = useMemo(() => {
     if (!activeConversationId) return [];
@@ -386,7 +392,7 @@ export default function BlogChatRightDock() {
       {chatNotice && (
         <div
           role="status"
-          className="fixed bottom-20 right-4 z-50 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-xl border border-[var(--color-02)]/30 bg-[var(--color-11)] px-3.5 py-2.5 text-xs text-[var(--color-01)] shadow-xl sm:bottom-24 sm:max-w-[320px]"
+          className="fixed bottom-20 right-4 z-50 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-xl border border-primary/30 bg-[var(--color-11)] px-3.5 py-2.5 text-xs text-[var(--color-01)] shadow-xl sm:bottom-24 sm:max-w-[320px]"
         >
           <span className="min-w-0 flex-1 break-words">{chatNotice}</span>
           <button
@@ -410,7 +416,7 @@ export default function BlogChatRightDock() {
               ? t('chat.openChatBoxUnreadAria', { count: totalUnread })
               : t('chat.openChatBoxAria')
           }
-          className="group fixed bottom-4 right-4 z-30 flex h-12 w-12 items-center justify-center rounded-full border border-[var(--border-color-01)]/25 bg-[var(--color-11)]/95 p-0 text-[var(--color-01)] shadow-xl backdrop-blur-md transition-all hover:border-[var(--color-02)]/60 sm:bottom-10 sm:right-0 sm:h-auto sm:w-auto sm:gap-2 sm:rounded-l-2xl sm:rounded-r-none sm:border-r-0 sm:py-2.5 sm:pl-3 sm:pr-3.5 sm:hover:pr-4"
+          className="group fixed bottom-4 right-4 z-30 flex h-12 w-12 items-center justify-center rounded-full border border-foreground/25 bg-background/95 p-0 text-[var(--color-01)] shadow-xl backdrop-blur-md transition-all hover:border-primary/60 sm:bottom-10 sm:right-0 sm:h-auto sm:w-auto sm:gap-2 sm:rounded-l-2xl sm:rounded-r-none sm:border-r-0 sm:py-2.5 sm:pl-3 sm:pr-3.5 sm:hover:pr-4"
         >
           <span className="relative flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-02)] text-white shadow-sm sm:h-8 sm:w-8">
             <MessageCircle className="h-4 w-4" />
@@ -463,17 +469,17 @@ export default function BlogChatRightDock() {
       {dockOpen && isAuthenticated && (
         <section
           aria-label={t('chat.chatBoxAria')}
-          className="fixed inset-x-2 bottom-2 z-30 flex h-[min(78dvh,520px)] max-h-[calc(100vh-5.5rem)] w-auto flex-col overflow-hidden rounded-2xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl supports-[height:100dvh]:max-h-[calc(100dvh-5.5rem)] sm:inset-x-auto sm:bottom-4 sm:right-4 sm:h-[520px] sm:w-[368px] sm:max-w-[calc(100vw-2rem)]"
+          className="fixed inset-x-2 bottom-2 z-30 flex h-[min(78dvh,520px)] max-h-[calc(100vh-5.5rem)] w-auto flex-col overflow-hidden rounded-2xl border border-foreground/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl supports-[height:100dvh]:max-h-[calc(100dvh-5.5rem)] sm:inset-x-auto sm:bottom-4 sm:right-4 sm:h-[520px] sm:w-[368px] sm:max-w-[calc(100vw-2rem)]"
         >
           {/* Dock Header */}
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-color-01)]/15 bg-[var(--color-11)] px-3 py-2.5 sm:px-3.5">
+          <div className="flex items-center justify-between gap-2 border-b border-foreground/15 bg-[var(--color-11)] px-3 py-2.5 sm:px-3.5">
             {dockView === 'thread' ? (
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setDockView('list')}
                   aria-label={t('chat.backToListAria')}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)]"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)]"
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </button>
@@ -538,28 +544,29 @@ export default function BlogChatRightDock() {
             )}
 
             <div className="flex items-center gap-1">
-              {dockView === 'thread' && activeConversation?.kind === 'group' && (
-                <button
-                  type="button"
-                  onClick={() => setShowGroupMembers((prev) => !prev)}
-                  title={t('chat.addMembersAndListTitle')}
-                  aria-label={t('chat.addMembersToGroupAria')}
-                  aria-expanded={showGroupMembers}
-                  className={`inline-flex items-center justify-center rounded-full p-1.5 transition-colors ${
-                    showGroupMembers
-                      ? 'bg-[var(--color-02)] text-white'
-                      : 'text-[var(--color-02)] hover:bg-[var(--color-02)]/10'
-                  }`}
-                >
-                  <UserPlus className="h-4 w-4" />
-                </button>
-              )}
+              {dockView === 'thread' &&
+                activeConversation?.kind === 'group' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowGroupMembers((prev) => !prev)}
+                    title={t('chat.addMembersAndListTitle')}
+                    aria-label={t('chat.addMembersToGroupAria')}
+                    aria-expanded={showGroupMembers}
+                    className={`inline-flex items-center justify-center rounded-full p-1.5 transition-colors ${
+                      showGroupMembers
+                        ? 'bg-[var(--color-02)] text-white'
+                        : 'text-[var(--color-02)] hover:bg-primary/10'
+                    }`}
+                  >
+                    <UserPlus className="h-4 w-4" />
+                  </button>
+                )}
               <button
                 type="button"
                 onClick={handleExpandMessenger}
                 title={t('chat.expandMessengerAria')}
                 aria-label={t('chat.expandMessengerAria')}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)]/10"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[var(--color-02)] transition-colors hover:bg-primary/10"
               >
                 <Maximize2 className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t('chat.title')}</span>
@@ -569,7 +576,7 @@ export default function BlogChatRightDock() {
                 onClick={closeDock}
                 title={t('chat.collapseChatAria')}
                 aria-label={t('chat.collapseChatAria')}
-                className="rounded-full p-1.5 text-[var(--color-05)] transition-colors hover:bg-[var(--border-color-01)]/15 hover:text-[var(--color-01)]"
+                className="rounded-full p-1.5 text-[var(--color-05)] transition-colors hover:bg-foreground/15 hover:text-[var(--color-01)]"
               >
                 <Minus className="h-4 w-4" />
               </button>
@@ -580,7 +587,7 @@ export default function BlogChatRightDock() {
           {dockView === 'list' && (
             <div className="flex min-h-0 flex-1 flex-col">
               {/* Search + Filters */}
-              <div className="space-y-2 border-b border-[var(--border-color-01)]/15 px-3 py-2.5">
+              <div className="space-y-2 border-b border-foreground/15 px-3 py-2.5">
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--color-05)]" />
                   <input
@@ -588,7 +595,7 @@ export default function BlogChatRightDock() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={t('chat.searchDirectPlaceholder')}
-                    className="w-full rounded-full border border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.05] py-1.5 pl-8 pr-3 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)] sm:text-xs"
+                    className="w-full rounded-full border border-foreground/20 bg-foreground/[0.05] py-1.5 pl-8 pr-3 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)] sm:text-xs"
                   />
                 </div>
 
@@ -607,8 +614,8 @@ export default function BlogChatRightDock() {
                         onClick={() => setFilter(tab.id)}
                         className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                           filter === tab.id
-                            ? 'bg-[var(--color-02)]/15 text-[var(--color-02)]'
-                            : 'text-[var(--color-05)] hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)]'
+                            ? 'bg-primary/15 text-[var(--color-02)]'
+                            : 'text-[var(--color-05)] hover:bg-foreground/10 hover:text-[var(--color-01)]'
                         }`}
                       >
                         {tab.label}
@@ -622,7 +629,7 @@ export default function BlogChatRightDock() {
                     className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                       showCreateGroup
                         ? 'bg-[var(--color-02)] text-white'
-                        : 'border border-[var(--color-02)]/30 text-[var(--color-02)] hover:bg-[var(--color-02)]/10'
+                        : 'border border-primary/30 text-[var(--color-02)] hover:bg-primary/10'
                     }`}
                   >
                     <Plus className="h-3 w-3" />
@@ -635,7 +642,7 @@ export default function BlogChatRightDock() {
               {showCreateGroup && (
                 <form
                   onSubmit={handleCreateGroupSubmit}
-                  className="max-h-[55%] shrink-0 space-y-2 overflow-y-auto border-b border-[var(--border-color-01)]/15 bg-[var(--color-02)]/[0.04] px-3 py-2.5"
+                  className="max-h-[55%] shrink-0 space-y-2 overflow-y-auto border-b border-foreground/15 bg-primary/[0.04] px-3 py-2.5"
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-[var(--color-01)]">
@@ -656,7 +663,7 @@ export default function BlogChatRightDock() {
                     onChange={(e) => setGroupTitle(e.target.value)}
                     placeholder={t('chat.groupNamePlaceholder')}
                     maxLength={80}
-                    className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-2.5 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
+                    className="w-full rounded-lg border border-foreground/25 bg-[var(--color-11)] px-2.5 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
                   />
 
                   <input
@@ -664,7 +671,7 @@ export default function BlogChatRightDock() {
                     value={groupUserQuery}
                     onChange={(e) => setGroupUserQuery(e.target.value)}
                     placeholder={t('chat.searchUsersPlaceholder')}
-                    className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-2.5 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
+                    className="w-full rounded-lg border border-foreground/25 bg-[var(--color-11)] px-2.5 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
                   />
 
                   <div className="max-h-28 space-y-1 overflow-y-auto pr-1">
@@ -687,8 +694,8 @@ export default function BlogChatRightDock() {
                             onClick={() => toggleGroupUser(user.id)}
                             className={`flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs ${
                               checked
-                                ? 'bg-[var(--color-02)]/15'
-                                : 'hover:bg-[var(--border-color-01)]/10'
+                                ? 'bg-primary/15'
+                                : 'hover:bg-foreground/10'
                             }`}
                           >
                             <ChatUserAvatar user={user} size="xs" />
@@ -704,7 +711,7 @@ export default function BlogChatRightDock() {
                               className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                                 checked
                                   ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
-                                  : 'border-[var(--border-color-01)]/40'
+                                  : 'border-foreground/40'
                               }`}
                             >
                               {checked && <Check className="h-3 w-3" />}
@@ -747,7 +754,7 @@ export default function BlogChatRightDock() {
               <div className="flex-1 overflow-y-auto p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                 {/* User directory matches for starting new 1-on-1 DMs */}
                 {searchQuery.trim().length > 0 && (
-                  <div className="mb-2 border-b border-[var(--border-color-01)]/15 pb-2">
+                  <div className="mb-2 border-b border-foreground/15 pb-2">
                     <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-05)]">
                       {t('chat.peopleDmHeading')}
                     </p>
@@ -767,7 +774,7 @@ export default function BlogChatRightDock() {
                             key={user.id}
                             type="button"
                             onClick={() => handleStartDirectFromSearch(user.id)}
-                            className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-[var(--border-color-01)]/10"
+                            className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-foreground/10"
                           >
                             <ChatUserAvatar user={user} size="sm" />
                             <div className="min-w-0 flex-1">
@@ -778,7 +785,7 @@ export default function BlogChatRightDock() {
                                 @{user.username}
                               </p>
                             </div>
-                            <span className="rounded-full bg-[var(--color-02)]/10 px-2 py-0.5 text-[10px] font-semibold text-[var(--color-02)]">
+                            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-[var(--color-02)]">
                               {t('chat.dmShortBtn')}
                             </span>
                           </button>
@@ -802,7 +809,7 @@ export default function BlogChatRightDock() {
                   </div>
                 ) : filteredConversations.length === 0 ? (
                   <div className="px-4 py-10 text-center">
-                    <Users className="mx-auto mb-2 h-8 w-8 text-[var(--color-05)]/50" />
+                    <Users className="mx-auto mb-2 h-8 w-8 text-muted-foreground/50" />
                     <p className="text-xs font-semibold text-[var(--color-01)]">
                       {filter === 'unread'
                         ? t('chat.emptyUnread')
@@ -823,8 +830,8 @@ export default function BlogChatRightDock() {
                           key={conv.id}
                           type="button"
                           onClick={() => handleOpenConversation(conv.id)}
-                          className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[var(--border-color-01)]/[0.08] ${
-                            hasUnread ? 'bg-[var(--color-02)]/[0.06]' : ''
+                          className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-foreground/[0.08] ${
+                            hasUnread ? 'bg-primary/[0.06]' : ''
                           }`}
                         >
                           <ChatConversationAvatar
@@ -913,7 +920,7 @@ export default function BlogChatRightDock() {
 
               {/* Inline Group Members & "+ Thêm thành viên" Panel */}
               {activeConversation?.kind === 'group' && showGroupMembers && (
-                <div className="max-h-[55%] shrink-0 space-y-2.5 overflow-y-auto border-b border-[var(--border-color-01)]/15 bg-[var(--color-11)] px-3 py-2.5">
+                <div className="max-h-[55%] shrink-0 space-y-2.5 overflow-y-auto border-b border-foreground/15 bg-[var(--color-11)] px-3 py-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--color-01)]">
                       <Users className="h-3.5 w-3.5 text-[var(--color-02)]" />
@@ -930,7 +937,7 @@ export default function BlogChatRightDock() {
                       type="button"
                       onClick={() => setShowGroupMembers(false)}
                       aria-label={t('chat.closeMembersAria')}
-                      className="rounded-full p-1 text-[var(--color-05)] hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)]"
+                      className="rounded-full p-1 text-[var(--color-05)] hover:bg-foreground/10 hover:text-[var(--color-01)]"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -959,7 +966,7 @@ export default function BlogChatRightDock() {
                           key={member.id}
                           to="/$username"
                           params={{ username: member.username }}
-                          className="flex items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-[var(--border-color-01)]/[0.08]"
+                          className="flex items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-foreground/[0.08]"
                         >
                           <ChatUserAvatar user={member} size="xs" />
                           <div className="min-w-0 flex-1">
@@ -971,8 +978,9 @@ export default function BlogChatRightDock() {
                             </p>
                           </div>
                           {member.role && member.role !== 'member' && (
-                            <span className="shrink-0 rounded-full bg-[var(--color-02)]/15 px-1.5 py-0.5 text-[9px] font-semibold text-[var(--color-02)]">
-                              {member.role === 'owner' || member.role === 'admin'
+                            <span className="shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 text-[9px] font-semibold text-[var(--color-02)]">
+                              {member.role === 'owner' ||
+                              member.role === 'admin'
                                 ? t('chat.adminBadge')
                                 : member.role}
                             </span>
@@ -995,7 +1003,7 @@ export default function BlogChatRightDock() {
                   </div>
                 ) : !activeConversation ? (
                   <div className="flex h-full flex-col items-center justify-center px-4 text-center">
-                    <MessageCircle className="mb-2 h-8 w-8 text-[var(--color-05)]/50" />
+                    <MessageCircle className="mb-2 h-8 w-8 text-muted-foreground/50" />
                     <p className="text-sm font-semibold text-[var(--color-01)]">
                       {t('chat.conversationNotFound')}
                     </p>
@@ -1005,7 +1013,7 @@ export default function BlogChatRightDock() {
                     <button
                       type="button"
                       onClick={() => setDockView('list')}
-                      className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--color-02)]/35 bg-[var(--color-02)]/10 px-3.5 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3.5 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" />
                       <span>{t('chat.backToList')}</span>
@@ -1027,7 +1035,7 @@ export default function BlogChatRightDock() {
                       <button
                         type="button"
                         onClick={() => setShowGroupMembers(true)}
-                        className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--color-02)]/35 bg-[var(--color-02)]/10 px-3 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
+                        className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
                       >
                         <UserPlus className="h-3.5 w-3.5" />
                         <span>{t('chat.addMembers')}</span>
@@ -1123,13 +1131,13 @@ export default function BlogChatRightDock() {
               )}
 
               {/* Composer */}
-              <div className="flex items-end gap-1.5 border-t border-[var(--border-color-01)]/15 bg-[var(--color-11)] px-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+              <div className="flex items-end gap-1.5 border-t border-foreground/15 bg-[var(--color-11)] px-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
                 <button
                   type="button"
                   disabled
                   title={t('chat.attachmentsSoonTitle')}
                   aria-label={t('chat.attachFileSoonAria')}
-                  className="hidden h-8 w-8 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-[var(--color-05)]/50 opacity-60 sm:inline-flex"
+                  className="hidden h-8 w-8 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-muted-foreground/50 opacity-60 sm:inline-flex"
                 >
                   <Paperclip className="h-4 w-4" />
                 </button>
@@ -1138,7 +1146,7 @@ export default function BlogChatRightDock() {
                   disabled
                   title={t('chat.attachmentsSoonTitle')}
                   aria-label={t('chat.emojiSoonAria')}
-                  className="hidden h-8 w-8 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-[var(--color-05)]/50 opacity-60 sm:inline-flex"
+                  className="hidden h-8 w-8 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-muted-foreground/50 opacity-60 sm:inline-flex"
                 >
                   <Smile className="h-4 w-4" />
                 </button>

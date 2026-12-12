@@ -3,6 +3,10 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    accent-color: hsl(var(--primary));
+  }
+
   * {
     @apply border-border;
   }

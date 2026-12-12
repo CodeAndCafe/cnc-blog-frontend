@@ -335,10 +335,10 @@ function InterviewsHubPage() {
     () =>
       Boolean(
         debouncedSearch ||
-        difficultyFilter !== 'all' ||
-        outcomeFilter !== 'all' ||
-        tagFilter ||
-        sortMode === 'mine',
+          difficultyFilter !== 'all' ||
+          outcomeFilter !== 'all' ||
+          tagFilter ||
+          sortMode === 'mine',
       ),
     [debouncedSearch, difficultyFilter, outcomeFilter, tagFilter, sortMode],
   );
@@ -370,7 +370,7 @@ function InterviewsHubPage() {
       {toastText && (
         <div
           role="status"
-          className="border-[var(--color-02)]/40 fixed inset-x-4 bottom-24 z-50 flex items-center gap-2 rounded-xl border bg-[var(--color-11)] px-4 py-3 text-sm font-medium text-[var(--color-01)] shadow-xl sm:inset-x-auto sm:bottom-6 sm:right-6 sm:max-w-md"
+          className="fixed inset-x-4 bottom-24 z-50 flex items-center gap-2 rounded-xl border border-primary/40 bg-[var(--color-11)] px-4 py-3 text-sm font-medium text-[var(--color-01)] shadow-xl sm:inset-x-auto sm:bottom-6 sm:right-6 sm:max-w-md"
         >
           <Check className="h-4 w-4 shrink-0 text-emerald-500" />
           <span className="min-w-0 break-words">{toastText}</span>
@@ -378,10 +378,10 @@ function InterviewsHubPage() {
       )}
 
       {/* Hero & Members-Only Header */}
-      <section className="border-[var(--border-color-01)]/25 from-[var(--color-02)]/[0.08] to-[var(--color-06)]/[0.06] relative overflow-hidden rounded-2xl border bg-gradient-to-br via-[var(--color-11)] p-4 sm:p-6 md:p-8">
+      <section className="relative overflow-hidden rounded-2xl border border-foreground/25 bg-gradient-to-br from-primary/[0.08] via-[var(--color-11)] to-ring/[0.06] p-4 sm:p-6 md:p-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl space-y-3">
-            <div className="border-[var(--color-02)]/35 bg-[var(--color-02)]/10 inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold text-[var(--color-02)]">
+            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-primary/35 bg-primary/10 px-3 py-1 text-xs font-semibold text-[var(--color-02)]">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
               <span>{t('pages.interviews.membersOnlyBadge')}</span>
             </div>
@@ -421,7 +421,7 @@ function InterviewsHubPage() {
                 setEditingItem(null);
                 setComposerOpen(true);
               }}
-              className="hover:bg-[var(--color-02)]/90 min-h-[44px] gap-2 bg-[var(--color-02)] text-white"
+              className="min-h-[44px] gap-2 bg-[var(--color-02)] text-white hover:bg-primary/90"
             >
               <Plus className="h-4 w-4 shrink-0" />
               <span>{t('pages.interviews.shareBtn')}</span>
@@ -430,9 +430,9 @@ function InterviewsHubPage() {
         </div>
 
         {/* Stats Strip */}
-        <div className="border-[var(--border-color-01)]/15 mt-6 grid grid-cols-1 gap-3 border-t pt-6 sm:grid-cols-3">
-          <div className="border-[var(--border-color-01)]/15 bg-[var(--color-11)]/80 flex items-center gap-3 rounded-xl border px-4 py-3">
-            <div className="bg-[var(--color-02)]/15 flex h-10 w-10 items-center justify-center rounded-lg text-[var(--color-02)]">
+        <div className="mt-6 grid grid-cols-1 gap-3 border-t border-foreground/15 pt-6 sm:grid-cols-3">
+          <div className="flex items-center gap-3 rounded-xl border border-foreground/15 bg-background/80 px-4 py-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/15 text-[var(--color-02)]">
               <BriefcaseBusiness className="h-5 w-5" />
             </div>
             <div>
@@ -445,7 +445,7 @@ function InterviewsHubPage() {
             </div>
           </div>
 
-          <div className="border-[var(--border-color-01)]/15 bg-[var(--color-11)]/80 flex items-center gap-3 rounded-xl border px-4 py-3">
+          <div className="flex items-center gap-3 rounded-xl border border-foreground/15 bg-background/80 px-4 py-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-400">
               <Building2 className="h-5 w-5" />
             </div>
@@ -459,7 +459,7 @@ function InterviewsHubPage() {
             </div>
           </div>
 
-          <div className="border-[var(--border-color-01)]/15 bg-[var(--color-11)]/80 flex items-center gap-3 rounded-xl border px-4 py-3">
+          <div className="flex items-center gap-3 rounded-xl border border-foreground/15 bg-background/80 px-4 py-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
               <TrendingUp className="h-5 w-5" />
             </div>
@@ -476,7 +476,7 @@ function InterviewsHubPage() {
       </section>
 
       {/* Search, Filter & Sort Controls */}
-      <section className="border-[var(--border-color-01)]/20 flex flex-col gap-4 rounded-2xl border bg-[var(--color-11)] p-4">
+      <section className="flex flex-col gap-4 rounded-2xl border border-foreground/20 bg-[var(--color-11)] p-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-12">
           <div className="relative sm:col-span-2 md:col-span-6">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-05)]" />
@@ -526,7 +526,7 @@ function InterviewsHubPage() {
           </div>
         </div>
 
-        <div className="border-[var(--border-color-01)]/15 flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-foreground/15 pt-3">
           <div className="flex flex-wrap items-center gap-2">
             {(
               [
@@ -542,7 +542,7 @@ function InterviewsHubPage() {
                 className={`inline-flex min-h-[44px] items-center rounded-full px-4 py-2 text-xs font-medium transition-colors sm:min-h-0 sm:px-3.5 sm:py-1.5 ${
                   sortMode === tab.value
                     ? 'bg-[var(--color-02)] text-white'
-                    : 'border-[var(--border-color-01)]/25 border text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
+                    : 'border border-foreground/25 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
                 }`}
               >
                 {tab.label}
@@ -550,7 +550,7 @@ function InterviewsHubPage() {
             ))}
 
             {tagFilter && (
-              <span className="border-[var(--color-02)]/40 bg-[var(--color-02)]/10 inline-flex min-h-[40px] items-center gap-1 rounded-full border pl-3 pr-1.5 text-xs font-medium text-[var(--color-02)] sm:min-h-0 sm:py-1">
+              <span className="inline-flex min-h-[40px] items-center gap-1 rounded-full border border-primary/40 bg-primary/10 pl-3 pr-1.5 text-xs font-medium text-[var(--color-02)] sm:min-h-0 sm:py-1">
                 <span>#{tagFilter}</span>
                 <button
                   type="button"
@@ -591,8 +591,8 @@ function InterviewsHubPage() {
           ))}
         </div>
       ) : interviews.length === 0 ? (
-        <div className="border-[var(--border-color-01)]/35 flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed px-6 py-16 text-center">
-          <div className="bg-[var(--color-02)]/10 flex h-14 w-14 items-center justify-center rounded-2xl text-[var(--color-02)]">
+        <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-foreground/35 px-6 py-16 text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-[var(--color-02)]">
             <BriefcaseBusiness className="h-7 w-7" />
           </div>
           <div className="space-y-1">
@@ -616,7 +616,7 @@ function InterviewsHubPage() {
                 setEditingItem(null);
                 setComposerOpen(true);
               }}
-              className="hover:bg-[var(--color-02)]/90 gap-2 bg-[var(--color-02)] text-white"
+              className="gap-2 bg-[var(--color-02)] text-white hover:bg-primary/90"
             >
               <Plus className="h-4 w-4" />
               <span>{t('pages.interviews.shareNowBtn')}</span>
@@ -634,18 +634,18 @@ function InterviewsHubPage() {
             return (
               <article
                 key={item.id}
-                className="border-[var(--border-color-01)]/20 hover:border-[var(--color-02)]/50 flex min-w-0 flex-col justify-between gap-4 overflow-hidden rounded-2xl border bg-[var(--color-11)] p-4 transition-all duration-200 hover:shadow-lg sm:p-6"
+                className="flex min-w-0 flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-foreground/20 bg-[var(--color-11)] p-4 transition-all duration-200 hover:border-primary/50 hover:shadow-lg sm:p-6"
               >
                 <div className="min-w-0 space-y-4">
                   {/* Top Badges Row */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="bg-[var(--color-02)]/10 inline-flex max-w-full items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold text-[var(--color-02)]">
+                      <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-semibold text-[var(--color-02)]">
                         <Building2 className="h-3.5 w-3.5 shrink-0" />
                         <span className="break-words">{item.company}</span>
                       </span>
                       {item.level && (
-                        <span className="border-[var(--border-color-01)]/20 rounded-lg border px-2.5 py-1 text-xs font-medium text-[var(--color-05)]">
+                        <span className="rounded-lg border border-foreground/20 px-2.5 py-1 text-xs font-medium text-[var(--color-05)]">
                           {item.level}
                         </span>
                       )}
@@ -713,7 +713,7 @@ function InterviewsHubPage() {
 
                   {/* Rounds Preview */}
                   {item.roundsSummary && (
-                    <div className="border-[var(--border-color-01)]/15 bg-[var(--border-color-01)]/[0.03] flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed text-[var(--color-01)]">
+                    <div className="flex items-start gap-2 rounded-xl border border-foreground/15 bg-foreground/[0.03] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--color-01)]">
                       <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-02)]" />
                       <span className="line-clamp-2 min-w-0 break-words">
                         {item.roundsSummary}
@@ -736,7 +736,7 @@ function InterviewsHubPage() {
                           key={tag}
                           type="button"
                           onClick={() => setTagFilter(tag)}
-                          className="border-[var(--border-color-01)]/20 rounded-md border px-2 py-0.5 text-xs text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)]"
+                          className="rounded-md border border-foreground/20 px-2 py-0.5 text-xs text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)]"
                         >
                           #{tag}
                         </button>
@@ -746,11 +746,11 @@ function InterviewsHubPage() {
                 </div>
 
                 {/* Card Footer: Author + Actions */}
-                <div className="border-[var(--border-color-01)]/15 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-foreground/15 pt-4">
                   <div className="flex items-center gap-2 text-xs text-[var(--color-05)]">
                     {item.author.isAnonymous ? (
                       <>
-                        <div className="bg-[var(--border-color-01)]/15 flex h-7 w-7 items-center justify-center rounded-full text-[var(--color-05)]">
+                        <div className="flex h-7 w-7 items-center justify-center rounded-full bg-foreground/15 text-[var(--color-05)]">
                           <EyeOff className="h-3.5 w-3.5" />
                         </div>
                         <span className="font-medium text-[var(--color-01)]">
@@ -769,7 +769,7 @@ function InterviewsHubPage() {
                             }
                             loading="lazy"
                             decoding="async"
-                            className="border-[var(--border-color-01)]/20 h-7 w-7 rounded-full border object-cover"
+                            className="h-7 w-7 rounded-full border border-foreground/20 object-cover"
                           />
                         ) : (
                           <UserCircle2 className="h-6 w-6 text-[var(--color-02)]" />
@@ -799,8 +799,8 @@ function InterviewsHubPage() {
                       onClick={() => handleToggleHelpful(item)}
                       className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors sm:min-h-0 sm:px-2.5 sm:py-1.5 ${
                         item.hasMarkedHelpful
-                          ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
-                          : 'border-[var(--border-color-01)]/25 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
+                          ? 'border-[var(--color-02)] bg-primary/15 text-[var(--color-02)]'
+                          : 'border-foreground/25 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
                       }`}
                     >
                       <ThumbsUp className="h-3.5 w-3.5 shrink-0" />
@@ -823,7 +823,7 @@ function InterviewsHubPage() {
                           }),
                         )
                       }
-                      className="border-[var(--border-color-01)]/25 inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)] sm:min-h-0 sm:px-2.5 sm:py-1.5"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-foreground/25 px-3 py-2 text-xs font-medium text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)] sm:min-h-0 sm:px-2.5 sm:py-1.5"
                       title={t('pages.interviews.shareTooltip')}
                     >
                       {isCopied ? (
@@ -846,7 +846,7 @@ function InterviewsHubPage() {
                             setEditingItem(item);
                             setComposerOpen(true);
                           }}
-                          className="border-[var(--border-color-01)]/25 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border p-1.5 text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)] sm:min-h-[32px] sm:min-w-[32px]"
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-foreground/25 p-1.5 text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)] sm:min-h-[32px] sm:min-w-[32px]"
                           aria-label={t('pages.interviews.editAria')}
                           title={t('common.edit')}
                         >
@@ -856,7 +856,7 @@ function InterviewsHubPage() {
                           type="button"
                           disabled={deletingId === item.id}
                           onClick={() => handleDelete(item)}
-                          className="border-[var(--border-color-01)]/25 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border p-1.5 text-[var(--color-05)] transition-colors hover:border-rose-500 hover:text-rose-500 sm:min-h-[32px] sm:min-w-[32px]"
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-foreground/25 p-1.5 text-[var(--color-05)] transition-colors hover:border-rose-500 hover:text-rose-500 sm:min-h-[32px] sm:min-w-[32px]"
                           aria-label={t('pages.interviews.deleteAria')}
                           title={t('common.delete')}
                         >
@@ -868,7 +868,7 @@ function InterviewsHubPage() {
                     <Link
                       to="/interviews/$slug"
                       params={{ slug: item.slug }}
-                      className="bg-[var(--color-02)]/10 inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3.5 py-2 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white sm:min-h-0 sm:px-3 sm:py-1.5"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-primary/10 px-3.5 py-2 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white sm:min-h-0 sm:px-3 sm:py-1.5"
                     >
                       <span>{t('pages.interviews.readDetail')}</span>
                       <ArrowRight className="h-3.5 w-3.5 shrink-0" />

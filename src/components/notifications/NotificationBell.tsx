@@ -141,12 +141,12 @@ function NotificationAvatar({
           src={resolvedUrl}
           alt={displayName}
           onError={() => setImgFailed(true)}
-          className="border-[var(--border-color-01)]/20 h-10 w-10 rounded-full border object-cover"
+          className="h-10 w-10 rounded-full border border-foreground/20 object-cover"
         />
       ) : (
         <span
           aria-hidden="true"
-          className="border-[var(--color-02)]/25 bg-[var(--color-02)]/15 inline-flex h-10 w-10 items-center justify-center rounded-full border text-xs font-bold text-[var(--color-02)]"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-primary/25 bg-primary/15 text-xs font-bold text-[var(--color-02)]"
         >
           {initials}
         </span>
@@ -595,7 +595,7 @@ export default function NotificationBell({
             className="fixed z-50 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-glass-popover)] backdrop-blur-xl"
           >
             {/* Panel Header */}
-            <div className="border-[var(--border-color-01)]/15 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-foreground/15 px-4 py-3">
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-[var(--color-01)]">
                   {t('notifications.title')}
@@ -613,7 +613,7 @@ export default function NotificationBell({
                   type="button"
                   disabled={isMarkingAll}
                   onClick={handleMarkAllRead}
-                  className="hover:bg-[var(--color-02)]/10 inline-flex min-h-[44px] items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-[var(--color-02)] transition-colors disabled:opacity-50 sm:min-h-[32px] sm:px-2"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-primary/10 disabled:opacity-50 sm:min-h-[32px] sm:px-2"
                 >
                   {isMarkingAll ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -626,14 +626,14 @@ export default function NotificationBell({
             </div>
 
             {/* Filter Tabs */}
-            <div className="border-[var(--border-color-01)]/15 flex items-center gap-1.5 border-b px-4 py-2">
+            <div className="flex items-center gap-1.5 border-b border-foreground/15 px-4 py-2">
               <button
                 type="button"
                 onClick={() => setActiveTab('all')}
                 className={`inline-flex min-h-[44px] items-center rounded-full px-3.5 py-1 text-xs font-semibold transition-colors sm:min-h-[32px] sm:px-3 ${
                   activeTab === 'all'
-                    ? 'bg-[var(--color-02)]/15 text-[var(--color-02)]'
-                    : 'hover:bg-[var(--border-color-01)]/10 text-[var(--color-05)] hover:text-[var(--color-01)]'
+                    ? 'bg-primary/15 text-[var(--color-02)]'
+                    : 'text-[var(--color-05)] hover:bg-foreground/10 hover:text-[var(--color-01)]'
                 }`}
               >
                 {t('notifications.all')}
@@ -643,8 +643,8 @@ export default function NotificationBell({
                 onClick={() => setActiveTab('unread')}
                 className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold transition-colors sm:min-h-[32px] sm:px-3 ${
                   activeTab === 'unread'
-                    ? 'bg-[var(--color-02)]/15 text-[var(--color-02)]'
-                    : 'hover:bg-[var(--border-color-01)]/10 text-[var(--color-05)] hover:text-[var(--color-01)]'
+                    ? 'bg-primary/15 text-[var(--color-02)]'
+                    : 'text-[var(--color-05)] hover:bg-foreground/10 hover:text-[var(--color-01)]'
                 }`}
               >
                 <span>{t('notifications.unread')}</span>
@@ -657,7 +657,7 @@ export default function NotificationBell({
             </div>
 
             {/* Notification Items List */}
-            <div className="divide-[var(--border-color-01)]/10 max-h-[min(420px,calc(100dvh-11rem))] divide-y overflow-y-auto">
+            <div className="max-h-[min(420px,calc(100dvh-11rem))] divide-y divide-foreground/10 overflow-y-auto">
               {isLoading && notifications.length === 0 ? (
                 <div className="space-y-3 p-4">
                   {Array.from({ length: 3 }).map((_, idx) => (
@@ -672,7 +672,7 @@ export default function NotificationBell({
                 </div>
               ) : filteredNotifications.length === 0 ? (
                 <div className="px-6 py-10 text-center">
-                  <Bell className="text-[var(--color-05)]/50 mx-auto mb-2 h-8 w-8" />
+                  <Bell className="mx-auto mb-2 h-8 w-8 text-muted-foreground/50" />
                   <p className="text-sm font-medium text-[var(--color-01)]">
                     {activeTab === 'unread'
                       ? t('notifications.emptyUnread')
@@ -696,8 +696,8 @@ export default function NotificationBell({
                       key={item.id}
                       type="button"
                       onClick={() => handleNotificationClick(item)}
-                      className={`hover:bg-[var(--border-color-01)]/[0.06] flex w-full items-start gap-3 px-4 py-3 text-left transition-colors ${
-                        !item.isRead ? 'bg-[var(--color-02)]/[0.06]' : ''
+                      className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-foreground/[0.06] ${
+                        !item.isRead ? 'bg-primary/[0.06]' : ''
                       }`}
                     >
                       <NotificationAvatar actor={item.actor} kind={item.kind} />
@@ -741,11 +741,11 @@ export default function NotificationBell({
                         </div>
                       </div>
 
-                      {/* Blue unread dot */}
+                      {/* Theme-synced unread dot */}
                       {!item.isRead && (
                         <span
                           aria-label={t('notifications.unread')}
-                          className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-blue-500"
+                          className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-primary"
                         />
                       )}
                     </button>
@@ -778,7 +778,7 @@ export default function NotificationBell({
                   key={toastItem.id}
                   role="status"
                   onClick={() => handleNotificationClick(toastItem)}
-                  className="border-[var(--color-02)]/30 group cursor-pointer rounded-2xl border bg-[var(--color-11)] p-3.5 shadow-2xl transition-all hover:border-[var(--color-02)]"
+                  className="group cursor-pointer rounded-2xl border border-primary/30 bg-[var(--color-11)] p-3.5 shadow-2xl transition-all hover:border-[var(--color-02)]"
                 >
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-02)]">
@@ -792,7 +792,7 @@ export default function NotificationBell({
                         dismissToast(toastItem.id);
                       }}
                       aria-label={t('notifications.toastDismiss')}
-                      className="hover:bg-[var(--border-color-01)]/15 -my-2 -mr-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full p-1 text-[var(--color-05)] transition-colors hover:text-[var(--color-01)] sm:my-0 sm:mr-0 sm:min-h-[28px] sm:min-w-[28px]"
+                      className="-my-2 -mr-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full p-1 text-[var(--color-05)] transition-colors hover:bg-foreground/15 hover:text-[var(--color-01)] sm:my-0 sm:mr-0 sm:min-h-[28px] sm:min-w-[28px]"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>

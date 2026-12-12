@@ -44,7 +44,7 @@ export function ChatUserAvatar({
         src={resolvedUrl}
         alt={displayName}
         onError={() => setImgFailed(true)}
-        className={`shrink-0 rounded-full border border-[var(--border-color-01)]/20 object-cover ${sizeClass} ${className}`}
+        className={`shrink-0 rounded-full border border-foreground/20 object-cover ${sizeClass} ${className}`}
       />
     );
   }
@@ -52,7 +52,7 @@ export function ChatUserAvatar({
   return (
     <span
       aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center rounded-full border border-[var(--color-02)]/25 bg-[var(--color-02)]/15 font-bold text-[var(--color-02)] ${sizeClass} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/15 font-bold text-[var(--color-02)] ${sizeClass} ${className}`}
     >
       {initials}
     </span>
@@ -85,7 +85,7 @@ export function ChatConversationAvatar({
       <div className="relative inline-flex shrink-0">
         <span
           aria-hidden="true"
-          className={`inline-flex shrink-0 items-center justify-center rounded-full border border-[var(--color-02)]/30 bg-gradient-to-br from-[var(--color-02)]/25 to-[var(--color-03)]/25 text-[var(--color-02)] ${sizeClass}`}
+          className={`inline-flex shrink-0 items-center justify-center rounded-full border border-primary/30 bg-gradient-to-br from-primary/20 to-primary/10 text-[var(--color-02)] ${sizeClass}`}
         >
           <Users className={iconSize} />
         </span>

@@ -10,10 +10,7 @@ import { useChat } from '@/providers/ChatProvider';
 import { searchChatUsersRequest } from '@/requests/chat';
 import { isApiError } from '@/utils/error';
 
-import type {
-  IChatConversation,
-  IChatUserDirectory,
-} from '@/types/model/chat';
+import type { IChatConversation, IChatUserDirectory } from '@/types/model/chat';
 
 const MAX_GROUP_MEMBERS = 50;
 
@@ -165,7 +162,7 @@ export default function GroupAddMembersPicker({
 
   if (remainingSlots <= 0) {
     return (
-      <div className="rounded-xl border border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.04] px-3 py-2.5 text-center text-[11px] text-[var(--color-05)]">
+      <div className="rounded-xl border border-foreground/20 bg-foreground/[0.04] px-3 py-2.5 text-center text-[11px] text-[var(--color-05)]">
         {t('chat.groupFull', { max: MAX_GROUP_MEMBERS })}
       </div>
     );
@@ -173,7 +170,7 @@ export default function GroupAddMembersPicker({
 
   return (
     <div
-      className={`space-y-2 rounded-xl border border-[var(--color-02)]/25 bg-[var(--color-02)]/[0.04] ${
+      className={`space-y-2 rounded-xl border border-primary/25 bg-primary/[0.04] ${
         compact ? 'p-2' : 'p-2.5'
       }`}
     >
@@ -185,7 +182,7 @@ export default function GroupAddMembersPicker({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t('chat.searchMemberPlaceholder')}
-          className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] py-1.5 pl-8 pr-7 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
+          className="w-full rounded-lg border border-foreground/25 bg-[var(--color-11)] py-1.5 pl-8 pr-7 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
         />
         {query && (
           <button
@@ -205,7 +202,7 @@ export default function GroupAddMembersPicker({
           {selectedUsers.map((user) => (
             <span
               key={user.id}
-              className="inline-flex max-w-full items-center gap-1 rounded-full bg-[var(--color-02)]/15 py-0.5 pl-1.5 pr-1 text-[11px] font-medium text-[var(--color-02)]"
+              className="inline-flex max-w-full items-center gap-1 rounded-full bg-primary/15 py-0.5 pl-1.5 pr-1 text-[11px] font-medium text-[var(--color-02)]"
             >
               <span className="truncate">
                 {user.fullName || `@${user.username}`}
@@ -216,7 +213,7 @@ export default function GroupAddMembersPicker({
                 aria-label={t('chat.removeSelectionAria', {
                   name: user.fullName || user.username,
                 })}
-                className="rounded-full p-0.5 transition-colors hover:bg-[var(--color-02)]/20"
+                className="rounded-full p-0.5 transition-colors hover:bg-primary/20"
               >
                 <X className="h-2.5 w-2.5" />
               </button>
@@ -252,9 +249,7 @@ export default function GroupAddMembersPicker({
                 disabled={atLimit}
                 onClick={() => toggleUser(user)}
                 className={`flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-                  checked
-                    ? 'bg-[var(--color-02)]/15'
-                    : 'hover:bg-[var(--border-color-01)]/10'
+                  checked ? 'bg-primary/15' : 'hover:bg-foreground/10'
                 }`}
               >
                 <ChatUserAvatar user={user} size="xs" />
@@ -270,7 +265,7 @@ export default function GroupAddMembersPicker({
                   className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                     checked
                       ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
-                      : 'border-[var(--border-color-01)]/40'
+                      : 'border-foreground/40'
                   }`}
                 >
                   {checked && <Check className="h-3 w-3" />}
@@ -281,7 +276,9 @@ export default function GroupAddMembersPicker({
         )}
       </div>
 
-      {error && <p className="text-[11px] font-medium text-rose-500">{error}</p>}
+      {error && (
+        <p className="text-[11px] font-medium text-rose-500">{error}</p>
+      )}
 
       <div className="flex items-center justify-between gap-2 pt-0.5">
         <span className="text-[11px] text-[var(--color-05)]">
@@ -310,7 +307,9 @@ export default function GroupAddMembersPicker({
             ) : (
               <UserPlus className="h-3 w-3" />
             )}
-            <span>{t('chat.addSelected', { count: selectedUsers.length })}</span>
+            <span>
+              {t('chat.addSelected', { count: selectedUsers.length })}
+            </span>
           </button>
         </div>
       </div>

@@ -15,7 +15,14 @@ import {
   Upload,
   Zap,
 } from 'lucide-react';
-import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/ui/button';
@@ -101,7 +108,7 @@ function ClientQuillEditor({
   }, []);
 
   const fallback = (
-    <div className="border-[var(--border-color-01)]/20 flex items-center justify-center gap-2 rounded-lg border p-6 text-sm text-[var(--color-05)]">
+    <div className="flex items-center justify-center gap-2 rounded-lg border border-foreground/20 p-6 text-sm text-[var(--color-05)]">
       <Spinner />
       <span>{t('pages.cv.loadingEditor')}</span>
     </div>
@@ -261,7 +268,7 @@ export function InlineImageField({
             alt={`${label} preview`}
             loading="lazy"
             decoding="async"
-            className="border-[var(--border-color-01)]/20 h-12 w-20 rounded-md border object-cover"
+            className="h-12 w-20 rounded-md border border-foreground/20 object-cover"
           />
           <button
             type="button"
@@ -339,7 +346,7 @@ export default function CvBlockEditor({
           {items.map((item, idx) => (
             <div
               key={item.id || idx}
-              className="border-[var(--border-color-01)]/20 space-y-3 rounded-xl border p-3.5"
+              className="space-y-3 rounded-xl border border-foreground/20 p-3.5"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[var(--color-05)]">
@@ -377,8 +384,8 @@ export default function CvBlockEditor({
                       onClick={() => updateItem(idx, { size: opt.id })}
                       className={`rounded-md border px-2 py-0.5 font-medium transition-colors ${
                         item.size === opt.id
-                          ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
-                          : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
+                          ? 'border-[var(--color-02)] bg-primary/15 text-[var(--color-02)]'
+                          : 'border-foreground/25 text-[var(--color-05)]'
                       }`}
                     >
                       {opt.label}
@@ -401,8 +408,8 @@ export default function CvBlockEditor({
                       onClick={() => updateItem(idx, { tone: opt.id })}
                       className={`rounded-md border px-2 py-0.5 font-medium transition-colors ${
                         item.tone === opt.id
-                          ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
-                          : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
+                          ? 'border-[var(--color-02)] bg-primary/15 text-[var(--color-02)]'
+                          : 'border-foreground/25 text-[var(--color-05)]'
                       }`}
                     >
                       {opt.label}
@@ -425,8 +432,8 @@ export default function CvBlockEditor({
                       onClick={() => updateItem(idx, { icon: id })}
                       className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
                         item.icon === id
-                          ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
-                          : 'border-[var(--border-color-01)]/25 text-[var(--color-05)] hover:text-[var(--color-01)]'
+                          ? 'border-[var(--color-02)] bg-primary/15 text-[var(--color-02)]'
+                          : 'border-foreground/25 text-[var(--color-05)] hover:text-[var(--color-01)]'
                       }`}
                     >
                       <Icon className="h-3.5 w-3.5" />
@@ -537,7 +544,7 @@ export default function CvBlockEditor({
             return (
               <div
                 key={item.id || idx}
-                className="border-[var(--border-color-01)]/20 space-y-3 rounded-xl border p-3.5"
+                className="space-y-3 rounded-xl border border-foreground/20 p-3.5"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-[var(--color-05)]">
@@ -644,7 +651,7 @@ export default function CvBlockEditor({
                 </div>
 
                 {/* KPI Metrics */}
-                <div className="bg-[var(--color-01)]/[0.02] space-y-2 rounded-lg p-2.5">
+                <div className="space-y-2 rounded-lg bg-foreground/[0.02] p-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-[var(--color-05)]">
                       Chỉ số KPI nổi bật
@@ -667,7 +674,7 @@ export default function CvBlockEditor({
                   {metrics.map((metric, mIdx) => (
                     <div
                       key={mIdx}
-                      className="border-[var(--border-color-01)]/15 flex flex-col gap-2 rounded-md border p-2 sm:flex-row sm:items-center sm:border-0 sm:p-0"
+                      className="flex flex-col gap-2 rounded-md border border-foreground/15 p-2 sm:flex-row sm:items-center sm:border-0 sm:p-0"
                     >
                       <Input
                         value={metric.value || ''}
@@ -796,8 +803,8 @@ export default function CvBlockEditor({
                 onClick={() => onChangeData({ ...data, columns: col, groups })}
                 className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
                   columns === col
-                    ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
-                    : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
+                    ? 'border-[var(--color-02)] bg-primary/15 text-[var(--color-02)]'
+                    : 'border-foreground/25 text-[var(--color-05)]'
                 }`}
               >
                 {col} cột
@@ -813,7 +820,7 @@ export default function CvBlockEditor({
             return (
               <div
                 key={group.id || gIdx}
-                className="border-[var(--border-color-01)]/20 space-y-2.5 rounded-xl border p-3.5"
+                className="space-y-2.5 rounded-xl border border-foreground/20 p-3.5"
               >
                 <div className="flex items-center gap-2">
                   <Input
@@ -885,8 +892,8 @@ export default function CvBlockEditor({
                             }}
                             className={`rounded border px-2 py-1 text-[11px] font-medium ${
                               entry.tier === t.id
-                                ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
-                                : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
+                                ? 'border-[var(--color-02)] bg-primary/15 text-[var(--color-02)]'
+                                : 'border-foreground/25 text-[var(--color-05)]'
                             }`}
                           >
                             {t.label}
@@ -976,8 +983,8 @@ export default function CvBlockEditor({
                 onClick={() => onChangeData({ ...data, align: opt.id })}
                 className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
                   align === opt.id
-                    ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
-                    : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
+                    ? 'border-[var(--color-02)] bg-primary/15 text-[var(--color-02)]'
+                    : 'border-foreground/25 text-[var(--color-05)]'
                 }`}
               >
                 {opt.label}
@@ -1057,7 +1064,7 @@ export default function CvBlockEditor({
             return (
               <div
                 key={item.id || idx}
-                className="border-[var(--border-color-01)]/20 space-y-2.5 rounded-xl border p-3.5"
+                className="space-y-2.5 rounded-xl border border-foreground/20 p-3.5"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-[var(--color-05)]">
@@ -1092,8 +1099,8 @@ export default function CvBlockEditor({
                       onClick={() => updateItem(idx, { kind: opt.id })}
                       className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
                         item.kind === opt.id
-                          ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
-                          : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
+                          ? 'border-[var(--color-02)] bg-primary/15 text-[var(--color-02)]'
+                          : 'border-foreground/25 text-[var(--color-05)]'
                       }`}
                     >
                       {opt.label}
@@ -1154,8 +1161,8 @@ export default function CvBlockEditor({
                         }
                         className={`rounded border px-2 py-0.5 text-[11px] font-medium ${
                           currentProf === lvl
-                            ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
-                            : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
+                            ? 'border-[var(--color-02)] bg-primary/15 text-[var(--color-02)]'
+                            : 'border-foreground/25 text-[var(--color-05)]'
                         }`}
                       >
                         {lvl === 0 ? 'Ẩn' : `${lvl}/5`}
@@ -1265,7 +1272,7 @@ export default function CvBlockEditor({
           {items.map((item, idx) => (
             <div
               key={item.id || idx}
-              className="border-[var(--border-color-01)]/20 space-y-3 rounded-lg border p-3.5"
+              className="space-y-3 rounded-lg border border-foreground/20 p-3.5"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[var(--color-05)]">
@@ -1395,7 +1402,7 @@ export default function CvBlockEditor({
           {items.map((item, idx) => (
             <div
               key={item.id || idx}
-              className="border-[var(--border-color-01)]/20 space-y-3 rounded-lg border p-3.5"
+              className="space-y-3 rounded-lg border border-foreground/20 p-3.5"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[var(--color-05)]">
@@ -1547,8 +1554,8 @@ export default function CvBlockEditor({
                 }
                 className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                   displayMode === opt.id
-                    ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
-                    : 'border-[var(--border-color-01)]/25 text-[var(--color-05)] hover:text-[var(--color-01)]'
+                    ? 'border-[var(--color-02)] bg-primary/15 text-[var(--color-02)]'
+                    : 'border-foreground/25 text-[var(--color-05)] hover:text-[var(--color-01)]'
                 }`}
               >
                 {opt.label}
@@ -1559,7 +1566,7 @@ export default function CvBlockEditor({
           {groups.map((group, gIdx) => (
             <div
               key={group.id || gIdx}
-              className="border-[var(--border-color-01)]/20 space-y-2.5 rounded-lg border p-3.5"
+              className="space-y-2.5 rounded-lg border border-foreground/20 p-3.5"
             >
               <div className="flex items-center gap-2">
                 <Input
@@ -1583,7 +1590,7 @@ export default function CvBlockEditor({
                 {(group.items || []).map((entry, sIdx) => (
                   <div
                     key={sIdx}
-                    className="border-[var(--border-color-01)]/15 flex flex-col gap-2 rounded-md border p-2 sm:flex-row sm:items-center sm:border-0 sm:p-0"
+                    className="flex flex-col gap-2 rounded-md border border-foreground/15 p-2 sm:flex-row sm:items-center sm:border-0 sm:p-0"
                   >
                     <Input
                       value={entry.name}
@@ -1682,7 +1689,7 @@ export default function CvBlockEditor({
           {items.map((item, idx) => (
             <div
               key={item.id || idx}
-              className="border-[var(--border-color-01)]/20 space-y-2.5 rounded-lg border p-3.5"
+              className="space-y-2.5 rounded-lg border border-foreground/20 p-3.5"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[var(--color-05)]">
@@ -1783,7 +1790,7 @@ export default function CvBlockEditor({
           {items.map((item, idx) => (
             <div
               key={item.id || idx}
-              className="border-[var(--border-color-01)]/20 flex flex-col gap-2 rounded-lg border p-3 sm:grid sm:grid-cols-12 sm:items-center"
+              className="flex flex-col gap-2 rounded-lg border border-foreground/20 p-3 sm:grid sm:grid-cols-12 sm:items-center"
             >
               <Input
                 value={item.value || ''}
@@ -1866,8 +1873,8 @@ export default function CvBlockEditor({
                 onClick={() => onChangeData({ ...data, columns: col, items })}
                 className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
                   columns === col
-                    ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
-                    : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
+                    ? 'border-[var(--color-02)] bg-primary/15 text-[var(--color-02)]'
+                    : 'border-foreground/25 text-[var(--color-05)]'
                 }`}
               >
                 {col} cột
@@ -1877,7 +1884,7 @@ export default function CvBlockEditor({
           {items.map((item, idx) => (
             <div
               key={item.id || idx}
-              className="border-[var(--border-color-01)]/20 space-y-2.5 rounded-lg border p-3.5"
+              className="space-y-2.5 rounded-lg border border-foreground/20 p-3.5"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[var(--color-05)]">
@@ -2006,7 +2013,7 @@ export default function CvBlockEditor({
           {items.map((item, idx) => (
             <div
               key={item.id || idx}
-              className="border-[var(--border-color-01)]/20 space-y-2 rounded-lg border p-3"
+              className="space-y-2 rounded-lg border border-foreground/20 p-3"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[var(--color-05)]">
@@ -2105,8 +2112,8 @@ export default function CvBlockEditor({
                 onClick={() => onChangeData({ ...data, columns: col, items })}
                 className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
                   columns === col
-                    ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
-                    : 'border-[var(--border-color-01)]/25 text-[var(--color-05)]'
+                    ? 'border-[var(--color-02)] bg-primary/15 text-[var(--color-02)]'
+                    : 'border-foreground/25 text-[var(--color-05)]'
                 }`}
               >
                 {col} cột
@@ -2116,7 +2123,7 @@ export default function CvBlockEditor({
           {items.map((item, idx) => (
             <div
               key={item.id || idx}
-              className="border-[var(--border-color-01)]/20 space-y-2 rounded-lg border p-3.5"
+              className="space-y-2 rounded-lg border border-foreground/20 p-3.5"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[var(--color-05)]">
