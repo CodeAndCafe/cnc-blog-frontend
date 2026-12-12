@@ -12,8 +12,8 @@ export const Route = createFileRoute('/manifest.webmanifest')({
           description: SITE_DESCRIPTION,
           start_url: '/',
           display: 'standalone',
-          background_color: '#090d1f',
-          theme_color: '#6941c6',
+          background_color: '#07080c',
+          theme_color: '#0071e3',
           icons: [
             {
               src: '/icons/icon-192.png',

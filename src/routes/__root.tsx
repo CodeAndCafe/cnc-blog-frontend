@@ -28,7 +28,7 @@ import {
 } from '@/server/loaders';
 import appCss from '@/styles/app.scss?url';
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('theme');var d=t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d){document.documentElement.classList.add('dark');}else{document.documentElement.classList.remove('dark');}}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('theme');var d=t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var p=localStorage.getItem('themePreset');var valid={ 'apple-glass':1,'espresso-roast':1,'cyber-indigo':1,'matcha-zen':1,'nordic-aurora':1,'rose-noir':1 };var preset=valid[p]?p:'apple-glass';var r=document.documentElement;if(d){r.classList.add('dark');}else{r.classList.remove('dark');}r.setAttribute('data-theme-preset',preset);r.style.colorScheme=d?'dark':'light';}catch(e){}})();`;
 
 export const Route = createRootRoute({
   loader: () => getRootShellDataFn(),
@@ -44,12 +44,12 @@ export const Route = createRootRoute({
         {
           name: 'theme-color',
           media: '(prefers-color-scheme: light)',
-          content: '#ffffff',
+          content: '#f2f2f7',
         },
         {
           name: 'theme-color',
           media: '(prefers-color-scheme: dark)',
-          content: '#090d1f',
+          content: '#07080c',
         },
         {
           name: 'format-detection',

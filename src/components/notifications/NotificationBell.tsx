@@ -155,7 +155,13 @@ function NotificationAvatar({
   );
 }
 
-export default function NotificationBell() {
+export interface NotificationBellProps {
+  compact?: boolean;
+}
+
+export default function NotificationBell({
+  compact = false,
+}: NotificationBellProps) {
   const router = useRouter();
   const pathname = useLocation({ select: (location) => location.pathname });
   const [cookies] = useCookies(['accessToken', 'ssoToken', 'isLoggedIn']);
@@ -537,15 +543,29 @@ export default function NotificationBell() {
         }
         aria-expanded={isOpen}
         aria-haspopup="true"
-        className={`relative inline-flex h-11 min-h-[44px] w-11 min-w-[44px] shrink-0 items-center justify-center rounded-full border transition-colors ${
-          isOpen
-            ? 'bg-[var(--color-02)]/15 border-[var(--color-02)] text-[var(--color-02)]'
-            : 'border-[var(--border-color-01)]/30 text-[var(--color-01)] hover:border-[var(--color-02)] hover:text-[var(--color-02)]'
-        }`}
+        className={
+          compact
+            ? `relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
+                isOpen
+                  ? 'bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
+                  : 'text-[var(--color-01)] hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)]'
+              }`
+            : `relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
+                isOpen
+                  ? 'border-[var(--brand-accent-ink)] bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--color-01)] hover:border-[var(--brand-accent-ink)] hover:text-[var(--brand-accent-ink)]'
+              }`
+        }
       >
-        <Bell className="h-[18px] w-[18px]" />
+        <Bell className={compact ? 'h-4 w-4' : 'h-[18px] w-[18px]'} />
         {unreadCount > 0 && (
-          <span className="absolute -right-1 -top-1 inline-flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-none text-white shadow-sm ring-2 ring-[var(--color-11)]">
+          <span
+            className={`absolute inline-flex items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-none text-white shadow-sm ring-2 ring-[var(--surface-card)] ${
+              compact
+                ? '-right-0.5 -top-0.5 min-h-[16px] min-w-[16px]'
+                : '-right-1 -top-1 min-h-[18px] min-w-[18px]'
+            }`}
+          >
             {badgeText}
           </span>
         )}
@@ -565,8 +585,9 @@ export default function NotificationBell() {
               top: `${dropdownCoords.top}px`,
               left: `${dropdownCoords.left}px`,
               width: `${dropdownCoords.width}px`,
+              boxShadow: 'var(--shadow-popover)',
             }}
-            className="border-[var(--border-color-01)]/25 fixed z-50 overflow-hidden rounded-2xl border bg-[var(--color-11)] shadow-2xl"
+            className="fixed z-50 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-glass-popover)] backdrop-blur-xl"
           >
             {/* Panel Header */}
             <div className="border-[var(--border-color-01)]/15 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">

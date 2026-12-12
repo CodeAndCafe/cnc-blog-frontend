@@ -1,81 +1,95 @@
 // =============================================================================
-// Design Tokens — Unified Light & Dark CSS Custom Properties
+// Design Tokens — Unified Synchronized Web + Mobile Theme System
 // Single source of truth for typography, Tailwind HSL theme, semantic surfaces,
-// Code & Cafe brand palette, and legacy --color-01..14 aliases.
+// Code & Cafe brand palette, legacy --color-01..14 aliases, and 6 trending
+// theme presets (each supporting Light & Dark mode, synced 1:1 with mobile).
 // =============================================================================
 
-:root {
+/* ---------------------------------------------------------------------------
+   1. Default Preset: Liquid Glass (apple-glass) — Light & Dark
+   --------------------------------------------------------------------------- */
+:root,
+:root[data-theme-preset='apple-glass'] {
   /* Typography */
   --font-sans: 'Inter Variable', 'Inter';
   --font-serif: 'Lora Variable', 'Lora';
 
-  /* Tailwind / Radix HSL theme tokens (Light) */
-  --background: 0 0% 100%;
-  --foreground: 222.2 84% 4.9%;
+  /* Tailwind / Radix HSL theme tokens (Light — Liquid Glass) */
+  --background: 240 24% 96%;
+  --foreground: 240 3% 11%;
   --card: 0 0% 100%;
-  --card-foreground: 222.2 84% 4.9%;
+  --card-foreground: 240 3% 11%;
   --popover: 0 0% 100%;
-  --popover-foreground: 222.2 84% 4.9%;
-  --primary: 222.2 47.4% 11.2%;
-  --primary-foreground: 210 40% 98%;
-  --secondary: 210 40% 96.1%;
-  --secondary-foreground: 222.2 47.4% 11.2%;
-  --muted: 210 40% 96.1%;
-  --muted-foreground: 215.4 16.3% 46.9%;
-  --accent: 210 40% 96.1%;
-  --accent-foreground: 222.2 47.4% 11.2%;
-  --destructive: 0 84.2% 60.2%;
-  --destructive-foreground: 210 40% 98%;
-  --border: 214.3 31.8% 91.4%;
-  --input: 214.3 31.8% 91.4%;
-  --ring: 222.2 84% 4.9%;
-  --radius: 0.5rem;
-  --chart-1: 12 76% 61%;
-  --chart-2: 173 58% 39%;
-  --chart-3: 197 37% 24%;
-  --chart-4: 43 74% 66%;
-  --chart-5: 27 87% 67%;
+  --popover-foreground: 240 3% 11%;
+  --primary: 210 100% 45%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 240 14% 93%;
+  --secondary-foreground: 240 3% 11%;
+  --muted: 240 14% 93%;
+  --muted-foreground: 240 2% 39%;
+  --accent: 240 10% 91%;
+  --accent-foreground: 240 3% 11%;
+  --destructive: 4 90% 58%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 240 8% 86%;
+  --input: 240 8% 86%;
+  --ring: 210 100% 45%;
+  --radius: 0.625rem;
+  --chart-1: 210 100% 45%;
+  --chart-2: 146 63% 30%;
+  --chart-3: 24 75% 38%;
+  --chart-4: 348 100% 59%;
+  --chart-5: 251 64% 55%;
 
-  /* Legacy palette aliases (preserved for backward compatibility) */
-  --color-01: #1a1a1a;
-  --color-02: #6941c6;
-  --color-03: #3538cd;
+  /* Legacy palette aliases (synchronized to active preset) */
+  --color-01: #1c1c1e;
+  --color-02: #0071e3;
+  --color-03: #005bb5;
   --color-04: #c11574;
-  --color-05: #667085;
-  --color-06: #026aa2;
-  --color-07: #c4320a;
-  --color-08: #027a48;
-  --color-09: #c01048;
-  --color-10: #363f72;
-  --color-11: #ffffff;
-  --color-12: #090d1f;
-  --color-13: #ecf0f1;
-  --color-14: #121212;
-  --color-11-opacity: rgb(255, 255, 255, 0.5);
-  --border-color-01: rgb(0, 0, 0, 0.34);
+  --color-05: #636366;
+  --color-06: #0066cc;
+  --color-07: #a85218;
+  --color-08: #1d7d46;
+  --color-09: #c92a2a;
+  --color-10: #3a3a3c;
+  --color-11: #f2f2f7;
+  --color-12: #07080c;
+  --color-13: #ebebf0;
+  --color-14: #1c1c1e;
+  --color-11-opacity: rgba(242, 242, 247, 0.72);
+  --border-color-01: rgba(28, 28, 30, 0.24);
   --filter-01: unset;
   --brightness-02: 100;
   --brightness-03: 0;
 
-  /* Semantic tokens (Light) */
+  /* Semantic tokens (Light — Liquid Glass) */
   --ink-primary: var(--color-01);
   --ink-secondary: var(--color-05);
-  --ink-accent: var(--color-02);
+  --ink-muted: #6e6e73;
+  --ink-accent: #0066cc;
   --ink-masthead: var(--color-12);
   --surface-page: var(--color-11);
-  --surface-glass: rgba(255, 255, 255, 0.88);
-  --surface-media-placeholder: rgba(128, 128, 128, 0.08);
-  --border-subtle: rgba(9, 13, 31, 0.12);
+  --surface-card: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-glass: rgba(248, 248, 252, 0.78);
+  --surface-glass-popover: rgba(255, 255, 255, 0.92);
+  --surface-accent-soft: rgba(0, 113, 227, 0.1);
+  --surface-media-placeholder: rgba(118, 118, 128, 0.1);
+  --border-subtle: rgba(60, 60, 67, 0.11);
+  --border-strong: rgba(60, 60, 67, 0.22);
   --border-divider: var(--border-color-01);
+  --shadow-card: 0 2px 14px rgba(0, 0, 0, 0.045), 0 1px 2px rgba(0, 0, 0, 0.025);
+  --shadow-card-hover: 0 12px 28px rgba(0, 0, 0, 0.09), 0 2px 6px rgba(0, 0, 0, 0.04);
+  --shadow-popover: 0 18px 44px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.06);
 
   /* Code & Cafe WCAG AA/AAA brand tokens (Light) */
-  --brand-code-start: #6941c6;
-  --brand-code-end: #3538cd;
-  --brand-cafe-start: #c4320a;
-  --brand-cafe-end: #d97706;
-  --brand-accent-ink: #6941c6;
-  --brand-bracket-start: #0f172a;
-  --brand-bracket-end: #334155;
+  --brand-code-start: #0071e3;
+  --brand-code-end: #005bb5;
+  --brand-cafe-start: #a85218;
+  --brand-cafe-end: #c46d22;
+  --brand-accent-ink: #0066cc;
+  --brand-bracket-start: #1c1c1e;
+  --brand-bracket-end: #48484a;
   --brand-bean-start: #d98032;
   --brand-bean-end: #8f4212;
   --brand-bean-shade-start: #c46d22;
@@ -83,69 +97,589 @@
   --brand-amp: #a85218;
 }
 
-.dark {
-  /* Tailwind / Radix HSL theme tokens (Dark) */
-  --background: 229 55% 8%;
-  --foreground: 210 40% 98%;
-  --card: 222.2 84% 4.9%;
-  --card-foreground: 210 40% 98%;
-  --popover: 222.2 84% 4.9%;
-  --popover-foreground: 210 40% 98%;
-  --primary: 210 40% 98%;
-  --primary-foreground: 222.2 47.4% 11.2%;
-  --secondary: 217.2 32.6% 17.5%;
-  --secondary-foreground: 210 40% 98%;
-  --muted: 217.2 32.6% 17.5%;
-  --muted-foreground: 215 20.2% 65.1%;
-  --accent: 217.2 32.6% 17.5%;
-  --accent-foreground: 210 40% 98%;
-  --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 210 40% 98%;
-  --border: 217.2 32.6% 17.5%;
-  --input: 217.2 32.6% 17.5%;
-  --ring: 212.7 26.8% 83.9%;
-  --chart-1: 220 70% 50%;
-  --chart-2: 160 60% 45%;
-  --chart-3: 30 80% 55%;
-  --chart-4: 280 65% 60%;
-  --chart-5: 340 75% 55%;
+.dark,
+.dark[data-theme-preset='apple-glass'] {
+  /* Tailwind / Radix HSL theme tokens (Dark — Liquid Glass) */
+  --background: 228 26% 4%;
+  --foreground: 240 11% 96%;
+  --card: 231 14% 10%;
+  --card-foreground: 240 11% 96%;
+  --popover: 228 14% 14%;
+  --popover-foreground: 240 11% 96%;
+  --primary: 210 100% 52%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 228 14% 14%;
+  --secondary-foreground: 240 11% 96%;
+  --muted: 228 14% 14%;
+  --muted-foreground: 240 3% 64%;
+  --accent: 227 16% 18%;
+  --accent-foreground: 240 11% 96%;
+  --destructive: 3 76% 46%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 228 14% 20%;
+  --input: 228 14% 20%;
+  --ring: 210 100% 63%;
+  --chart-1: 210 100% 52%;
+  --chart-2: 142 69% 58%;
+  --chart-3: 27 68% 54%;
+  --chart-4: 348 100% 61%;
+  --chart-5: 255 92% 76%;
 
-  /* Legacy palette aliases (Dark) */
-  --color-01: #ffffff;
-  --color-02: #6941c6;
-  --color-03: #3538cd;
-  --color-04: #c11574;
-  --color-05: #c0c5d0;
-  --color-06: #026aa2;
-  --color-07: #c4320a;
-  --color-08: #027a48;
-  --color-09: #c01048;
-  --color-10: #363f72;
-  --color-11: #090d1f;
-  --color-12: #ffffff;
-  --color-13: #ecf0f1;
-  --color-14: #121212;
-  --color-11-opacity: rgb(9, 13, 31, 0.5);
-  --border-color-01: #ffffff;
+  /* Legacy palette aliases (Dark — Liquid Glass) */
+  --color-01: #f5f5f7;
+  --color-02: #0a84ff;
+  --color-03: #0071e3;
+  --color-04: #ff375f;
+  --color-05: #a1a1a6;
+  --color-06: #409cff;
+  --color-07: #d9823b;
+  --color-08: #30d158;
+  --color-09: #ff453a;
+  --color-10: #48484a;
+  --color-11: #07080c;
+  --color-12: #f5f5f7;
+  --color-13: #ebebf0;
+  --color-14: #07080c;
+  --color-11-opacity: rgba(7, 8, 12, 0.72);
+  --border-color-01: rgba(245, 245, 247, 0.24);
   --filter-01: brightness(100);
   --brightness-02: 0;
   --brightness-03: 100;
 
-  /* Semantic tokens (Dark) */
-  --surface-glass: rgba(9, 13, 31, 0.86);
-  --border-subtle: rgba(245, 245, 247, 0.14);
+  /* Semantic tokens (Dark — Liquid Glass) */
+  --ink-muted: #8e8e93;
+  --ink-accent: #409cff;
+  --surface-card: #15161c;
+  --surface-elevated: #1e2028;
+  --surface-glass: rgba(13, 14, 20, 0.78);
+  --surface-glass-popover: rgba(24, 25, 32, 0.94);
+  --surface-accent-soft: rgba(10, 132, 255, 0.16);
+  --surface-media-placeholder: rgba(255, 255, 255, 0.06);
+  --border-subtle: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --shadow-card: 0 6px 24px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.24);
+  --shadow-card-hover: 0 14px 34px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-popover: 0 22px 54px rgba(0, 0, 0, 0.56), 0 4px 14px rgba(0, 0, 0, 0.34);
 
   /* Code & Cafe WCAG AA/AAA brand tokens (Dark) */
-  --brand-code-start: #9e77ed;
-  --brand-code-end: #818cf8;
-  --brand-cafe-start: #f59e0b;
-  --brand-cafe-end: #fbbf24;
-  --brand-accent-ink: #a78bfa;
-  --brand-bracket-start: #f8fafc;
-  --brand-bracket-end: #94a3b8;
+  --brand-code-start: #409cff;
+  --brand-code-end: #0a84ff;
+  --brand-cafe-start: #d9823b;
+  --brand-cafe-end: #e89c5e;
+  --brand-accent-ink: #409cff;
+  --brand-bracket-start: #f5f5f7;
+  --brand-bracket-end: #a1a1a6;
   --brand-bean-start: #f8c484;
   --brand-bean-end: #d47428;
   --brand-bean-shade-start: #e8aa63;
   --brand-bean-shade-end: #bf621d;
   --brand-amp: #d9823b;
+}
+
+/* ---------------------------------------------------------------------------
+   2. Preset: Espresso Craft (espresso-roast) — Warm Specialty Coffee Editorial
+   --------------------------------------------------------------------------- */
+:root[data-theme-preset='espresso-roast'] {
+  --background: 35 38% 94%;
+  --foreground: 23 31% 11%;
+  --card: 40 100% 99%;
+  --card-foreground: 23 31% 11%;
+  --popover: 40 100% 99%;
+  --popover-foreground: 23 31% 11%;
+  --primary: 23 76% 40%;
+  --primary-foreground: 40 100% 99%;
+  --secondary: 35 36% 90%;
+  --secondary-foreground: 23 31% 11%;
+  --muted: 35 36% 90%;
+  --muted-foreground: 24 18% 37%;
+  --accent: 33 34% 86%;
+  --accent-foreground: 23 31% 11%;
+  --border: 32 24% 82%;
+  --input: 32 24% 82%;
+  --ring: 23 76% 40%;
+
+  --color-01: #261b14;
+  --color-02: #b45318;
+  --color-03: #8c3d0e;
+  --color-05: #6f5b4e;
+  --color-06: #9a4310;
+  --color-10: #4e3b30;
+  --color-11: #f6f1ea;
+  --color-12: #1f1510;
+  --color-13: #efe7dc;
+  --color-14: #261b14;
+  --color-11-opacity: rgba(246, 241, 234, 0.78);
+  --border-color-01: rgba(38, 27, 20, 0.24);
+
+  --ink-muted: #7c675a;
+  --ink-accent: #9a4310;
+  --surface-card: #fffdf9;
+  --surface-elevated: #efe7dc;
+  --surface-glass: rgba(248, 243, 236, 0.82);
+  --surface-glass-popover: rgba(255, 253, 249, 0.94);
+  --surface-accent-soft: rgba(180, 83, 24, 0.11);
+  --surface-media-placeholder: rgba(111, 91, 78, 0.1);
+  --border-subtle: rgba(66, 45, 31, 0.12);
+  --border-strong: rgba(66, 45, 31, 0.24);
+  --shadow-card: 0 2px 14px rgba(45, 28, 16, 0.055), 0 1px 2px rgba(45, 28, 16, 0.03);
+  --shadow-card-hover: 0 12px 28px rgba(45, 28, 16, 0.11), 0 2px 6px rgba(45, 28, 16, 0.05);
+
+  --brand-code-start: #b45318;
+  --brand-code-end: #8c3d0e;
+  --brand-accent-ink: #9a4310;
+  --brand-bracket-start: #261b14;
+  --brand-bracket-end: #6f5b4e;
+}
+
+.dark[data-theme-preset='espresso-roast'] {
+  --background: 20 21% 5%;
+  --foreground: 32 45% 93%;
+  --card: 20 19% 9%;
+  --card-foreground: 32 45% 93%;
+  --popover: 23 20% 13%;
+  --popover-foreground: 32 45% 93%;
+  --primary: 25 74% 44%;
+  --primary-foreground: 40 100% 99%;
+  --secondary: 23 20% 13%;
+  --secondary-foreground: 32 45% 93%;
+  --muted: 23 20% 13%;
+  --muted-foreground: 28 18% 65%;
+  --accent: 25 20% 16%;
+  --accent-foreground: 32 45% 93%;
+  --border: 25 18% 22%;
+  --input: 25 18% 22%;
+  --ring: 28 83% 65%;
+
+  --color-01: #f5ede4;
+  --color-02: #c4621d;
+  --color-03: #a34d14;
+  --color-05: #b8a696;
+  --color-06: #f0a35e;
+  --color-10: #5c493d;
+  --color-11: #110d0b;
+  --color-12: #f5ede4;
+  --color-13: #efe7dc;
+  --color-14: #110d0b;
+  --color-11-opacity: rgba(17, 13, 11, 0.78);
+  --border-color-01: rgba(245, 237, 228, 0.24);
+
+  --ink-muted: #9e8c7d;
+  --ink-accent: #f0a35e;
+  --surface-card: #1c1613;
+  --surface-elevated: #271f1a;
+  --surface-glass: rgba(22, 17, 14, 0.82);
+  --surface-glass-popover: rgba(31, 24, 20, 0.95);
+  --surface-accent-soft: rgba(224, 138, 66, 0.17);
+  --border-subtle: rgba(245, 230, 214, 0.11);
+  --border-strong: rgba(245, 230, 214, 0.22);
+
+  --brand-code-start: #f0a35e;
+  --brand-code-end: #c4621d;
+  --brand-accent-ink: #f0a35e;
+  --brand-bracket-start: #f5ede4;
+  --brand-bracket-end: #b8a696;
+}
+
+/* ---------------------------------------------------------------------------
+   3. Preset: Linear Indigo (cyber-indigo) — Midnight Indigo & Luminous Violet
+   --------------------------------------------------------------------------- */
+:root[data-theme-preset='cyber-indigo'] {
+  --background: 231 44% 97%;
+  --foreground: 233 33% 10%;
+  --card: 0 0% 100%;
+  --card-foreground: 233 33% 10%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 233 33% 10%;
+  --primary: 251 77% 58%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 231 46% 95%;
+  --secondary-foreground: 233 33% 10%;
+  --muted: 231 46% 95%;
+  --muted-foreground: 226 15% 42%;
+  --accent: 231 53% 93%;
+  --accent-foreground: 233 33% 10%;
+  --border: 230 28% 86%;
+  --input: 230 28% 86%;
+  --ring: 251 77% 58%;
+
+  --color-01: #111322;
+  --color-02: #6344e6;
+  --color-03: #4b31bd;
+  --color-05: #5b627a;
+  --color-06: #5538cf;
+  --color-10: #363f72;
+  --color-11: #f4f5fb;
+  --color-12: #090d1f;
+  --color-13: #eceef9;
+  --color-14: #111322;
+  --color-11-opacity: rgba(244, 245, 251, 0.78);
+  --border-color-01: rgba(17, 19, 34, 0.24);
+
+  --ink-muted: #667085;
+  --ink-accent: #5538cf;
+  --surface-card: #ffffff;
+  --surface-elevated: #eceef9;
+  --surface-glass: rgba(246, 247, 253, 0.82);
+  --surface-glass-popover: rgba(255, 255, 255, 0.94);
+  --surface-accent-soft: rgba(99, 68, 230, 0.11);
+  --border-subtle: rgba(17, 19, 34, 0.11);
+  --border-strong: rgba(17, 19, 34, 0.22);
+
+  --brand-code-start: #6344e6;
+  --brand-code-end: #3538cd;
+  --brand-accent-ink: #5538cf;
+  --brand-bracket-start: #111322;
+  --brand-bracket-end: #434b6b;
+}
+
+.dark[data-theme-preset='cyber-indigo'] {
+  --background: 229 55% 8%;
+  --foreground: 229 100% 98%;
+  --card: 230 45% 13%;
+  --card-foreground: 229 100% 98%;
+  --popover: 229 42% 18%;
+  --popover-foreground: 229 100% 98%;
+  --primary: 252 100% 68%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 229 42% 18%;
+  --secondary-foreground: 229 100% 98%;
+  --muted: 229 42% 18%;
+  --muted-foreground: 225 27% 73%;
+  --accent: 229 41% 23%;
+  --accent-foreground: 229 100% 98%;
+  --border: 228 32% 24%;
+  --input: 228 32% 24%;
+  --ring: 255 92% 76%;
+
+  --color-01: #f4f6ff;
+  --color-02: #7c5cff;
+  --color-03: #6344e6;
+  --color-05: #a8b1cc;
+  --color-06: #a78bfa;
+  --color-10: #363f72;
+  --color-11: #090d1f;
+  --color-12: #f4f6ff;
+  --color-13: #eceef9;
+  --color-14: #090d1f;
+  --color-11-opacity: rgba(9, 13, 31, 0.78);
+  --border-color-01: rgba(244, 246, 255, 0.24);
+
+  --ink-muted: #8b95b5;
+  --ink-accent: #a78bfa;
+  --surface-card: #12172f;
+  --surface-elevated: #1a2140;
+  --surface-glass: rgba(11, 16, 36, 0.82);
+  --surface-glass-popover: rgba(20, 26, 52, 0.95);
+  --surface-accent-soft: rgba(124, 92, 255, 0.18);
+  --border-subtle: rgba(204, 214, 255, 0.12);
+  --border-strong: rgba(204, 214, 255, 0.24);
+
+  --brand-code-start: #a78bfa;
+  --brand-code-end: #818cf8;
+  --brand-accent-ink: #a78bfa;
+  --brand-bracket-start: #f4f6ff;
+  --brand-bracket-end: #94a3b8;
+}
+
+/* ---------------------------------------------------------------------------
+   4. Preset: Matcha Studio (matcha-zen) — Organic Japanese Sage & Emerald
+   --------------------------------------------------------------------------- */
+:root[data-theme-preset='matcha-zen'] {
+  --background: 96 20% 95%;
+  --foreground: 131 18% 12%;
+  --card: 90 50% 98%;
+  --card-foreground: 131 18% 12%;
+  --popover: 90 50% 98%;
+  --popover-foreground: 131 18% 12%;
+  --primary: 154 46% 34%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 96 20% 91%;
+  --secondary-foreground: 131 18% 12%;
+  --muted: 96 20% 91%;
+  --muted-foreground: 131 9% 36%;
+  --accent: 99 21% 87%;
+  --accent-foreground: 131 18% 12%;
+  --border: 115 14% 82%;
+  --input: 115 14% 82%;
+  --ring: 154 46% 34%;
+
+  --color-01: #19241b;
+  --color-02: #2e7d5b;
+  --color-03: #1f6647;
+  --color-05: #536456;
+  --color-06: #1f6647;
+  --color-10: #334739;
+  --color-11: #f2f5f0;
+  --color-12: #111b13;
+  --color-13: #e6ece2;
+  --color-14: #19241b;
+  --color-11-opacity: rgba(242, 245, 240, 0.78);
+  --border-color-01: rgba(25, 36, 27, 0.24);
+
+  --ink-muted: #5d7061;
+  --ink-accent: #1f6647;
+  --surface-card: #fbfdf9;
+  --surface-elevated: #e6ece2;
+  --surface-glass: rgba(243, 247, 241, 0.82);
+  --surface-glass-popover: rgba(251, 253, 249, 0.94);
+  --surface-accent-soft: rgba(46, 125, 91, 0.11);
+  --border-subtle: rgba(25, 42, 29, 0.12);
+  --border-strong: rgba(25, 42, 29, 0.24);
+
+  --brand-code-start: #2e7d5b;
+  --brand-code-end: #1f6647;
+  --brand-accent-ink: #1f6647;
+  --brand-bracket-start: #19241b;
+  --brand-bracket-end: #4b6150;
+}
+
+.dark[data-theme-preset='matcha-zen'] {
+  --background: 146 24% 6%;
+  --foreground: 135 29% 94%;
+  --card: 147 22% 10%;
+  --card-foreground: 135 29% 94%;
+  --popover: 148 21% 14%;
+  --popover-foreground: 135 29% 94%;
+  --primary: 156 63% 33%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 148 21% 14%;
+  --secondary-foreground: 135 29% 94%;
+  --muted: 148 21% 14%;
+  --muted-foreground: 137 12% 65%;
+  --accent: 147 22% 18%;
+  --accent-foreground: 135 29% 94%;
+  --border: 148 18% 22%;
+  --input: 148 18% 22%;
+  --ring: 142 69% 58%;
+
+  --color-01: #ecf4ee;
+  --color-02: #1f8a5f;
+  --color-03: #166e4b;
+  --color-05: #9bb0a1;
+  --color-06: #4ade80;
+  --color-10: #334d3e;
+  --color-11: #0b120e;
+  --color-12: #ecf4ee;
+  --color-13: #e6ece2;
+  --color-14: #0b120e;
+  --color-11-opacity: rgba(11, 18, 14, 0.78);
+  --border-color-01: rgba(236, 244, 238, 0.24);
+
+  --ink-muted: #829b8a;
+  --ink-accent: #4ade80;
+  --surface-card: #131e18;
+  --surface-elevated: #1c2b23;
+  --surface-glass: rgba(14, 23, 18, 0.82);
+  --surface-glass-popover: rgba(20, 32, 26, 0.95);
+  --surface-accent-soft: rgba(52, 211, 153, 0.16);
+  --border-subtle: rgba(218, 245, 226, 0.11);
+  --border-strong: rgba(218, 245, 226, 0.22);
+
+  --brand-code-start: #4ade80;
+  --brand-code-end: #34d399;
+  --brand-accent-ink: #4ade80;
+  --brand-bracket-start: #ecf4ee;
+  --brand-bracket-end: #9bb0a1;
+}
+
+/* ---------------------------------------------------------------------------
+   5. Preset: Nordic Frost (nordic-aurora) — Arctic Slate & Glacial Cyan
+   --------------------------------------------------------------------------- */
+:root[data-theme-preset='nordic-aurora'] {
+  --background: 210 38% 95%;
+  --foreground: 212 39% 13%;
+  --card: 0 0% 100%;
+  --card-foreground: 212 39% 13%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 212 39% 13%;
+  --primary: 201 98% 36%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 38% 92%;
+  --secondary-foreground: 212 39% 13%;
+  --muted: 210 38% 92%;
+  --muted-foreground: 212 19% 40%;
+  --accent: 210 43% 89%;
+  --accent-foreground: 212 39% 13%;
+  --border: 210 26% 84%;
+  --input: 210 26% 84%;
+  --ring: 201 98% 36%;
+
+  --color-01: #14202e;
+  --color-02: #0277b5;
+  --color-03: #035f91;
+  --color-05: #526478;
+  --color-06: #0369a1;
+  --color-10: #2f455c;
+  --color-11: #eef3f8;
+  --color-12: #0d1724;
+  --color-13: #e3ebf3;
+  --color-14: #14202e;
+  --color-11-opacity: rgba(238, 243, 248, 0.78);
+  --border-color-01: rgba(20, 32, 46, 0.24);
+
+  --ink-muted: #5d7187;
+  --ink-accent: #0369a1;
+  --surface-card: #ffffff;
+  --surface-elevated: #e3ebf3;
+  --surface-glass: rgba(240, 245, 250, 0.82);
+  --surface-glass-popover: rgba(255, 255, 255, 0.94);
+  --surface-accent-soft: rgba(2, 119, 181, 0.11);
+  --border-subtle: rgba(20, 35, 52, 0.11);
+  --border-strong: rgba(20, 35, 52, 0.22);
+
+  --brand-code-start: #0277b5;
+  --brand-code-end: #0d9488;
+  --brand-accent-ink: #0369a1;
+  --brand-bracket-start: #14202e;
+  --brand-bracket-end: #476078;
+}
+
+.dark[data-theme-preset='nordic-aurora'] {
+  --background: 215 41% 8%;
+  --foreground: 210 64% 96%;
+  --card: 214 37% 13%;
+  --card-foreground: 210 64% 96%;
+  --popover: 214 36% 18%;
+  --popover-foreground: 210 64% 96%;
+  --primary: 200 98% 39%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 214 36% 18%;
+  --secondary-foreground: 210 64% 96%;
+  --muted: 214 36% 18%;
+  --muted-foreground: 211 28% 69%;
+  --accent: 213 36% 23%;
+  --accent-foreground: 210 64% 96%;
+  --border: 213 30% 24%;
+  --input: 213 30% 24%;
+  --ring: 199 95% 74%;
+
+  --color-01: #edf4fb;
+  --color-02: #0284c7;
+  --color-03: #0369a1;
+  --color-05: #9ab0c7;
+  --color-06: #7dd3fc;
+  --color-10: #334e68;
+  --color-11: #0c131d;
+  --color-12: #edf4fb;
+  --color-13: #e3ebf3;
+  --color-14: #0c131d;
+  --color-11-opacity: rgba(12, 19, 29, 0.78);
+  --border-color-01: rgba(237, 244, 251, 0.24);
+
+  --ink-muted: #7f98b3;
+  --ink-accent: #7dd3fc;
+  --surface-card: #15202e;
+  --surface-elevated: #1e2d40;
+  --surface-glass: rgba(15, 24, 36, 0.82);
+  --surface-glass-popover: rgba(22, 34, 49, 0.95);
+  --surface-accent-soft: rgba(56, 189, 248, 0.17);
+  --border-subtle: rgba(208, 232, 255, 0.11);
+  --border-strong: rgba(208, 232, 255, 0.22);
+
+  --brand-code-start: #7dd3fc;
+  --brand-code-end: #2dd4bf;
+  --brand-accent-ink: #7dd3fc;
+  --brand-bracket-start: #edf4fb;
+  --brand-bracket-end: #9ab0c7;
+}
+
+/* ---------------------------------------------------------------------------
+   6. Preset: Sakura Velvet (rose-noir) — Rosé Pine Silk & Luminous Blossom
+   --------------------------------------------------------------------------- */
+:root[data-theme-preset='rose-noir'] {
+  --background: 345 44% 96%;
+  --foreground: 330 25% 13%;
+  --card: 340 100% 99%;
+  --card-foreground: 330 25% 13%;
+  --popover: 340 100% 99%;
+  --popover-foreground: 330 25% 13%;
+  --primary: 338 63% 46%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 343 33% 92%;
+  --secondary-foreground: 330 25% 13%;
+  --muted: 343 33% 92%;
+  --muted-foreground: 334 15% 40%;
+  --accent: 341 29% 88%;
+  --accent-foreground: 330 25% 13%;
+  --border: 342 22% 84%;
+  --input: 342 22% 84%;
+  --ring: 338 63% 46%;
+
+  --color-01: #281820;
+  --color-02: #be2b60;
+  --color-03: #9a1f4c;
+  --color-05: #755764;
+  --color-06: #a82455;
+  --color-10: #573746;
+  --color-11: #faf2f4;
+  --color-12: #1f1219;
+  --color-13: #f2e4e8;
+  --color-14: #281820;
+  --color-11-opacity: rgba(250, 242, 244, 0.78);
+  --border-color-01: rgba(40, 24, 32, 0.24);
+
+  --ink-muted: #826270;
+  --ink-accent: #a82455;
+  --surface-card: #fffcfd;
+  --surface-elevated: #f2e4e8;
+  --surface-glass: rgba(251, 243, 245, 0.82);
+  --surface-glass-popover: rgba(255, 252, 253, 0.94);
+  --surface-accent-soft: rgba(190, 43, 96, 0.11);
+  --border-subtle: rgba(68, 34, 50, 0.11);
+  --border-strong: rgba(68, 34, 50, 0.23);
+
+  --brand-code-start: #be2b60;
+  --brand-code-end: #9a1f4c;
+  --brand-accent-ink: #a82455;
+  --brand-bracket-start: #281820;
+  --brand-bracket-end: #755764;
+}
+
+.dark[data-theme-preset='rose-noir'] {
+  --background: 267 22% 8%;
+  --foreground: 327 33% 95%;
+  --card: 266 22% 13%;
+  --card-foreground: 327 33% 95%;
+  --popover: 265 22% 17%;
+  --popover-foreground: 327 33% 95%;
+  --primary: 338 69% 55%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 265 22% 17%;
+  --secondary-foreground: 327 33% 95%;
+  --muted: 265 22% 17%;
+  --muted-foreground: 306 13% 69%;
+  --accent: 265 21% 22%;
+  --accent-foreground: 327 33% 95%;
+  --border: 268 18% 25%;
+  --input: 268 18% 25%;
+  --ring: 326 86% 82%;
+
+  --color-01: #f7eef3;
+  --color-02: #db3d78;
+  --color-03: #b82e63;
+  --color-05: #baa7b8;
+  --color-06: #f9a8d4;
+  --color-10: #554259;
+  --color-11: #141019;
+  --color-12: #f7eef3;
+  --color-13: #f2e4e8;
+  --color-14: #141019;
+  --color-11-opacity: rgba(20, 16, 25, 0.78);
+  --border-color-01: rgba(247, 238, 243, 0.24);
+
+  --ink-muted: #9c889b;
+  --ink-accent: #f9a8d4;
+  --surface-card: #1f1927;
+  --surface-elevated: #2a2235;
+  --surface-glass: rgba(24, 19, 31, 0.82);
+  --surface-glass-popover: rgba(34, 27, 44, 0.95);
+  --surface-accent-soft: rgba(244, 114, 182, 0.17);
+  --border-subtle: rgba(248, 218, 236, 0.11);
+  --border-strong: rgba(248, 218, 236, 0.23);
+
+  --brand-code-start: #f9a8d4;
+  --brand-code-end: #ebbcba;
+  --brand-accent-ink: #f9a8d4;
+  --brand-bracket-start: #f7eef3;
+  --brand-bracket-end: #baa7b8;
 }

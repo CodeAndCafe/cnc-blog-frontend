@@ -85,7 +85,7 @@ export function ChatConversationAvatar({
       <div className="relative inline-flex shrink-0">
         <span
           aria-hidden="true"
-          className={`inline-flex shrink-0 items-center justify-center rounded-full border border-[var(--color-02)]/30 bg-gradient-to-br from-[var(--color-02)]/25 to-indigo-500/25 text-[var(--color-02)] ${sizeClass}`}
+          className={`inline-flex shrink-0 items-center justify-center rounded-full border border-[var(--color-02)]/30 bg-gradient-to-br from-[var(--color-02)]/25 to-[var(--color-03)]/25 text-[var(--color-02)] ${sizeClass}`}
         >
           <Users className={iconSize} />
         </span>

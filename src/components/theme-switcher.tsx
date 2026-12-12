@@ -1,0 +1,374 @@
+'use client';
+
+import { Check, Monitor, Moon, Palette, Sun, X } from 'lucide-react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
+
+import {
+  type ThemePresetId,
+  type ThemePresetMeta,
+  getThemePresetMeta,
+} from '@/lib/theme-presets';
+
+import { type Theme, useTheme } from '@/providers/theme-provider';
+
+const POPOVER_MAX_WIDTH = 380;
+const POPOVER_VIEWPORT_PADDING = 12;
+const POPOVER_OFFSET_Y = 10;
+
+interface PopoverCoords {
+  top: number;
+  left: number;
+  width: number;
+}
+
+const MODE_OPTIONS: ReadonlyArray<{
+  value: Theme;
+  label: string;
+  Icon: typeof Monitor;
+}> = [
+  { value: 'system', label: 'Hệ thống', Icon: Monitor },
+  { value: 'light', label: 'Sáng', Icon: Sun },
+  { value: 'dark', label: 'Tối', Icon: Moon },
+];
+
+function PresetMiniPreview({
+  item,
+  isDark,
+}: {
+  item: ThemePresetMeta;
+  isDark: boolean;
+}) {
+  const canvas = isDark ? item.swatches.canvasDark : item.swatches.canvasLight;
+  const card = isDark ? item.swatches.cardDark : item.swatches.cardLight;
+  const accent = isDark ? item.swatches.accentDark : item.swatches.accentLight;
+  const amp = isDark
+    ? item.swatches.brandAmpDark
+    : item.swatches.brandAmpLight;
+
+  return (
+    <span
+      aria-hidden="true"
+      className="relative flex h-11 w-full items-center justify-between overflow-hidden rounded-lg p-1.5"
+      style={{
+        backgroundColor: canvas,
+        boxShadow: 'inset 0 0 0 1px rgba(128, 128, 128, 0.22)',
+      }}
+    >
+      <span
+        className="flex h-full flex-1 flex-col justify-between rounded-md p-1.5"
+        style={{ backgroundColor: card }}
+      >
+        <span className="flex items-center gap-1">
+          <span
+            className="h-2 w-2 rounded-full"
+            style={{ backgroundColor: accent }}
+          />
+          <span
+            className="h-1.5 w-8 rounded-full opacity-35"
+            style={{ backgroundColor: isDark ? '#ffffff' : '#111111' }}
+          />
+        </span>
+        <span className="flex items-center gap-1">
+          <span
+            className="h-1.5 w-11 rounded-full"
+            style={{ backgroundColor: accent }}
+          />
+          <span
+            className="h-1.5 w-1.5 rounded-full"
+            style={{ backgroundColor: amp }}
+          />
+        </span>
+      </span>
+    </span>
+  );
+}
+
+function ThemePickerPanelContent({
+  onSelectDone,
+  compact = false,
+}: {
+  onSelectDone?: () => void;
+  compact?: boolean;
+}) {
+  const { theme, setTheme, resolvedTheme, preset, setPreset, presets } =
+    useTheme();
+  const isDark = resolvedTheme === 'dark';
+
+  const handleSelectPreset = (id: ThemePresetId) => {
+    setPreset(id);
+    onSelectDone?.();
+  };
+
+  return (
+    <div className="flex flex-col gap-3.5">
+      <div>
+        <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--color-05)]">
+          Chế độ hiển thị
+        </p>
+        <div
+          role="radiogroup"
+          aria-label="Chế độ sáng tối"
+          className="grid grid-cols-3 gap-1.5 rounded-xl bg-[var(--surface-media-placeholder)] p-1"
+        >
+          {MODE_OPTIONS.map(({ value, label, Icon }) => {
+            const active = theme === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setTheme(value)}
+                className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
+                  active
+                    ? 'bg-[var(--surface-card)] text-[var(--color-01)] shadow-sm'
+                    : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-05)]">
+            Bảng màu đồng bộ
+          </p>
+          <span className="rounded-full bg-[var(--surface-accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--brand-accent-ink)]">
+            Web &amp; Mobile
+          </span>
+        </div>
+
+        <div
+          role="radiogroup"
+          aria-label="Chọn bảng màu giao diện"
+          className={`grid grid-cols-2 ${compact ? 'gap-2' : 'gap-2.5'}`}
+        >
+          {presets.map((item) => {
+            const active = preset === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => handleSelectPreset(item.id)}
+                className={`group relative flex flex-col gap-2 rounded-xl border p-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
+                  active
+                    ? 'border-[var(--color-02)] bg-[var(--surface-accent-soft)] shadow-sm'
+                    : 'border-[var(--border-subtle)] bg-[var(--surface-card)] hover:border-[var(--border-strong)]'
+                }`}
+              >
+                <PresetMiniPreview item={item} isDark={isDark} />
+                <div className="flex items-start justify-between gap-1 px-0.5">
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-semibold text-[var(--color-01)]">
+                      {item.labelVi}
+                    </div>
+                    {!compact && (
+                      <div className="mt-0.5 line-clamp-1 text-[11px] text-[var(--color-05)]">
+                        {item.taglineVi}
+                      </div>
+                    )}
+                  </div>
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-white"
+                    >
+                      <Check className="h-2.5 w-2.5 stroke-[3]" />
+                    </span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ThemePresetPickerInline() {
+  return (
+    <div className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3.5 shadow-sm">
+      <ThemePickerPanelContent compact />
+    </div>
+  );
+}
+
+export interface ThemeSwitcherProps {
+  compact?: boolean;
+}
+
+export default function ThemeSwitcher({ compact = false }: ThemeSwitcherProps) {
+  const { preset, resolvedTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [coords, setCoords] = useState<PopoverCoords | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const activeMeta = useMemo(() => getThemePresetMeta(preset), [preset]);
+  const isDark = mounted && resolvedTheme === 'dark';
+  const swatchAccent = isDark
+    ? activeMeta.swatches.accentDark
+    : activeMeta.swatches.accentLight;
+  const swatchCanvas = isDark
+    ? activeMeta.swatches.canvasDark
+    : activeMeta.swatches.canvasLight;
+
+  const updateCoords = useCallback(() => {
+    if (typeof window === 'undefined' || !triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const width = Math.min(
+      POPOVER_MAX_WIDTH,
+      Math.max(260, vw - POPOVER_VIEWPORT_PADDING * 2),
+    );
+    const maxLeft = Math.max(
+      POPOVER_VIEWPORT_PADDING,
+      vw - POPOVER_VIEWPORT_PADDING - width,
+    );
+    const left = Math.min(
+      Math.max(POPOVER_VIEWPORT_PADDING, rect.right - width),
+      maxLeft,
+    );
+    const top = Math.max(POPOVER_VIEWPORT_PADDING, rect.bottom + POPOVER_OFFSET_Y);
+    setCoords({ top, left, width });
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    updateCoords();
+    window.addEventListener('resize', updateCoords);
+    window.addEventListener('scroll', updateCoords, true);
+
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      if (
+        target &&
+        !triggerRef.current?.contains(target) &&
+        !panelRef.current?.contains(target)
+      ) {
+        setOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('resize', updateCoords);
+      window.removeEventListener('scroll', updateCoords, true);
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open, updateCoords]);
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={`Đổi bảng màu giao diện (${activeMeta.labelVi})`}
+        title={`Giao diện: ${activeMeta.labelVi}`}
+        onClick={() => setOpen((prev) => !prev)}
+        className={
+          compact
+            ? `relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
+                open
+                  ? 'bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
+                  : 'text-[var(--color-01)] hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)]'
+              }`
+            : `relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-11)] ${
+                open
+                  ? 'border-[var(--brand-accent-ink)] bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--color-01)] hover:border-[var(--brand-accent-ink)] hover:text-[var(--brand-accent-ink)]'
+              }`
+        }
+      >
+        <Palette
+          className={compact ? 'h-4 w-4' : 'h-[18px] w-[18px]'}
+          aria-hidden="true"
+        />
+        <span
+          aria-hidden="true"
+          className={
+            compact
+              ? 'absolute bottom-0.5 right-0.5 h-2 w-2 rounded-full'
+              : 'absolute bottom-1.5 right-1.5 h-2.5 w-2.5 rounded-full'
+          }
+          style={{
+            backgroundColor: swatchAccent,
+            boxShadow: `0 0 0 1.5px ${swatchCanvas}`,
+          }}
+        />
+      </button>
+
+      {mounted &&
+        open &&
+        coords &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={panelRef}
+            role="dialog"
+            aria-label="Chọn bảng màu giao diện"
+            style={{
+              top: `${coords.top}px`,
+              left: `${coords.left}px`,
+              width: `${coords.width}px`,
+              boxShadow: 'var(--shadow-popover)',
+            }}
+            className="fixed z-50 max-h-[calc(100dvh-96px)] overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-glass-popover)] p-4 backdrop-blur-xl"
+          >
+            <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold text-[var(--color-01)]">
+                  Giao diện &amp; Bảng màu
+                </h2>
+                <p className="truncate text-xs text-[var(--color-05)]">
+                  Đang dùng: {activeMeta.labelVi}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Đóng bảng chọn giao diện"
+                onClick={() => setOpen(false)}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--color-01)]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <ThemePickerPanelContent />
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}

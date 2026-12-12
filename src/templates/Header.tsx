@@ -3,9 +3,12 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
   BriefcaseBusiness,
+  LogOut,
   Menu,
   MessageCircle,
+  Moon,
   Sparkles,
+  Sun,
   UserCircle2,
   X,
 } from 'lucide-react';
@@ -17,7 +20,9 @@ import { useDispatch } from 'react-redux';
 import BrandLogo from '@/components/brand/BrandLogo';
 import { formatUnreadBadge } from '@/components/chat/chatHelpers';
 import NotificationBell from '@/components/notifications/NotificationBell';
-import ToggleMode from '@/components/toggle-mode';
+import ThemeSwitcher, {
+  ThemePresetPickerInline,
+} from '@/components/theme-switcher';
 import { Button } from '@/components/ui/button';
 
 import { login, logout, setUsername } from '@/store/auth.store';
@@ -72,7 +77,7 @@ export default function Header() {
   const currentUsername = mounted
     ? (cookies.username as string | undefined)
     : undefined;
-  const currentTheme = mounted && resolvedTheme === 'dark' ? 'dark' : 'light';
+  const isDark = mounted && resolvedTheme === 'dark';
 
   const menuList: HeaderNavItem[] = [
     { name: 'About', path: '/about' },
@@ -109,7 +114,7 @@ export default function Header() {
         ? isMessengerActive
         : activeLink === itemPath;
 
-  const onToggle = () => {
+  const onToggleThemeMode = () => {
     setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
   };
 
@@ -225,10 +230,14 @@ export default function Header() {
     setShowMenu(false);
   }, [pathName]);
 
+  const isProfileActive =
+    Boolean(currentUsername) && activeLink === `/${currentUsername}`;
+
   return (
     <>
-      <header className="cv-no-print sticky top-0 z-40 w-full border-b border-[var(--border-subtle)] bg-[var(--surface-glass)] backdrop-blur-md">
-        <div className="mx-auto flex h-[72px] w-full max-w-[1280px] items-center justify-between gap-2 px-4 sm:px-6 lg:px-5 xl:px-12">
+      <header className="cv-no-print sticky top-0 z-40 w-full border-b border-[var(--border-subtle)] bg-[var(--surface-glass)] backdrop-blur-xl">
+        <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 xl:px-12">
+          {/* Left: Brand */}
           <Link
             to="/"
             aria-label="Code & Cafe — Home"
@@ -237,125 +246,183 @@ export default function Header() {
             <BrandLogo variant="horizontal" size="md" />
           </Link>
 
-          <div className="flex items-center gap-1.5 sm:gap-3 lg:min-w-0 lg:flex-1 lg:justify-end lg:gap-2 xl:gap-5">
-            <nav
-              aria-label="Primary navigation"
-              className="hidden items-center lg:flex lg:gap-2 xl:gap-5"
-            >
-              {menuList.map((item: HeaderNavItem) => {
-                const active = isNavItemActive(item.path);
-                return (
-                  <Link
-                    key={item.path}
-                    to={item.path}
-                    aria-current={active ? 'page' : undefined}
-                    className="group whitespace-nowrap px-1 py-1 text-[13px] text-[var(--color-01)] transition-colors hover:text-[var(--brand-accent-ink)] xl:px-2 xl:text-sm"
-                  >
-                    <span
-                      className={`relative inline-flex items-center gap-1.5 before:absolute before:left-0 before:top-[4px] before:h-full before:w-0 before:border-b before:border-[var(--brand-accent-ink)] before:transition-all before:duration-300 before:content-[''] group-hover:before:w-full ${
-                        active ? 'before:!w-full' : ''
-                      }`}
-                    >
-                      {item.path === '/cv-studio' && (
-                        <Sparkles
-                          className="h-3.5 w-3.5 shrink-0 text-[var(--brand-accent-ink)]"
-                          aria-hidden="true"
-                        />
-                      )}
-                      {item.path === '/interviews' && (
-                        <BriefcaseBusiness
-                          className="h-3.5 w-3.5 shrink-0 text-[var(--brand-accent-ink)]"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span>{item.name}</span>
-                    </span>
-                  </Link>
-                );
-              })}
-              {isAuthenticated && currentUsername && (
+          {/* Center: Clean, Uniform Navigation Pills (Desktop) */}
+          <nav
+            aria-label="Primary navigation"
+            className="hidden min-w-0 items-center gap-1 lg:flex"
+          >
+            {menuList.map((item: HeaderNavItem) => {
+              const active = isNavItemActive(item.path);
+              return (
                 <Link
-                  to="/$username"
-                  params={{ username: currentUsername }}
-                  aria-current={
-                    activeLink === `/${currentUsername}` ? 'page' : undefined
-                  }
-                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition-colors xl:px-3 xl:py-1.5 xl:text-sm ${
-                    activeLink === `/${currentUsername}`
-                      ? 'border-[var(--brand-accent-ink)] bg-[#6941c6]/10 text-[var(--brand-accent-ink)] dark:bg-[#9e77ed]/15'
-                      : 'border-[var(--border-subtle)] text-[var(--color-01)] hover:border-[var(--brand-accent-ink)] hover:text-[var(--brand-accent-ink)]'
+                  key={item.path}
+                  to={item.path}
+                  aria-current={active ? 'page' : undefined}
+                  className={`inline-flex h-9 items-center whitespace-nowrap rounded-full px-3.5 text-[13.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
+                    active
+                      ? 'bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
+                      : 'text-[var(--color-05)] hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--color-01)]'
                   }`}
                 >
-                  <UserCircle2
-                    className="h-4 w-4 shrink-0"
+                  {item.name}
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* Right: Desktop Unified h-9 Rounded-Full Capsules */}
+          <div className="hidden shrink-0 items-center gap-2 lg:flex">
+            {/* Utility Capsule: Chat, Notifications, Quick Mode, Theme Palette */}
+            <div className="inline-flex h-9 items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-1 shadow-sm">
+              {isAuthenticated && (
+                <>
+                  <Link
+                    to="/messenger"
+                    aria-current={isMessengerActive ? 'page' : undefined}
+                    aria-label={
+                      chatUnreadCount > 0
+                        ? `Messenger (${chatUnreadCount} tin chưa đọc)`
+                        : 'Messenger'
+                    }
+                    title="Messenger"
+                    className={`relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
+                      isMessengerActive
+                        ? 'bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
+                        : 'text-[var(--color-01)] hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)]'
+                    }`}
+                  >
+                    <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                    {chatUnreadCount > 0 && (
+                      <span className="absolute -right-0.5 -top-0.5 inline-flex min-h-[16px] min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-none text-white shadow-sm ring-2 ring-[var(--surface-card)]">
+                        {chatBadgeText}
+                      </span>
+                    )}
+                  </Link>
+                  <NotificationBell compact />
+                  <span
+                    aria-hidden="true"
+                    className="mx-0.5 h-4 w-px bg-[var(--border-subtle)]"
+                  />
+                </>
+              )}
+
+              <button
+                type="button"
+                aria-label={
+                  isDark ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'
+                }
+                title={isDark ? 'Chế độ sáng' : 'Chế độ tối'}
+                onClick={onToggleThemeMode}
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--color-01)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
+              >
+                {isDark ? (
+                  <Sun
+                    className="h-4 w-4 text-[var(--brand-amp)]"
                     aria-hidden="true"
                   />
-                  <span className="max-w-[84px] truncate xl:max-w-[140px]">
-                    @{currentUsername}
-                  </span>
-                </Link>
-              )}
-            </nav>
-
-            {isAuthenticated && (
-              <Link
-                to="/messenger"
-                aria-current={isMessengerActive ? 'page' : undefined}
-                aria-label={
-                  chatUnreadCount > 0
-                    ? `Messenger (${chatUnreadCount} tin chưa đọc)`
-                    : 'Messenger'
-                }
-                title="Messenger"
-                className={`relative inline-flex h-11 min-h-[44px] w-11 min-w-[44px] shrink-0 items-center justify-center rounded-full border transition-colors ${
-                  isMessengerActive
-                    ? 'border-[var(--brand-accent-ink)] bg-[#6941c6]/10 text-[var(--brand-accent-ink)] dark:bg-[#9e77ed]/15'
-                    : 'border-[var(--border-subtle)] text-[var(--color-01)] hover:border-[var(--brand-accent-ink)] hover:text-[var(--brand-accent-ink)]'
-                }`}
-              >
-                <MessageCircle
-                  className="h-[18px] w-[18px]"
-                  aria-hidden="true"
-                />
-                {chatUnreadCount > 0 && (
-                  <span className="absolute -right-1 -top-1 inline-flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-none text-white shadow-sm ring-2 ring-[var(--color-11)]">
-                    {chatBadgeText}
-                  </span>
+                ) : (
+                  <Moon
+                    className="h-4 w-4 text-[var(--brand-accent-ink)]"
+                    aria-hidden="true"
+                  />
                 )}
+              </button>
+
+              <ThemeSwitcher compact />
+            </div>
+
+            {/* Account Capsule */}
+            {isAuthenticated ? (
+              <div className="inline-flex h-9 items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] p-1 shadow-sm">
+                {currentUsername && (
+                  <>
+                    <Link
+                      to="/$username"
+                      params={{ username: currentUsername }}
+                      aria-current={isProfileActive ? 'page' : undefined}
+                      className={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
+                        isProfileActive
+                          ? 'bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
+                          : 'text-[var(--color-01)] hover:bg-[var(--surface-media-placeholder)]'
+                      }`}
+                    >
+                      <UserCircle2
+                        className="h-3.5 w-3.5 shrink-0 text-[var(--brand-accent-ink)]"
+                        aria-hidden="true"
+                      />
+                      <span className="max-w-[116px] truncate xl:max-w-[140px]">
+                        @{currentUsername}
+                      </span>
+                    </Link>
+                    <span
+                      aria-hidden="true"
+                      className="h-4 w-px bg-[var(--border-subtle)]"
+                    />
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  aria-label="Đăng xuất"
+                  title="Đăng xuất"
+                  className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium text-[var(--color-05)] transition-colors hover:bg-rose-500/10 hover:text-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                >
+                  <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="hidden xl:inline">Log out</span>
+                </button>
+              </div>
+            ) : (
+              <Link
+                to="/login"
+                className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-02)] px-4 text-[13px] font-semibold text-white shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-11)]"
+              >
+                Log In
               </Link>
             )}
-            {isAuthenticated && <NotificationBell />}
+          </div>
 
-            <div className="hidden items-center lg:flex lg:gap-2 xl:gap-4">
-              {isAuthenticated ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={onLogout}
-                  className="whitespace-nowrap px-2.5 xl:px-4"
+          {/* Right: Mobile Controls (< lg) */}
+          <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
+            {isAuthenticated && (
+              <>
+                <Link
+                  to="/messenger"
+                  aria-current={isMessengerActive ? 'page' : undefined}
+                  aria-label={
+                    chatUnreadCount > 0
+                      ? `Messenger (${chatUnreadCount} tin chưa đọc)`
+                      : 'Messenger'
+                  }
+                  title="Messenger"
+                  className={`relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                    isMessengerActive
+                      ? 'border-[var(--brand-accent-ink)] bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--color-01)] hover:border-[var(--brand-accent-ink)] hover:text-[var(--brand-accent-ink)]'
+                  }`}
                 >
-                  Log out
-                </Button>
-              ) : (
-                <Button
-                  variant="outline"
-                  asChild
-                  className="whitespace-nowrap px-2.5 xl:px-4"
-                >
-                  <Link to="/login">Log In</Link>
-                </Button>
-              )}
-              <ToggleMode value={currentTheme} onChange={onToggle} />
-            </div>
+                  <MessageCircle
+                    className="h-[18px] w-[18px]"
+                    aria-hidden="true"
+                  />
+                  {chatUnreadCount > 0 && (
+                    <span className="absolute -right-1 -top-1 inline-flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-none text-white shadow-sm ring-2 ring-[var(--color-11)]">
+                      {chatBadgeText}
+                    </span>
+                  )}
+                </Link>
+                <NotificationBell />
+              </>
+            )}
 
             <button
               type="button"
               aria-label="Open navigation menu"
               aria-expanded={showMenu}
               onClick={handleOpenMenu}
-              className="inline-flex h-11 min-h-[44px] w-11 min-w-[44px] shrink-0 items-center justify-center rounded-lg text-[var(--color-01)] transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] dark:hover:bg-white/10 lg:hidden"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--color-01)] transition-colors hover:border-[var(--brand-accent-ink)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
             >
-              <Menu className="h-6 w-6" aria-hidden="true" />
+              <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -375,9 +442,9 @@ export default function Header() {
               type="button"
               aria-label="Close navigation menu"
               onClick={handleCloseMenu}
-              className="absolute right-4 top-3.5 inline-flex h-11 min-h-[44px] w-11 min-w-[44px] items-center justify-center rounded-lg text-[var(--color-01)] transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] dark:hover:bg-white/10"
+              className="absolute right-4 top-3.5 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--color-01)] transition-colors hover:border-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
             >
-              <X className="h-6 w-6" aria-hidden="true" />
+              <X className="h-5 w-5" aria-hidden="true" />
             </button>
 
             <div className="my-auto flex w-full max-w-xs flex-col items-center gap-5">
@@ -392,7 +459,7 @@ export default function Header() {
 
               <nav
                 aria-label="Mobile navigation"
-                className="flex w-full flex-col items-center gap-2"
+                className="flex w-full flex-col items-center gap-1.5"
               >
                 {menuMobileList.map((item: HeaderNavItem) => {
                   const active = isNavItemActive(item.path);
@@ -402,38 +469,36 @@ export default function Header() {
                       to={item.path}
                       onClick={handleCloseMenu}
                       aria-current={active ? 'page' : undefined}
-                      className="group inline-flex min-h-[44px] items-center px-3 text-lg font-medium text-[var(--color-12)] transition-colors hover:text-[var(--brand-accent-ink)]"
+                      className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full px-4 text-base font-medium transition-colors ${
+                        active
+                          ? 'bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
+                          : 'text-[var(--color-01)] hover:bg-[var(--surface-media-placeholder)]'
+                      }`}
                     >
-                      <span
-                        className={`relative inline-flex items-center gap-2 before:absolute before:left-0 before:top-[4px] before:h-full before:w-0 before:border-b before:border-[var(--brand-accent-ink)] before:transition-all before:duration-300 before:content-[''] group-hover:before:w-full ${
-                          active ? 'before:!w-full' : ''
-                        }`}
-                      >
-                        {item.path === '/cv-studio' && (
-                          <Sparkles
-                            className="h-4 w-4 text-[var(--brand-accent-ink)]"
-                            aria-hidden="true"
-                          />
-                        )}
-                        {item.path === '/interviews' && (
-                          <BriefcaseBusiness
-                            className="h-4 w-4 text-[var(--brand-accent-ink)]"
-                            aria-hidden="true"
-                          />
-                        )}
-                        {item.path === '/messenger' && (
-                          <MessageCircle
-                            className="h-4 w-4 text-[var(--brand-accent-ink)]"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span>{item.name}</span>
-                        {item.path === '/messenger' && chatUnreadCount > 0 && (
-                          <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white">
-                            {chatBadgeText}
-                          </span>
-                        )}
-                      </span>
+                      {item.path === '/cv-studio' && (
+                        <Sparkles
+                          className="h-4 w-4 text-[var(--brand-accent-ink)]"
+                          aria-hidden="true"
+                        />
+                      )}
+                      {item.path === '/interviews' && (
+                        <BriefcaseBusiness
+                          className="h-4 w-4 text-[var(--brand-accent-ink)]"
+                          aria-hidden="true"
+                        />
+                      )}
+                      {item.path === '/messenger' && (
+                        <MessageCircle
+                          className="h-4 w-4 text-[var(--brand-accent-ink)]"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>{item.name}</span>
+                      {item.path === '/messenger' && chatUnreadCount > 0 && (
+                        <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white">
+                          {chatBadgeText}
+                        </span>
+                      )}
                     </Link>
                   );
                 })}
@@ -442,9 +507,13 @@ export default function Header() {
                     to="/$username"
                     params={{ username: currentUsername }}
                     onClick={handleCloseMenu}
-                    className="mt-1 inline-flex min-h-[44px] max-w-full items-center justify-center overflow-hidden rounded-full border border-[var(--brand-accent-ink)] px-4 py-2 text-base font-medium text-[var(--brand-accent-ink)] transition-colors hover:bg-[#6941c6]/10 dark:hover:bg-[#9e77ed]/15"
+                    className="mt-1 inline-flex min-h-[44px] w-full items-center justify-center gap-2 overflow-hidden rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-2 text-sm font-medium text-[var(--color-01)] transition-colors hover:border-[var(--brand-accent-ink)] hover:text-[var(--brand-accent-ink)]"
                   >
-                    <span className="max-w-full truncate">
+                    <UserCircle2
+                      className="h-4 w-4 shrink-0 text-[var(--brand-accent-ink)]"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">
                       My CV (@{currentUsername})
                     </span>
                   </Link>
@@ -456,18 +525,23 @@ export default function Header() {
                   type="button"
                   variant="outline"
                   onClick={onLogout}
-                  className="min-h-[44px] px-6"
+                  className="min-h-[44px] w-full rounded-full px-6"
                 >
-                  Log out
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  <span>Log out</span>
                 </Button>
               ) : (
-                <Button variant="outline" asChild className="min-h-[44px] px-6">
+                <Button
+                  asChild
+                  className="min-h-[44px] w-full rounded-full px-6"
+                >
                   <Link to="/login" onClick={handleCloseMenu}>
                     Log In
                   </Link>
                 </Button>
               )}
-              <ToggleMode value={currentTheme} onChange={onToggle} />
+
+              <ThemePresetPickerInline />
             </div>
           </div>,
           document.body,

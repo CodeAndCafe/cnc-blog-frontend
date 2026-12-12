@@ -9,6 +9,16 @@ import React, {
   useState,
 } from 'react';
 
+import {
+  type ThemePresetId,
+  type ThemePresetMeta,
+  DEFAULT_THEME_PRESET,
+  getThemePresetMeta,
+  isValidThemePreset,
+  THEME_PRESET_STORAGE_KEY,
+  THEME_PRESETS,
+} from '@/lib/theme-presets';
+
 export type Theme = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
 
@@ -16,9 +26,11 @@ export interface ThemeProviderProps {
   children: React.ReactNode;
   attribute?: 'class';
   defaultTheme?: Theme;
+  defaultPreset?: ThemePresetId;
   enableSystem?: boolean;
   disableTransitionOnChange?: boolean;
   storageKey?: string;
+  presetStorageKey?: string;
 }
 
 export interface UseThemeResult {
@@ -27,6 +39,9 @@ export interface UseThemeResult {
   resolvedTheme: ResolvedTheme | undefined;
   systemTheme: ResolvedTheme;
   themes: Theme[];
+  preset: ThemePresetId;
+  setPreset: (preset: ThemePresetId) => void;
+  presets: readonly ThemePresetMeta[];
 }
 
 const DEFAULT_STORAGE_KEY = 'theme';
@@ -58,6 +73,21 @@ function readStoredTheme(storageKey: string, fallback: Theme): Theme {
   }
 }
 
+function readStoredPreset(
+  storageKey: string,
+  fallback: ThemePresetId,
+): ThemePresetId {
+  if (typeof window === 'undefined') {
+    return fallback;
+  }
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    return isValidThemePreset(raw) ? raw : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 function disableTransitionsTemporarily(): () => void {
   if (typeof document === 'undefined') {
     return () => {};
@@ -80,8 +110,32 @@ function disableTransitionsTemporarily(): () => void {
   };
 }
 
+function syncThemeColorMeta(
+  resolved: ResolvedTheme,
+  preset: ThemePresetId,
+): void {
+  if (typeof document === 'undefined') {
+    return;
+  }
+  const meta = getThemePresetMeta(preset);
+  const bg =
+    resolved === 'dark' ? meta.swatches.canvasDark : meta.swatches.canvasLight;
+  const tags = document.querySelectorAll('meta[name="theme-color"]');
+  tags.forEach((tag) => {
+    const media = tag.getAttribute('media');
+    if (!media) {
+      tag.setAttribute('content', bg);
+    } else if (media.includes('dark')) {
+      tag.setAttribute('content', meta.swatches.canvasDark);
+    } else if (media.includes('light')) {
+      tag.setAttribute('content', meta.swatches.canvasLight);
+    }
+  });
+}
+
 function applyDocumentTheme(
   resolved: ResolvedTheme,
+  preset: ThemePresetId,
   attribute: 'class',
   disableTransitionOnChange: boolean,
 ): void {
@@ -99,7 +153,9 @@ function applyDocumentTheme(
   } else {
     root.classList.remove('dark');
   }
+  root.setAttribute('data-theme-preset', preset);
   root.style.colorScheme = resolved;
+  syncThemeColorMeta(resolved, preset);
 
   restoreTransitions?.();
 }
@@ -108,17 +164,21 @@ export function ThemeProvider({
   children,
   attribute = 'class',
   defaultTheme = 'system',
+  defaultPreset = DEFAULT_THEME_PRESET,
   enableSystem = true,
   disableTransitionOnChange = true,
   storageKey = DEFAULT_STORAGE_KEY,
+  presetStorageKey = THEME_PRESET_STORAGE_KEY,
 }: ThemeProviderProps) {
   const [theme, setThemeState] = useState<Theme>(defaultTheme);
+  const [preset, setPresetState] = useState<ThemePresetId>(defaultPreset);
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>('light');
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
     setThemeState(readStoredTheme(storageKey, defaultTheme));
+    setPresetState(readStoredPreset(presetStorageKey, defaultPreset));
     setSystemTheme(getSystemTheme());
 
     if (!window.matchMedia) {
@@ -133,12 +193,15 @@ export function ThemeProvider({
     mediaQuery.addEventListener('change', handleMediaChange);
 
     const handleStorage = (event: StorageEvent) => {
-      if (event.key !== storageKey) {
-        return;
+      if (event.key === storageKey) {
+        setThemeState(
+          isValidTheme(event.newValue) ? event.newValue : defaultTheme,
+        );
+      } else if (event.key === presetStorageKey) {
+        setPresetState(
+          isValidThemePreset(event.newValue) ? event.newValue : defaultPreset,
+        );
       }
-      setThemeState(
-        isValidTheme(event.newValue) ? event.newValue : defaultTheme,
-      );
     };
     window.addEventListener('storage', handleStorage);
 
@@ -146,7 +209,7 @@ export function ThemeProvider({
       mediaQuery.removeEventListener('change', handleMediaChange);
       window.removeEventListener('storage', handleStorage);
     };
-  }, [defaultTheme, storageKey]);
+  }, [defaultPreset, defaultTheme, presetStorageKey, storageKey]);
 
   const resolvedTheme: ResolvedTheme | undefined = useMemo(() => {
     if (!mounted) {
@@ -162,8 +225,13 @@ export function ThemeProvider({
     if (!mounted || !resolvedTheme) {
       return;
     }
-    applyDocumentTheme(resolvedTheme, attribute, disableTransitionOnChange);
-  }, [attribute, disableTransitionOnChange, mounted, resolvedTheme]);
+    applyDocumentTheme(
+      resolvedTheme,
+      preset,
+      attribute,
+      disableTransitionOnChange,
+    );
+  }, [attribute, disableTransitionOnChange, mounted, preset, resolvedTheme]);
 
   const setTheme = useCallback(
     (nextTheme: Theme) => {
@@ -181,9 +249,50 @@ export function ThemeProvider({
             ? getSystemTheme()
             : 'light'
           : nextTheme;
-      applyDocumentTheme(nextResolved, attribute, disableTransitionOnChange);
+      applyDocumentTheme(
+        nextResolved,
+        preset,
+        attribute,
+        disableTransitionOnChange,
+      );
     },
-    [attribute, disableTransitionOnChange, enableSystem, storageKey],
+    [attribute, disableTransitionOnChange, enableSystem, preset, storageKey],
+  );
+
+  const setPreset = useCallback(
+    (nextPreset: ThemePresetId) => {
+      const normalized = isValidThemePreset(nextPreset)
+        ? nextPreset
+        : defaultPreset;
+      setPresetState(normalized);
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(presetStorageKey, normalized);
+        } catch {
+          // Ignore storage write errors in restricted browsing contexts
+        }
+      }
+      const nextResolved: ResolvedTheme =
+        theme === 'system'
+          ? enableSystem
+            ? getSystemTheme()
+            : 'light'
+          : theme;
+      applyDocumentTheme(
+        nextResolved,
+        normalized,
+        attribute,
+        disableTransitionOnChange,
+      );
+    },
+    [
+      attribute,
+      defaultPreset,
+      disableTransitionOnChange,
+      enableSystem,
+      presetStorageKey,
+      theme,
+    ],
   );
 
   const value = useMemo<UseThemeResult>(
@@ -193,8 +302,19 @@ export function ThemeProvider({
       resolvedTheme,
       systemTheme,
       themes: enableSystem ? ['light', 'dark', 'system'] : ['light', 'dark'],
+      preset,
+      setPreset,
+      presets: THEME_PRESETS,
     }),
-    [enableSystem, resolvedTheme, setTheme, systemTheme, theme],
+    [
+      enableSystem,
+      preset,
+      resolvedTheme,
+      setPreset,
+      setTheme,
+      systemTheme,
+      theme,
+    ],
   );
 
   return (
@@ -211,6 +331,9 @@ export function useTheme(): UseThemeResult {
       resolvedTheme: undefined,
       systemTheme: 'light',
       themes: ['light', 'dark', 'system'],
+      preset: DEFAULT_THEME_PRESET,
+      setPreset: () => {},
+      presets: THEME_PRESETS,
     };
   }
   return ctx;
