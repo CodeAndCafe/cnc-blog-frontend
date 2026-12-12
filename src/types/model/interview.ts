@@ -124,27 +124,35 @@ export const INTERVIEW_OUTCOMES: {
   { value: 'Rejected', label: 'Chưa đạt' },
 ];
 
-export function getDifficultyLabel(difficulty: string): string {
+export type InterviewTranslateFn = (key: string) => string;
+
+export function getDifficultyLabel(
+  difficulty: string,
+  t?: InterviewTranslateFn,
+): string {
   switch (difficulty) {
     case 'Easy':
-      return 'Dễ';
+      return t ? t('pages.interviews.difficulty.easy') : 'Dễ';
     case 'Hard':
-      return 'Khó';
+      return t ? t('pages.interviews.difficulty.hard') : 'Khó';
     default:
-      return 'Trung bình';
+      return t ? t('pages.interviews.difficulty.medium') : 'Trung bình';
   }
 }
 
-export function getOutcomeLabel(outcome: string): string {
+export function getOutcomeLabel(
+  outcome: string,
+  t?: InterviewTranslateFn,
+): string {
   switch (outcome) {
     case 'Offer':
-      return 'Nhận Offer';
+      return t ? t('pages.interviews.outcome.offer') : 'Nhận Offer';
     case 'Passed':
-      return 'Đậu vòng PV';
+      return t ? t('pages.interviews.outcome.passed') : 'Đậu vòng PV';
     case 'Rejected':
-      return 'Chưa đạt';
+      return t ? t('pages.interviews.outcome.rejected') : 'Chưa đạt';
     default:
-      return 'Đang chờ';
+      return t ? t('pages.interviews.outcome.pending') : 'Đang chờ';
   }
 }
 

@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { ArrowLeft, EyeOff, Sparkles, UserPlus } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useCookies } from 'react-cookie';
+import { useTranslation } from 'react-i18next';
 
 import CvRenderer from '@/components/cv/CvRenderer';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ export default function PublicCvClient({
   username,
   initialData,
 }: PublicCvClientProps) {
+  const { t } = useTranslation();
   const rawUsername = username.trim();
   const [cookies] = useCookies(['userId', 'username']);
   const [fallbackData, setFallbackData] = useState<ICvEnvelopeResponse | null>(
@@ -45,7 +47,7 @@ export default function PublicCvClient({
 
     if (!rawUsername) {
       setLoading(false);
-      setErrorMessage('CV not found');
+      setErrorMessage(t('pages.cv.notFoundTitle'));
       return;
     }
 
@@ -65,7 +67,7 @@ export default function PublicCvClient({
           if (isApiError(err) && err.message) {
             setErrorMessage(err.message);
           } else {
-            setErrorMessage('Không tìm thấy trang CV cho tài khoản này.');
+            setErrorMessage(t('pages.cv.notFoundDesc'));
           }
         }
       })
@@ -78,7 +80,7 @@ export default function PublicCvClient({
     return () => {
       cancelled = true;
     };
-  }, [initialData, rawUsername]);
+  }, [initialData, rawUsername, t]);
 
   const data = initialData ?? fallbackData;
 
@@ -117,8 +119,7 @@ export default function PublicCvClient({
           /{rawUsername}
         </h1>
         <p className="max-w-md break-words text-base text-[var(--color-05)]">
-          {errorMessage ||
-            'Trang CV cá nhân này chưa tồn tại hoặc đang được đặt ở chế độ riêng tư.'}
+          {errorMessage || t('pages.cv.notFoundDesc')}
         </p>
         <div className="flex w-full flex-wrap items-center justify-center gap-3 pt-2">
           <Button
@@ -128,7 +129,7 @@ export default function PublicCvClient({
           >
             <Link to="/">
               <ArrowLeft className="h-4 w-4 shrink-0" />
-              <span>Quay về Code &amp; Cafe</span>
+              <span>{t('pages.register.backToSite')}</span>
             </Link>
           </Button>
           <Button
@@ -138,7 +139,7 @@ export default function PublicCvClient({
             <Link to="/create-account" className="max-w-full break-all">
               <UserPlus className="h-4 w-4 shrink-0" />
               <span className="break-all">
-                Tạo tài khoản &amp; sở hữu /{rawUsername}
+                {t('pages.cv.claimUsername', { username: rawUsername })}
               </span>
             </Link>
           </Button>
@@ -155,15 +156,16 @@ export default function PublicCvClient({
             <span className="inline-flex items-center gap-1.5 break-words font-medium">
               <EyeOff className="h-4 w-4 shrink-0 text-amber-500" />
               <span className="break-words">
-                Bản nháp riêng tư — chỉ mình bạn thấy trang /
-                <span className="break-all">{data.user.username}</span> này.
+                {t('pages.cv.privateDraftNotice', {
+                  username: data.user.username,
+                })}
               </span>
             </span>
             <Link
               to="/cv-studio"
               className="inline-flex min-h-[44px] items-center font-semibold text-[var(--color-02)] underline sm:min-h-0"
             >
-              Mở CV Studio để công khai
+              {t('pages.cv.openStudioToPublish')}
             </Link>
           </div>
         </div>
@@ -175,10 +177,9 @@ export default function PublicCvClient({
             <div className="flex min-w-0 flex-1 items-start gap-2 sm:items-center">
               <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-02)] sm:mt-0" />
               <span className="break-words">
-                Đây là trang CV mặc định từ tài khoản{' '}
-                <strong className="break-all">@{data.user.username}</strong> của
-                bạn. Hãy mở CV Studio để tự do sáng chế bố cục, màu sắc và các
-                khối nội dung!
+                {t('pages.cv.defaultCvBanner', {
+                  username: data.user.username,
+                })}
               </span>
             </div>
             <Button
@@ -188,7 +189,7 @@ export default function PublicCvClient({
             >
               <Link to="/cv-studio">
                 <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                <span>Tự do sáng chế CV</span>
+                <span>{t('pages.cv.customizeCvBtn')}</span>
               </Link>
             </Button>
           </div>

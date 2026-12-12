@@ -11,6 +11,7 @@ import React, {
   useState,
 } from 'react';
 import { useCookies } from 'react-cookie';
+import { useTranslation } from 'react-i18next';
 
 import {
   getPostAuthorId,
@@ -171,6 +172,11 @@ interface IChatContextValue {
 const ChatContext = createContext<IChatContextValue | null>(null);
 
 export function ChatProvider({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
   const [cookies] = useCookies([
@@ -646,7 +652,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                   const preview =
                     incomingMsg.content?.trim() ||
                     (incomingMsg.sharedPost
-                      ? `Đã chia sẻ bài viết: ${incomingMsg.sharedPost.title}`
+                      ? tRef.current('chat.sharedPostPreview', {
+                          title: incomingMsg.sharedPost.title,
+                        })
                       : '');
                   updateConversations((prev) =>
                     sortConversations(
@@ -907,9 +915,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       setForwardModalIsOwnPost(Boolean(opts?.isOwnPost));
       setForwardModalHint(
         opts?.hint ||
-          (opts?.isOwnPost
-            ? 'Đây là bài viết của bạn. Bạn có thể chuyển tiếp bài viết này vào nhóm chat hoặc gửi cho thành viên khác.'
-            : null),
+          (opts?.isOwnPost ? tRef.current('chat.ownPostHint') : null),
       );
       void refreshConversations();
     },
@@ -996,7 +1002,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
       const postRef = getPostShareRef(post);
       if (!postRef) {
-        showNotice('Không tìm thấy mã bài viết để gửi cho tác giả.');
+        showNotice(tRef.current('chat.postRefMissing'));
         return null;
       }
 
@@ -1025,9 +1031,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         ) {
           openForwardModal(post, { isOwnPost: true });
         } else {
-          showNotice(
-            errMessage || 'Không thể nhắn trực tiếp cho tác giả lúc này.',
-          );
+          showNotice(errMessage || tRef.current('chat.dmAuthorFailed'));
         }
         return null;
       } finally {

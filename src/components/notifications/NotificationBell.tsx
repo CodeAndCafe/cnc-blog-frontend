@@ -20,6 +20,7 @@ import React, {
 } from 'react';
 import { useCookies } from 'react-cookie';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -31,8 +32,8 @@ import {
 } from '@/requests/notifications';
 import {
   dispatchFocusCommentEvent,
-  formatFullTimestampVi,
-  formatRelativeTimeVi,
+  formatFullTimestamp,
+  formatRelativeTime,
   getAvatarInitials,
 } from '@/utils/realtimeUi';
 import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
@@ -60,18 +61,18 @@ interface DropdownCoords {
   width: number;
 }
 
-function getNotificationActionText(kind: NotificationKind): string {
+function getNotificationActionKey(kind: NotificationKind): string {
   switch (kind) {
     case 'reply':
-      return 'đã phản hồi bình luận của bạn';
+      return 'notifications.actionReply';
     case 'mention':
-      return 'đã gắn thẻ bạn';
+      return 'notifications.actionMention';
     case 'post_comment':
-      return 'đã bình luận về bài viết của bạn';
+      return 'notifications.actionPostComment';
     case 'comment_like':
-      return 'đã thích bình luận của bạn';
+      return 'notifications.actionCommentLike';
     default:
-      return 'đã tương tác với bình luận của bạn';
+      return 'notifications.actionDefault';
   }
 }
 
@@ -162,6 +163,8 @@ export interface NotificationBellProps {
 export default function NotificationBell({
   compact = false,
 }: NotificationBellProps) {
+  const { t, i18n } = useTranslation();
+  const activeLang = i18n.resolvedLanguage || i18n.language || 'vi';
   const router = useRouter();
   const pathname = useLocation({ select: (location) => location.pathname });
   const [cookies] = useCookies(['accessToken', 'ssoToken', 'isLoggedIn']);
@@ -539,7 +542,9 @@ export default function NotificationBell({
         type="button"
         onClick={handleToggleDropdown}
         aria-label={
-          unreadCount > 0 ? `Thông báo (${unreadCount} chưa đọc)` : 'Thông báo'
+          unreadCount > 0
+            ? t('notifications.bellUnreadAria', { count: unreadCount })
+            : t('notifications.bellAria')
         }
         aria-expanded={isOpen}
         aria-haspopup="true"
@@ -580,7 +585,7 @@ export default function NotificationBell({
           <div
             ref={dropdownRef}
             role="dialog"
-            aria-label="Danh sách thông báo"
+            aria-label={t('notifications.dialogAria')}
             style={{
               top: `${dropdownCoords.top}px`,
               left: `${dropdownCoords.left}px`,
@@ -593,11 +598,11 @@ export default function NotificationBell({
             <div className="border-[var(--border-color-01)]/15 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-[var(--color-01)]">
-                  Thông báo
+                  {t('notifications.title')}
                 </h3>
                 {sseConnected && (
                   <span
-                    title="Đang nhận thông báo trực tiếp"
+                    title={t('notifications.liveTitle')}
                     className="inline-flex h-2 w-2 rounded-full bg-emerald-500"
                   />
                 )}
@@ -615,7 +620,7 @@ export default function NotificationBell({
                   ) : (
                     <CheckCheck className="h-3.5 w-3.5" />
                   )}
-                  <span>Đánh dấu tất cả đã đọc</span>
+                  <span>{t('notifications.markAllRead')}</span>
                 </button>
               )}
             </div>
@@ -631,7 +636,7 @@ export default function NotificationBell({
                     : 'hover:bg-[var(--border-color-01)]/10 text-[var(--color-05)] hover:text-[var(--color-01)]'
                 }`}
               >
-                Tất cả
+                {t('notifications.all')}
               </button>
               <button
                 type="button"
@@ -642,7 +647,7 @@ export default function NotificationBell({
                     : 'hover:bg-[var(--border-color-01)]/10 text-[var(--color-05)] hover:text-[var(--color-01)]'
                 }`}
               >
-                <span>Chưa đọc</span>
+                <span>{t('notifications.unread')}</span>
                 {unreadCount > 0 && (
                   <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
                     {badgeText}
@@ -670,18 +675,21 @@ export default function NotificationBell({
                   <Bell className="text-[var(--color-05)]/50 mx-auto mb-2 h-8 w-8" />
                   <p className="text-sm font-medium text-[var(--color-01)]">
                     {activeTab === 'unread'
-                      ? 'Không có thông báo chưa đọc'
-                      : 'Bạn chưa có thông báo nào'}
+                      ? t('notifications.emptyUnread')
+                      : t('notifications.emptyAll')}
                   </p>
                   <p className="mt-1 text-xs text-[var(--color-05)]">
-                    Khi có người phản hồi, gắn thẻ hoặc thích bình luận của bạn,
-                    thông báo sẽ hiện tại đây.
+                    {activeTab === 'unread'
+                      ? t('notifications.emptyUnreadDesc')
+                      : t('notifications.emptyAllDesc')}
                   </p>
                 </div>
               ) : (
                 filteredNotifications.map((item) => {
                   const actorName =
-                    item.actor?.fullName || item.actor?.username || 'Ai đó';
+                    item.actor?.fullName ||
+                    item.actor?.username ||
+                    t('common.anonymous');
 
                   return (
                     <button
@@ -697,7 +705,7 @@ export default function NotificationBell({
                       <div className="min-w-0 flex-1">
                         <p className="text-[13px] leading-snug text-[var(--color-01)]">
                           <span className="font-bold">{actorName}</span>{' '}
-                          <span>{getNotificationActionText(item.kind)}</span>
+                          <span>{t(getNotificationActionKey(item.kind))}</span>
                         </p>
 
                         {item.preview && (
@@ -709,14 +717,21 @@ export default function NotificationBell({
                         <div className="mt-1.5 flex items-center gap-2 text-[11px]">
                           <time
                             dateTime={item.createdAt}
-                            title={formatFullTimestampVi(item.createdAt)}
+                            title={formatFullTimestamp(
+                              item.createdAt,
+                              activeLang,
+                            )}
                             className={
                               !item.isRead
                                 ? 'font-semibold text-[var(--color-02)]'
                                 : 'text-[var(--color-05)]'
                             }
                           >
-                            {formatRelativeTimeVi(item.createdAt, nowMs)}
+                            {formatRelativeTime(
+                              item.createdAt,
+                              activeLang,
+                              nowMs,
+                            )}
                           </time>
                           {item.postTitle && (
                             <span className="truncate text-[var(--color-05)]">
@@ -729,7 +744,7 @@ export default function NotificationBell({
                       {/* Blue unread dot */}
                       {!item.isRead && (
                         <span
-                          aria-label="Chưa đọc"
+                          aria-label={t('notifications.unread')}
                           className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-blue-500"
                         />
                       )}
@@ -749,14 +764,14 @@ export default function NotificationBell({
         createPortal(
           <div
             aria-live="polite"
-            aria-label="Thông báo mới"
+            aria-label={t('notifications.title')}
             className="fixed inset-x-4 bottom-20 z-50 flex flex-col gap-2.5 sm:bottom-5 sm:left-5 sm:right-auto sm:w-[360px]"
           >
             {toasts.map((toastItem) => {
               const actorName =
                 toastItem.actor?.fullName ||
                 toastItem.actor?.username ||
-                'Ai đó';
+                t('common.anonymous');
 
               return (
                 <div
@@ -768,7 +783,7 @@ export default function NotificationBell({
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-02)]">
                       <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-02)]" />
-                      Thông báo mới
+                      {t('notifications.title')}
                     </span>
                     <button
                       type="button"
@@ -776,7 +791,7 @@ export default function NotificationBell({
                         e.stopPropagation();
                         dismissToast(toastItem.id);
                       }}
-                      aria-label="Đóng thông báo"
+                      aria-label={t('notifications.toastDismiss')}
                       className="hover:bg-[var(--border-color-01)]/15 -my-2 -mr-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full p-1 text-[var(--color-05)] transition-colors hover:text-[var(--color-01)] sm:my-0 sm:mr-0 sm:min-h-[28px] sm:min-w-[28px]"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -791,7 +806,9 @@ export default function NotificationBell({
                     <div className="min-w-0 flex-1">
                       <p className="text-[13px] leading-snug text-[var(--color-01)]">
                         <span className="font-bold">{actorName}</span>{' '}
-                        <span>{getNotificationActionText(toastItem.kind)}</span>
+                        <span>
+                          {t(getNotificationActionKey(toastItem.kind))}
+                        </span>
                       </p>
                       {toastItem.preview && (
                         <p className="mt-1 line-clamp-2 text-xs text-[var(--color-05)]">
@@ -799,7 +816,11 @@ export default function NotificationBell({
                         </p>
                       )}
                       <span className="mt-1 block text-[11px] font-semibold text-[var(--color-02)]">
-                        {formatRelativeTimeVi(toastItem.createdAt, nowMs)}
+                        {formatRelativeTime(
+                          toastItem.createdAt,
+                          activeLang,
+                          nowMs,
+                        )}
                       </span>
                     </div>
                   </div>

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 
 import {
   ChatConversationAvatar,
@@ -37,6 +38,7 @@ import type { IChatUserDirectory } from '@/types/model/chat';
 type ForwardTab = 'groups' | 'direct';
 
 export default function ForwardPostModal() {
+  const { t } = useTranslation();
   const {
     mounted,
     currentUserId,
@@ -160,21 +162,21 @@ export default function ForwardPostModal() {
     return conversations.filter((conv) => {
       if (conv.kind !== 'group') return false;
       if (!q) return true;
-      const title = getConversationDisplayTitle(conv).toLowerCase();
+      const title = getConversationDisplayTitle(conv, t).toLowerCase();
       return title.includes(q);
     });
-  }, [conversations, searchQuery]);
+  }, [conversations, searchQuery, t]);
 
   const directConversations = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return conversations.filter((conv) => {
       if (conv.kind !== 'direct') return false;
       if (!q) return true;
-      const title = getConversationDisplayTitle(conv).toLowerCase();
+      const title = getConversationDisplayTitle(conv, t).toLowerCase();
       const username = (conv.peerUser?.username || '').toLowerCase();
       return title.includes(q) || username.includes(q);
     });
-  }, [conversations, searchQuery]);
+  }, [conversations, searchQuery, t]);
 
   const directPeerUserIds = useMemo(() => {
     const ids = new Set<string>();
@@ -238,9 +240,7 @@ export default function ForwardPostModal() {
       }
     } catch (error: unknown) {
       setErrorMessage(
-        isApiError(error)
-          ? error.message
-          : 'Không thể tạo nhóm mới. Vui lòng thử lại.',
+        isApiError(error) ? error.message : t('chat.createGroupError'),
       );
     } finally {
       setCreatingGroup(false);
@@ -254,7 +254,7 @@ export default function ForwardPostModal() {
     if (!forwardModalPost || totalSelected === 0 || submitting) return;
     const postRef = getPostShareRef(forwardModalPost);
     if (!postRef) {
-      setErrorMessage('Không xác định được mã bài viết.');
+      setErrorMessage(t('chat.postRefInvalid'));
       return;
     }
 
@@ -274,9 +274,7 @@ export default function ForwardPostModal() {
       closeForwardModal();
     } catch (error: unknown) {
       setErrorMessage(
-        isApiError(error)
-          ? error.message
-          : 'Chuyển tiếp bài viết thất bại. Vui lòng thử lại.',
+        isApiError(error) ? error.message : t('chat.forwardError'),
       );
     } finally {
       setSubmitting(false);
@@ -297,7 +295,7 @@ export default function ForwardPostModal() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Chuyển tiếp bài viết"
+      aria-label={t('chat.forwardTitle')}
       onClick={() => {
         if (!submitting) closeForwardModal();
       }}
@@ -314,14 +312,14 @@ export default function ForwardPostModal() {
               <Send className="h-4 w-4" />
             </span>
             <h2 className="text-base font-bold text-[var(--color-01)]">
-              Chuyển tiếp bài viết
+              {t('chat.forwardTitle')}
             </h2>
           </div>
           <button
             type="button"
             disabled={submitting}
             onClick={closeForwardModal}
-            aria-label="Đóng hộp thoại chuyển tiếp"
+            aria-label={t('chat.closeForwardAria')}
             className="rounded-full p-1.5 text-[var(--color-05)] transition-colors hover:bg-[var(--border-color-01)]/15 hover:text-[var(--color-01)]"
           >
             <X className="h-4 w-4" />
@@ -343,14 +341,14 @@ export default function ForwardPostModal() {
             {previewImage && !previewImgFailed && (
               <img
                 src={previewImage}
-                alt={forwardModalPost.title || 'Bài viết'}
+                alt={forwardModalPost.title || t('chat.articleFallback')}
                 onError={() => setPreviewImgFailed(true)}
                 className="h-16 w-24 shrink-0 rounded-lg object-cover"
               />
             )}
             <div className="min-w-0 flex-1 space-y-1">
               <p className="line-clamp-2 break-words text-sm font-semibold text-[var(--color-01)]">
-                {forwardModalPost.title || 'Bài viết Code & Cafe'}
+                {forwardModalPost.title || t('chat.articleFallback')}
               </p>
               {forwardModalPost.description && (
                 <p className="line-clamp-1 text-xs text-[var(--color-05)]">
@@ -387,7 +385,7 @@ export default function ForwardPostModal() {
               }`}
             >
               <Users className="h-3.5 w-3.5 shrink-0" />
-              <span>Nhóm chat</span>
+              <span>{t('chat.groupChatsTab')}</span>
             </button>
 
             <button
@@ -400,7 +398,7 @@ export default function ForwardPostModal() {
               }`}
             >
               <MessageCircle className="h-3.5 w-3.5 shrink-0" />
-              <span>Tin nhắn riêng</span>
+              <span>{t('chat.directChatsTab')}</span>
             </button>
           </div>
 
@@ -413,8 +411,8 @@ export default function ForwardPostModal() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={
                 activeTab === 'groups'
-                  ? 'Tìm nhóm chat...'
-                  : 'Tìm người dùng hoặc cuộc trò chuyện...'
+                  ? t('chat.searchGroupsPlaceholder')
+                  : t('chat.searchDirectPlaceholder')
               }
               className="w-full rounded-xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] py-2 pl-9 pr-3 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-sm"
             />
@@ -432,7 +430,7 @@ export default function ForwardPostModal() {
                 >
                   <span className="inline-flex items-center gap-1.5">
                     <Plus className="h-4 w-4" />
-                    <span>+ Tạo nhóm mới</span>
+                    <span>{t('chat.createNewGroupBtn')}</span>
                   </span>
                   {showCreateGroup ? (
                     <ChevronUp className="h-4 w-4" />
@@ -447,7 +445,7 @@ export default function ForwardPostModal() {
                       type="text"
                       value={newGroupTitle}
                       onChange={(e) => setNewGroupTitle(e.target.value)}
-                      placeholder="Nhập tên nhóm chat mới..."
+                      placeholder={t('chat.newGroupNamePlaceholder')}
                       maxLength={80}
                       className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
                     />
@@ -455,7 +453,7 @@ export default function ForwardPostModal() {
                       type="text"
                       value={newGroupUserQuery}
                       onChange={(e) => setNewGroupUserQuery(e.target.value)}
-                      placeholder="Tìm thành viên theo tên hoặc @username..."
+                      placeholder={t('chat.searchMemberPlaceholder')}
                       className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
                     />
 
@@ -463,11 +461,11 @@ export default function ForwardPostModal() {
                       {loadingGroupUsers ? (
                         <div className="flex items-center justify-center py-4 text-xs text-[var(--color-05)]">
                           <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                          <span>Đang tìm thành viên...</span>
+                          <span>{t('chat.searchingMembers')}</span>
                         </div>
                       ) : newGroupUsers.length === 0 ? (
                         <p className="py-3 text-center text-xs text-[var(--color-05)]">
-                          Không tìm thấy thành viên phù hợp
+                          {t('chat.noMembersFound')}
                         </p>
                       ) : (
                         newGroupUsers.map((user) => {
@@ -509,7 +507,9 @@ export default function ForwardPostModal() {
 
                     <div className="flex items-center justify-between pt-1">
                       <span className="text-[11px] text-[var(--color-05)]">
-                        Đã chọn {newGroupMemberIds.length} thành viên
+                        {t('chat.selectedMembers', {
+                          count: newGroupMemberIds.length,
+                        })}
                       </span>
                       <button
                         type="button"
@@ -524,7 +524,7 @@ export default function ForwardPostModal() {
                         {creatingGroup && (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         )}
-                        <span>Tạo & chọn nhóm</span>
+                        <span>{t('chat.createAndSelectGroup')}</span>
                       </button>
                     </div>
                   </div>
@@ -537,11 +537,10 @@ export default function ForwardPostModal() {
                   <div className="rounded-xl border border-dashed border-[var(--border-color-01)]/25 px-4 py-6 text-center">
                     <Users className="mx-auto mb-1.5 h-6 w-6 text-[var(--color-05)]/60" />
                     <p className="text-xs font-medium text-[var(--color-01)]">
-                      Chưa có nhóm chat nào phù hợp
+                      {t('chat.noMatchingGroups')}
                     </p>
                     <p className="mt-0.5 text-[11px] text-[var(--color-05)]">
-                      Nhấn &ldquo;+ Tạo nhóm mới&rdquo; ở trên để tạo nhóm và
-                      chuyển tiếp ngay.
+                      {t('chat.noMatchingGroupsHint')}
                     </p>
                   </div>
                 ) : (
@@ -561,10 +560,10 @@ export default function ForwardPostModal() {
                         <ChatConversationAvatar conversation={conv} size="sm" />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-[var(--color-01)]">
-                            {getConversationDisplayTitle(conv)}
+                            {getConversationDisplayTitle(conv, t)}
                           </p>
                           <p className="truncate text-xs text-[var(--color-05)]">
-                            {getConversationSubtitle(conv)}
+                            {getConversationSubtitle(conv, t)}
                           </p>
                         </div>
                         <span
@@ -590,7 +589,7 @@ export default function ForwardPostModal() {
               {directConversations.length > 0 && (
                 <div className="space-y-1.5">
                   <p className="px-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-05)]">
-                    Trò chuyện gần đây
+                    {t('chat.recentChats')}
                   </p>
                   {directConversations.map((conv) => {
                     const checked = selectedConversationIds.includes(conv.id);
@@ -608,10 +607,10 @@ export default function ForwardPostModal() {
                         <ChatConversationAvatar conversation={conv} size="sm" />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-[var(--color-01)]">
-                            {getConversationDisplayTitle(conv)}
+                            {getConversationDisplayTitle(conv, t)}
                           </p>
                           <p className="truncate text-xs text-[var(--color-05)]">
-                            {getConversationSubtitle(conv)}
+                            {getConversationSubtitle(conv, t)}
                           </p>
                         </div>
                         <span
@@ -631,18 +630,18 @@ export default function ForwardPostModal() {
 
               <div className="space-y-1.5">
                 <p className="px-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-05)]">
-                  Thành viên Code &amp; Cafe
+                  {t('chat.siteMembers')}
                 </p>
                 {loadingDirectUsers ? (
                   <div className="flex items-center justify-center py-4 text-xs text-[var(--color-05)]">
                     <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                    <span>Đang tải danh sách thành viên...</span>
+                    <span>{t('chat.loadingMembers')}</span>
                   </div>
                 ) : extraDirectoryUsers.length === 0 ? (
                   <p className="py-3 text-center text-xs text-[var(--color-05)]">
                     {directConversations.length > 0
-                      ? 'Không có thêm thành viên khác'
-                      : 'Không tìm thấy thành viên nào'}
+                      ? t('chat.noMoreMembers')
+                      : t('chat.noUsersFound')}
                   </p>
                 ) : (
                   extraDirectoryUsers.map((user) => {
@@ -691,7 +690,7 @@ export default function ForwardPostModal() {
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
               maxLength={1000}
-              placeholder="Thêm lời nhắn (tuỳ chọn)..."
+              placeholder={t('chat.forwardNotePlaceholder')}
               className="w-full resize-none rounded-xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3.5 py-2.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-sm"
             />
           </div>
@@ -707,8 +706,8 @@ export default function ForwardPostModal() {
         <div className="flex flex-col gap-2.5 border-t border-[var(--border-color-01)]/15 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-3.5">
           <span className="text-xs text-[var(--color-05)]">
             {totalSelected > 0
-              ? `Đã chọn ${totalSelected} cuộc trò chuyện`
-              : 'Chọn ít nhất 1 nhóm hoặc người nhận'}
+              ? t('chat.selectedConversations', { count: totalSelected })
+              : t('chat.selectAtLeastOne')}
           </span>
 
           <div className="flex items-center justify-end gap-2">
@@ -718,7 +717,7 @@ export default function ForwardPostModal() {
               onClick={closeForwardModal}
               className="shrink-0 whitespace-nowrap rounded-xl border border-[var(--border-color-01)]/25 px-3.5 py-2 text-xs font-semibold text-[var(--color-01)] transition-colors hover:bg-[var(--border-color-01)]/10 disabled:opacity-50"
             >
-              Hủy
+              {t('common.cancel')}
             </button>
             <button
               type="button"
@@ -731,7 +730,9 @@ export default function ForwardPostModal() {
               ) : (
                 <Send className="h-3.5 w-3.5" />
               )}
-              <span>Gửi chuyển tiếp</span>
+              <span>
+                {submitting ? t('chat.forwarding') : t('chat.forwardSend')}
+              </span>
             </button>
           </div>
         </div>

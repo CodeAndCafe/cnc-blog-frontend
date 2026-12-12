@@ -1,6 +1,7 @@
 import { Link, useRouter } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
 import * as React from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils';
 
@@ -178,22 +179,27 @@ const PaginationPrevious = ({
   to,
   search,
   ...props
-}: React.ComponentProps<typeof PaginationLink>) => (
-  <PaginationLink
-    aria-label="Go to previous page"
-    size="default"
-    rel={!disabled && (href || to) ? 'prev' : undefined}
-    disabled={disabled}
-    href={href}
-    to={to}
-    search={search}
-    className={cn('gap-1 px-2.5 sm:pl-2.5 sm:pr-4', className)}
-    {...props}
-  >
-    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-    <span className="hidden sm:inline">Previous</span>
-  </PaginationLink>
-);
+}: React.ComponentProps<typeof PaginationLink>) => {
+  const { t } = useTranslation();
+  return (
+    <PaginationLink
+      aria-label={t('common.prevPageAria')}
+      size="default"
+      rel={!disabled && (href || to) ? 'prev' : undefined}
+      disabled={disabled}
+      href={href}
+      to={to}
+      search={search}
+      className={cn('gap-1 px-2.5 sm:pl-2.5 sm:pr-4', className)}
+      {...props}
+    >
+      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+      <span className="hidden sm:inline" suppressHydrationWarning>
+        {t('common.previous')}
+      </span>
+    </PaginationLink>
+  );
+};
 PaginationPrevious.displayName = 'PaginationPrevious';
 
 const PaginationNext = ({
@@ -203,40 +209,48 @@ const PaginationNext = ({
   to,
   search,
   ...props
-}: React.ComponentProps<typeof PaginationLink>) => (
-  <PaginationLink
-    aria-label="Go to next page"
-    size="default"
-    rel={!disabled && (href || to) ? 'next' : undefined}
-    disabled={disabled}
-    href={href}
-    to={to}
-    search={search}
-    className={cn('gap-1 px-2.5 sm:pl-4 sm:pr-2.5', className)}
-    {...props}
-  >
-    <span className="hidden sm:inline">Next</span>
-    <ChevronRight className="h-4 w-4" aria-hidden="true" />
-  </PaginationLink>
-);
+}: React.ComponentProps<typeof PaginationLink>) => {
+  const { t } = useTranslation();
+  return (
+    <PaginationLink
+      aria-label={t('common.nextPageAria')}
+      size="default"
+      rel={!disabled && (href || to) ? 'next' : undefined}
+      disabled={disabled}
+      href={href}
+      to={to}
+      search={search}
+      className={cn('gap-1 px-2.5 sm:pl-4 sm:pr-2.5', className)}
+      {...props}
+    >
+      <span className="hidden sm:inline" suppressHydrationWarning>
+        {t('common.next')}
+      </span>
+      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+    </PaginationLink>
+  );
+};
 PaginationNext.displayName = 'PaginationNext';
 
 const PaginationEllipsis = ({
   className,
   ...props
-}: React.ComponentProps<'span'>) => (
-  <span
-    aria-hidden
-    className={cn(
-      'flex h-11 w-7 items-center justify-center sm:h-9 sm:w-9',
-      className,
-    )}
-    {...props}
-  >
-    <MoreHorizontal className="h-4 w-4" />
-    <span className="sr-only">More pages</span>
-  </span>
-);
+}: React.ComponentProps<'span'>) => {
+  const { t } = useTranslation();
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'flex h-11 w-7 items-center justify-center sm:h-9 sm:w-9',
+        className,
+      )}
+      {...props}
+    >
+      <MoreHorizontal className="h-4 w-4" />
+      <span className="sr-only">{t('common.morePages')}</span>
+    </span>
+  );
+};
 PaginationEllipsis.displayName = 'PaginationEllipsis';
 
 export {

@@ -22,6 +22,7 @@ import React, {
   useState,
 } from 'react';
 import { useCookies } from 'react-cookie';
+import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 
 import { Button } from '@/components/ui/button';
@@ -38,8 +39,8 @@ import {
 import { isApiError } from '@/utils/error';
 import {
   FOCUS_COMMENT_EVENT,
-  formatFullTimestampVi,
-  formatRelativeTimeVi,
+  formatFullTimestamp,
+  formatRelativeTime,
   getAvatarInitials,
 } from '@/utils/realtimeUi';
 import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
@@ -430,6 +431,12 @@ export default function PostCommentsSection({
   postSlug,
   postAuthorId,
 }: PostCommentsSectionProps) {
+  const { t, i18n } = useTranslation();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+  const activeLang = i18n.resolvedLanguage || i18n.language || 'vi';
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
   const reduxUser = useSelector((state: IUserState) => state.user);
@@ -576,7 +583,7 @@ export default function PostCommentsSection({
         if (cancelled) return;
         const message = isApiError(error)
           ? error.message
-          : 'Không thể tải danh sách bình luận.';
+          : tRef.current('comments.loadError');
         setErrorMessage(message);
       })
       .finally(() => {
@@ -784,7 +791,7 @@ export default function PostCommentsSection({
     } catch (error: unknown) {
       const message = isApiError(error)
         ? error.message
-        : 'Không thể gửi bình luận. Vui lòng thử lại.';
+        : t('comments.submitError');
       setErrorMessage(message);
     } finally {
       setIsSubmittingMain(false);
@@ -869,7 +876,7 @@ export default function PostCommentsSection({
     } catch (error: unknown) {
       const message = isApiError(error)
         ? error.message
-        : 'Không thể gửi phản hồi. Vui lòng thử lại.';
+        : t('comments.submitError');
       setErrorMessage(message);
     } finally {
       setIsSubmittingReply(false);
@@ -923,7 +930,7 @@ export default function PostCommentsSection({
       );
       const message = isApiError(error)
         ? error.message
-        : 'Không thể cập nhật lượt thích.';
+        : t('comments.likeError');
       setErrorMessage(message);
     } finally {
       setLikingIds((prev) => {
@@ -967,7 +974,7 @@ export default function PostCommentsSection({
     } catch (error: unknown) {
       const message = isApiError(error)
         ? error.message
-        : 'Không thể cập nhật bình luận.';
+        : t('comments.editError');
       setErrorMessage(message);
     } finally {
       setIsSavingEdit(false);
@@ -976,12 +983,7 @@ export default function PostCommentsSection({
 
   const handleDeleteComment = async (comment: ICommentItem) => {
     if (deletingId) return;
-    const hasReplies = !comment.parentId && comment.replies.length > 0;
-    const confirmText = hasReplies
-      ? `Bạn có chắc muốn xoá bình luận này và ${comment.replies.length} phản hồi bên dưới?`
-      : 'Bạn có chắc muốn xoá bình luận này?';
-
-    if (!window.confirm(confirmText)) return;
+    if (!window.confirm(t('comments.confirmDelete'))) return;
 
     setDeletingId(comment.id);
     setErrorMessage('');
@@ -1007,7 +1009,7 @@ export default function PostCommentsSection({
     } catch (error: unknown) {
       const message = isApiError(error)
         ? error.message
-        : 'Không thể xoá bình luận.';
+        : t('comments.deleteError');
       setErrorMessage(message);
     } finally {
       setDeletingId(null);
@@ -1070,12 +1072,12 @@ export default function PostCommentsSection({
                 }}
                 maxLength={MAX_COMMENT_LENGTH}
                 rows={2}
-                placeholder="Chỉnh sửa bình luận..."
+                placeholder={t('comments.edit')}
                 className="w-full resize-none bg-transparent text-base leading-relaxed text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] sm:text-sm"
               />
               <div className="border-[var(--border-color-01)]/15 mt-2 flex flex-wrap items-center justify-end gap-2 border-t pt-2 sm:justify-between">
                 <span className="hidden text-[11px] text-[var(--color-05)] sm:inline">
-                  Enter để lưu · Esc để huỷ
+                  Enter · Esc
                 </span>
                 <div className="flex items-center gap-1.5">
                   <Button
@@ -1086,7 +1088,7 @@ export default function PostCommentsSection({
                     disabled={isSavingEdit}
                     className="h-10 min-h-[40px] px-3 text-xs sm:h-7 sm:min-h-0 sm:px-2.5"
                   >
-                    Huỷ
+                    {t('common.cancel')}
                   </Button>
                   <Button
                     type="button"
@@ -1100,7 +1102,7 @@ export default function PostCommentsSection({
                     ) : (
                       <Check className="h-3.5 w-3.5" />
                     )}
-                    <span>Lưu</span>
+                    <span>{t('common.save')}</span>
                   </Button>
                 </div>
               </div>
@@ -1133,7 +1135,7 @@ export default function PostCommentsSection({
 
                   {isPostAuthor && (
                     <span className="bg-[var(--color-02)]/15 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-02)]">
-                      Tác giả
+                      {t('comments.authorBadge')}
                     </span>
                   )}
                 </div>
@@ -1182,7 +1184,9 @@ export default function PostCommentsSection({
                     comment.hasLiked ? 'fill-current' : ''
                   }`}
                 />
-                <span>{comment.hasLiked ? 'Đã thích' : 'Thích'}</span>
+                <span>
+                  {comment.hasLiked ? t('comments.liked') : t('comments.like')}
+                </span>
               </button>
 
               <button
@@ -1190,7 +1194,7 @@ export default function PostCommentsSection({
                 onClick={() => handleOpenReply(rootComment, comment)}
                 className="inline-flex min-h-[40px] items-center rounded-md px-1.5 font-semibold text-[var(--color-05)] transition-colors hover:text-[var(--color-01)] sm:min-h-0 sm:px-0"
               >
-                Phản hồi
+                {t('comments.reply')}
               </button>
 
               {canEdit && (
@@ -1200,7 +1204,7 @@ export default function PostCommentsSection({
                   className="inline-flex min-h-[40px] items-center gap-1 rounded-md px-1.5 font-medium text-[var(--color-05)] transition-colors hover:text-[var(--color-01)] sm:min-h-0 sm:px-0"
                 >
                   <Pencil className="h-3 w-3" />
-                  <span>Sửa</span>
+                  <span>{t('common.edit')}</span>
                 </button>
               )}
 
@@ -1216,24 +1220,24 @@ export default function PostCommentsSection({
                   ) : (
                     <Trash2 className="h-3 w-3" />
                   )}
-                  <span>Xoá</span>
+                  <span>{t('common.delete')}</span>
                 </button>
               )}
 
               <time
                 dateTime={comment.createdAt}
-                title={formatFullTimestampVi(comment.createdAt)}
+                title={formatFullTimestamp(comment.createdAt, activeLang)}
                 className="px-1 text-[11px] text-[var(--color-05)] sm:px-0"
               >
-                {formatRelativeTimeVi(comment.createdAt, nowMs)}
+                {formatRelativeTime(comment.createdAt, activeLang, nowMs)}
               </time>
 
               {edited && (
                 <span
-                  title={`Đã chỉnh sửa lúc ${formatFullTimestampVi(comment.updatedAt)}`}
+                  title={formatFullTimestamp(comment.updatedAt, activeLang)}
                   className="px-1 text-[11px] italic text-[var(--color-05)] sm:px-0"
                 >
-                  Đã chỉnh sửa
+                  {t('comments.edited')}
                 </span>
               )}
             </div>
@@ -1247,7 +1251,7 @@ export default function PostCommentsSection({
 
   return (
     <section
-      aria-label="Bình luận bài viết"
+      aria-label={t('comments.title')}
       className="border-[var(--border-color-01)]/20 mt-10 border-t pt-8"
     >
       {/* Section Header */}
@@ -1255,7 +1259,7 @@ export default function PostCommentsSection({
         <div className="flex flex-wrap items-center gap-2.5">
           <h2 className="flex items-center gap-2 text-xl font-bold text-[var(--color-01)]">
             <MessageCircle className="h-5 w-5 text-[var(--color-02)]" />
-            <span>Bình luận</span>
+            <span>{t('comments.title')}</span>
             <span className="border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.06] rounded-full border px-2.5 py-0.5 text-xs font-semibold text-[var(--color-05)]">
               {totalCount}
             </span>
@@ -1263,21 +1267,20 @@ export default function PostCommentsSection({
 
           {/* Live SSE indicator */}
           {sseStatus === 'connected' ? (
-            <span
-              title="Cập nhật bình luận theo thời gian thực"
-              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
-            >
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
               <span className="relative flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
               </span>
-              <span>Trực tiếp</span>
+              <span>{t('comments.live')}</span>
             </span>
           ) : (
             <span className="border-[var(--border-color-01)]/20 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium text-[var(--color-05)]">
               <span className="h-2 w-2 rounded-full bg-amber-400" />
               <span>
-                {sseStatus === 'connecting' ? 'Đang kết nối...' : 'Ngoại tuyến'}
+                {sseStatus === 'connecting'
+                  ? t('comments.connecting')
+                  : t('comments.offline')}
               </span>
             </span>
           )}
@@ -1295,7 +1298,7 @@ export default function PostCommentsSection({
                   : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
               }`}
             >
-              Mới nhất
+              {t('comments.sortNewest')}
             </button>
             <button
               type="button"
@@ -1306,7 +1309,7 @@ export default function PostCommentsSection({
                   : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
               }`}
             >
-              Cũ nhất
+              {t('comments.sortOldest')}
             </button>
           </div>
         )}
@@ -1354,13 +1357,13 @@ export default function PostCommentsSection({
                 }}
                 maxLength={MAX_COMMENT_LENGTH}
                 rows={2}
-                placeholder="Viết bình luận công khai... (nhập @username để gắn thẻ)"
+                placeholder={t('comments.placeholder')}
                 className="w-full resize-none bg-transparent text-base leading-relaxed text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] sm:text-sm"
               />
               <div className="border-[var(--border-color-01)]/15 mt-2 flex flex-wrap items-center justify-end gap-2 border-t pt-2 sm:justify-between">
                 <span className="mr-auto text-[11px] text-[var(--color-05)] sm:mr-0">
                   <span className="hidden sm:inline">
-                    Enter để gửi · Shift+Enter xuống dòng
+                    {t('comments.mentionHint')}
                   </span>
                   {newCommentText.length > 1500 && (
                     <span>
@@ -1381,7 +1384,7 @@ export default function PostCommentsSection({
                   ) : (
                     <Send className="h-3.5 w-3.5" />
                   )}
-                  <span>Bình luận</span>
+                  <span>{t('comments.submit')}</span>
                 </Button>
               </div>
             </div>
@@ -1390,11 +1393,10 @@ export default function PostCommentsSection({
           <div className="border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.04] flex flex-col items-start justify-between gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center">
             <div>
               <p className="text-sm font-semibold text-[var(--color-01)]">
-                Tham gia thảo luận cùng cộng đồng CNC Blog
+                {t('comments.title')}
               </p>
               <p className="mt-0.5 text-xs text-[var(--color-05)]">
-                Đăng nhập để bình luận, thả thích, phản hồi và nhận thông báo
-                trực tiếp.
+                {t('comments.loginPrompt')}
               </p>
             </div>
             <Button
@@ -1403,7 +1405,7 @@ export default function PostCommentsSection({
             >
               <Link to="/login" search={{ redirect: redirectTarget }}>
                 <LogIn className="h-4 w-4" />
-                <span>Đăng nhập để bình luận</span>
+                <span>{t('comments.loginAction')}</span>
               </Link>
             </Button>
           </div>
@@ -1427,10 +1429,10 @@ export default function PostCommentsSection({
         <div className="border-[var(--border-color-01)]/25 rounded-2xl border border-dashed px-6 py-10 text-center">
           <MessageCircle className="text-[var(--color-05)]/60 mx-auto mb-2.5 h-8 w-8" />
           <p className="text-sm font-medium text-[var(--color-01)]">
-            Chưa có bình luận nào
+            {t('comments.emptyTitle')}
           </p>
           <p className="mt-1 text-xs text-[var(--color-05)]">
-            Hãy là người đầu tiên chia sẻ suy nghĩ của bạn về bài viết này!
+            {t('comments.emptyDesc')}
           </p>
         </div>
       ) : (
@@ -1458,7 +1460,7 @@ export default function PostCommentsSection({
                           <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[var(--color-01)]">
                             <CornerDownRight className="h-3.5 w-3.5 shrink-0 text-[var(--color-02)]" />
                             <span className="min-w-0 break-words">
-                              Đang phản hồi{' '}
+                              {t('comments.replyingTo')}{' '}
                               <strong className="font-semibold">
                                 {replyTarget.targetUser.fullName}
                               </strong>
@@ -1472,7 +1474,7 @@ export default function PostCommentsSection({
                           <button
                             type="button"
                             onClick={handleCancelReply}
-                            aria-label="Huỷ phản hồi"
+                            aria-label={t('common.cancel')}
                             className="hover:bg-[var(--border-color-01)]/15 inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full p-0.5 text-[var(--color-05)] transition-colors hover:text-[var(--color-01)] sm:min-h-[24px] sm:min-w-[24px]"
                           >
                             <X className="h-3.5 w-3.5" />
@@ -1483,7 +1485,7 @@ export default function PostCommentsSection({
                           <CommentAvatar
                             author={{
                               username: currentUsername,
-                              fullName: currentUsername || 'Bạn',
+                              fullName: currentUsername || 'U',
                               avatarUrl: '',
                             }}
                             size="sm"
@@ -1504,12 +1506,16 @@ export default function PostCommentsSection({
                               }}
                               maxLength={MAX_COMMENT_LENGTH}
                               rows={2}
-                              placeholder={`Phản hồi ${replyTarget.targetUser.fullName}...`}
+                              placeholder={t('comments.replyPlaceholder', {
+                                username:
+                                  replyTarget.targetUser.username ||
+                                  replyTarget.targetUser.fullName,
+                              })}
                               className="w-full resize-none bg-transparent text-base leading-relaxed text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] sm:text-sm"
                             />
                             <div className="border-[var(--border-color-01)]/15 mt-1.5 flex flex-wrap items-center justify-end gap-2 border-t pt-1.5 sm:justify-between">
                               <span className="hidden text-[11px] text-[var(--color-05)] sm:inline">
-                                Enter gửi · Esc huỷ
+                                Enter · Esc
                               </span>
                               <div className="flex items-center gap-1.5">
                                 <Button
@@ -1520,7 +1526,7 @@ export default function PostCommentsSection({
                                   disabled={isSubmittingReply}
                                   className="h-10 min-h-[40px] px-3 text-xs sm:h-7 sm:min-h-0 sm:px-2.5"
                                 >
-                                  Huỷ
+                                  {t('common.cancel')}
                                 </Button>
                                 <Button
                                   type="button"
@@ -1536,7 +1542,7 @@ export default function PostCommentsSection({
                                   ) : (
                                     <Send className="h-3.5 w-3.5" />
                                   )}
-                                  <span>Gửi</span>
+                                  <span>{t('common.send')}</span>
                                 </Button>
                               </div>
                             </div>

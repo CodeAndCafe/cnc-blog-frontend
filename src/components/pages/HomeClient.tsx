@@ -232,7 +232,9 @@ export default function HomeClient({
         </section>
 
         <section className="all-blog-post">
-          <h2 className="title">All blog posts</h2>
+          <h2 className="title" suppressHydrationWarning>
+            {t('pages.posts.all_blog_posts')}
+          </h2>
           {isListLoading ? (
             <div className="all-content">
               {Array.from({ length: 3 }).map((_, idx) => (
@@ -256,8 +258,11 @@ export default function HomeClient({
                 ))}
               </div>
               {!listPost.length && (
-                <div className="py-12 text-center text-lg font-medium text-[var(--color-05)]">
-                  No posts
+                <div
+                  className="py-12 text-center text-lg font-medium text-[var(--color-05)]"
+                  suppressHydrationWarning
+                >
+                  {t('pages.posts.no_posts')}
                 </div>
               )}
               {!!listPost.length && (

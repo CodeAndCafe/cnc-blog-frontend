@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import React, { Suspense, useEffect } from 'react';
 import { useCookies } from 'react-cookie';
+import { useTranslation } from 'react-i18next';
 import { useDispatch } from 'react-redux';
 
 import BrandLogo from '@/components/brand/BrandLogo';
@@ -34,6 +35,7 @@ export const Route = createFileRoute('/auth/sso-callback')({
 });
 
 function SsoCallbackHandler() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { token, userId, error, redirect: redirectParam } = Route.useSearch();
@@ -86,11 +88,9 @@ function SsoCallbackHandler() {
     <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-6 text-center sm:px-6 sm:py-10">
       <BrandLogo variant="mark" size="lg" />
       <h1 className="text-lg font-semibold leading-snug tracking-tight text-[var(--color-01)]">
-        Signing you in to Code &amp; Cafe
+        {t('pages.sso.processing')}
       </h1>
-      <p className="text-sm text-[var(--color-05)]">
-        Completing Rauthy SSO authentication...
-      </p>
+      <p className="text-sm text-[var(--color-05)]">Code &amp; Cafe</p>
     </main>
   );
 }

@@ -2,6 +2,7 @@
 
 import { Check, Loader2, Search, UserPlus, X } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { ChatUserAvatar } from '@/components/chat/ChatAvatar';
 
@@ -33,6 +34,7 @@ export default function GroupAddMembersPicker({
   onAdded,
   onCancel,
 }: GroupAddMembersPickerProps) {
+  const { t } = useTranslation();
   const { addGroupMembers } = useChat();
 
   const [query, setQuery] = useState('');
@@ -125,7 +127,10 @@ export default function GroupAddMembersPicker({
       }
       if (prev.length >= remainingSlots) {
         setError(
-          `Nhóm chỉ có thể thêm tối đa ${remainingSlots} thành viên nữa (giới hạn ${MAX_GROUP_MEMBERS}).`,
+          t('chat.limitExceeded', {
+            remaining: remainingSlots,
+            max: MAX_GROUP_MEMBERS,
+          }),
         );
         return prev;
       }
@@ -152,11 +157,7 @@ export default function GroupAddMembersPicker({
         onAdded?.(updated, memberIds.length);
       }
     } catch (err: unknown) {
-      setError(
-        isApiError(err)
-          ? err.message
-          : 'Không thể thêm thành viên. Vui lòng thử lại.',
-      );
+      setError(isApiError(err) ? err.message : t('chat.addMembersError'));
     } finally {
       setSubmitting(false);
     }
@@ -165,7 +166,7 @@ export default function GroupAddMembersPicker({
   if (remainingSlots <= 0) {
     return (
       <div className="rounded-xl border border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.04] px-3 py-2.5 text-center text-[11px] text-[var(--color-05)]">
-        Nhóm đã đạt giới hạn tối đa {MAX_GROUP_MEMBERS} thành viên.
+        {t('chat.groupFull', { max: MAX_GROUP_MEMBERS })}
       </div>
     );
   }
@@ -183,14 +184,14 @@ export default function GroupAddMembersPicker({
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Tìm thành viên theo tên hoặc @username..."
+          placeholder={t('chat.searchMemberPlaceholder')}
           className="w-full rounded-lg border border-[var(--border-color-01)]/25 bg-[var(--color-11)] py-1.5 pl-8 pr-7 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
         />
         {query && (
           <button
             type="button"
             onClick={() => setQuery('')}
-            aria-label="Xóa từ khóa tìm kiếm"
+            aria-label={t('chat.clearSearchAria')}
             className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-[var(--color-05)] hover:text-[var(--color-01)]"
           >
             <X className="h-3 w-3" />
@@ -212,7 +213,9 @@ export default function GroupAddMembersPicker({
               <button
                 type="button"
                 onClick={() => removeSelectedUser(user.id)}
-                aria-label={`Bỏ chọn ${user.fullName || user.username}`}
+                aria-label={t('chat.removeSelectionAria', {
+                  name: user.fullName || user.username,
+                })}
                 className="rounded-full p-0.5 transition-colors hover:bg-[var(--color-02)]/20"
               >
                 <X className="h-2.5 w-2.5" />
@@ -230,13 +233,13 @@ export default function GroupAddMembersPicker({
         {loading ? (
           <div className="flex items-center justify-center py-3 text-xs text-[var(--color-05)]">
             <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />
-            <span>Đang tải...</span>
+            <span>{t('common.loading')}</span>
           </div>
         ) : candidates.length === 0 ? (
           <p className="py-2 text-center text-[11px] text-[var(--color-05)]">
             {query.trim()
-              ? `Không tìm thấy thành viên mới khớp "${query.trim()}"`
-              : 'Tất cả thành viên hiện có đều đã ở trong nhóm'}
+              ? t('chat.noMatchingMember', { query: query.trim() })
+              : t('chat.allMembersInGroup')}
           </p>
         ) : (
           candidates.map((user) => {
@@ -282,7 +285,7 @@ export default function GroupAddMembersPicker({
 
       <div className="flex items-center justify-between gap-2 pt-0.5">
         <span className="text-[11px] text-[var(--color-05)]">
-          Đã chọn {selectedUsers.length} người
+          {t('chat.selectedPeople', { count: selectedUsers.length })}
         </span>
 
         <div className="flex shrink-0 items-center gap-1.5">
@@ -293,7 +296,7 @@ export default function GroupAddMembersPicker({
               onClick={onCancel}
               className="shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium text-[var(--color-05)] transition-colors hover:text-[var(--color-01)] disabled:opacity-50"
             >
-              Đóng
+              {t('common.close')}
             </button>
           )}
           <button
@@ -307,7 +310,7 @@ export default function GroupAddMembersPicker({
             ) : (
               <UserPlus className="h-3 w-3" />
             )}
-            <span>Thêm ({selectedUsers.length})</span>
+            <span>{t('chat.addSelected', { count: selectedUsers.length })}</span>
           </button>
         </div>
       </div>

@@ -3,6 +3,7 @@
 import { Link } from '@tanstack/react-router';
 import { ArrowUpRight, FileText } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
 
@@ -19,6 +20,7 @@ export default function SharedPostCard({
   isOwnMessage = false,
   compact = false,
 }: SharedPostCardProps) {
+  const { t } = useTranslation();
   const [imgFailed, setImgFailed] = useState(false);
   const resolvedImage = resolveMediaUrl(post?.image);
   const blogId = post.slug || post.id;
@@ -44,7 +46,7 @@ export default function SharedPostCard({
     >
       <div className="flex items-center gap-1.5 border-b border-[var(--border-color-01)]/15 bg-[var(--color-02)]/10 px-3 py-1.5 text-[11px] font-semibold text-[var(--color-02)]">
         <FileText className="h-3.5 w-3.5 shrink-0" />
-        <span>Bài viết được chia sẻ</span>
+        <span>{t('chat.sharedPostBadge')}</span>
       </div>
 
       {resolvedImage && !imgFailed && (
@@ -55,7 +57,7 @@ export default function SharedPostCard({
         >
           <img
             src={resolvedImage}
-            alt={post.title || 'Bài viết được chia sẻ'}
+            alt={post.title || t('chat.sharedPostBadge')}
             onError={() => setImgFailed(true)}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           />
@@ -104,7 +106,7 @@ export default function SharedPostCard({
         )}
 
         <div className="flex items-center justify-end gap-1 pt-1 text-xs font-semibold text-[var(--color-02)]">
-          <span>Đọc bài viết</span>
+          <span>{t('chat.readPost')}</span>
           <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
         </div>
       </div>

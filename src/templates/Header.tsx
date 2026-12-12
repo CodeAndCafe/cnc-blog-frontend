@@ -15,10 +15,14 @@ import {
 import React, { useEffect, useState } from 'react';
 import { useCookies } from 'react-cookie';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import { useDispatch } from 'react-redux';
 
 import BrandLogo from '@/components/brand/BrandLogo';
 import { formatUnreadBadge } from '@/components/chat/chatHelpers';
+import LanguageSwitcher, {
+  LanguagePickerInline,
+} from '@/components/language-switcher';
 import NotificationBell from '@/components/notifications/NotificationBell';
 import ThemeSwitcher, {
   ThemePresetPickerInline,
@@ -48,6 +52,7 @@ interface HeaderNavItem {
 }
 
 export default function Header() {
+  const { t } = useTranslation();
   const dispatch = useDispatch();
   const pathName = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
@@ -80,25 +85,25 @@ export default function Header() {
   const isDark = mounted && resolvedTheme === 'dark';
 
   const menuList: HeaderNavItem[] = [
-    { name: 'About', path: '/about' },
+    { name: t('header.about'), path: '/about' },
     ...(isAuthenticated
       ? [
-          { name: 'Newsletter', path: '/new-post' as const },
-          { name: 'CV Studio', path: '/cv-studio' as const },
-          { name: 'Kinh nghiệm PV', path: '/interviews' as const },
+          { name: t('header.newsletter'), path: '/new-post' as const },
+          { name: t('header.cvStudio'), path: '/cv-studio' as const },
+          { name: t('header.interviews'), path: '/interviews' as const },
         ]
       : []),
   ];
 
   const menuMobileList: HeaderNavItem[] = [
-    { name: 'Home', path: '/' },
-    { name: 'About', path: '/about' },
+    { name: t('header.home'), path: '/' },
+    { name: t('header.about'), path: '/about' },
     ...(isAuthenticated
       ? [
-          { name: 'Newsletter', path: '/new-post' as const },
-          { name: 'CV Studio', path: '/cv-studio' as const },
-          { name: 'Kinh nghiệm PV', path: '/interviews' as const },
-          { name: 'Messenger', path: '/messenger' as const },
+          { name: t('header.newsletter'), path: '/new-post' as const },
+          { name: t('header.cvStudio'), path: '/cv-studio' as const },
+          { name: t('header.interviews'), path: '/interviews' as const },
+          { name: t('header.messenger'), path: '/messenger' as const },
         ]
       : []),
   ];
@@ -281,10 +286,10 @@ export default function Header() {
                     aria-current={isMessengerActive ? 'page' : undefined}
                     aria-label={
                       chatUnreadCount > 0
-                        ? `Messenger (${chatUnreadCount} tin chưa đọc)`
-                        : 'Messenger'
+                        ? t('header.messengerUnread', { count: chatUnreadCount })
+                        : t('header.messenger')
                     }
-                    title="Messenger"
+                    title={t('header.messenger')}
                     className={`relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
                       isMessengerActive
                         ? 'bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
@@ -306,12 +311,18 @@ export default function Header() {
                 </>
               )}
 
+              <LanguageSwitcher compact />
+              <span
+                aria-hidden="true"
+                className="mx-0.5 h-4 w-px bg-[var(--border-subtle)]"
+              />
+
               <button
                 type="button"
                 aria-label={
-                  isDark ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'
+                  isDark ? t('header.switchToLight') : t('header.switchToDark')
                 }
-                title={isDark ? 'Chế độ sáng' : 'Chế độ tối'}
+                title={isDark ? t('header.lightMode') : t('header.darkMode')}
                 onClick={onToggleThemeMode}
                 className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--color-01)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
               >
@@ -364,20 +375,23 @@ export default function Header() {
                 <button
                   type="button"
                   onClick={onLogout}
-                  aria-label="Đăng xuất"
-                  title="Đăng xuất"
+                  aria-label={t('header.logout')}
+                  title={t('header.logout')}
                   className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium text-[var(--color-05)] transition-colors hover:bg-rose-500/10 hover:text-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
                 >
                   <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span className="hidden xl:inline">Log out</span>
+                  <span className="hidden xl:inline" suppressHydrationWarning>
+                    {t('header.logout')}
+                  </span>
                 </button>
               </div>
             ) : (
               <Link
                 to="/login"
                 className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-02)] px-4 text-[13px] font-semibold text-white shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-11)]"
+                suppressHydrationWarning
               >
-                Log In
+                {t('header.login')}
               </Link>
             )}
           </div>
@@ -391,10 +405,10 @@ export default function Header() {
                   aria-current={isMessengerActive ? 'page' : undefined}
                   aria-label={
                     chatUnreadCount > 0
-                      ? `Messenger (${chatUnreadCount} tin chưa đọc)`
-                      : 'Messenger'
+                      ? t('header.messengerUnread', { count: chatUnreadCount })
+                      : t('header.messenger')
                   }
-                  title="Messenger"
+                  title={t('header.messenger')}
                   className={`relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors ${
                     isMessengerActive
                       ? 'border-[var(--brand-accent-ink)] bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
@@ -417,7 +431,7 @@ export default function Header() {
 
             <button
               type="button"
-              aria-label="Open navigation menu"
+              aria-label={t('header.openMenu')}
               aria-expanded={showMenu}
               onClick={handleOpenMenu}
               className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--color-01)] transition-colors hover:border-[var(--brand-accent-ink)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
@@ -440,7 +454,7 @@ export default function Header() {
           >
             <button
               type="button"
-              aria-label="Close navigation menu"
+              aria-label={t('header.closeMenu')}
               onClick={handleCloseMenu}
               className="absolute right-4 top-3.5 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--color-01)] transition-colors hover:border-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
             >
@@ -514,7 +528,7 @@ export default function Header() {
                       aria-hidden="true"
                     />
                     <span className="truncate">
-                      My CV (@{currentUsername})
+                      {t('header.myCv', { username: currentUsername })}
                     </span>
                   </Link>
                 )}
@@ -528,7 +542,7 @@ export default function Header() {
                   className="min-h-[44px] w-full rounded-full px-6"
                 >
                   <LogOut className="h-4 w-4" aria-hidden="true" />
-                  <span>Log out</span>
+                  <span>{t('header.logout')}</span>
                 </Button>
               ) : (
                 <Button
@@ -536,11 +550,12 @@ export default function Header() {
                   className="min-h-[44px] w-full rounded-full px-6"
                 >
                   <Link to="/login" onClick={handleCloseMenu}>
-                    Log In
+                    {t('header.login')}
                   </Link>
                 </Button>
               )}
 
+              <LanguagePickerInline />
               <ThemePresetPickerInline />
             </div>
           </div>,

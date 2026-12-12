@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -29,6 +30,8 @@ import {
   type IInterviewQuestion,
   type InterviewDifficulty,
   type InterviewOutcome,
+  getDifficultyLabel,
+  getOutcomeLabel,
   INTERVIEW_DIFFICULTIES,
   INTERVIEW_LEVELS,
   INTERVIEW_OUTCOMES,
@@ -52,6 +55,7 @@ export default function InterviewComposerModal({
   onClose,
   onSaved,
 }: InterviewComposerModalProps) {
+  const { t } = useTranslation();
   const isEdit = Boolean(initialData);
 
   const [company, setCompany] = useState('');
@@ -160,7 +164,7 @@ export default function InterviewComposerModal({
     const cleanCompany = company.trim();
     const cleanRole = role.trim();
     if (!cleanCompany || !cleanRole) {
-      setErrorMessage('Vui lòng nhập đầy đủ Tên công ty và Vị trí ứng tuyển.');
+      setErrorMessage(t('pages.interviews.composerValidationError'));
       return;
     }
 
@@ -206,9 +210,7 @@ export default function InterviewComposerModal({
       if (isApiError(error) && error.message) {
         setErrorMessage(error.message);
       } else {
-        setErrorMessage(
-          'Không thể lưu kinh nghiệm phỏng vấn. Vui lòng thử lại.',
-        );
+        setErrorMessage(t('pages.interviews.composerSaveError'));
       }
     } finally {
       setSubmitting(false);
@@ -228,7 +230,7 @@ export default function InterviewComposerModal({
           <div className="min-w-0 space-y-1">
             <div className="border-[var(--color-02)]/30 bg-[var(--color-02)]/10 inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium text-[var(--color-02)]">
               <Lock className="h-3 w-3 shrink-0" />
-              <span>Chỉ thành viên đăng nhập mới xem được</span>
+              <span>{t('pages.interviews.membersOnlyShort')}</span>
             </div>
             <h2
               id="interview-composer-title"
@@ -237,8 +239,8 @@ export default function InterviewComposerModal({
               <BriefcaseBusiness className="h-5 w-5 shrink-0 text-[var(--color-02)]" />
               <span className="break-words">
                 {isEdit
-                  ? 'Chỉnh sửa kinh nghiệm phỏng vấn'
-                  : 'Chia sẻ kinh nghiệm phỏng vấn'}
+                  ? t('pages.interviews.composerEditTitle')
+                  : t('pages.interviews.composerCreateTitle')}
               </span>
             </h2>
           </div>
@@ -246,7 +248,7 @@ export default function InterviewComposerModal({
             type="button"
             onClick={onClose}
             disabled={submitting}
-            aria-label="Đóng"
+            aria-label={t('common.close')}
             className="hover:bg-[var(--border-color-01)]/10 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--color-05)] transition-colors hover:text-[var(--color-01)]"
           >
             <X className="h-5 w-5" />
@@ -272,12 +274,13 @@ export default function InterviewComposerModal({
                   htmlFor="interview-company"
                   className="text-sm font-medium text-[var(--color-01)]"
                 >
-                  Công ty <span className="text-rose-500">*</span>
+                  {t('pages.interviews.fieldCompany')}{' '}
+                  <span className="text-rose-500">*</span>
                 </label>
                 <Input
                   id="interview-company"
                   required
-                  placeholder="VD: Shopee Vietnam, VNG, NAB..."
+                  placeholder={t('pages.interviews.fieldCompanyPlaceholder')}
                   value={company}
                   onChange={(e) => setCompany(e.target.value)}
                 />
@@ -287,12 +290,13 @@ export default function InterviewComposerModal({
                   htmlFor="interview-role"
                   className="text-sm font-medium text-[var(--color-01)]"
                 >
-                  Vị trí ứng tuyển <span className="text-rose-500">*</span>
+                  {t('pages.interviews.fieldRole')}{' '}
+                  <span className="text-rose-500">*</span>
                 </label>
                 <Input
                   id="interview-role"
                   required
-                  placeholder="VD: Senior Backend Engineer (Rust / Go)"
+                  placeholder={t('pages.interviews.fieldRolePlaceholder')}
                   value={role}
                   onChange={(e) => setRole(e.target.value)}
                 />
@@ -306,7 +310,7 @@ export default function InterviewComposerModal({
                   htmlFor="interview-level"
                   className="text-sm font-medium text-[var(--color-01)]"
                 >
-                  Cấp bậc
+                  {t('pages.interviews.fieldLevel')}
                 </label>
                 <select
                   id="interview-level"
@@ -326,11 +330,11 @@ export default function InterviewComposerModal({
                   htmlFor="interview-location"
                   className="text-sm font-medium text-[var(--color-01)]"
                 >
-                  Địa điểm
+                  {t('pages.interviews.fieldLocation')}
                 </label>
                 <Input
                   id="interview-location"
-                  placeholder="TP. HCM / Hà Nội / Remote"
+                  placeholder={t('pages.interviews.fieldLocationPlaceholder')}
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                 />
@@ -340,11 +344,11 @@ export default function InterviewComposerModal({
                   htmlFor="interview-date"
                   className="text-sm font-medium text-[var(--color-01)]"
                 >
-                  Thời điểm PV
+                  {t('pages.interviews.fieldDate')}
                 </label>
                 <Input
                   id="interview-date"
-                  placeholder="VD: 2026-11"
+                  placeholder={t('pages.interviews.fieldDatePlaceholder')}
                   value={interviewDate}
                   onChange={(e) => setInterviewDate(e.target.value)}
                 />
@@ -354,11 +358,11 @@ export default function InterviewComposerModal({
                   htmlFor="interview-salary"
                   className="text-sm font-medium text-[var(--color-01)]"
                 >
-                  Mức lương (tuỳ chọn)
+                  {t('pages.interviews.fieldSalary')}
                 </label>
                 <Input
                   id="interview-salary"
-                  placeholder="VD: $2,800 - $3,500"
+                  placeholder={t('pages.interviews.fieldSalaryPlaceholder')}
                   value={salaryRange}
                   onChange={(e) => setSalaryRange(e.target.value)}
                 />
@@ -369,7 +373,7 @@ export default function InterviewComposerModal({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <span className="text-sm font-medium text-[var(--color-01)]">
-                  Độ khó
+                  {t('pages.interviews.fieldDifficulty')}
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {INTERVIEW_DIFFICULTIES.map((item) => (
@@ -383,14 +387,14 @@ export default function InterviewComposerModal({
                           : 'border-[var(--border-color-01)]/30 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
                       }`}
                     >
-                      {item.label}
+                      {getDifficultyLabel(item.value, t)}
                     </button>
                   ))}
                 </div>
               </div>
               <div className="space-y-2">
                 <span className="text-sm font-medium text-[var(--color-01)]">
-                  Kết quả phỏng vấn
+                  {t('pages.interviews.fieldOutcome')}
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {INTERVIEW_OUTCOMES.map((item) => (
@@ -404,7 +408,7 @@ export default function InterviewComposerModal({
                           : 'border-[var(--border-color-01)]/30 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
                       }`}
                     >
-                      {item.label}
+                      {getOutcomeLabel(item.value, t)}
                     </button>
                   ))}
                 </div>
@@ -417,11 +421,11 @@ export default function InterviewComposerModal({
                 htmlFor="interview-rounds"
                 className="text-sm font-medium text-[var(--color-01)]"
               >
-                Tóm tắt các vòng phỏng vấn
+                {t('pages.interviews.fieldRounds')}
               </label>
               <Input
                 id="interview-rounds"
-                placeholder="VD: 4 vòng: HR Screening → Live Coding (60p) → System Design → Engineering Manager"
+                placeholder={t('pages.interviews.fieldRoundsPlaceholder')}
                 value={roundsSummary}
                 onChange={(e) => setRoundsSummary(e.target.value)}
               />
@@ -432,7 +436,11 @@ export default function InterviewComposerModal({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-01)]">
                   <HelpCircle className="h-4 w-4 shrink-0 text-[var(--color-02)]" />
-                  <span>Câu hỏi phỏng vấn thực tế ({questions.length})</span>
+                  <span>
+                    {t('pages.interviews.questionsSectionTitle', {
+                      count: questions.length,
+                    })}
+                  </span>
                 </div>
                 <Button
                   type="button"
@@ -442,7 +450,7 @@ export default function InterviewComposerModal({
                   className="min-h-[40px] gap-1 text-xs sm:min-h-[36px]"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  <span>Thêm câu hỏi</span>
+                  <span>{t('pages.interviews.addQuestion')}</span>
                 </Button>
               </div>
               <div className="space-y-3">
@@ -453,7 +461,9 @@ export default function InterviewComposerModal({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-02)]">
-                        Câu hỏi #{index + 1}
+                        {t('pages.interviews.questionIndex', {
+                          index: index + 1,
+                        })}
                       </span>
                       <button
                         type="button"
@@ -461,11 +471,11 @@ export default function InterviewComposerModal({
                         className="inline-flex min-h-[40px] items-center gap-1 rounded-md px-2 text-xs text-[var(--color-05)] transition-colors hover:bg-rose-500/10 hover:text-rose-500"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                        <span>Xoá</span>
+                        <span>{t('common.delete')}</span>
                       </button>
                     </div>
                     <Input
-                      placeholder="Nội dung câu hỏi được hỏi trong buổi phỏng vấn..."
+                      placeholder={t('pages.interviews.questionPlaceholder')}
                       value={item.question}
                       onChange={(e) =>
                         handleQuestionChange(index, 'question', e.target.value)
@@ -473,7 +483,7 @@ export default function InterviewComposerModal({
                     />
                     <Textarea
                       rows={2}
-                      placeholder="Gợi ý hướng trả lời / bài học rút ra (tuỳ chọn)..."
+                      placeholder={t('pages.interviews.answerHintPlaceholder')}
                       value={item.answerHint}
                       onChange={(e) =>
                         handleQuestionChange(
@@ -494,12 +504,12 @@ export default function InterviewComposerModal({
                 htmlFor="interview-content"
                 className="text-sm font-medium text-[var(--color-01)]"
               >
-                Trải nghiệm & Chi tiết buổi phỏng vấn
+                {t('pages.interviews.fieldContent')}
               </label>
               <Textarea
                 id="interview-content"
                 rows={5}
-                placeholder="Mô tả không khí buổi phỏng vấn, độ sâu kỹ thuật từng vòng, cách interviewer đánh giá..."
+                placeholder={t('pages.interviews.fieldContentPlaceholder')}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
               />
@@ -512,12 +522,12 @@ export default function InterviewComposerModal({
                   htmlFor="interview-tips"
                   className="text-sm font-medium text-[var(--color-01)]"
                 >
-                  Lời khuyên / Tips ôn tập
+                  {t('pages.interviews.fieldTips')}
                 </label>
                 <Textarea
                   id="interview-tips"
                   rows={3}
-                  placeholder="Nên ôn gì trước khi thi? Những điểm cần lưu ý..."
+                  placeholder={t('pages.interviews.fieldTipsPlaceholder')}
                   value={tips}
                   onChange={(e) => setTips(e.target.value)}
                 />
@@ -527,11 +537,11 @@ export default function InterviewComposerModal({
                   htmlFor="interview-tags"
                   className="text-sm font-medium text-[var(--color-01)]"
                 >
-                  Chủ đề / Tags (cách nhau bằng dấu phẩy)
+                  {t('pages.interviews.fieldTags')}
                 </label>
                 <Input
                   id="interview-tags"
-                  placeholder="Rust, PostgreSQL, System Design, Backend"
+                  placeholder={t('pages.interviews.fieldTagsPlaceholder')}
                   value={tagsInput}
                   onChange={(e) => setTagsInput(e.target.value)}
                 />
@@ -546,11 +556,10 @@ export default function InterviewComposerModal({
                   <span className="space-y-0.5 text-xs">
                     <span className="flex items-center gap-1.5 text-sm font-medium text-[var(--color-01)]">
                       <EyeOff className="h-3.5 w-3.5 text-[var(--color-02)]" />
-                      <span>Chia sẻ ẩn danh</span>
+                      <span>{t('pages.interviews.fieldAnonymous')}</span>
                     </span>
                     <span className="block leading-relaxed text-[var(--color-05)]">
-                      Ẩn tên và @username của bạn với các thành viên khác. Bạn
-                      vẫn có quyền sửa hoặc xoá bài này.
+                      {t('pages.interviews.fieldAnonymousDesc')}
                     </span>
                   </span>
                 </label>
@@ -567,7 +576,7 @@ export default function InterviewComposerModal({
               disabled={submitting}
               className="min-h-[44px]"
             >
-              Huỷ
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
@@ -581,10 +590,10 @@ export default function InterviewComposerModal({
               )}
               <span>
                 {submitting
-                  ? 'Đang lưu...'
+                  ? t('common.saving')
                   : isEdit
-                    ? 'Lưu thay đổi'
-                    : 'Đăng chia sẻ'}
+                    ? t('pages.cv.saveChanges')
+                    : t('pages.interviews.submitShare')}
               </span>
             </Button>
           </div>

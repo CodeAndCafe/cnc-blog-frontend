@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import dayjs from 'dayjs';
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { isReservedUsername } from '@/lib/seo/site';
 
@@ -14,6 +15,7 @@ import PostBlog from '@/components/post-blog';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import { getPostDetailRequest, getPostsRequest } from '@/requests/posts';
+import { formatEditorialDate } from '@/utils/realtimeUi';
 
 import type { IPostItem, IPostItemDetail } from '@/types/model/posts';
 
@@ -52,6 +54,7 @@ export default function BlogDetailClient({
   initialRecentPosts,
   slugParam,
 }: BlogDetailClientProps) {
+  const { t, i18n } = useTranslation();
   const [fallbackPost, setFallbackPost] = useState<IPostItemDetail | null>(
     null,
   );
@@ -132,7 +135,7 @@ export default function BlogDetailClient({
   const recentPosts = initialRecentPosts ?? fallbackRecentPosts;
 
   const formatDate = (date: string) => {
-    return dayjs(date).format('dddd, D MMM YYYY');
+    return formatEditorialDate(date, i18n.resolvedLanguage || i18n.language);
   };
 
   const processedContent = useMemo(
@@ -155,7 +158,7 @@ export default function BlogDetailClient({
       <article className="post-detail">
         <Link to="/" className="back-link">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span>Back to all posts</span>
+          <span suppressHydrationWarning>{t('pages.posts.back_to_all')}</span>
         </Link>
 
         {isDetailLoading ? (
@@ -215,7 +218,7 @@ export default function BlogDetailClient({
                 <img
                   className="post-cover"
                   src={post.image}
-                  alt={post.title || 'Code & Cafe article cover'}
+                  alt={post.title || t('pages.posts.cover_alt')}
                   loading="eager"
                   decoding="async"
                   fetchPriority="high"
@@ -236,7 +239,9 @@ export default function BlogDetailClient({
       </article>
 
       <aside className="recent-post">
-        <h2 className="title">Recent blog posts</h2>
+        <h2 className="title" suppressHydrationWarning>
+          {t('pages.posts.recent_blog_posts')}
+        </h2>
         <div className="recent-content">
           {isRecentLoading
             ? Array.from({ length: 2 }).map((_, idx) => (

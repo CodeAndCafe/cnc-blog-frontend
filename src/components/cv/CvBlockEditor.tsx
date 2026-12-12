@@ -16,6 +16,7 @@ import {
   Zap,
 } from 'lucide-react';
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -92,6 +93,7 @@ function ClientQuillEditor({
   onChange: (val: string) => void;
   modules: Record<string, unknown>;
 }) {
+  const { t } = useTranslation();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -101,7 +103,7 @@ function ClientQuillEditor({
   const fallback = (
     <div className="border-[var(--border-color-01)]/20 flex items-center justify-center gap-2 rounded-lg border p-6 text-sm text-[var(--color-05)]">
       <Spinner />
-      <span>Đang tải trình soạn thảo...</span>
+      <span>{t('pages.cv.loadingEditor')}</span>
     </div>
   );
 
@@ -184,10 +186,13 @@ export function InlineImageField({
   label,
   value,
   onChange,
-  placeholder = 'https://... hoặc tải ảnh từ máy',
+  placeholder,
 }: InlineImageFieldProps) {
+  const { t } = useTranslation();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const effectivePlaceholder =
+    placeholder ?? t('pages.cv.uploadImagePlaceholder');
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -223,7 +228,7 @@ export function InlineImageField({
         <Input
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
+          placeholder={effectivePlaceholder}
           className="h-9 min-w-0 flex-1 text-sm"
         />
         <input
@@ -242,7 +247,11 @@ export function InlineImageField({
           className="min-h-[40px] shrink-0 gap-1.5 sm:h-9 sm:min-h-0"
         >
           <Upload className="h-3.5 w-3.5" />
-          <span>{uploading ? 'Đang tải...' : 'Tải ảnh'}</span>
+          <span>
+            {uploading
+              ? t('pages.cv.uploadingImage')
+              : t('pages.cv.uploadImageBtn')}
+          </span>
         </Button>
       </div>
       {previewUrl && (
@@ -259,7 +268,7 @@ export function InlineImageField({
             onClick={() => onChange('')}
             className="text-xs text-[var(--color-05)] hover:text-red-500"
           >
-            Xoá ảnh
+            {t('pages.cv.removeImage')}
           </button>
         </div>
       )}

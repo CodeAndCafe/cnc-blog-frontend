@@ -3,6 +3,7 @@
 import { Link } from '@tanstack/react-router';
 import dayjs from 'dayjs';
 import { ArrowUpRight } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useDispatch } from 'react-redux';
 
 import { isReservedUsername } from '@/lib/seo/site';
@@ -10,6 +11,8 @@ import { isReservedUsername } from '@/lib/seo/site';
 import PostShareActions from '@/components/chat/PostShareActions';
 
 import { updatePostId } from '@/store/auth.store';
+
+import { formatEditorialDate } from '@/utils/realtimeUi';
 
 import BaseTab from './base/BaseTab';
 
@@ -31,10 +34,11 @@ export default function PostBlog({
   onClick,
   priority = false,
 }: IPostBlogProps) {
+  const { t, i18n } = useTranslation();
   const dispatch = useDispatch();
 
   const formatDate = (date: string) => {
-    return dayjs(date).format('dddd, D MMM YYYY');
+    return formatEditorialDate(date, i18n.resolvedLanguage || i18n.language);
   };
 
   const slugOrTitle = (
@@ -71,7 +75,7 @@ export default function PostBlog({
         <img
           className="post-image"
           src={postItems.image}
-          alt={postItems.title || 'Code & Cafe article cover'}
+          alt={postItems.title || t('pages.posts.cover_alt')}
           loading={priority ? 'eager' : 'lazy'}
           decoding="async"
           fetchPriority={priority ? 'high' : undefined}

@@ -30,6 +30,9 @@ import {
   Zap,
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { normalizeAppLocale } from '@/hooks/useLocale';
 
 import PostBlog from '@/components/post-blog';
 import { Button } from '@/components/ui/button';
@@ -72,7 +75,7 @@ interface CvRendererProps {
   isPreview?: boolean;
 }
 
-export type CvChromeLocale = 'vi' | 'en';
+export type CvChromeLocale = 'vi' | 'en' | 'ja';
 
 const VIETNAMESE_DIACRITICS_RE =
   /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ]/;
@@ -175,6 +178,36 @@ const CV_CHROME_COPY: Record<CvChromeLocale, CvChromeCopy> = {
       language: 'Ngôn ngữ',
       certification: 'Chứng chỉ',
       award: 'Giải thưởng',
+    },
+  },
+  ja: {
+    share: 'CVを共有',
+    copied: 'URLをコピー済み',
+    print: '印刷 / PDF保存',
+    edit: 'CVを編集',
+    overview: '概要',
+    articles: '記事',
+    postsTitle: (username) => `@${username} の記事`,
+    postsSubtitle: 'Code & Cafe で公開された記事',
+    postsCount: (count) => `${count} 件の記事`,
+    emptyBlocksTitle: '表示できるセクションがまだありません',
+    emptyBlocksOwner:
+      'CV Studio を開いて Apple Bento、ケーススタディ、経歴、カスタムブロックを追加できます。',
+    emptyBlocksVisitor: '現在オーナーがCVのセクションを準備中です。',
+    emptyRich: 'この自由記述ブロックにはまだ内容がありません。',
+    noImage: '画像なし',
+    explore: '詳しく見る',
+    challenge: '課題',
+    architecture: 'アーキテクチャ',
+    outcome: '成果',
+    core: 'コア',
+    proficient: '実務レベル',
+    familiar: '経験あり',
+    credentialKinds: {
+      education: '学歴',
+      language: '言語',
+      certification: '資格',
+      award: '受賞歴',
     },
   },
 };
@@ -1292,9 +1325,12 @@ export default function CvRenderer({
   isOwner = false,
   isPreview = false,
 }: CvRendererProps) {
+  const { i18n } = useTranslation();
   const [copied, setCopied] = useState(false);
 
-  const locale = useMemo(() => detectCvLocale(cv), [cv]);
+  const locale: CvChromeLocale = normalizeAppLocale(
+    i18n.resolvedLanguage || i18n.language,
+  );
   const copy = CV_CHROME_COPY[locale];
 
   const visibleBlocks = useMemo(

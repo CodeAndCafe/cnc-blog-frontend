@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useCookies } from 'react-cookie';
+import { useTranslation } from 'react-i18next';
 
 import { hasAuthSession, requireAuthGuard } from '@/lib/auth-guard';
 
@@ -91,6 +92,7 @@ function toDateTimeAttr(raw?: string): string | undefined {
 }
 
 function InterviewsHubPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [cookies, , removeCookie] = useCookies([
     'accessToken',
@@ -218,10 +220,7 @@ function InterviewsHubPage() {
         redirectToLogin();
         return;
       }
-      setErrorMessage(
-        msg ||
-          'Không thể tải danh sách kinh nghiệm phỏng vấn. Vui lòng thử lại.',
-      );
+      setErrorMessage(msg || t('pages.interviews.loadError'));
     } finally {
       setLoading(false);
     }
@@ -233,6 +232,7 @@ function InterviewsHubPage() {
     tagFilter,
     sortMode,
     redirectToLogin,
+    t,
   ]);
 
   useEffect(() => {
@@ -263,7 +263,7 @@ function InterviewsHubPage() {
         setCopiedKey((current) => (current === key ? null : current));
       }, 2200);
     } catch {
-      showToast(`Link chia sẻ: ${fullUrl}`);
+      showToast(t('pages.interviews.shareLinkFallback', { url: fullUrl }));
     }
   };
 
@@ -289,7 +289,7 @@ function InterviewsHubPage() {
         redirectToLogin();
         return;
       }
-      showToast(msg || 'Không thể cập nhật đánh giá hữu ích.');
+      showToast(msg || t('pages.interviews.helpfulError'));
     } finally {
       setHelpfulBusyId(null);
     }
@@ -298,14 +298,17 @@ function InterviewsHubPage() {
   const handleDelete = async (item: IInterviewItem) => {
     if (deletingId === item.id) return;
     const confirmed = window.confirm(
-      `Bạn có chắc muốn xoá chia sẻ phỏng vấn tại "${item.company} — ${item.role}"?`,
+      t('pages.interviews.deleteConfirm', {
+        company: item.company,
+        role: item.role,
+      }),
     );
     if (!confirmed) return;
 
     try {
       setDeletingId(item.id);
       await deleteInterviewRequest(item.id);
-      showToast('Đã xoá bài chia sẻ kinh nghiệm phỏng vấn.');
+      showToast(t('pages.interviews.deleteSuccess'));
       void fetchInterviews();
     } catch (error: unknown) {
       const msg = isApiError(error) ? error.message : '';
@@ -313,7 +316,7 @@ function InterviewsHubPage() {
         redirectToLogin();
         return;
       }
-      showToast(msg || 'Không thể xoá bài viết.');
+      showToast(msg || t('pages.interviews.deleteError'));
     } finally {
       setDeletingId(null);
     }
@@ -322,8 +325,8 @@ function InterviewsHubPage() {
   const handleSaved = (saved: IInterviewItem, isEdit: boolean) => {
     showToast(
       isEdit
-        ? `Đã cập nhật bài chia sẻ tại ${saved.company}.`
-        : `Đã đăng chia sẻ phỏng vấn tại ${saved.company}!`,
+        ? t('pages.interviews.updatedToast', { company: saved.company })
+        : t('pages.interviews.createdToast', { company: saved.company }),
     );
     void fetchInterviews();
   };
@@ -380,16 +383,13 @@ function InterviewsHubPage() {
           <div className="max-w-2xl space-y-3">
             <div className="border-[var(--color-02)]/35 bg-[var(--color-02)]/10 inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold text-[var(--color-02)]">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-              <span>Không gian nội bộ — Chỉ thành viên đã đăng nhập</span>
+              <span>{t('pages.interviews.membersOnlyBadge')}</span>
             </div>
             <h1 className="text-3xl font-bold tracking-tight text-[var(--color-01)] md:text-4xl">
-              Kinh nghiệm Phỏng vấn
+              {t('pages.interviews.title')}
             </h1>
             <p className="text-sm leading-relaxed text-[var(--color-05)] md:text-base">
-              Kho chia sẻ đề thi thực tế, cấu trúc các vòng phỏng vấn, mức lương
-              tham khảo và mẹo vượt qua vòng kỹ thuật dành riêng cho thành viên
-              CNC Blog. Mọi đường dẫn chia sẻ đều yêu cầu đăng nhập để bảo vệ
-              quyền riêng tư.
+              {t('pages.interviews.heroDesc')}
             </p>
           </div>
 
@@ -400,7 +400,7 @@ function InterviewsHubPage() {
                 handleCopyLink(
                   'hub-page',
                   '/interviews',
-                  'Đã sao chép link trang Kinh nghiệm PV (chỉ thành viên đăng nhập mới xem được)!',
+                  t('pages.interviews.copiedPageLinkToast'),
                 )
               }
               className="min-h-[44px] gap-2"
@@ -412,8 +412,8 @@ function InterviewsHubPage() {
               )}
               <span>
                 {copiedKey === 'hub-page'
-                  ? 'Đã chép link nội bộ'
-                  : 'Sao chép link trang'}
+                  ? t('pages.interviews.copiedPageLink')
+                  : t('pages.interviews.copyPageLink')}
               </span>
             </Button>
             <Button
@@ -424,7 +424,7 @@ function InterviewsHubPage() {
               className="hover:bg-[var(--color-02)]/90 min-h-[44px] gap-2 bg-[var(--color-02)] text-white"
             >
               <Plus className="h-4 w-4 shrink-0" />
-              <span>Chia sẻ kinh nghiệm</span>
+              <span>{t('pages.interviews.shareBtn')}</span>
             </Button>
           </div>
         </div>
@@ -440,7 +440,7 @@ function InterviewsHubPage() {
                 {stats.total}
               </div>
               <div className="text-xs text-[var(--color-05)]">
-                Bài chia sẻ nội bộ
+                {t('pages.interviews.statsTotal')}
               </div>
             </div>
           </div>
@@ -454,7 +454,7 @@ function InterviewsHubPage() {
                 {stats.companiesCount}
               </div>
               <div className="text-xs text-[var(--color-05)]">
-                Công ty công nghệ
+                {t('pages.interviews.statsCompanies')}
               </div>
             </div>
           </div>
@@ -468,7 +468,7 @@ function InterviewsHubPage() {
                 {stats.offerRate}%
               </div>
               <div className="text-xs text-[var(--color-05)]">
-                Tỷ lệ đậu / nhận Offer
+                {t('pages.interviews.statsOfferRate')}
               </div>
             </div>
           </div>
@@ -482,7 +482,7 @@ function InterviewsHubPage() {
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-05)]" />
             <Input
               type="text"
-              placeholder="Tìm theo công ty, vị trí, câu hỏi hoặc kỹ năng (VD: Shopee, Rust, System Design)..."
+              placeholder={t('pages.interviews.searchFullPlaceholder')}
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               className="min-h-[44px] pl-10 text-base sm:text-sm"
@@ -491,15 +491,15 @@ function InterviewsHubPage() {
 
           <div className="md:col-span-3">
             <select
-              aria-label="Lọc theo kết quả"
+              aria-label={t('pages.interviews.filterOutcomeAria')}
               value={outcomeFilter}
               onChange={(e) => setOutcomeFilter(e.target.value)}
               className="flex min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-base text-[var(--color-01)] ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
             >
-              <option value="all">Tất cả kết quả</option>
+              <option value="all">{t('pages.interviews.allOutcomes')}</option>
               {INTERVIEW_OUTCOMES.map((item) => (
                 <option key={item.value} value={item.value}>
-                  {item.label}
+                  {getOutcomeLabel(item.value, t)}
                 </option>
               ))}
             </select>
@@ -507,15 +507,19 @@ function InterviewsHubPage() {
 
           <div className="md:col-span-3">
             <select
-              aria-label="Lọc theo độ khó"
+              aria-label={t('pages.interviews.filterDifficultyAria')}
               value={difficultyFilter}
               onChange={(e) => setDifficultyFilter(e.target.value)}
               className="flex min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-base text-[var(--color-01)] ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
             >
-              <option value="all">Tất cả độ khó</option>
+              <option value="all">
+                {t('pages.interviews.allDifficulties')}
+              </option>
               {INTERVIEW_DIFFICULTIES.map((item) => (
                 <option key={item.value} value={item.value}>
-                  Độ khó: {item.label}
+                  {t('pages.interviews.difficultyPrefix', {
+                    label: getDifficultyLabel(item.value, t),
+                  })}
                 </option>
               ))}
             </select>
@@ -526,9 +530,9 @@ function InterviewsHubPage() {
           <div className="flex flex-wrap items-center gap-2">
             {(
               [
-                { value: 'newest', label: 'Mới nhất' },
-                { value: 'helpful', label: 'Hữu ích nhất' },
-                { value: 'mine', label: 'Bài của tôi' },
+                { value: 'newest', label: t('pages.interviews.sortNewest') },
+                { value: 'helpful', label: t('pages.interviews.sortHelpful') },
+                { value: 'mine', label: t('pages.interviews.sortMine') },
               ] as { value: InterviewSortMode; label: string }[]
             ).map((tab) => (
               <button
@@ -551,7 +555,7 @@ function InterviewsHubPage() {
                 <button
                   type="button"
                   onClick={() => setTagFilter('')}
-                  aria-label="Xoá bộ lọc thẻ"
+                  aria-label={t('pages.interviews.removeTagAria')}
                   className="inline-flex h-7 w-7 items-center justify-center rounded-full hover:opacity-75"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -566,7 +570,7 @@ function InterviewsHubPage() {
               onClick={resetFilters}
               className="inline-flex min-h-[44px] items-center px-2 text-xs font-medium text-[var(--color-02)] hover:underline sm:min-h-0 sm:px-0"
             >
-              Xoá bộ lọc
+              {t('pages.interviews.clearFilters')}
             </button>
           )}
         </div>
@@ -593,18 +597,18 @@ function InterviewsHubPage() {
           </div>
           <div className="space-y-1">
             <h2 className="text-lg font-semibold text-[var(--color-01)]">
-              Chưa tìm thấy kinh nghiệm phỏng vấn phù hợp
+              {t('pages.interviews.emptyTitle')}
             </h2>
             <p className="max-w-md text-sm text-[var(--color-05)]">
               {hasActiveFilters
-                ? 'Thử bỏ bớt điều kiện lọc hoặc tìm với từ khoá khác.'
-                : 'Hãy là người đầu tiên chia sẻ trải nghiệm phỏng vấn của bạn cho cộng đồng thành viên!'}
+                ? t('pages.interviews.emptyFilteredDesc')
+                : t('pages.interviews.emptyInitialDesc')}
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
             {hasActiveFilters && (
               <Button variant="outline" onClick={resetFilters}>
-                Xem tất cả bài chia sẻ
+                {t('pages.interviews.viewAllStories')}
               </Button>
             )}
             <Button
@@ -615,7 +619,7 @@ function InterviewsHubPage() {
               className="hover:bg-[var(--color-02)]/90 gap-2 bg-[var(--color-02)] text-white"
             >
               <Plus className="h-4 w-4" />
-              <span>Chia sẻ kinh nghiệm ngay</span>
+              <span>{t('pages.interviews.shareNowBtn')}</span>
             </Button>
           </div>
         </div>
@@ -651,12 +655,12 @@ function InterviewsHubPage() {
                       <span
                         className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getOutcomeBadgeClasses(item.outcome)}`}
                       >
-                        {getOutcomeLabel(item.outcome)}
+                        {getOutcomeLabel(item.outcome, t)}
                       </span>
                       <span
                         className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${getDifficultyBadgeClasses(item.difficulty)}`}
                       >
-                        {getDifficultyLabel(item.difficulty)}
+                        {getDifficultyLabel(item.difficulty, t)}
                       </span>
                     </div>
                   </div>
@@ -697,7 +701,11 @@ function InterviewsHubPage() {
                       {item.questions.length > 0 && (
                         <span className="inline-flex items-center gap-1 font-medium text-[var(--color-02)]">
                           <HelpCircle className="h-3.5 w-3.5" />
-                          <span>{item.questions.length} câu hỏi thực tế</span>
+                          <span>
+                            {t('pages.interviews.questionsCount', {
+                              count: item.questions.length,
+                            })}
+                          </span>
                         </span>
                       )}
                     </div>
@@ -746,7 +754,7 @@ function InterviewsHubPage() {
                           <EyeOff className="h-3.5 w-3.5" />
                         </div>
                         <span className="font-medium text-[var(--color-01)]">
-                          Thành viên ẩn danh
+                          {t('common.anonymous')}
                         </span>
                       </>
                     ) : (
@@ -796,7 +804,11 @@ function InterviewsHubPage() {
                       }`}
                     >
                       <ThumbsUp className="h-3.5 w-3.5 shrink-0" />
-                      <span>Hữu ích ({item.helpfulCount})</span>
+                      <span>
+                        {t('pages.interviews.helpfulCount', {
+                          count: item.helpfulCount,
+                        })}
+                      </span>
                     </button>
 
                     <button
@@ -805,18 +817,25 @@ function InterviewsHubPage() {
                         handleCopyLink(
                           item.id,
                           sharePath,
-                          `Đã sao chép link chia sẻ nội bộ cho "${item.company} — ${item.role}"!`,
+                          t('pages.interviews.copiedShareToast', {
+                            company: item.company,
+                            role: item.role,
+                          }),
                         )
                       }
                       className="border-[var(--border-color-01)]/25 inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)] sm:min-h-0 sm:px-2.5 sm:py-1.5"
-                      title="Sao chép link chia sẻ (chỉ thành viên đăng nhập mới xem được)"
+                      title={t('pages.interviews.shareTooltip')}
                     >
                       {isCopied ? (
                         <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
                       ) : (
                         <Share2 className="h-3.5 w-3.5 shrink-0" />
                       )}
-                      <span>{isCopied ? 'Đã chép' : 'Chia sẻ'}</span>
+                      <span>
+                        {isCopied
+                          ? t('pages.interviews.copiedShort')
+                          : t('common.share')}
+                      </span>
                     </button>
 
                     {item.isOwner && (
@@ -828,8 +847,8 @@ function InterviewsHubPage() {
                             setComposerOpen(true);
                           }}
                           className="border-[var(--border-color-01)]/25 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border p-1.5 text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)] sm:min-h-[32px] sm:min-w-[32px]"
-                          aria-label="Chỉnh sửa bài chia sẻ"
-                          title="Chỉnh sửa"
+                          aria-label={t('pages.interviews.editAria')}
+                          title={t('common.edit')}
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
@@ -838,8 +857,8 @@ function InterviewsHubPage() {
                           disabled={deletingId === item.id}
                           onClick={() => handleDelete(item)}
                           className="border-[var(--border-color-01)]/25 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border p-1.5 text-[var(--color-05)] transition-colors hover:border-rose-500 hover:text-rose-500 sm:min-h-[32px] sm:min-w-[32px]"
-                          aria-label="Xoá bài chia sẻ"
-                          title="Xoá bài"
+                          aria-label={t('pages.interviews.deleteAria')}
+                          title={t('common.delete')}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -851,7 +870,7 @@ function InterviewsHubPage() {
                       params={{ slug: item.slug }}
                       className="bg-[var(--color-02)]/10 inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3.5 py-2 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white sm:min-h-0 sm:px-3 sm:py-1.5"
                     >
-                      <span>Đọc chi tiết</span>
+                      <span>{t('pages.interviews.readDetail')}</span>
                       <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                     </Link>
                   </div>
@@ -865,10 +884,7 @@ function InterviewsHubPage() {
       {/* Privacy Footnote */}
       <aside className="flex items-center justify-center gap-2 pt-2 text-center text-xs text-[var(--color-05)]">
         <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--color-02)]" />
-        <span>
-          Mọi nội dung trên trang này chỉ hiển thị cho thành viên đã đăng nhập
-          và không được lập chỉ mục công khai.
-        </span>
+        <span>{t('pages.interviews.privacyFootnote')}</span>
       </aside>
 
       {/* Create / Edit Modal */}

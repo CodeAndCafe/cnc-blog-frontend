@@ -2,6 +2,7 @@
 
 import { Loader2, MessageCircle, Share2 } from 'lucide-react';
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 import {
   getPostAuthorDisplay,
@@ -23,6 +24,7 @@ export default function PostShareActions({
   variant = 'card',
   className = '',
 }: PostShareActionsProps) {
+  const { t } = useTranslation();
   const { openForwardModal, dmPostAuthor, dmLoadingPostRef } = useChat();
 
   const postRef = getPostShareRef(post);
@@ -53,12 +55,12 @@ export default function PostShareActions({
       >
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-02)]">
-            Chia sẻ & thảo luận
+            {t('chat.shareSectionTitle')}
           </p>
           <p className="mt-0.5 truncate text-xs text-[var(--color-05)]">
             {authorDisplay
-              ? `Tác giả: ${authorDisplay}${authorUsername && authorDisplay !== `@${authorUsername}` ? ` (@${authorUsername})` : ''}`
-              : 'Chuyển tiếp vào nhóm chat hoặc nhắn trực tiếp cho tác giả'}
+              ? `${t('chat.authorPrefix')} ${authorDisplay}${authorUsername && authorDisplay !== `@${authorUsername}` ? ` (@${authorUsername})` : ''}`
+              : t('chat.welcomeDesc')}
           </p>
         </div>
 
@@ -69,7 +71,7 @@ export default function PostShareActions({
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--border-color-01)]/30 bg-[var(--color-11)] px-3.5 py-2 text-xs font-semibold text-[var(--color-01)] transition-colors hover:border-[var(--color-02)] hover:bg-[var(--color-02)]/10 hover:text-[var(--color-02)] sm:min-h-[34px]"
           >
             <Share2 className="h-3.5 w-3.5 shrink-0" />
-            <span className="whitespace-nowrap">Chuyển tiếp nhóm</span>
+            <span className="whitespace-nowrap">{t('chat.forwardGroup')}</span>
           </button>
 
           <button
@@ -85,8 +87,8 @@ export default function PostShareActions({
             )}
             <span className="max-w-full truncate">
               {authorUsername
-                ? `Nhắn tác giả (@${authorUsername})`
-                : 'Nhắn tác giả'}
+                ? t('chat.dmAuthorFull', { username: authorUsername })
+                : t('chat.dmAuthor')}
             </span>
           </button>
         </div>
@@ -105,7 +107,7 @@ export default function PostShareActions({
         className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3 py-2 text-[11px] font-semibold text-[var(--color-01)] transition-colors hover:border-[var(--color-02)] hover:bg-[var(--color-02)]/10 hover:text-[var(--color-02)] sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
       >
         <Share2 className="h-3 w-3 shrink-0" />
-        <span className="whitespace-nowrap">Chuyển tiếp nhóm</span>
+        <span className="whitespace-nowrap">{t('chat.forwardGroup')}</span>
       </button>
 
       <button
@@ -113,9 +115,9 @@ export default function PostShareActions({
         disabled={isDmLoading}
         onClick={handleDmAuthorClick}
         title={
-          authorDisplay
-            ? `Nhắn trực tiếp cho tác giả ${authorDisplay}`
-            : 'Nhắn trực tiếp cho tác giả bài viết'
+          authorUsername
+            ? t('chat.dmAuthorFull', { username: authorUsername })
+            : t('chat.dmAuthor')
         }
         className="inline-flex min-h-[40px] max-w-full min-w-0 items-center gap-1.5 rounded-full border border-[var(--color-02)]/30 bg-[var(--color-02)]/10 px-3 py-2 text-[11px] font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
       >
@@ -124,7 +126,7 @@ export default function PostShareActions({
         ) : (
           <MessageCircle className="h-3 w-3 shrink-0" />
         )}
-        <span className="max-w-full truncate">Nhắn tác giả</span>
+        <span className="max-w-full truncate">{t('chat.dmAuthor')}</span>
       </button>
     </div>
   );

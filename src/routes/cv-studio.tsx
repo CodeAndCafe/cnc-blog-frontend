@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useCookies } from 'react-cookie';
+import { useTranslation } from 'react-i18next';
 import quillSnowCss from 'react-quill/dist/quill.snow.css?url';
 
 import { requireAuthGuard } from '@/lib/auth-guard';
@@ -78,6 +79,7 @@ export const Route = createFileRoute('/cv-studio')({
 });
 
 function CvStudioPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [, setCookie] = useCookies(['username']);
 
@@ -135,7 +137,7 @@ function CvStudioPage() {
         const msg =
           isApiError(err) && err.message
             ? err.message
-            : 'Vui lòng đăng nhập để mở CV Studio.';
+            : t('pages.cv.loginRequiredDesc');
         setStatusBanner({ kind: 'error', text: msg });
         if (
           isApiError(err) &&
@@ -156,7 +158,7 @@ function CvStudioPage() {
     return () => {
       cancelled = true;
     };
-  }, [navigate, setCookie]);
+  }, [navigate, setCookie, t]);
 
   const updateCv = (updater: (prev: ICvProfile) => ICvProfile) => {
     setCv((prev) => (prev ? updater(prev) : prev));
@@ -179,13 +181,11 @@ function CvStudioPage() {
       setDirty(false);
       setStatusBanner({
         kind: 'success',
-        text: `Đã lưu CV thành công! Trang công khai của bạn đang hoạt động tại /${res.user.username}`,
+        text: t('pages.cv.saveSuccess', { username: res.user.username }),
       });
     } catch (err: unknown) {
       const msg =
-        isApiError(err) && err.message
-          ? err.message
-          : 'Không thể lưu CV. Vui lòng thử lại.';
+        isApiError(err) && err.message ? err.message : t('pages.cv.saveError');
       setStatusBanner({ kind: 'error', text: msg });
     } finally {
       setSaving(false);
@@ -255,7 +255,9 @@ function CvStudioPage() {
       const clone: ICvBlock = {
         ...JSON.parse(JSON.stringify(original)),
         id: uid(original.type),
-        title: original.title ? `${original.title} (Bản sao)` : '',
+        title: original.title
+          ? `${original.title} ${t('pages.cv.copySuffix')}`
+          : '',
       };
       const next = [...prev.blocks];
       next.splice(index + 1, 0, clone);
@@ -293,14 +295,13 @@ function CvStudioPage() {
       <main className="mx-auto flex max-w-xl flex-1 flex-col items-center justify-center gap-4 px-4 py-14 text-center sm:px-6 sm:py-20">
         <Sparkles className="h-10 w-10 text-[var(--color-02)]" />
         <h1 className="text-2xl font-bold text-[var(--color-01)]">
-          CV Studio yêu cầu đăng nhập
+          {t('pages.cv.loginRequiredTitle')}
         </h1>
         <p className="text-sm text-[var(--color-05)]">
-          {statusBanner?.text ||
-            'Đăng nhập vào tài khoản CNC Blog để biến trang cá nhân của bạn thành CV trực tuyến.'}
+          {statusBanner?.text || t('pages.cv.loginRequiredDesc')}
         </p>
         <Link to="/login" search={{ redirect: '/cv-studio' }}>
-          <Button>Đăng nhập ngay</Button>
+          <Button>{t('pages.cv.loginNow')}</Button>
         </Link>
       </main>
     );
@@ -330,8 +331,8 @@ function CvStudioPage() {
                   <button
                     type="button"
                     onClick={handleCopyPublicUrl}
-                    aria-label="Sao chép đường dẫn CV"
-                    title="Sao chép đường dẫn CV"
+                    aria-label={t('pages.cv.copyUrl')}
+                    title={t('pages.cv.copyUrl')}
                     className="inline-flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded hover:text-[var(--color-01)] sm:min-h-0 sm:min-w-0 sm:p-1"
                   >
                     {copiedUrl ? (
@@ -363,13 +364,15 @@ function CvStudioPage() {
                 <>
                   <Globe className="h-3.5 w-3.5 shrink-0" />
                   <span className="max-w-full truncate">
-                    Công khai tại {publicPath}
+                    {t('pages.cv.publicAt', { path: publicPath })}
                   </span>
                 </>
               ) : (
                 <>
                   <Lock className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">Đang ẩn (Riêng tư)</span>
+                  <span className="truncate">
+                    {t('pages.cv.privateHidden')}
+                  </span>
                 </>
               )}
             </button>
@@ -386,12 +389,12 @@ function CvStudioPage() {
                 className="min-h-[40px] gap-1.5 sm:min-h-[36px]"
               >
                 <Wand2 className="h-3.5 w-3.5 shrink-0" />
-                <span>Mẫu CV</span>
+                <span>{t('pages.cv.templatesBtn')}</span>
               </Button>
               {showTemplateMenu && (
                 <div className="border-[var(--border-color-01)]/25 absolute left-0 z-30 mt-2 max-h-[70dvh] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border bg-[var(--color-11)] p-2 shadow-2xl sm:left-auto sm:right-0">
                   <div className="px-2.5 py-1.5 text-xs font-semibold text-[var(--color-05)]">
-                    Chọn mẫu khởi tạo nhanh
+                    {t('pages.cv.templatesHeading')}
                   </div>
                   {CV_TEMPLATES.map((tpl) => (
                     <button
@@ -423,9 +426,9 @@ function CvStudioPage() {
             <div className="border-[var(--border-color-01)]/25 hidden items-center rounded-lg border p-0.5 lg:flex">
               {(
                 [
-                  { id: 'editor', icon: PanelLeft, label: 'Soạn' },
-                  { id: 'split', icon: Columns2, label: 'Song song' },
-                  { id: 'preview', icon: Eye, label: 'Xem trước' },
+                  { id: 'editor', icon: PanelLeft, label: t('pages.cv.modeEditor') },
+                  { id: 'split', icon: Columns2, label: t('pages.cv.modeSplit') },
+                  { id: 'preview', icon: Eye, label: t('pages.cv.modePreview') },
                 ] as const
               ).map((m) => {
                 const Icon = m.icon;
@@ -461,7 +464,7 @@ function CvStudioPage() {
               >
                 <ExternalLink className="h-3.5 w-3.5 shrink-0" />
                 <span className="max-w-[150px] truncate sm:max-w-[200px]">
-                  Xem {publicPath}
+                  {t('pages.cv.viewPath', { path: publicPath })}
                 </span>
               </Button>
             </Link>
@@ -475,7 +478,11 @@ function CvStudioPage() {
             >
               <Save className="h-3.5 w-3.5 shrink-0" />
               <span>
-                {saving ? 'Đang lưu...' : dirty ? 'Lưu CV *' : 'Lưu CV'}
+                {saving
+                  ? t('pages.cv.saving')
+                  : dirty
+                    ? t('pages.cv.saveCvDirty')
+                    : t('pages.cv.saveCv')}
               </span>
             </Button>
           </div>
@@ -498,7 +505,7 @@ function CvStudioPage() {
               params={{ username: user.username }}
               className="ml-2 font-semibold underline"
             >
-              Mở trang CV ngay ↗
+              {t('pages.cv.openPublicNow')} ↗
             </Link>
           )}
         </div>
@@ -508,13 +515,17 @@ function CvStudioPage() {
       <div className="mx-auto w-full max-w-[1520px] px-4 pt-4 md:px-6 lg:hidden">
         <div
           role="group"
-          aria-label="Chế độ hiển thị CV Studio"
+          aria-label={t('pages.cv.studioViewAria')}
           className="border-[var(--border-color-01)]/25 bg-[var(--color-01)]/[0.03] grid grid-cols-2 gap-1 rounded-xl border p-1"
         >
           {(
             [
-              { id: 'editor', icon: PanelLeft, label: 'Soạn thảo' },
-              { id: 'preview', icon: Eye, label: 'Xem trước' },
+              {
+                id: 'editor',
+                icon: PanelLeft,
+                label: t('pages.cv.modeEditorFull'),
+              },
+              { id: 'preview', icon: Eye, label: t('pages.cv.modePreview') },
             ] as const
           ).map((mode) => {
             const Icon = mode.icon;
@@ -557,13 +568,17 @@ function CvStudioPage() {
           <div className="border-[var(--border-color-01)]/20 bg-[var(--color-01)]/[0.03] grid grid-cols-3 gap-1.5 rounded-xl border p-1">
             {(
               [
-                { id: 'identity', label: 'Hồ sơ', icon: UserRound },
+                {
+                  id: 'identity',
+                  label: t('pages.cv.tabProfile'),
+                  icon: UserRound,
+                },
                 {
                   id: 'blocks',
-                  label: `Khối (${cv.blocks.length})`,
+                  label: t('pages.cv.tabBlocks', { count: cv.blocks.length }),
                   icon: Layers,
                 },
-                { id: 'theme', label: 'Giao diện', icon: Palette },
+                { id: 'theme', label: t('pages.cv.tabTheme'), icon: Palette },
               ] as const
             ).map((tab) => {
               const Icon = tab.icon;
@@ -591,10 +606,10 @@ function CvStudioPage() {
             <div className="border-[var(--border-color-01)]/20 space-y-5 rounded-2xl border p-4 sm:p-5">
               <div className="space-y-3">
                 <h2 className="text-base font-bold text-[var(--color-01)]">
-                  Thông tin cá nhân &amp; Danh tính
+                  {t('pages.cv.identityHeading')}
                 </h2>
                 <InlineImageField
-                  label="Ảnh đại diện (Avatar)"
+                  label={t('pages.cv.avatarLabel')}
                   value={cv.avatarUrl}
                   onChange={(url) =>
                     updateCv((prev) => ({ ...prev, avatarUrl: url }))
@@ -602,7 +617,7 @@ function CvStudioPage() {
                 />
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-xs text-[var(--color-05)]">
-                    Chọn nhanh avatar:
+                    {t('pages.cv.quickAvatar')}
                   </span>
                   {AVATAR_QUICK_SEEDS.map((seed) => {
                     const presetUrl = `https://api.dicebear.com/7.x/avataaars/svg?seed=${seed}-${user.username}`;
@@ -627,7 +642,7 @@ function CvStudioPage() {
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
                     <label className="text-xs font-medium text-[var(--color-05)]">
-                      Họ và tên hiển thị
+                      {t('pages.cv.displayNameLabel')}
                     </label>
                     <Input
                       value={cv.fullName}
@@ -637,12 +652,12 @@ function CvStudioPage() {
                           fullName: e.target.value,
                         }))
                       }
-                      placeholder="Nguyễn Văn A"
+                      placeholder={t('pages.register.fullNamePlaceholder')}
                     />
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs font-medium text-[var(--color-05)]">
-                      Trạng thái sẵn sàng
+                      {t('pages.cv.availabilityLabel')}
                     </label>
                     <Input
                       value={cv.availability}
@@ -659,7 +674,7 @@ function CvStudioPage() {
 
                 <div className="space-y-1">
                   <label className="text-xs font-medium text-[var(--color-05)]">
-                    Chức danh / Headline
+                    {t('pages.cv.headlineLabel')}
                   </label>
                   <Input
                     value={cv.headline}
@@ -675,7 +690,7 @@ function CvStudioPage() {
 
                 <div className="space-y-1">
                   <label className="text-xs font-medium text-[var(--color-05)]">
-                    Câu châm ngôn / Tagline
+                    {t('pages.cv.taglineLabel')}
                   </label>
                   <Input
                     value={cv.tagline}
@@ -691,7 +706,7 @@ function CvStudioPage() {
 
                 <div className="space-y-1">
                   <label className="text-xs font-medium text-[var(--color-05)]">
-                    Giới thiệu ngắn (Bio)
+                    {t('pages.cv.bioLabel')}
                   </label>
                   <Textarea
                     value={cv.bio}
@@ -699,7 +714,7 @@ function CvStudioPage() {
                       updateCv((prev) => ({ ...prev, bio: e.target.value }))
                     }
                     rows={4}
-                    placeholder="Giới thiệu bản thân, thế mạnh và mục tiêu nghề nghiệp..."
+                    placeholder={t('pages.cv.bioPlaceholder')}
                   />
                 </div>
 
@@ -709,15 +724,13 @@ function CvStudioPage() {
                     checked={syncAccountProfile}
                     onChange={(e) => setSyncAccountProfile(e.target.checked)}
                   />
-                  <span>
-                    Đồng bộ Họ tên &amp; Avatar về hồ sơ tài khoản chính khi lưu
-                  </span>
+                  <span>{t('pages.cv.syncAccountLabel')}</span>
                 </label>
               </div>
 
               <div className="border-[var(--border-color-01)]/15 space-y-3 border-t pt-4">
                 <h3 className="text-sm font-bold text-[var(--color-01)]">
-                  Thông tin liên hệ công khai
+                  {t('pages.cv.contactHeading')}
                 </h3>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Input
@@ -728,7 +741,7 @@ function CvStudioPage() {
                         location: e.target.value,
                       }))
                     }
-                    placeholder="Địa điểm (VD: Hà Nội, Việt Nam)"
+                    placeholder={t('pages.cv.locationPlaceholder')}
                   />
                   <Input
                     value={cv.publicEmail}
@@ -738,14 +751,14 @@ function CvStudioPage() {
                         publicEmail: e.target.value,
                       }))
                     }
-                    placeholder="Email công khai"
+                    placeholder={t('pages.cv.publicEmailPlaceholder')}
                   />
                   <Input
                     value={cv.phone}
                     onChange={(e) =>
                       updateCv((prev) => ({ ...prev, phone: e.target.value }))
                     }
-                    placeholder="Số điện thoại"
+                    placeholder={t('pages.cv.phonePlaceholder')}
                   />
                   <Input
                     value={cv.website}
@@ -755,7 +768,7 @@ function CvStudioPage() {
                         website: e.target.value,
                       }))
                     }
-                    placeholder="Website cá nhân (https://...)"
+                    placeholder={t('pages.cv.websitePlaceholder')}
                   />
                 </div>
                 <Input
@@ -766,7 +779,7 @@ function CvStudioPage() {
                       resumePdfUrl: e.target.value,
                     }))
                   }
-                  placeholder="Link tải file PDF CV ngoài (tuỳ chọn — trang CV đã có nút In/Xuất PDF sẵn)"
+                  placeholder={t('pages.cv.resumePdfPlaceholder')}
                 />
               </div>
 
@@ -774,7 +787,7 @@ function CvStudioPage() {
               <div className="border-[var(--border-color-01)]/15 space-y-3 border-t pt-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-[var(--color-01)]">
-                    Mạng xã hội &amp; Hồ sơ
+                    {t('pages.cv.socialHeading')}
                   </h3>
                   <Button
                     type="button"
@@ -797,7 +810,7 @@ function CvStudioPage() {
                     className="h-8 gap-1 text-xs"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    <span>Thêm link</span>
+                    <span>{t('pages.cv.addLink')}</span>
                   </Button>
                 </div>
                 <div className="space-y-2.5">
@@ -841,8 +854,8 @@ function CvStudioPage() {
                         />
                         <button
                           type="button"
-                          aria-label="Xoá liên kết mạng xã hội"
-                          title="Xoá liên kết"
+                          aria-label={t('pages.cv.removeSocialAria')}
+                          title={t('common.delete')}
                           onClick={() =>
                             updateCv((prev) => ({
                               ...prev,
@@ -870,11 +883,10 @@ function CvStudioPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-base font-bold text-[var(--color-01)]">
-                      Các khối nội dung trên CV
+                      {t('pages.cv.blocksHeading')}
                     </h2>
                     <p className="text-xs text-[var(--color-05)]">
-                      Thêm, kéo thứ tự, chia cột Full/Half hoặc kết hợp nhiều
-                      khối tự do theo ý muốn.
+                      {t('pages.cv.blocksDesc')}
                     </p>
                   </div>
                   <Button
@@ -884,7 +896,7 @@ function CvStudioPage() {
                     className="hover:bg-[var(--color-02)]/90 gap-1.5 bg-[var(--color-02)] text-white"
                   >
                     <Plus className="h-4 w-4" />
-                    <span>Thêm khối sáng chế</span>
+                    <span>{t('pages.cv.addBlockBtn')}</span>
                   </Button>
                 </div>
 
@@ -968,8 +980,8 @@ function CvStudioPage() {
                             type="button"
                             disabled={idx === 0}
                             onClick={() => handleMoveBlock(idx, -1)}
-                            aria-label="Đưa khối lên trên"
-                            title="Đưa lên trên"
+                            aria-label={t('pages.cv.moveUpAria')}
+                            title={t('pages.cv.moveUpAria')}
                             className="hover:bg-[var(--color-01)]/5 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-[var(--color-05)] hover:text-[var(--color-01)] disabled:opacity-30 sm:min-h-[32px] sm:min-w-[32px]"
                           >
                             <ArrowUp className="h-3.5 w-3.5" />
@@ -978,8 +990,8 @@ function CvStudioPage() {
                             type="button"
                             disabled={idx === cv.blocks.length - 1}
                             onClick={() => handleMoveBlock(idx, 1)}
-                            aria-label="Đưa khối xuống dưới"
-                            title="Đưa xuống dưới"
+                            aria-label={t('pages.cv.moveDownAria')}
+                            title={t('pages.cv.moveDownAria')}
                             className="hover:bg-[var(--color-01)]/5 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-[var(--color-05)] hover:text-[var(--color-01)] disabled:opacity-30 sm:min-h-[32px] sm:min-w-[32px]"
                           >
                             <ArrowDown className="h-3.5 w-3.5" />
@@ -991,8 +1003,16 @@ function CvStudioPage() {
                                 visible: !block.visible,
                               })
                             }
-                            aria-label={block.visible ? 'Ẩn khối' : 'Hiện khối'}
-                            title={block.visible ? 'Ẩn khối' : 'Hiện khối'}
+                            aria-label={
+                              block.visible
+                                ? t('pages.cv.hideBlockAria')
+                                : t('pages.cv.showBlockAria')
+                            }
+                            title={
+                              block.visible
+                                ? t('pages.cv.hideBlockAria')
+                                : t('pages.cv.showBlockAria')
+                            }
                             className="hover:bg-[var(--color-01)]/5 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-[var(--color-05)] hover:text-[var(--color-01)] sm:min-h-[32px] sm:min-w-[32px]"
                           >
                             {block.visible ? (
@@ -1004,8 +1024,8 @@ function CvStudioPage() {
                           <button
                             type="button"
                             onClick={() => handleDuplicateBlock(idx)}
-                            aria-label="Nhân bản khối"
-                            title="Nhân bản khối"
+                            aria-label={t('pages.cv.duplicateBlockAria')}
+                            title={t('pages.cv.duplicateBlockAria')}
                             className="hover:bg-[var(--color-01)]/5 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-[var(--color-05)] hover:text-[var(--color-01)] sm:min-h-[32px] sm:min-w-[32px]"
                           >
                             <Copy className="h-3.5 w-3.5" />
@@ -1013,8 +1033,8 @@ function CvStudioPage() {
                           <button
                             type="button"
                             onClick={() => handleDeleteBlock(block.id)}
-                            aria-label="Xoá khối"
-                            title="Xoá khối"
+                            aria-label={t('pages.cv.deleteBlockAria')}
+                            title={t('pages.cv.deleteBlockAria')}
                             className="ml-2 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-[var(--color-05)] hover:bg-red-500/10 hover:text-red-500 sm:min-h-[32px] sm:min-w-[32px]"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -1027,7 +1047,7 @@ function CvStudioPage() {
                           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                             <div className="space-y-1">
                               <label className="text-xs font-medium text-[var(--color-05)]">
-                                Tiêu đề khối
+                                {t('pages.cv.blockTitleLabel')}
                               </label>
                               <Input
                                 value={block.title}
@@ -1036,13 +1056,13 @@ function CvStudioPage() {
                                     title: e.target.value,
                                   })
                                 }
-                                placeholder="Tiêu đề hiển thị"
+                                placeholder={t('pages.cv.blockTitlePlaceholder')}
                                 className="h-9 text-sm"
                               />
                             </div>
                             <div className="space-y-1">
                               <label className="text-xs font-medium text-[var(--color-05)]">
-                                Phụ đề ngắn
+                                {t('pages.cv.blockSubtitleLabel')}
                               </label>
                               <Input
                                 value={block.subtitle}
@@ -1051,7 +1071,9 @@ function CvStudioPage() {
                                     subtitle: e.target.value,
                                   })
                                 }
-                                placeholder="Mô tả phụ (tuỳ chọn)"
+                                placeholder={t(
+                                  'pages.cv.blockSubtitlePlaceholder',
+                                )}
                                 className="h-9 text-sm"
                               />
                             </div>
@@ -1061,12 +1083,18 @@ function CvStudioPage() {
                           <div className="bg-[var(--color-01)]/[0.03] flex flex-wrap items-center gap-4 rounded-lg px-3 py-2 text-xs">
                             <div className="flex items-center gap-1.5">
                               <span className="font-medium text-[var(--color-05)]">
-                                Độ rộng:
+                                {t('pages.cv.widthLabel')}
                               </span>
                               {(
                                 [
-                                  { id: 'full', label: 'Toàn hàng' },
-                                  { id: 'half', label: 'Nửa cột' },
+                                  {
+                                    id: 'full',
+                                    label: t('pages.cv.widthFull'),
+                                  },
+                                  {
+                                    id: 'half',
+                                    label: t('pages.cv.widthHalf'),
+                                  },
                                 ] as Array<{
                                   id: CvBlockSpan;
                                   label: string;
@@ -1093,15 +1121,30 @@ function CvStudioPage() {
 
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="font-medium text-[var(--color-05)]">
-                                Kiểu khung:
+                                {t('pages.cv.styleLabel')}
                               </span>
                               {(
                                 [
-                                  { id: 'card', label: 'Thẻ nổi' },
-                                  { id: 'bordered', label: 'Viền mảnh' },
-                                  { id: 'accent', label: 'Nhấn màu' },
-                                  { id: 'default', label: 'Đường kẻ' },
-                                  { id: 'minimal', label: 'Tối giản' },
+                                  {
+                                    id: 'card',
+                                    label: t('pages.cv.styleCard'),
+                                  },
+                                  {
+                                    id: 'bordered',
+                                    label: t('pages.cv.styleBordered'),
+                                  },
+                                  {
+                                    id: 'accent',
+                                    label: t('pages.cv.styleAccent'),
+                                  },
+                                  {
+                                    id: 'default',
+                                    label: t('pages.cv.styleDefault'),
+                                  },
+                                  {
+                                    id: 'minimal',
+                                    label: t('pages.cv.styleMinimal'),
+                                  },
                                 ] as Array<{
                                   id: CvBlockStyleVariant;
                                   label: string;
@@ -1148,7 +1191,7 @@ function CvStudioPage() {
               <div className="space-y-3">
                 <h2 className="flex items-center gap-2 text-base font-bold text-[var(--color-01)]">
                   <LayoutGrid className="h-4 w-4 text-[var(--color-02)]" />
-                  <span>Bố cục trang CV</span>
+                  <span>{t('pages.cv.layoutHeading')}</span>
                 </h2>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {(
@@ -1156,28 +1199,28 @@ function CvStudioPage() {
                       {
                         id: 'apple',
                         title: 'Apple Showcase',
-                        desc: 'Keynote Hero, thanh Liquid Glass nổi, chữ SF Pro & tương phản chuẩn Apple HIG',
+                        desc: t('pages.cv.layoutAppleDesc'),
                         badge: 'Apple HIG',
                       },
                       {
                         id: 'editorial',
                         title: 'Editorial',
-                        desc: 'Tạp chí tinh gọn, đồng điệu với CNC Blog',
+                        desc: t('pages.cv.layoutEditorialDesc'),
                       },
                       {
                         id: 'split',
                         title: 'Split Sidebar',
-                        desc: 'Cột hồ sơ cố định bên trái + canvas bên phải',
+                        desc: t('pages.cv.layoutSplitDesc'),
                       },
                       {
                         id: 'bento',
                         title: 'Bento Grid',
-                        desc: 'Lưới thẻ mô-đun Full/Half hiện đại',
+                        desc: t('pages.cv.layoutBentoDesc'),
                       },
                       {
                         id: 'minimal',
                         title: 'Minimal Print',
-                        desc: 'CV cổ điển tối giản, tối ưu in A4 PDF',
+                        desc: t('pages.cv.layoutMinimalDesc'),
                       },
                     ] as Array<{
                       id: CvLayoutPreset;
@@ -1224,7 +1267,7 @@ function CvStudioPage() {
               {/* Cover Banner Style */}
               <div className="border-[var(--border-color-01)]/15 space-y-3 border-t pt-4">
                 <h3 className="text-sm font-bold text-[var(--color-01)]">
-                  Phong cách ảnh bìa (Cover)
+                  {t('pages.cv.coverHeading')}
                 </h3>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {(
@@ -1233,7 +1276,7 @@ function CvStudioPage() {
                       { id: 'aurora', label: 'Aurora Glow' },
                       { id: 'grid', label: 'Blueprint Grid' },
                       { id: 'editorial', label: 'Editorial Bar' },
-                      { id: 'minimal', label: 'Không cover' },
+                      { id: 'minimal', label: t('pages.cv.coverMinimal') },
                     ] as Array<{ id: CvCoverStyle; label: string }>
                   ).map((opt) => (
                     <button
@@ -1256,7 +1299,7 @@ function CvStudioPage() {
                   ))}
                 </div>
                 <InlineImageField
-                  label="Hoặc tải ảnh bìa tuỳ chỉnh riêng (Cover Image)"
+                  label={t('pages.cv.coverImageLabel')}
                   value={cv.theme.coverImageUrl}
                   onChange={(url) =>
                     updateCv((prev) => ({
@@ -1270,7 +1313,7 @@ function CvStudioPage() {
               {/* Accent Color */}
               <div className="border-[var(--border-color-01)]/15 space-y-3 border-t pt-4">
                 <h3 className="text-sm font-bold text-[var(--color-01)]">
-                  Màu nhấn thương hiệu cá nhân (Accent Color)
+                  {t('pages.cv.accentHeading')}
                 </h3>
                 <div className="flex flex-wrap items-center gap-2.5">
                   {CV_ACCENT_PRESETS.map((preset) => (
@@ -1312,7 +1355,9 @@ function CvStudioPage() {
                       }
                       className="h-4 w-5 cursor-pointer border-0 bg-transparent p-0"
                     />
-                    <span>Tuỳ chọn ({cv.theme.accentColor})</span>
+                    <span>
+                      {t('pages.cv.accentCustom', { hex: cv.theme.accentColor })}
+                    </span>
                   </label>
                 </div>
               </div>
@@ -1322,10 +1367,10 @@ function CvStudioPage() {
                 <label className="border-[var(--border-color-01)]/20 flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5">
                   <div>
                     <div className="text-sm font-semibold text-[var(--color-01)]">
-                      Hiển thị bài viết CNC Blog của tôi trên CV
+                      {t('pages.cv.showPostsTitle')}
                     </div>
                     <div className="text-xs text-[var(--color-05)]">
-                      Tự động gắn các bài viết bạn đã xuất bản vào cuối trang CV
+                      {t('pages.cv.showPostsDesc')}
                     </div>
                   </div>
                   <input
@@ -1344,11 +1389,10 @@ function CvStudioPage() {
                 <label className="border-[var(--border-color-01)]/20 flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5">
                   <div>
                     <div className="text-sm font-semibold text-[var(--color-01)]">
-                      Chế độ thu gọn (Compact Mode)
+                      {t('pages.cv.compactModeTitle')}
                     </div>
                     <div className="text-xs text-[var(--color-05)]">
-                      Giảm khoảng trống lề để hiển thị nhiều nội dung hơn trên
-                      một màn hình
+                      {t('pages.cv.compactModeDesc')}
                     </div>
                   </div>
                   <input
@@ -1390,7 +1434,7 @@ function CvStudioPage() {
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-400/80" />
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400/80" />
                 <span className="ml-1 truncate font-medium text-[var(--color-01)]">
-                  Live Preview — {fullPublicUrl}
+                  {t('pages.cv.livePreviewLabel')} - {fullPublicUrl}
                 </span>
               </div>
               <span className="bg-[var(--color-02)]/15 shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-02)]">

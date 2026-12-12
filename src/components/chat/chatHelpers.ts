@@ -61,26 +61,39 @@ export function mergeMessagesDeduped(
   });
 }
 
-export function getConversationDisplayTitle(conv: IChatConversation): string {
+export type ChatTranslateFn = (
+  key: string,
+  options?: Record<string, unknown>,
+) => string;
+
+export function getConversationDisplayTitle(
+  conv: IChatConversation,
+  t?: ChatTranslateFn,
+): string {
   if (conv.kind === 'direct') {
     return (
       conv.peerUser?.fullName ||
       conv.peerUser?.username ||
       conv.title ||
-      'Tin nhắn riêng'
+      (t ? t('chat.directChatFallback') : 'Tin nhắn riêng')
     );
   }
-  return conv.title || 'Nhóm chat';
+  return conv.title || (t ? t('chat.groupChatFallback') : 'Nhóm chat');
 }
 
-export function getConversationSubtitle(conv: IChatConversation): string {
+export function getConversationSubtitle(
+  conv: IChatConversation,
+  t?: ChatTranslateFn,
+): string {
   if (conv.kind === 'direct') {
     return conv.peerUser?.username
       ? `@${conv.peerUser.username}`
-      : 'Tin nhắn trực tiếp';
+      : t
+        ? t('chat.directSubtitleFallback')
+        : 'Tin nhắn trực tiếp';
   }
   const count = conv.memberCount || conv.members?.length || 0;
-  return `${count} thành viên`;
+  return t ? t('chat.membersCount', { count }) : `${count} thành viên`;
 }
 
 export function getPostShareRef(post: IChatPostShareTarget): string {

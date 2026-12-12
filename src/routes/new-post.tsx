@@ -9,6 +9,7 @@ import React, {
   useState,
 } from 'react';
 import { Cookies } from 'react-cookie';
+import { useTranslation } from 'react-i18next';
 import quillSnowCss from 'react-quill/dist/quill.snow.css?url';
 
 import { requireAuthGuard } from '@/lib/auth-guard';
@@ -54,6 +55,7 @@ function QuillLoadingFallback() {
 }
 
 function NewPostPage() {
+  const { t } = useTranslation();
   const [mounted, setMounted] = useState(false);
   const [itemModal, setItemModal] = useState<{
     title: string;
@@ -165,8 +167,9 @@ function NewPostPage() {
     setModalList((prev) => ({
       ...prev,
       visible: true,
-      title: 'Created New Post Info',
-      submitBtn: 'Create',
+      title: t('pages.newPost.modalTitle'),
+      submitBtn: t('pages.newPost.publish'),
+      cancelBtn: t('common.cancel'),
     }));
   };
 
@@ -185,7 +188,7 @@ function NewPostPage() {
     setFormError('');
     setModalList((prev) => ({
       ...prev,
-      submitBtn: 'Publishing...',
+      submitBtn: t('pages.newPost.publishing'),
     }));
 
     const cookies = new Cookies();
@@ -204,29 +207,29 @@ function NewPostPage() {
       setModalList((prev) => ({
         ...prev,
         visible: false,
-        submitBtn: 'Create',
+        submitBtn: t('pages.newPost.publish'),
       }));
       clearModalItem();
       setContent('');
       setDialogList((prev) => ({
         ...prev,
-        title: 'Published',
+        title: t('pages.newPost.publishedTitle'),
         visible: true,
-        message: response.message || 'Post created successfully',
+        message: response.message || t('pages.newPost.publishedSuccess'),
         cancelBtn: '',
         submitBtn: 'OK',
         onSubmit: handleCancelDialog,
         onCancel: handleCancelDialog,
       }));
     } catch (error: unknown) {
-      let message = 'Unable to publish post. Please try again.';
+      let message = t('pages.newPost.publishError');
       if (isApiError(error) && error.message) {
         message = error.message;
       }
       setFormError(message);
       setModalList((prev) => ({
         ...prev,
-        submitBtn: 'Create',
+        submitBtn: t('pages.newPost.publish'),
       }));
     } finally {
       setIsSubmitting(false);
@@ -371,7 +374,7 @@ function NewPostPage() {
     return plainText.split(' ').filter(Boolean).length;
   }, [content]);
 
-  const wordCountLabel = `${wordCount} ${wordCount === 1 ? 'word' : 'words'}`;
+  const wordCountLabel = t('pages.newPost.words', { count: wordCount });
 
   return (
     <div className="new-post">
@@ -381,7 +384,7 @@ function NewPostPage() {
             <div className="workspace-header-editor">
               <div className="pane-heading">
                 <PenLine className="pane-icon" aria-hidden="true" />
-                <span className="pane-title">Editor</span>
+                <span className="pane-title">{t('pages.newPost.editor')}</span>
               </div>
               <div className="editor-meta" aria-live="polite">
                 <span className="word-count">{wordCountLabel}</span>
@@ -391,14 +394,18 @@ function NewPostPage() {
                   }`}
                 >
                   <span className="status-dot" aria-hidden="true" />
-                  {hasContent ? 'Ready to publish' : 'Draft'}
+                  {hasContent
+                    ? t('pages.newPost.readyToPublish')
+                    : t('pages.newPost.draft')}
                 </span>
               </div>
             </div>
             <div className="workspace-header-preview">
               <div className="pane-heading preview-heading-desktop">
                 <Eye className="pane-icon" aria-hidden="true" />
-                <span className="pane-title">Live Preview</span>
+                <span className="pane-title">
+                  {t('pages.newPost.livePreview')}
+                </span>
               </div>
               <button
                 type="button"
@@ -407,19 +414,19 @@ function NewPostPage() {
                 onClick={submitHandler}
                 title={
                   disabledPublish
-                    ? 'Write some content to publish'
-                    : 'Publish post'
+                    ? t('pages.newPost.writeContentFirst')
+                    : t('pages.newPost.publish')
                 }
               >
                 <Send className="publish-btn-icon" aria-hidden="true" />
-                <span>Publish</span>
+                <span>{t('pages.newPost.publish')}</span>
               </button>
             </div>
           </div>
           <div
             className="mobile-pane-switcher"
             role="group"
-            aria-label="Switch between Editor and Live Preview"
+            aria-label={t('pages.newPost.editor')}
           >
             <button
               type="button"
@@ -430,7 +437,7 @@ function NewPostPage() {
               }`}
             >
               <PenLine className="pane-icon" aria-hidden="true" />
-              <span>Editor</span>
+              <span>{t('pages.newPost.editor')}</span>
             </button>
             <button
               type="button"
@@ -441,7 +448,7 @@ function NewPostPage() {
               }`}
             >
               <Eye className="pane-icon" aria-hidden="true" />
-              <span>Live Preview</span>
+              <span>{t('pages.newPost.livePreview')}</span>
             </button>
           </div>
           <div className={`edit-post edit-post--mobile-${mobilePane}`}>
@@ -454,7 +461,7 @@ function NewPostPage() {
                     onChange={handleContentChange}
                     modules={quillModules}
                     bounds="#quillId"
-                    placeholder="Write your story..."
+                    placeholder={t('pages.newPost.storyPlaceholder')}
                     theme="snow"
                   />
                 </Suspense>
@@ -466,7 +473,9 @@ function NewPostPage() {
               <div className="mobile-preview-header">
                 <div className="pane-heading">
                   <Eye className="pane-icon" aria-hidden="true" />
-                  <span className="pane-title">Live Preview</span>
+                  <span className="pane-title">
+                    {t('pages.newPost.livePreview')}
+                  </span>
                 </div>
               </div>
               {hasContent ? (
@@ -479,11 +488,10 @@ function NewPostPage() {
                   <div className="preview-empty-card">
                     <Eye className="preview-empty-icon" aria-hidden="true" />
                     <p className="preview-empty-title">
-                      Live preview appears here
+                      {t('pages.newPost.previewEmptyTitle')}
                     </p>
                     <p className="preview-empty-hint">
-                      Start writing in the editor to see your formatted post in
-                      real time before publishing.
+                      {t('pages.newPost.previewEmptyHint')}
                     </p>
                   </div>
                 </div>
@@ -508,32 +516,32 @@ function NewPostPage() {
             </div>
           )}
           <div className="content">
-            <div className="title">Blog Name</div>
+            <div className="title">{t('pages.newPost.postTitle')}</div>
             <Textarea
               ref={textAreaRef}
               value={itemModal.title}
-              placeholder="Title"
+              placeholder={t('pages.newPost.postTitlePlaceholder')}
               onChange={handleChangeTitle}
               className="title-input"
             />
           </div>
           <div className="content">
-            <div className="title">Blog Description</div>
+            <div className="title">{t('pages.newPost.description')}</div>
             <Textarea
               value={itemModal.description}
-              placeholder="Description"
+              placeholder={t('pages.newPost.descriptionPlaceholder')}
               onChange={handleDescription}
               className="title-input text-area"
             />
           </div>
           <div className="content">
-            <div className="title">Blog Category</div>
+            <div className="title">{t('pages.newPost.categories')}</div>
             <div className="flex items-center gap-2">
               <Input
                 ref={categoryRef}
                 disabled={categoryDisable}
                 value={category}
-                placeholder="Category"
+                placeholder={t('pages.newPost.categoryPlaceholder')}
                 onChange={handleCategory}
                 onKeyDown={handleCategoryKeyDown}
                 className="title-input text-area min-w-0 flex-1"
@@ -545,7 +553,7 @@ function NewPostPage() {
                 onClick={handleAddCurrentCategory}
                 className="min-h-[44px] shrink-0 px-4 sm:min-h-[40px]"
               >
-                Add
+                {t('pages.newPost.addCategory')}
               </Button>
             </div>
             {categoryMenu.length > 0 && (
@@ -570,7 +578,7 @@ function NewPostPage() {
                     <span>{item}</span>
                     <button
                       type="button"
-                      aria-label="Remove category"
+                      aria-label={t('common.delete')}
                       onClick={() => deleteCategory(index)}
                       className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-13)] text-[var(--color-04)] transition-opacity hover:opacity-80"
                     >
@@ -582,7 +590,7 @@ function NewPostPage() {
             )}
           </div>
           <div className="content">
-            <div className="title">Blog Image</div>
+            <div className="title">{t('pages.newPost.coverImage')}</div>
             <UploadImage
               classCustom="w-full max-w-[400px] h-[160px] sm:h-[220px]"
               onChange={handleUploadImage}

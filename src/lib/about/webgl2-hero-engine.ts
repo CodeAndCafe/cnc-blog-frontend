@@ -755,9 +755,41 @@ export function createWebGL2HeroEngine(
     isDark: gl.getUniformLocation(floorProg, 'uIsDark'),
   };
 
+  const readThemeBgRgb = (dark: boolean): [number, number, number] => {
+    const fallback: [number, number, number] = dark
+      ? [0.027, 0.031, 0.047]
+      : [0.949, 0.949, 0.969];
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+      return fallback;
+    }
+    const raw = window
+      .getComputedStyle(document.documentElement)
+      .getPropertyValue('--surface-page')
+      .trim();
+    const hexMatch = /^#([0-9a-f]{6})$/i.exec(raw);
+    if (hexMatch) {
+      const hex = hexMatch[1];
+      return [
+        parseInt(hex.slice(0, 2), 16) / 255,
+        parseInt(hex.slice(2, 4), 16) / 255,
+        parseInt(hex.slice(4, 6), 16) / 255,
+      ];
+    }
+    const rgbMatch = /^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i.exec(raw);
+    if (rgbMatch) {
+      return [
+        Number(rgbMatch[1]) / 255,
+        Number(rgbMatch[2]) / 255,
+        Number(rgbMatch[3]) / 255,
+      ];
+    }
+    return fallback;
+  };
+
   // State
   let mode: HeroRenderMode = 'solid';
   let isDark = initialDark;
+  let themeBgColor: [number, number, number] = readThemeBgRgb(initialDark);
   let selectedNode: HeroNodeId | null = null;
   let hoveredNode: HeroNodeId | null = null;
   let scrollProgress = 0;
@@ -896,9 +928,7 @@ export function createWebGL2HeroEngine(
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
-    const bgColor: [number, number, number] = isDark
-      ? [0.035, 0.051, 0.122] // #090d1f
-      : [1.0, 1.0, 1.0]; // #ffffff
+    const bgColor: [number, number, number] = themeBgColor;
 
     lastVerts = 0;
     lastTris = 0;
@@ -1094,6 +1124,7 @@ export function createWebGL2HeroEngine(
     },
     setTheme(nextDark) {
       isDark = nextDark;
+      themeBgColor = readThemeBgRgb(nextDark);
     },
     setSelectedNode(id) {
       selectedNode = id;

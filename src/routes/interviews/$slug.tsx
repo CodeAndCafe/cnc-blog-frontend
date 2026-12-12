@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useCookies } from 'react-cookie';
+import { useTranslation } from 'react-i18next';
 
 import { hasAuthSession, requireAuthGuard } from '@/lib/auth-guard';
 
@@ -83,6 +84,7 @@ function toDateTimeAttr(raw?: string): string | undefined {
 }
 
 function InterviewDetailPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const params = useParams({ from: '/interviews/$slug' });
   const slug = params.slug || '';
@@ -172,13 +174,11 @@ function InterviewDetailPage() {
         redirectToLogin();
         return;
       }
-      setErrorMessage(
-        msg || 'Không tìm thấy bài chia sẻ kinh nghiệm phỏng vấn này.',
-      );
+      setErrorMessage(msg || t('pages.interviews.notFoundDesc'));
     } finally {
       setLoading(false);
     }
-  }, [sessionReady, slug, redirectToLogin]);
+  }, [sessionReady, slug, redirectToLogin, t]);
 
   useEffect(() => {
     if (mounted && sessionReady && slug) {
@@ -206,12 +206,10 @@ function InterviewDetailPage() {
         document.body.removeChild(temp);
       }
       setCopiedShare(true);
-      setToastText(
-        'Đã sao chép link chia sẻ! Người nhận cần đăng nhập để xem bài viết này.',
-      );
+      setToastText(t('pages.interviews.copiedDetailToast'));
       setTimeout(() => setCopiedShare(false), 2400);
     } catch {
-      setToastText(`Link nội bộ: ${fullUrl}`);
+      setToastText(t('pages.interviews.shareLinkFallback', { url: fullUrl }));
     }
   };
 
@@ -235,7 +233,7 @@ function InterviewDetailPage() {
         redirectToLogin();
         return;
       }
-      setToastText(msg || 'Không thể cập nhật lượt hữu ích.');
+      setToastText(msg || t('pages.interviews.helpfulError'));
     } finally {
       setHelpfulBusy(false);
     }
@@ -244,7 +242,10 @@ function InterviewDetailPage() {
   const handleDelete = async () => {
     if (!item || deleting) return;
     const confirmed = window.confirm(
-      `Bạn có chắc muốn xoá bài chia sẻ phỏng vấn tại "${item.company} — ${item.role}"?`,
+      t('pages.interviews.deleteConfirm', {
+        company: item.company,
+        role: item.role,
+      }),
     );
     if (!confirmed) return;
 
@@ -258,7 +259,7 @@ function InterviewDetailPage() {
         redirectToLogin();
         return;
       }
-      setToastText(msg || 'Không thể xoá bài chia sẻ.');
+      setToastText(msg || t('pages.interviews.deleteError'));
       setDeleting(false);
     }
   };
@@ -280,16 +281,15 @@ function InterviewDetailPage() {
           <Lock className="h-7 w-7" />
         </div>
         <h1 className="text-2xl font-bold text-[var(--color-01)]">
-          Không tìm thấy bài chia sẻ
+          {t('pages.interviews.notFoundTitle')}
         </h1>
         <p className="break-words text-sm text-[var(--color-05)]">
-          {errorMessage ||
-            'Bài viết có thể đã bị xoá hoặc đường dẫn không hợp lệ.'}
+          {errorMessage || t('pages.interviews.notFoundDesc')}
         </p>
         <Button asChild variant="outline" className="min-h-[44px] gap-2">
           <Link to="/interviews">
             <ArrowLeft className="h-4 w-4 shrink-0" />
-            <span>Quay lại Kinh nghiệm Phỏng vấn</span>
+            <span>{t('pages.interviews.backToList')}</span>
           </Link>
         </Button>
       </main>
@@ -324,12 +324,12 @@ function InterviewDetailPage() {
           className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-[var(--color-05)] transition-colors hover:text-[var(--color-02)] sm:min-h-0"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" />
-          <span>Quay lại danh sách kinh nghiệm</span>
+          <span>{t('pages.interviews.backToList')}</span>
         </Link>
 
         <span className="border-[var(--color-02)]/35 bg-[var(--color-02)]/10 inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold text-[var(--color-02)]">
           <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-          <span>Chỉ thành viên đăng nhập xem được</span>
+          <span>{t('pages.interviews.membersOnlyShort')}</span>
         </span>
       </div>
 
@@ -353,12 +353,14 @@ function InterviewDetailPage() {
               <span
                 className={`rounded-full border px-3 py-1 text-xs font-semibold ${getOutcomeBadgeClasses(item.outcome)}`}
               >
-                {getOutcomeLabel(item.outcome)}
+                {getOutcomeLabel(item.outcome, t)}
               </span>
               <span
                 className={`rounded-full border px-3 py-1 text-xs font-medium ${getDifficultyBadgeClasses(item.difficulty)}`}
               >
-                Độ khó: {getDifficultyLabel(item.difficulty)}
+                {t('pages.interviews.difficultyPrefix', {
+                  label: getDifficultyLabel(item.difficulty, t),
+                })}
               </span>
             </div>
           </div>
@@ -378,7 +380,7 @@ function InterviewDetailPage() {
               <span className="inline-flex items-center gap-1.5">
                 <Calendar className="h-4 w-4" />
                 <span>
-                  Thời điểm PV:{' '}
+                  {t('pages.interviews.interviewDateLabel')}{' '}
                   <time dateTime={toDateTimeAttr(item.interviewDate)}>
                     {item.interviewDate}
                   </time>
@@ -388,7 +390,11 @@ function InterviewDetailPage() {
             {item.salaryRange && (
               <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
                 <Wallet className="h-4 w-4" />
-                <span>Mức lương: {item.salaryRange}</span>
+                <span>
+                  {t('pages.interviews.salaryLabel', {
+                    range: item.salaryRange,
+                  })}
+                </span>
               </span>
             )}
           </div>
@@ -403,10 +409,10 @@ function InterviewDetailPage() {
                   </div>
                   <div>
                     <div className="text-sm font-semibold text-[var(--color-01)]">
-                      Thành viên ẩn danh
+                      {t('common.anonymous')}
                     </div>
                     <div className="text-xs text-[var(--color-05)]">
-                      Danh tính được ẩn theo yêu cầu tác giả
+                      {t('pages.interviews.anonymousHint')}
                     </div>
                   </div>
                 </>
@@ -437,7 +443,9 @@ function InterviewDetailPage() {
                         params={{ username: item.author.username }}
                         className="text-xs text-[var(--color-02)] hover:underline"
                       >
-                        Xem trang CV cá nhân (@{item.author.username})
+                        {t('pages.interviews.viewAuthorCv', {
+                          username: item.author.username,
+                        })}
                       </Link>
                     )}
                   </div>
@@ -458,7 +466,11 @@ function InterviewDetailPage() {
                 }`}
               >
                 <ThumbsUp className="h-4 w-4 shrink-0" />
-                <span>Hữu ích ({item.helpfulCount})</span>
+                <span>
+                  {t('pages.interviews.helpfulCount', {
+                    count: item.helpfulCount,
+                  })}
+                </span>
               </Button>
 
               <Button
@@ -472,7 +484,9 @@ function InterviewDetailPage() {
                   <Share2 className="h-4 w-4 shrink-0" />
                 )}
                 <span>
-                  {copiedShare ? 'Đã sao chép link!' : 'Chia sẻ bài viết'}
+                  {copiedShare
+                    ? t('pages.interviews.copiedLinkBtn')
+                    : t('pages.interviews.sharePostBtn')}
                 </span>
               </Button>
 
@@ -485,7 +499,7 @@ function InterviewDetailPage() {
                     className="min-h-[44px] gap-1.5 sm:min-h-[40px]"
                   >
                     <Pencil className="h-4 w-4 shrink-0" />
-                    <span>Sửa</span>
+                    <span>{t('common.edit')}</span>
                   </Button>
                   <Button
                     type="button"
@@ -495,7 +509,7 @@ function InterviewDetailPage() {
                     className="min-h-[44px] gap-1.5 border-rose-500/40 text-rose-600 hover:bg-rose-500/10 hover:text-rose-700 dark:text-rose-400 sm:min-h-[40px]"
                   >
                     <Trash2 className="h-4 w-4 shrink-0" />
-                    <span>Xoá</span>
+                    <span>{t('common.delete')}</span>
                   </Button>
                 </>
               )}
@@ -508,7 +522,7 @@ function InterviewDetailPage() {
           <section className="border-[var(--color-02)]/25 bg-[var(--color-02)]/[0.05] min-w-0 overflow-hidden rounded-2xl border p-4 sm:p-6">
             <h2 className="mb-2 flex items-center gap-2 text-base font-semibold text-[var(--color-01)]">
               <Layers className="h-4 w-4 shrink-0 text-[var(--color-02)]" />
-              <span>Quy trình các vòng phỏng vấn</span>
+              <span>{t('pages.interviews.processTitle')}</span>
             </h2>
             <p className="break-words text-sm leading-relaxed text-[var(--color-01)] md:text-base">
               {item.roundsSummary}
@@ -520,7 +534,7 @@ function InterviewDetailPage() {
         {item.content && (
           <section className="border-[var(--border-color-01)]/20 min-w-0 space-y-3 overflow-hidden rounded-2xl border bg-[var(--color-11)] p-4 sm:p-6 md:p-8">
             <h2 className="text-lg font-semibold text-[var(--color-01)]">
-              Trải nghiệm chi tiết
+              {t('pages.interviews.experienceTitle')}
             </h2>
             {contentIsHtml ? (
               <div
@@ -540,7 +554,11 @@ function InterviewDetailPage() {
           <section className="border-[var(--border-color-01)]/20 min-w-0 space-y-4 overflow-hidden rounded-2xl border bg-[var(--color-11)] p-4 sm:p-6 md:p-8">
             <h2 className="flex items-center gap-2 text-lg font-semibold text-[var(--color-01)]">
               <HelpCircle className="h-5 w-5 shrink-0 text-[var(--color-02)]" />
-              <span>Câu hỏi phỏng vấn thực tế ({item.questions.length})</span>
+              <span>
+                {t('pages.interviews.questionsSectionTitle', {
+                  count: item.questions.length,
+                })}
+              </span>
             </h2>
 
             <div className="space-y-4">
@@ -560,7 +578,7 @@ function InterviewDetailPage() {
                   {qa.answerHint && (
                     <div className="bg-[var(--color-02)]/[0.06] ml-0 break-words rounded-lg border-l-2 border-[var(--color-02)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--color-05)] sm:ml-9">
                       <span className="font-semibold text-[var(--color-01)]">
-                        Gợi ý trả lời:{' '}
+                        {t('pages.interviews.answerHintLabel')}{' '}
                       </span>
                       <span className="whitespace-pre-line break-words">
                         {qa.answerHint}
@@ -578,7 +596,7 @@ function InterviewDetailPage() {
           <section className="min-w-0 space-y-2 overflow-hidden rounded-2xl border border-amber-500/30 bg-amber-500/[0.07] p-4 sm:p-6">
             <h2 className="flex items-center gap-2 text-base font-semibold text-amber-800 dark:text-amber-300">
               <Lightbulb className="h-5 w-5 shrink-0" />
-              <span>Lời khuyên &amp; Kinh nghiệm ôn tập</span>
+              <span>{t('pages.interviews.tipsTitle')}</span>
             </h2>
             <p className="whitespace-pre-line break-words text-sm leading-relaxed text-[var(--color-01)] md:text-base">
               {item.tips}
@@ -608,7 +626,7 @@ function InterviewDetailPage() {
         onClose={() => setEditOpen(false)}
         onSaved={(updated) => {
           setItem(updated);
-          setToastText('Đã lưu thay đổi bài chia sẻ kinh nghiệm phỏng vấn!');
+          setToastText(t('pages.interviews.savedChangesToast'));
         }}
       />
     </main>

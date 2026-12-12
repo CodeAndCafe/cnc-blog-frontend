@@ -1,50 +1,63 @@
 /* ============================================================================
  * Code & Cafe - /about 3D Engineering Showcase & Equal-Weight Team Stylesheet
- * Adaptive Semantic System (Light #ffffff / Dark #090d1f)
- * - Content surfaces: crisp opaque layers, WCAG AA+ contrast
- * - Liquid Glass chrome: floating section dock & 3D stage HUD bars only
+ * Fully synchronized with the active site theme preset (all 6 Light & Dark presets)
+ * - Content surfaces: crisp opaque layers mapped to active --surface-* & --ink-* tokens
+ * - Liquid Glass chrome: floating section dock & 3D stage HUD bars mapped to --surface-glass*
  * - 3 equal discipline accents: Phuoc (#6941c6/#b692f6), Nguyen (#026aa2/#38bdf8), Hieu (#b82d08/#fb923c)
  * ========================================================================== */
 
 .about-canvas {
-  --about-bg: #ffffff;
-  --about-bg-tinted: #f6f7fb;
-  --about-surface: #f4f5f9;
-  --about-surface-elevated: #ffffff;
-  --about-surface-subtle: #fafbfe;
-  --about-ink: #111827;
-  --about-ink-secondary: #475569;
-  --about-ink-tertiary: #596373;
-  --about-hairline: rgba(15, 23, 42, 0.11);
-  --about-hairline-strong: rgba(15, 23, 42, 0.22);
+  --about-bg: var(--surface-page, #f2f2f7);
+  --about-bg-tinted: var(--color-13, #ebebf0);
+  --about-surface: color-mix(
+    in srgb,
+    var(--surface-page, #f2f2f7) 52%,
+    var(--surface-card, #ffffff)
+  );
+  --about-surface-elevated: var(--surface-card, #ffffff);
+  --about-surface-subtle: var(--surface-page, #f2f2f7);
+  --about-ink: var(--ink-primary, #1c1c1e);
+  --about-ink-secondary: var(--ink-secondary, #636366);
+  --about-ink-tertiary: var(--ink-muted, #6e6e73);
+  --about-hairline: var(--border-subtle, rgba(60, 60, 67, 0.11));
+  --about-hairline-strong: var(--border-strong, rgba(60, 60, 67, 0.22));
 
-  /* Neutral studio primary controls (equal weight across all 3 disciplines) */
-  --about-primary-bg: #111827;
+  /* Primary controls synced directly to active site theme accent */
+  --about-primary-bg: var(--color-02, #0071e3);
   --about-primary-fg: #ffffff;
-  --about-primary-hover: #1f2937;
+  --about-primary-hover: var(--color-03, #005bb5);
 
   /* 3 Equal Engineer Discipline Accents (Light WCAG AA+) */
   --about-accent-phuoc: #6941c6;
   --about-accent-phuoc-fg: #ffffff;
   --about-accent-nguyen: #026aa2;
   --about-accent-hieu: #b82d08;
-  --about-signal-ok: #027a48;
-  --about-signal-warn: #b45309;
-  --about-signal-err: #b42318;
+  --about-signal-ok: var(--color-08, #1d7d46);
+  --about-signal-warn: var(--color-07, #a85218);
+  --about-signal-err: var(--color-09, #c92a2a);
 
-  /* Elevation */
-  --about-shadow-card:
-    0 1px 2px rgba(15, 23, 42, 0.05), 0 10px 26px rgba(15, 23, 42, 0.05);
-  --about-shadow-elevated:
-    0 2px 10px rgba(15, 23, 42, 0.07), 0 22px 44px rgba(15, 23, 42, 0.08);
+  /* Elevation synced to active site theme */
+  --about-shadow-card: var(
+    --shadow-card,
+    0 2px 14px rgba(0, 0, 0, 0.045),
+    0 1px 2px rgba(0, 0, 0, 0.025)
+  );
+  --about-shadow-elevated: var(
+    --shadow-card-hover,
+    0 12px 28px rgba(0, 0, 0, 0.09),
+    0 2px 6px rgba(0, 0, 0, 0.04)
+  );
 
-  /* Floating Liquid Glass HUD/Dock ONLY (Light - crisp, never washed out) */
-  --about-glass-bg: rgba(255, 255, 255, 0.86);
-  --about-glass-opaque: #f4f5f9;
-  --about-glass-border: rgba(15, 23, 42, 0.14);
-  --about-glass-hover: rgba(15, 23, 42, 0.07);
-  --about-glass-shadow:
-    0 10px 30px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  /* Floating Liquid Glass HUD/Dock ONLY (Light - synced to active theme glass) */
+  --about-glass-bg: var(--surface-glass-popover, rgba(255, 255, 255, 0.92));
+  --about-glass-opaque: var(--surface-card, #ffffff);
+  --about-glass-border: var(--border-strong, rgba(60, 60, 67, 0.22));
+  --about-glass-hover: var(--surface-media-placeholder, rgba(118, 118, 128, 0.1));
+  --about-glass-shadow: var(
+    --shadow-popover,
+    0 18px 44px rgba(0, 0, 0, 0.14),
+    0 2px 8px rgba(0, 0, 0, 0.06)
+  );
 
   --about-font:
     -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text',
@@ -65,42 +78,59 @@
 }
 
 .dark .about-canvas {
-  --about-bg: #090d1f;
-  --about-bg-tinted: #0d132b;
-  --about-surface: #111936;
-  --about-surface-elevated: #172142;
-  --about-surface-subtle: #0e162f;
-  --about-ink: #f5f5f7;
-  --about-ink-secondary: #bcc5da;
-  --about-ink-tertiary: #96a4bf;
-  --about-hairline: rgba(245, 245, 247, 0.12);
-  --about-hairline-strong: rgba(245, 245, 247, 0.24);
+  --about-bg: var(--surface-page, #07080c);
+  --about-bg-tinted: color-mix(
+    in srgb,
+    var(--surface-page, #07080c) 58%,
+    var(--surface-card, #15161c)
+  );
+  --about-surface: var(--surface-card, #15161c);
+  --about-surface-elevated: var(--surface-elevated, #1e2028);
+  --about-surface-subtle: color-mix(
+    in srgb,
+    var(--surface-page, #07080c) 45%,
+    var(--surface-card, #15161c)
+  );
+  --about-ink: var(--ink-primary, #f5f5f7);
+  --about-ink-secondary: var(--ink-secondary, #a1a1a6);
+  --about-ink-tertiary: var(--ink-muted, #8e8e93);
+  --about-hairline: var(--border-subtle, rgba(255, 255, 255, 0.1));
+  --about-hairline-strong: var(--border-strong, rgba(255, 255, 255, 0.2));
 
-  --about-primary-bg: #f5f5f7;
-  --about-primary-fg: #090d1f;
-  --about-primary-hover: #e2e8f0;
+  --about-primary-bg: var(--color-02, #0a84ff);
+  --about-primary-fg: #ffffff;
+  --about-primary-hover: var(--color-03, #0071e3);
 
   /* 3 Equal Engineer Discipline Accents (Dark WCAG AA+) */
   --about-accent-phuoc: #b692f6;
   --about-accent-phuoc-fg: #090d1f;
   --about-accent-nguyen: #38bdf8;
   --about-accent-hieu: #fb923c;
-  --about-signal-ok: #34d399;
-  --about-signal-warn: #fbbf24;
-  --about-signal-err: #f87171;
+  --about-signal-ok: var(--color-08, #30d158);
+  --about-signal-warn: var(--color-07, #d9823b);
+  --about-signal-err: var(--color-09, #ff453a);
 
-  --about-shadow-card:
-    0 1px 2px rgba(0, 0, 0, 0.32), 0 14px 34px rgba(0, 0, 0, 0.32);
-  --about-shadow-elevated:
-    0 4px 14px rgba(0, 0, 0, 0.4), 0 26px 54px rgba(0, 0, 0, 0.45);
+  --about-shadow-card: var(
+    --shadow-card,
+    0 6px 24px rgba(0, 0, 0, 0.36),
+    0 1px 3px rgba(0, 0, 0, 0.24)
+  );
+  --about-shadow-elevated: var(
+    --shadow-card-hover,
+    0 14px 34px rgba(0, 0, 0, 0.5),
+    0 2px 8px rgba(0, 0, 0, 0.3)
+  );
 
-  /* Floating Liquid Glass HUD/Dock ONLY (Dark) */
-  --about-glass-bg: rgba(13, 19, 43, 0.8);
-  --about-glass-opaque: #111936;
-  --about-glass-border: rgba(245, 245, 247, 0.17);
-  --about-glass-hover: rgba(245, 245, 247, 0.1);
-  --about-glass-shadow:
-    0 14px 38px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  /* Floating Liquid Glass HUD/Dock ONLY (Dark - synced to active theme glass) */
+  --about-glass-bg: var(--surface-glass-popover, rgba(24, 25, 32, 0.94));
+  --about-glass-opaque: var(--surface-card, #15161c);
+  --about-glass-border: var(--border-strong, rgba(255, 255, 255, 0.2));
+  --about-glass-hover: var(--surface-media-placeholder, rgba(255, 255, 255, 0.08));
+  --about-glass-shadow: var(
+    --shadow-popover,
+    0 22px 54px rgba(0, 0, 0, 0.56),
+    0 4px 14px rgba(0, 0, 0, 0.34)
+  );
 }
 
 .about-tabular {
@@ -640,8 +670,8 @@
   border: 1px solid var(--about-hairline-strong);
   background: radial-gradient(
     ellipse at 50% 42%,
-    rgba(105, 65, 198, 0.06),
-    var(--about-surface) 62%,
+    var(--surface-accent-soft, rgba(105, 65, 198, 0.08)),
+    var(--about-surface-elevated) 62%,
     var(--about-bg) 100%
   );
   box-shadow: var(--about-shadow-elevated);
@@ -1036,9 +1066,9 @@
 .dark .about-hero3d {
   background: radial-gradient(
     ellipse at 50% 42%,
-    rgba(56, 189, 248, 0.08),
-    #0b1127 62%,
-    #090d1f 100%
+    var(--surface-accent-soft, rgba(56, 189, 248, 0.12)),
+    var(--about-surface) 62%,
+    var(--about-bg) 100%
   );
 }
 

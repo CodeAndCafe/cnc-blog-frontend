@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ArrowLeft, Mail } from 'lucide-react';
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import BaseDialog from '@/components/base/BaseDialog';
 import BrandLogo from '@/components/brand/BrandLogo';
@@ -21,6 +22,7 @@ export const Route = createFileRoute('/_auth/forgot-password')({
 });
 
 function ForgotPasswordPage() {
+  const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [dialogList, setDialogList] = useState({
     visible: false,
@@ -48,7 +50,7 @@ function ForgotPasswordPage() {
           className="mb-4 inline-flex min-h-[44px] items-center gap-2 text-sm text-[var(--color-05)] transition-colors hover:text-[var(--color-01)] sm:mb-6"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Back to Code &amp; Cafe</span>
+          <span>{t('pages.register.backToSite')}</span>
         </Link>
         <div className="flex justify-center">
           <Link
@@ -64,7 +66,7 @@ function ForgotPasswordPage() {
         <Card className="shadow-2xl backdrop-blur-md">
           <CardHeader className="px-4 pb-4 sm:px-6">
             <h1 className="text-center text-xl font-bold leading-snug tracking-tight text-[var(--color-01)]">
-              Forgot Password
+              {t('pages.forgotPassword.title')}
             </h1>
           </CardHeader>
           <CardContent className="px-4 sm:px-6">
@@ -76,7 +78,7 @@ function ForgotPasswordPage() {
                   name="email"
                   type="email"
                   required
-                  placeholder="Email"
+                  placeholder={t('pages.forgotPassword.emailPlaceholder')}
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -85,7 +87,7 @@ function ForgotPasswordPage() {
               </div>
               <div>
                 <Button type="submit" size="full">
-                  Send
+                  {t('pages.forgotPassword.submitBtn')}
                 </Button>
               </div>
             </form>
@@ -95,7 +97,7 @@ function ForgotPasswordPage() {
               to="/login"
               className="inline-flex min-h-[44px] items-center text-sm font-medium text-primary hover:underline"
             >
-              Back to Sign in
+              {t('pages.forgotPassword.backToLogin')}
             </Link>
           </CardFooter>
         </Card>

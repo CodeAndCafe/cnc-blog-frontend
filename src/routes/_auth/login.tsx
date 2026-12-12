@@ -74,17 +74,16 @@ function LoginPage() {
     redirect: redirectParam,
   } = Route.useSearch();
 
-  const [cookies, setCookie] = useCookies([
+  const [, setCookie] = useCookies([
     'userId',
     'userRole',
-    'locale',
     'ssoToken',
     'accessToken',
     'isLoggedIn',
     'username',
   ]);
   const { t } = useTranslation();
-  const { changeLanguage } = useLocale();
+  const { currentLocale: language, changeLanguage } = useLocale();
 
   const safeRedirectPath =
     redirectParam &&
@@ -105,7 +104,6 @@ function LoginPage() {
   });
   const [isSSOLoading, setIsSSOLoading] = useState(false);
 
-  const [language, setLanguage] = useState(cookies.locale || 'vi');
   const languageList = useMemo(
     () => [
       { name: t('common.language.en'), value: 'en' },
@@ -163,7 +161,6 @@ function LoginPage() {
   };
 
   const onChangeLanguage = (value: string) => {
-    setLanguage(value);
     changeLanguage(value);
   };
 
@@ -215,7 +212,7 @@ function LoginPage() {
       });
       window.location.href = safeRedirectPath;
     } catch (error: unknown) {
-      let message = 'Login failed. Please check your credentials.';
+      let message = t('pages.login.login_failed');
       if (isApiError(error) && error.message) {
         message = error.message;
       }
@@ -223,8 +220,8 @@ function LoginPage() {
         ...prev,
         visible: true,
         message,
-        title: 'Error',
-        submitBtn: 'Submit',
+        title: t('errors.errorBadge'),
+        submitBtn: t('common.close'),
       }));
     }
   };
@@ -245,7 +242,7 @@ function LoginPage() {
           className="mb-4 inline-flex min-h-[44px] items-center gap-2 text-sm text-[var(--color-05)] transition-colors hover:text-[var(--color-01)] sm:mb-6"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Back to Code &amp; Cafe</span>
+          <span suppressHydrationWarning>{t('pages.register.backToSite')}</span>
         </Link>
         <div className="flex justify-center">
           <Link
@@ -324,7 +321,9 @@ function LoginPage() {
                   className="flex items-center justify-center gap-2 border-2 border-[var(--color-01)] hover:bg-black/5 dark:hover:bg-white/10"
                 >
                   <KeyRound className="h-4 w-4" />
-                  {isSSOLoading ? 'Redirecting...' : t('pages.login.sso_login')}
+                  {isSSOLoading
+                    ? t('pages.login.redirecting')
+                    : t('pages.login.sso_login')}
                 </Button>
                 {ssoAccountUrl && (
                   <div className="mt-2 text-center">

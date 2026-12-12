@@ -408,7 +408,7 @@ export default function SpatialHeroCanvas({
     });
     themeObs.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['class'],
+      attributeFilter: ['class', 'data-theme-preset'],
     });
 
     const motionMq = window.matchMedia('(prefers-reduced-motion: reduce)');

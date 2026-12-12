@@ -9,6 +9,7 @@ import React, {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 
 import {
   type ThemePresetId,
@@ -30,12 +31,12 @@ interface PopoverCoords {
 
 const MODE_OPTIONS: ReadonlyArray<{
   value: Theme;
-  label: string;
+  labelKey: string;
   Icon: typeof Monitor;
 }> = [
-  { value: 'system', label: 'Hệ thống', Icon: Monitor },
-  { value: 'light', label: 'Sáng', Icon: Sun },
-  { value: 'dark', label: 'Tối', Icon: Moon },
+  { value: 'system', labelKey: 'theme.system', Icon: Monitor },
+  { value: 'light', labelKey: 'theme.light', Icon: Sun },
+  { value: 'dark', labelKey: 'theme.dark', Icon: Moon },
 ];
 
 function PresetMiniPreview({
@@ -97,6 +98,7 @@ function ThemePickerPanelContent({
   onSelectDone?: () => void;
   compact?: boolean;
 }) {
+  const { t } = useTranslation();
   const { theme, setTheme, resolvedTheme, preset, setPreset, presets } =
     useTheme();
   const isDark = resolvedTheme === 'dark';
@@ -110,14 +112,14 @@ function ThemePickerPanelContent({
     <div className="flex flex-col gap-3.5">
       <div>
         <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--color-05)]">
-          Chế độ hiển thị
+          {t('theme.appearance')}
         </p>
         <div
           role="radiogroup"
-          aria-label="Chế độ sáng tối"
+          aria-label={t('theme.appearanceAria')}
           className="grid grid-cols-3 gap-1.5 rounded-xl bg-[var(--surface-media-placeholder)] p-1"
         >
-          {MODE_OPTIONS.map(({ value, label, Icon }) => {
+          {MODE_OPTIONS.map(({ value, labelKey, Icon }) => {
             const active = theme === value;
             return (
               <button
@@ -133,7 +135,7 @@ function ThemePickerPanelContent({
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">{label}</span>
+                <span className="truncate">{t(labelKey)}</span>
               </button>
             );
           })}
@@ -143,20 +145,26 @@ function ThemePickerPanelContent({
       <div>
         <div className="mb-2 flex items-center justify-between gap-2">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-05)]">
-            Bảng màu đồng bộ
+            {t('theme.paletteTitle')}
           </p>
           <span className="rounded-full bg-[var(--surface-accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--brand-accent-ink)]">
-            Web &amp; Mobile
+            {t('theme.syncBadge')}
           </span>
         </div>
 
         <div
           role="radiogroup"
-          aria-label="Chọn bảng màu giao diện"
+          aria-label={t('theme.paletteAria')}
           className={`grid grid-cols-2 ${compact ? 'gap-2' : 'gap-2.5'}`}
         >
           {presets.map((item) => {
             const active = preset === item.id;
+            const presetName = t(`theme.presets.${item.id}.name`, {
+              defaultValue: item.name,
+            });
+            const presetTagline = t(`theme.presets.${item.id}.tagline`, {
+              defaultValue: item.taglineVi,
+            });
             return (
               <button
                 key={item.id}
@@ -174,11 +182,11 @@ function ThemePickerPanelContent({
                 <div className="flex items-start justify-between gap-1 px-0.5">
                   <div className="min-w-0">
                     <div className="truncate text-xs font-semibold text-[var(--color-01)]">
-                      {item.labelVi}
+                      {presetName}
                     </div>
                     {!compact && (
                       <div className="mt-0.5 line-clamp-1 text-[11px] text-[var(--color-05)]">
-                        {item.taglineVi}
+                        {presetTagline}
                       </div>
                     )}
                   </div>
@@ -213,6 +221,7 @@ export interface ThemeSwitcherProps {
 }
 
 export default function ThemeSwitcher({ compact = false }: ThemeSwitcherProps) {
+  const { t } = useTranslation();
   const { preset, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
@@ -225,6 +234,9 @@ export default function ThemeSwitcher({ compact = false }: ThemeSwitcherProps) {
   }, []);
 
   const activeMeta = useMemo(() => getThemePresetMeta(preset), [preset]);
+  const activePresetName = t(`theme.presets.${activeMeta.id}.name`, {
+    defaultValue: activeMeta.name,
+  });
   const isDark = mounted && resolvedTheme === 'dark';
   const swatchAccent = isDark
     ? activeMeta.swatches.accentDark
@@ -294,8 +306,8 @@ export default function ThemeSwitcher({ compact = false }: ThemeSwitcherProps) {
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`Đổi bảng màu giao diện (${activeMeta.labelVi})`}
-        title={`Giao diện: ${activeMeta.labelVi}`}
+        aria-label={t('theme.triggerAria', { name: activePresetName })}
+        title={t('theme.triggerTitle', { name: activePresetName })}
         onClick={() => setOpen((prev) => !prev)}
         className={
           compact
@@ -337,7 +349,7 @@ export default function ThemeSwitcher({ compact = false }: ThemeSwitcherProps) {
           <div
             ref={panelRef}
             role="dialog"
-            aria-label="Chọn bảng màu giao diện"
+            aria-label={t('theme.paletteAria')}
             style={{
               top: `${coords.top}px`,
               left: `${coords.left}px`,
@@ -349,15 +361,15 @@ export default function ThemeSwitcher({ compact = false }: ThemeSwitcherProps) {
             <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
               <div className="min-w-0">
                 <h2 className="text-sm font-semibold text-[var(--color-01)]">
-                  Giao diện &amp; Bảng màu
+                  {t('theme.title')}
                 </h2>
                 <p className="truncate text-xs text-[var(--color-05)]">
-                  Đang dùng: {activeMeta.labelVi}
+                  {t('theme.active', { name: activePresetName })}
                 </p>
               </div>
               <button
                 type="button"
-                aria-label="Đóng bảng chọn giao diện"
+                aria-label={t('theme.closeAria')}
                 onClick={() => setOpen(false)}
                 className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--color-01)]"
               >

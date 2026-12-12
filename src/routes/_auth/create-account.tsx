@@ -10,6 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import axios from '@/lib/axios';
 
@@ -81,11 +82,12 @@ export const Route = createFileRoute('/_auth/create-account')({
 });
 
 function CreateAccountPage() {
+  const { t } = useTranslation();
   const [dialogList, setDialogList] = useState({
     visible: false,
     message: '',
     title: '',
-    submitBtn: 'Submit',
+    submitBtn: 'OK',
   });
 
   const cloneCreateAccount = {
@@ -99,9 +101,9 @@ function CreateAccountPage() {
   };
 
   const listGender = [
-    { name: 'Male', value: 'Male' },
-    { name: 'Female', value: 'Female' },
-    { name: 'LGBT', value: 'LGBT' },
+    { name: t('pages.register.genderMale'), value: 'Male' },
+    { name: t('pages.register.genderFemale'), value: 'Female' },
+    { name: t('pages.register.genderOther'), value: 'LGBT' },
   ];
 
   const [dataCreateAccount, setDataCreateAccount] =
@@ -132,9 +134,8 @@ function CreateAccountPage() {
       setDialogList((prev) => ({
         ...prev,
         visible: true,
-        message:
-          'Username must be 2–32 characters and only contain letters, numbers, dots, underscores, or hyphens.',
-        title: 'Invalid Username',
+        message: t('pages.register.invalidUsername'),
+        title: t('errors.errorBadge'),
         submitBtn: 'OK',
       }));
       return;
@@ -143,8 +144,10 @@ function CreateAccountPage() {
       setDialogList((prev) => ({
         ...prev,
         visible: true,
-        message: `"${trimmedUsername}" is a reserved route name. Please choose a different username for your personal CV URL.`,
-        title: 'Reserved Username',
+        message: t('pages.register.reservedUsername', {
+          username: trimmedUsername,
+        }),
+        title: t('errors.errorBadge'),
         submitBtn: 'OK',
       }));
       return;
@@ -153,8 +156,8 @@ function CreateAccountPage() {
       setDialogList((prev) => ({
         ...prev,
         visible: true,
-        message: 'Passwords do not match.',
-        title: 'Error',
+        message: t('pages.register.passwordMismatch'),
+        title: t('errors.errorBadge'),
         submitBtn: 'OK',
       }));
       return;
@@ -207,7 +210,7 @@ function CreateAccountPage() {
           className="mb-4 inline-flex min-h-[44px] items-center gap-2 text-sm text-[var(--color-05)] transition-colors hover:text-[var(--color-01)] sm:mb-6"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Back to Code &amp; Cafe</span>
+          <span>{t('pages.register.backToSite')}</span>
         </Link>
         <div className="flex justify-center">
           <Link
@@ -223,7 +226,7 @@ function CreateAccountPage() {
         <Card className="shadow-2xl backdrop-blur-md">
           <CardHeader className="px-4 pb-4 sm:px-6">
             <h1 className="text-center text-xl font-bold leading-snug tracking-tight text-[var(--color-01)]">
-              Create new account
+              {t('pages.register.title')}
             </h1>
           </CardHeader>
           <CardContent className="px-4 sm:px-6">
@@ -243,7 +246,7 @@ function CreateAccountPage() {
                     name="username"
                     type="text"
                     required
-                    placeholder="Username (e.g. alexdev)"
+                    placeholder={t('pages.register.usernamePlaceholder')}
                     autoComplete="username"
                     value={dataCreateAccount.username}
                     onChange={(e) => handleChangeInput(e, 'username')}
@@ -251,17 +254,18 @@ function CreateAccountPage() {
                   />
                 </div>
                 <p className="px-1 text-xs text-[var(--color-05)]">
-                  Your personal CV page:{' '}
-                  <span className="break-all font-medium text-[var(--brand-accent-ink)]">
-                    /{dataCreateAccount.username.trim() || 'your-username'}
-                  </span>
+                  {t('pages.register.cvHint', {
+                    username: dataCreateAccount.username.trim() || 'username',
+                  })}
                 </p>
               </div>
               <div className="relative">
                 <Users className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 opacity-70" />
                 <Select>
                   <SelectTrigger className="w-full pl-10">
-                    <SelectValue placeholder="Select a gender" />
+                    <SelectValue
+                      placeholder={t('pages.register.genderPlaceholder')}
+                    />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
@@ -281,7 +285,7 @@ function CreateAccountPage() {
                   name="fullName"
                   type="text"
                   required
-                  placeholder="Full Name"
+                  placeholder={t('pages.register.fullName')}
                   autoComplete="fullName"
                   value={dataCreateAccount.fullName}
                   onChange={(e) => handleChangeInput(e, 'fullName')}
@@ -295,7 +299,7 @@ function CreateAccountPage() {
                   name="email"
                   type="email"
                   required
-                  placeholder="Email"
+                  placeholder={t('pages.register.email')}
                   autoComplete="email"
                   value={dataCreateAccount.email}
                   onChange={(e) => handleChangeInput(e, 'email')}
@@ -307,7 +311,7 @@ function CreateAccountPage() {
                   htmlFor="dateOfBirth"
                   className="block px-1 text-xs font-medium text-[var(--color-05)]"
                 >
-                  Date of Birth
+                  {t('pages.register.dateOfBirth')}
                 </label>
                 <div className="relative">
                   <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-70" />
@@ -316,7 +320,7 @@ function CreateAccountPage() {
                     name="dateOfBirth"
                     type="date"
                     required
-                    placeholder="Date Of Birth"
+                    placeholder={t('pages.register.dateOfBirth')}
                     autoComplete="dateOfBirth"
                     value={dataCreateAccount.dateOfBirth}
                     onChange={(e) => handleChangeInput(e, 'dateOfBirth')}
@@ -331,7 +335,7 @@ function CreateAccountPage() {
                   name="password"
                   type="password"
                   required
-                  placeholder="Password"
+                  placeholder={t('pages.register.password')}
                   autoComplete="current-password"
                   value={dataCreateAccount.password}
                   onChange={(e) => handleChangeInput(e, 'password')}
@@ -345,7 +349,7 @@ function CreateAccountPage() {
                   name="confirmPassword"
                   type="password"
                   required
-                  placeholder="Confirm Password"
+                  placeholder={t('pages.register.confirmPassword')}
                   autoComplete="confirm-password"
                   value={dataCreateAccount.confirmPassword}
                   onChange={(e) => handleChangeInput(e, 'confirmPassword')}
@@ -354,19 +358,19 @@ function CreateAccountPage() {
               </div>
               <div className="pt-1">
                 <Button type="submit" size="full">
-                  Create Account
+                  {t('pages.register.submitBtn')}
                 </Button>
               </div>
             </form>
           </CardContent>
           <CardFooter className="flex w-full justify-center px-4 pt-2 text-center sm:px-6">
             <p className="flex flex-wrap items-center justify-center text-sm text-[var(--color-05)]">
-              <span className="pr-1">Already have an account?</span>
+              <span className="pr-1">{t('pages.register.hasAccount')}</span>
               <Link
                 to="/login"
                 className="inline-flex min-h-[44px] items-center font-medium text-primary hover:underline"
               >
-                Sign in
+                {t('pages.register.signIn')}
               </Link>
             </p>
           </CardFooter>

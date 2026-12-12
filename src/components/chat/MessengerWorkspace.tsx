@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import {
   ChatConversationAvatar,
@@ -38,7 +39,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useChat } from '@/providers/ChatProvider';
 import { searchChatUsersRequest } from '@/requests/chat';
 import { isApiError } from '@/utils/error';
-import { formatFullTimestampVi, formatRelativeTimeVi } from '@/utils/realtimeUi';
+import { formatFullTimestamp, formatRelativeTime } from '@/utils/realtimeUi';
 import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
 
 import type { IChatUserDirectory, ISharedPostPreview } from '@/types/model/chat';
@@ -46,6 +47,12 @@ import type { IChatUserDirectory, ISharedPostPreview } from '@/types/model/chat'
 type MessengerFilter = 'all' | 'unread' | 'group';
 
 export default function MessengerWorkspace() {
+  const { t, i18n } = useTranslation();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+  const activeLang = i18n.resolvedLanguage || i18n.language || 'vi';
   const navigate = useNavigate();
   const searchStr = useLocation({ select: (location) => location.searchStr });
   const queryConversationId = useMemo(
@@ -203,10 +210,10 @@ export default function MessengerWorkspace() {
 
       const noticeMsg =
         result.status === 'forbidden'
-          ? 'Bạn không có quyền truy cập cuộc trò chuyện này.'
+          ? tRef.current('chat.forbiddenConv')
           : result.status === 'not_found'
-            ? 'Cuộc trò chuyện không tồn tại hoặc đã bị xóa.'
-            : 'Không thể tải cuộc trò chuyện lúc này. Vui lòng thử lại.';
+            ? tRef.current('chat.notFoundConv')
+            : tRef.current('chat.loadConvError');
 
       setQueryNotice(noticeMsg);
       dismissingQueryRef.current = queryConversationId;
@@ -410,7 +417,7 @@ export default function MessengerWorkspace() {
       if (filter === 'group' && conv.kind !== 'group') return false;
       if (filter === 'unread' && (conv.unreadCount || 0) <= 0) return false;
       if (!q) return true;
-      const title = getConversationDisplayTitle(conv).toLowerCase();
+      const title = getConversationDisplayTitle(conv, t).toLowerCase();
       const username = (conv.peerUser?.username || '').toLowerCase();
       const preview = (conv.lastMessagePreview || '').toLowerCase();
       const memberMatch = (conv.members || []).some(
@@ -425,7 +432,7 @@ export default function MessengerWorkspace() {
         memberMatch
       );
     });
-  }, [conversations, filter, searchQuery]);
+  }, [conversations, filter, searchQuery, t]);
 
   // Shared posts extracted from active thread messages
   const sharedPostsInThread = useMemo<ISharedPostPreview[]>(() => {
@@ -527,9 +534,7 @@ export default function MessengerWorkspace() {
       }
     } catch (error: unknown) {
       setCreateGroupError(
-        isApiError(error)
-          ? error.message
-          : 'Không thể tạo nhóm. Vui lòng thử lại.',
+        isApiError(error) ? error.message : t('chat.createGroupError'),
       );
     } finally {
       setCreatingGroup(false);
@@ -568,9 +573,7 @@ export default function MessengerWorkspace() {
       await sendMessage(activeConversationId, content);
     } catch (error: unknown) {
       setDraft(content);
-      setSendError(
-        isApiError(error) ? error.message : 'Gửi tin nhắn thất bại.',
-      );
+      setSendError(isApiError(error) ? error.message : t('chat.sendFailed'));
     } finally {
       setSending(false);
     }
@@ -605,11 +608,10 @@ export default function MessengerWorkspace() {
             <MessageCircle className="h-7 w-7" />
           </div>
           <h1 className="text-xl font-bold text-[var(--color-01)]">
-            Đăng nhập để mở Messenger
+            {t('chat.loginToOpenTitle')}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-[var(--color-05)]">
-            Nhắn tin 1-1 với tác giả bài viết, lập nhóm thảo luận và chia sẻ bài
-            viết thời gian thực trên Code &amp; Cafe.
+            {t('chat.loginToOpenDesc')}
           </p>
           <button
             type="button"
@@ -622,7 +624,7 @@ export default function MessengerWorkspace() {
             className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--color-02)] px-6 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
           >
             <LogIn className="h-4 w-4" />
-            <span>Đăng nhập ngay</span>
+            <span>{t('chat.loginNow')}</span>
           </button>
         </div>
       </main>
@@ -653,10 +655,10 @@ export default function MessengerWorkspace() {
             showOnlineDot={activeConversation.kind === 'direct' && isConnected}
           />
           <h3 className="mt-3 text-base font-bold text-[var(--color-01)]">
-            {getConversationDisplayTitle(activeConversation)}
+            {getConversationDisplayTitle(activeConversation, t)}
           </h3>
           <p className="mt-0.5 text-xs text-[var(--color-05)]">
-            {getConversationSubtitle(activeConversation)}
+            {getConversationSubtitle(activeConversation, t)}
           </p>
 
           {activeConversation.kind === 'direct' && peerUsername && (
@@ -665,7 +667,7 @@ export default function MessengerWorkspace() {
               params={{ username: peerUsername }}
               className="mt-3.5 inline-flex items-center gap-1.5 rounded-full border border-[var(--color-02)]/40 bg-[var(--color-02)]/10 px-4 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
             >
-              <span>Xem CV (@{peerUsername})</span>
+              <span>{t('chat.viewCvUser', { username: peerUsername })}</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           )}
@@ -678,11 +680,12 @@ export default function MessengerWorkspace() {
               <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--color-05)]">
                 <Users className="h-3.5 w-3.5" />
                 <span>
-                  Thành viên (
-                  {activeConversation.memberCount ||
-                    activeConversation.members?.length ||
-                    0}
-                  )
+                  {t('chat.membersHeading', {
+                    count:
+                      activeConversation.memberCount ||
+                      activeConversation.members?.length ||
+                      0,
+                  })}
                 </span>
               </h4>
 
@@ -696,7 +699,7 @@ export default function MessengerWorkspace() {
                 }`}
               >
                 <UserPlus className="h-3 w-3" />
-                <span>+ Thêm thành viên</span>
+                <span>{t('chat.addMembers')}</span>
               </button>
             </div>
 
@@ -709,7 +712,7 @@ export default function MessengerWorkspace() {
                 <button
                   type="button"
                   onClick={() => setMemberFeedback('')}
-                  aria-label="Đóng thông báo"
+                  aria-label={t('chat.dismissNoticeAria')}
                   className="rounded-full p-0.5 hover:bg-emerald-500/15"
                 >
                   <X className="h-3 w-3" />
@@ -727,7 +730,7 @@ export default function MessengerWorkspace() {
                   onAdded={(_updated, addedCount) => {
                     setShowAddMembers(false);
                     showTempMemberFeedback(
-                      `Đã thêm ${addedCount} thành viên vào nhóm`,
+                      t('chat.addedMembersFeedback', { count: addedCount }),
                     );
                   }}
                   onCancel={() => setShowAddMembers(false)}
@@ -756,7 +759,7 @@ export default function MessengerWorkspace() {
                   {member.role && member.role !== 'member' && (
                     <span className="shrink-0 rounded-full bg-[var(--color-02)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--color-02)]">
                       {member.role === 'owner' || member.role === 'admin'
-                        ? 'Trưởng nhóm'
+                        ? t('chat.adminBadge')
                         : member.role}
                     </span>
                   )}
@@ -770,12 +773,16 @@ export default function MessengerWorkspace() {
         <div className="py-4">
           <h4 className="mb-2.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--color-05)]">
             <FileText className="h-3.5 w-3.5" />
-            <span>Bài viết đã chia sẻ ({sharedPostsInThread.length})</span>
+            <span>
+              {t('chat.sharedPostsHeading', {
+                count: sharedPostsInThread.length,
+              })}
+            </span>
           </h4>
 
           {sharedPostsInThread.length === 0 ? (
             <p className="rounded-xl border border-dashed border-[var(--border-color-01)]/20 px-3 py-4 text-center text-xs text-[var(--color-05)]">
-              Chưa có bài viết nào được chia sẻ trong cuộc trò chuyện này.
+              {t('chat.noSharedPosts')}
             </p>
           ) : (
             <div className="space-y-2">
@@ -828,11 +835,11 @@ export default function MessengerWorkspace() {
         <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-4">
           <div className="flex min-w-0 items-center gap-2">
             <h1 className="truncate text-xl font-bold tracking-tight text-[var(--color-01)]">
-              Messenger
+              {t('chat.title')}
             </h1>
             {isConnected && (
               <span
-                title="Đang nhận tin nhắn trực tiếp"
+                title={t('chat.liveMessagesTitle')}
                 className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500"
               />
             )}
@@ -853,7 +860,7 @@ export default function MessengerWorkspace() {
             }`}
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>Tạo nhóm</span>
+            <span>{t('chat.createGroup')}</span>
           </button>
         </div>
 
@@ -865,7 +872,7 @@ export default function MessengerWorkspace() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm kiếm cuộc trò chuyện, người dùng..."
+              placeholder={t('chat.searchPlaceholder')}
               className="w-full rounded-full border border-[var(--border-color-01)]/20 bg-[var(--border-color-01)]/[0.06] py-2 pl-9 pr-3 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)] sm:text-sm"
             />
           </div>
@@ -875,9 +882,9 @@ export default function MessengerWorkspace() {
         <div className="flex items-center gap-1.5 border-b border-[var(--border-color-01)]/15 px-4 pb-3">
           {(
             [
-              { id: 'all', label: 'Tất cả' },
-              { id: 'unread', label: 'Chưa đọc' },
-              { id: 'group', label: 'Nhóm' },
+              { id: 'all', label: t('chat.all') },
+              { id: 'unread', label: t('chat.unread') },
+              { id: 'group', label: t('chat.groups') },
             ] as const
           ).map((tab) => (
             <button
@@ -904,7 +911,7 @@ export default function MessengerWorkspace() {
             <button
               type="button"
               onClick={() => setQueryNotice(null)}
-              aria-label="Đóng thông báo"
+              aria-label={t('chat.dismissNoticeAria')}
               className="shrink-0 rounded-full p-0.5 transition-colors hover:bg-amber-500/20"
             >
               <X className="h-3.5 w-3.5" />
@@ -920,12 +927,12 @@ export default function MessengerWorkspace() {
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[var(--color-01)]">
-                Tạo nhóm chat mới
+                {t('chat.createNewGroupBtn')}
               </span>
               <button
                 type="button"
                 onClick={() => setShowCreateGroupPanel(false)}
-                aria-label="Đóng biểu mẫu tạo nhóm"
+                aria-label={t('chat.closeCreateGroupAria')}
                 className="rounded-full p-1 text-[var(--color-05)] hover:text-[var(--color-01)]"
               >
                 <X className="h-3.5 w-3.5" />
@@ -936,7 +943,7 @@ export default function MessengerWorkspace() {
               type="text"
               value={newGroupTitle}
               onChange={(e) => setNewGroupTitle(e.target.value)}
-              placeholder="Tên nhóm chat..."
+              placeholder={t('chat.groupNamePlaceholder')}
               maxLength={80}
               className="w-full rounded-xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
             />
@@ -945,7 +952,7 @@ export default function MessengerWorkspace() {
               type="text"
               value={newGroupUserQuery}
               onChange={(e) => setNewGroupUserQuery(e.target.value)}
-              placeholder="Tìm thành viên theo tên hoặc @username..."
+              placeholder={t('chat.searchMemberPlaceholder')}
               className="w-full rounded-xl border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-3 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] sm:text-xs"
             />
 
@@ -953,11 +960,11 @@ export default function MessengerWorkspace() {
               {loadingNewGroupUsers ? (
                 <div className="flex items-center justify-center py-3 text-xs text-[var(--color-05)]">
                   <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                  <span>Đang tải...</span>
+                  <span>{t('common.loading')}</span>
                 </div>
               ) : newGroupCandidates.length === 0 ? (
                 <p className="py-2 text-center text-xs text-[var(--color-05)]">
-                  Không tìm thấy thành viên phù hợp
+                  {t('chat.noMembersFound')}
                 </p>
               ) : (
                 newGroupCandidates.map((user) => {
@@ -1009,7 +1016,9 @@ export default function MessengerWorkspace() {
 
             <div className="flex items-center justify-between pt-1">
               <span className="text-[11px] text-[var(--color-05)]">
-                Đã chọn {newGroupSelectedIds.length} thành viên
+                {t('chat.selectedMembers', {
+                  count: newGroupSelectedIds.length,
+                })}
               </span>
               <button
                 type="submit"
@@ -1023,7 +1032,7 @@ export default function MessengerWorkspace() {
                 {creatingGroup && (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 )}
-                <span>Tạo nhóm</span>
+                <span>{t('chat.createGroup')}</span>
               </button>
             </div>
           </form>
@@ -1034,16 +1043,16 @@ export default function MessengerWorkspace() {
           {searchQuery.trim().length > 0 && (
             <div className="mb-2.5 border-b border-[var(--border-color-01)]/15 pb-2.5">
               <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-05)]">
-                Mọi người trên Code &amp; Cafe
+                {t('chat.peopleOnSite')}
               </p>
               {searchingUsers ? (
                 <div className="flex items-center justify-center py-3 text-xs text-[var(--color-05)]">
                   <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                  <span>Đang tìm kiếm...</span>
+                  <span>{t('chat.searching')}</span>
                 </div>
               ) : directoryUsers.length === 0 ? (
                 <p className="px-2 py-1.5 text-xs text-[var(--color-05)]">
-                  Không tìm thấy thành viên phù hợp
+                  {t('chat.noMembersFound')}
                 </p>
               ) : (
                 <div className="space-y-0.5">
@@ -1064,7 +1073,7 @@ export default function MessengerWorkspace() {
                         </p>
                       </div>
                       <span className="rounded-full bg-[var(--color-02)]/10 px-2.5 py-1 text-[11px] font-semibold text-[var(--color-02)]">
-                        Nhắn tin
+                        {t('chat.messageBtn')}
                       </span>
                     </button>
                   ))}
@@ -1091,13 +1100,13 @@ export default function MessengerWorkspace() {
               <MessageCircle className="mx-auto mb-2.5 h-9 w-9 text-[var(--color-05)]/40" />
               <p className="text-sm font-semibold text-[var(--color-01)]">
                 {filter === 'unread'
-                  ? 'Không có cuộc trò chuyện chưa đọc'
+                  ? t('chat.emptyUnread')
                   : filter === 'group'
-                    ? 'Chưa có nhóm chat nào'
-                    : 'Chưa có cuộc trò chuyện nào'}
+                    ? t('chat.emptyGroups')
+                    : t('chat.emptyConversations')}
               </p>
               <p className="mt-1 text-xs text-[var(--color-05)]">
-                Tìm kiếm thành viên hoặc tạo nhóm chat mới để bắt đầu.
+                {t('chat.emptyConversationsHint')}
               </p>
             </div>
           ) : (
@@ -1128,19 +1137,26 @@ export default function MessengerWorkspace() {
                               : 'font-semibold text-[var(--color-01)]'
                           }`}
                         >
-                          {getConversationDisplayTitle(conv)}
+                          {getConversationDisplayTitle(conv, t)}
                         </p>
                         {conv.lastMessageAt && (
                           <time
                             dateTime={conv.lastMessageAt}
-                            title={formatFullTimestampVi(conv.lastMessageAt)}
+                            title={formatFullTimestamp(
+                              conv.lastMessageAt,
+                              activeLang,
+                            )}
                             className={`shrink-0 text-[11px] ${
                               hasUnread
                                 ? 'font-semibold text-[var(--color-02)]'
                                 : 'text-[var(--color-05)]'
                             }`}
                           >
-                            {formatRelativeTimeVi(conv.lastMessageAt, nowMs)}
+                            {formatRelativeTime(
+                              conv.lastMessageAt,
+                              activeLang,
+                              nowMs,
+                            )}
                           </time>
                         )}
                       </div>
@@ -1153,7 +1169,8 @@ export default function MessengerWorkspace() {
                               : 'text-[var(--color-05)]'
                           }`}
                         >
-                          {conv.lastMessagePreview || 'Bắt đầu cuộc trò chuyện'}
+                          {conv.lastMessagePreview ||
+                            t('chat.startConversationPreview')}
                         </p>
                         {hasUnread && (
                           <span className="inline-flex min-h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] px-1.5 text-[10px] font-bold leading-none text-white">
@@ -1184,7 +1201,7 @@ export default function MessengerWorkspace() {
                 <button
                   type="button"
                   onClick={handleBackToList}
-                  aria-label="Quay lại danh sách"
+                  aria-label={t('chat.backToListAria')}
                   className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)] min-[768px]:hidden"
                 >
                   <ArrowLeft className="h-5 w-5" />
@@ -1216,11 +1233,10 @@ export default function MessengerWorkspace() {
               <MessageCircle className="h-8 w-8" />
             </div>
             <h2 className="text-lg font-bold text-[var(--color-01)]">
-              Chào mừng đến với Code &amp; Cafe Messenger
+              {t('chat.welcomeTitle')}
             </h2>
             <p className="mt-1.5 max-w-sm text-sm text-[var(--color-05)]">
-              Chọn một cuộc trò chuyện ở cột bên trái, tìm kiếm thành viên hoặc
-              tạo nhóm mới để thảo luận bài viết.
+              {t('chat.welcomeDesc')}
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
               <button
@@ -1229,7 +1245,7 @@ export default function MessengerWorkspace() {
                 className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-color-01)]/25 bg-[var(--color-11)] px-4 py-2 text-xs font-semibold text-[var(--color-01)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)] min-[768px]:hidden"
               >
                 <ArrowLeft className="h-4 w-4" />
-                <span>Danh sách cuộc trò chuyện</span>
+                <span>{t('chat.conversationListBtn')}</span>
               </button>
               <button
                 type="button"
@@ -1240,7 +1256,7 @@ export default function MessengerWorkspace() {
                 className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-02)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90"
               >
                 <Plus className="h-4 w-4" />
-                <span>+ Tạo nhóm mới</span>
+                <span>{t('chat.createNewGroupBtn')}</span>
               </button>
             </div>
           </div>
@@ -1252,7 +1268,7 @@ export default function MessengerWorkspace() {
                 <button
                   type="button"
                   onClick={handleBackToList}
-                  aria-label="Quay lại danh sách"
+                  aria-label={t('chat.backToListAria')}
                   className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)] min-[768px]:hidden"
                 >
                   <ArrowLeft className="h-5 w-5" />
@@ -1268,7 +1284,7 @@ export default function MessengerWorkspace() {
 
                 <div className="min-w-0 flex-1">
                   <h2 className="truncate text-sm font-bold leading-tight text-[var(--color-01)] sm:text-base">
-                    {getConversationDisplayTitle(activeConversation)}
+                    {getConversationDisplayTitle(activeConversation, t)}
                   </h2>
                   <div className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-[var(--color-05)]">
                     {activeConversation.kind === 'direct' && peerUsername ? (
@@ -1282,7 +1298,7 @@ export default function MessengerWorkspace() {
                       </Link>
                     ) : (
                       <span className="truncate">
-                        {getConversationSubtitle(activeConversation)}
+                        {getConversationSubtitle(activeConversation, t)}
                       </span>
                     )}
 
@@ -1299,7 +1315,7 @@ export default function MessengerWorkspace() {
                             : 'text-[var(--color-05)]'
                         }
                       >
-                        {isConnected ? 'Trực tiếp' : 'Đang kết nối'}
+                        {isConnected ? t('common.live') : t('common.connecting')}
                       </span>
                     </span>
                   </div>
@@ -1311,8 +1327,8 @@ export default function MessengerWorkspace() {
                   <button
                     type="button"
                     onClick={handleOpenAddMembers}
-                    title="Thêm thành viên vào nhóm"
-                    aria-label="Thêm thành viên vào nhóm"
+                    title={t('chat.addMembersToGroupAria')}
+                    aria-label={t('chat.addMembersToGroupAria')}
                     className={`inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-full border p-0 text-xs font-semibold transition-colors sm:h-auto sm:w-auto sm:px-3 sm:py-1.5 ${
                       showAddMembers
                         ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
@@ -1320,7 +1336,9 @@ export default function MessengerWorkspace() {
                     }`}
                   >
                     <UserPlus className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-                    <span className="hidden sm:inline">Thêm thành viên</span>
+                    <span className="hidden sm:inline">
+                      {t('chat.addMembers')}
+                    </span>
                   </button>
                 )}
 
@@ -1329,10 +1347,10 @@ export default function MessengerWorkspace() {
                   onClick={() => setShowInfoPane((prev) => !prev)}
                   title={
                     showInfoPane
-                      ? 'Ẩn thông tin hội thoại'
-                      : 'Hiện thông tin hội thoại'
+                      ? t('chat.hideInfoTitle')
+                      : t('chat.showInfoTitle')
                   }
-                  aria-label="Chuyển đổi bảng thông tin"
+                  aria-label={t('chat.toggleInfoAria')}
                   className={`hidden h-9 w-9 items-center justify-center rounded-full border transition-colors lg:inline-flex ${
                     showInfoPane
                       ? 'border-[var(--color-02)] bg-[var(--color-02)]/15 text-[var(--color-02)]'
@@ -1345,8 +1363,8 @@ export default function MessengerWorkspace() {
                 <button
                   type="button"
                   onClick={() => setMobileShowInfo((prev) => !prev)}
-                  title="Thông tin hội thoại & thành viên"
-                  aria-label="Mở thông tin hội thoại"
+                  title={t('chat.infoMembersTitle')}
+                  aria-label={t('chat.openInfoAria')}
                   className={`inline-flex h-10 w-10 items-center justify-center rounded-full border transition-colors sm:h-9 sm:w-9 lg:hidden ${
                     mobileShowInfo
                       ? 'border-[var(--color-02)] bg-[var(--color-02)]/15 text-[var(--color-02)]'
@@ -1373,11 +1391,10 @@ export default function MessengerWorkspace() {
                     size="lg"
                   />
                   <p className="mt-3 text-base font-bold text-[var(--color-01)]">
-                    {getConversationDisplayTitle(activeConversation)}
+                    {getConversationDisplayTitle(activeConversation, t)}
                   </p>
                   <p className="mt-1 max-w-xs text-xs text-[var(--color-05)]">
-                    Bắt đầu cuộc trò chuyện bằng một tin nhắn hoặc chia sẻ bài
-                    viết từ trang blog.
+                    {t('chat.emptyThreadHint')}
                   </p>
                   {activeConversation.kind === 'group' && (
                     <button
@@ -1386,7 +1403,7 @@ export default function MessengerWorkspace() {
                       className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-[var(--color-02)]/35 bg-[var(--color-02)]/10 px-4 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
                     >
                       <UserPlus className="h-3.5 w-3.5" />
-                      <span>Thêm thành viên vào nhóm</span>
+                      <span>{t('chat.addMembersToGroupAria')}</span>
                     </button>
                   )}
                 </div>
@@ -1397,7 +1414,7 @@ export default function MessengerWorkspace() {
                   const senderName =
                     msg.sender?.fullName ||
                     msg.sender?.username ||
-                    'Thành viên';
+                    t('chat.memberFallback');
                   return (
                     <div
                       key={msg.id}
@@ -1450,10 +1467,17 @@ export default function MessengerWorkspace() {
 
                           <time
                             dateTime={msg.createdAt}
-                            title={formatFullTimestampVi(msg.createdAt)}
+                            title={formatFullTimestamp(
+                              msg.createdAt,
+                              activeLang,
+                            )}
                             className="px-1 text-[11px] text-[var(--color-05)]"
                           >
-                            {formatRelativeTimeVi(msg.createdAt, nowMs)}
+                            {formatRelativeTime(
+                              msg.createdAt,
+                              activeLang,
+                              nowMs,
+                            )}
                           </time>
                         </div>
                       </div>
@@ -1475,8 +1499,8 @@ export default function MessengerWorkspace() {
               <button
                 type="button"
                 disabled
-                title="Emoji và gửi tệp sẽ triển khai sau"
-                aria-label="Gửi tệp (sẽ triển khai sau)"
+                title={t('chat.attachmentsSoonTitle')}
+                aria-label={t('chat.attachFileSoonAria')}
                 className="hidden h-9 w-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-[var(--color-05)]/50 opacity-60 sm:inline-flex"
               >
                 <Paperclip className="h-[18px] w-[18px]" />
@@ -1484,8 +1508,8 @@ export default function MessengerWorkspace() {
               <button
                 type="button"
                 disabled
-                title="Emoji và gửi tệp sẽ triển khai sau"
-                aria-label="Emoji (sẽ triển khai sau)"
+                title={t('chat.attachmentsSoonTitle')}
+                aria-label={t('chat.emojiSoonAria')}
                 className="hidden h-9 w-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-[var(--color-05)]/50 opacity-60 sm:inline-flex"
               >
                 <Smile className="h-[18px] w-[18px]" />
@@ -1499,8 +1523,8 @@ export default function MessengerWorkspace() {
                 onKeyDown={handleComposerKeyDown}
                 placeholder={
                   isDesktop
-                    ? 'Nhập tin nhắn... (Enter để gửi, Shift+Enter để xuống dòng)'
-                    : 'Nhập tin nhắn...'
+                    ? t('chat.messagePlaceholder')
+                    : t('chat.dockMessagePlaceholder')
                 }
                 className="max-h-32 min-h-[40px] flex-1 resize-none overflow-y-auto rounded-2xl border border-border bg-muted/60 px-3.5 py-2 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)] sm:px-4 sm:py-2.5 sm:text-sm"
               />
@@ -1509,7 +1533,7 @@ export default function MessengerWorkspace() {
                 type="button"
                 disabled={sending || !draft.trim()}
                 onClick={() => void handleSendMessage()}
-                aria-label="Gửi tin nhắn"
+                aria-label={t('chat.sendMessageAria')}
                 className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {sending ? (
@@ -1535,7 +1559,7 @@ export default function MessengerWorkspace() {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Thông tin hội thoại"
+          aria-label={t('chat.infoTitle')}
           onClick={() => setMobileShowInfo(false)}
           className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-[1px] lg:hidden"
         >
@@ -1545,12 +1569,12 @@ export default function MessengerWorkspace() {
           >
             <div className="mb-3 flex items-center justify-between border-b border-[var(--border-color-01)]/15 pb-2.5">
               <span className="text-sm font-bold text-[var(--color-01)]">
-                Thông tin hội thoại
+                {t('chat.infoTitle')}
               </span>
               <button
                 type="button"
                 onClick={() => setMobileShowInfo(false)}
-                aria-label="Đóng bảng thông tin"
+                aria-label={t('chat.closeInfo')}
                 className="rounded-full p-1 text-[var(--color-05)] hover:bg-[var(--border-color-01)]/10 hover:text-[var(--color-01)]"
               >
                 <X className="h-4 w-4" />

@@ -48,12 +48,6 @@ interface AboutClientProps {
   initialTeam: IAboutTeamPayload;
 }
 
-const LOCALE_OPTIONS: ReadonlyArray<{ code: AboutLocale; label: string }> = [
-  { code: 'vi', label: 'VI' },
-  { code: 'en', label: 'EN' },
-  { code: 'ja', label: 'JA' },
-];
-
 const SECTION_IDS = ['stage', 'labs', 'architecture', 'team'] as const;
 type SectionId = (typeof SECTION_IDS)[number];
 
@@ -108,16 +102,17 @@ export default function AboutClient({
   const { i18n } = useTranslation();
   const userId = useSelector((state: IUserState) => state.user.userId);
   const storeUsername = useSelector((state: IUserState) => state.user.username);
-  const [cookies, setCookie] = useCookies([
+  const [cookies] = useCookies([
     'userId',
     'username',
     'accessToken',
     'ssoToken',
-    'locale',
   ]);
 
   const [mounted, setMounted] = useState(false);
-  const [locale, setLocale] = useState<AboutLocale>(initialLocale);
+  const [locale, setLocale] = useState<AboutLocale>(() =>
+    normalizeAboutLocale(i18n.resolvedLanguage || i18n.language || initialLocale),
+  );
   const [activeSection, setActiveSection] = useState<SectionId>('stage');
   const [selectedHeroMember, setSelectedHeroMember] =
     useState<TeamMemberKey | null>(null);
@@ -144,26 +139,6 @@ export default function AboutClient({
       i18n.off('languageChanged', syncExternalLang);
     };
   }, [i18n]);
-
-  const handleLocaleChange = useCallback(
-    (next: AboutLocale) => {
-      setLocale(next);
-      setCookie('locale', next, { path: '/', maxAge: 365 * 24 * 60 * 60 });
-      if (i18n.language !== next) {
-        void i18n.changeLanguage(next);
-      }
-      if (typeof document !== 'undefined') {
-        document.documentElement.lang = next;
-      }
-    },
-    [i18n, setCookie],
-  );
-
-  const handleCycleLocale = useCallback(() => {
-    const idx = LOCALE_OPTIONS.findIndex((o) => o.code === locale);
-    const next = LOCALE_OPTIONS[(idx + 1) % LOCALE_OPTIONS.length].code;
-    handleLocaleChange(next);
-  }, [locale, handleLocaleChange]);
 
   // Passive scroll progress bar + hero 3D scroll waypoint ref (zero React setState)
   useEffect(() => {
@@ -329,9 +304,9 @@ export default function AboutClient({
             })}
           </nav>
 
-          <div className="about-glass-dock__tools">
-            {isAuthenticated &&
-              (resolvedUsername ? (
+          {isAuthenticated && (
+            <div className="about-glass-dock__tools">
+              {resolvedUsername ? (
                 <Link
                   to="/$username"
                   params={{ username: resolvedUsername }}
@@ -345,39 +320,9 @@ export default function AboutClient({
                   <UserCircle2 className="h-4 w-4" aria-hidden="true" />
                   <span>{copy.nav.memberLinks.cvStudio}</span>
                 </Link>
-              ))}
-
-            <button
-              type="button"
-              onClick={handleCycleLocale}
-              className="about-glass-dock__lang-cycle"
-              aria-label={copy.nav.localeGroupAriaLabel}
-            >
-              <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{locale.toUpperCase()}</span>
-            </button>
-
-            <div
-              className="about-glass-dock__lang-group"
-              role="group"
-              aria-label={copy.nav.localeGroupAriaLabel}
-            >
-              {LOCALE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.code}
-                  type="button"
-                  aria-pressed={locale === opt.code}
-                  onClick={() => handleLocaleChange(opt.code)}
-                  className={cn(
-                    'about-glass-dock__lang-btn',
-                    locale === opt.code && 'about-glass-dock__lang-btn--active',
-                  )}
-                >
-                  {opt.label}
-                </button>
-              ))}
+              )}
             </div>
-          </div>
+          )}
         </div>
       </div>
 
