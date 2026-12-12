@@ -26,8 +26,7 @@ import {
   type IRootShellLoaderData,
   getRootShellDataFn,
 } from '@/server/loaders';
-import variablesCss from '@/styles/_variable.scss?url';
-import globalsCss from '@/styles/globals.scss?url';
+import appCss from '@/styles/app.scss?url';
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('theme');var d=t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d){document.documentElement.classList.add('dark');}else{document.documentElement.classList.remove('dark');}}catch(e){}})();`;
 
@@ -73,8 +72,7 @@ export const Route = createRootRoute({
         { name: 'twitter:description', content: SITE_DESCRIPTION },
       ],
       links: [
-        { rel: 'stylesheet', href: globalsCss },
-        { rel: 'stylesheet', href: variablesCss },
+        { rel: 'stylesheet', href: appCss },
         { rel: 'icon', href: '/favicon.ico', sizes: 'any' },
         { rel: 'icon', type: 'image/png', href: '/icon.png' },
         { rel: 'apple-touch-icon', href: '/apple-icon.png' },

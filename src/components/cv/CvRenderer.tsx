@@ -31,8 +31,6 @@ import {
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
-import '@/styles/cv.scss';
-
 import PostBlog from '@/components/post-blog';
 import { Button } from '@/components/ui/button';
 

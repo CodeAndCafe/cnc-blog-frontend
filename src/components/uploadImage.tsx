@@ -1,7 +1,5 @@
 import { useRef, useState } from 'react';
 
-import '@/styles/components/upload-image.scss';
-
 import axios from '@/lib/axios';
 
 import BaseDialog from '@/components/base/BaseDialog';

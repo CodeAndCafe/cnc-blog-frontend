@@ -1,0 +1,151 @@
+// =============================================================================
+// Design Tokens — Unified Light & Dark CSS Custom Properties
+// Single source of truth for typography, Tailwind HSL theme, semantic surfaces,
+// Code & Cafe brand palette, and legacy --color-01..14 aliases.
+// =============================================================================
+
+:root {
+  /* Typography */
+  --font-sans: 'Inter Variable', 'Inter';
+  --font-serif: 'Lora Variable', 'Lora';
+
+  /* Tailwind / Radix HSL theme tokens (Light) */
+  --background: 0 0% 100%;
+  --foreground: 222.2 84% 4.9%;
+  --card: 0 0% 100%;
+  --card-foreground: 222.2 84% 4.9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222.2 84% 4.9%;
+  --primary: 222.2 47.4% 11.2%;
+  --primary-foreground: 210 40% 98%;
+  --secondary: 210 40% 96.1%;
+  --secondary-foreground: 222.2 47.4% 11.2%;
+  --muted: 210 40% 96.1%;
+  --muted-foreground: 215.4 16.3% 46.9%;
+  --accent: 210 40% 96.1%;
+  --accent-foreground: 222.2 47.4% 11.2%;
+  --destructive: 0 84.2% 60.2%;
+  --destructive-foreground: 210 40% 98%;
+  --border: 214.3 31.8% 91.4%;
+  --input: 214.3 31.8% 91.4%;
+  --ring: 222.2 84% 4.9%;
+  --radius: 0.5rem;
+  --chart-1: 12 76% 61%;
+  --chart-2: 173 58% 39%;
+  --chart-3: 197 37% 24%;
+  --chart-4: 43 74% 66%;
+  --chart-5: 27 87% 67%;
+
+  /* Legacy palette aliases (preserved for backward compatibility) */
+  --color-01: #1a1a1a;
+  --color-02: #6941c6;
+  --color-03: #3538cd;
+  --color-04: #c11574;
+  --color-05: #667085;
+  --color-06: #026aa2;
+  --color-07: #c4320a;
+  --color-08: #027a48;
+  --color-09: #c01048;
+  --color-10: #363f72;
+  --color-11: #ffffff;
+  --color-12: #090d1f;
+  --color-13: #ecf0f1;
+  --color-14: #121212;
+  --color-11-opacity: rgb(255, 255, 255, 0.5);
+  --border-color-01: rgb(0, 0, 0, 0.34);
+  --filter-01: unset;
+  --brightness-02: 100;
+  --brightness-03: 0;
+
+  /* Semantic tokens (Light) */
+  --ink-primary: var(--color-01);
+  --ink-secondary: var(--color-05);
+  --ink-accent: var(--color-02);
+  --ink-masthead: var(--color-12);
+  --surface-page: var(--color-11);
+  --surface-glass: rgba(255, 255, 255, 0.88);
+  --surface-media-placeholder: rgba(128, 128, 128, 0.08);
+  --border-subtle: rgba(9, 13, 31, 0.12);
+  --border-divider: var(--border-color-01);
+
+  /* Code & Cafe WCAG AA/AAA brand tokens (Light) */
+  --brand-code-start: #6941c6;
+  --brand-code-end: #3538cd;
+  --brand-cafe-start: #c4320a;
+  --brand-cafe-end: #d97706;
+  --brand-accent-ink: #6941c6;
+  --brand-bracket-start: #0f172a;
+  --brand-bracket-end: #334155;
+  --brand-bean-start: #d98032;
+  --brand-bean-end: #8f4212;
+  --brand-bean-shade-start: #c46d22;
+  --brand-bean-shade-end: #7b360d;
+  --brand-amp: #a85218;
+}
+
+.dark {
+  /* Tailwind / Radix HSL theme tokens (Dark) */
+  --background: 229 55% 8%;
+  --foreground: 210 40% 98%;
+  --card: 222.2 84% 4.9%;
+  --card-foreground: 210 40% 98%;
+  --popover: 222.2 84% 4.9%;
+  --popover-foreground: 210 40% 98%;
+  --primary: 210 40% 98%;
+  --primary-foreground: 222.2 47.4% 11.2%;
+  --secondary: 217.2 32.6% 17.5%;
+  --secondary-foreground: 210 40% 98%;
+  --muted: 217.2 32.6% 17.5%;
+  --muted-foreground: 215 20.2% 65.1%;
+  --accent: 217.2 32.6% 17.5%;
+  --accent-foreground: 210 40% 98%;
+  --destructive: 0 62.8% 30.6%;
+  --destructive-foreground: 210 40% 98%;
+  --border: 217.2 32.6% 17.5%;
+  --input: 217.2 32.6% 17.5%;
+  --ring: 212.7 26.8% 83.9%;
+  --chart-1: 220 70% 50%;
+  --chart-2: 160 60% 45%;
+  --chart-3: 30 80% 55%;
+  --chart-4: 280 65% 60%;
+  --chart-5: 340 75% 55%;
+
+  /* Legacy palette aliases (Dark) */
+  --color-01: #ffffff;
+  --color-02: #6941c6;
+  --color-03: #3538cd;
+  --color-04: #c11574;
+  --color-05: #c0c5d0;
+  --color-06: #026aa2;
+  --color-07: #c4320a;
+  --color-08: #027a48;
+  --color-09: #c01048;
+  --color-10: #363f72;
+  --color-11: #090d1f;
+  --color-12: #ffffff;
+  --color-13: #ecf0f1;
+  --color-14: #121212;
+  --color-11-opacity: rgb(9, 13, 31, 0.5);
+  --border-color-01: #ffffff;
+  --filter-01: brightness(100);
+  --brightness-02: 0;
+  --brightness-03: 100;
+
+  /* Semantic tokens (Dark) */
+  --surface-glass: rgba(9, 13, 31, 0.86);
+  --border-subtle: rgba(245, 245, 247, 0.14);
+
+  /* Code & Cafe WCAG AA/AAA brand tokens (Dark) */
+  --brand-code-start: #9e77ed;
+  --brand-code-end: #818cf8;
+  --brand-cafe-start: #f59e0b;
+  --brand-cafe-end: #fbbf24;
+  --brand-accent-ink: #a78bfa;
+  --brand-bracket-start: #f8fafc;
+  --brand-bracket-end: #94a3b8;
+  --brand-bean-start: #f8c484;
+  --brand-bean-end: #d47428;
+  --brand-bean-shade-start: #e8aa63;
+  --brand-bean-shade-end: #bf621d;
+  --brand-amp: #d9823b;
+}

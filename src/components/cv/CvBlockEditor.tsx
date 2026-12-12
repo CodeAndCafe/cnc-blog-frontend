@@ -17,8 +17,6 @@ import {
 } from 'lucide-react';
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
-import 'react-quill/dist/quill.snow.css';
-
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';

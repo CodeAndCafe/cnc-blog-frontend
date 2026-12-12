@@ -5,8 +5,6 @@ import dayjs from 'dayjs';
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
-import '@/styles/components/blog-detail.scss';
-
 import { isReservedUsername } from '@/lib/seo/site';
 
 import BaseTab from '@/components/base/BaseTab';

@@ -9,6 +9,7 @@ import AboutClient from '@/components/pages/AboutClient';
 import { JsonLd } from '@/components/seo/JsonLd';
 
 import { type IAboutLoaderData, getAboutDataFn } from '@/server/loaders';
+import aboutCss from '@/styles/about.scss?url';
 
 const OG_LOCALE_MAP: Record<AboutLocale, string> = {
   vi: 'vi_VN',
@@ -52,6 +53,7 @@ export const Route = createFileRoute('/about')({
         height: 630,
         alt: `${SITE_NAME} Engineering Team`,
       },
+      extraLinks: [{ rel: 'stylesheet', href: aboutCss }],
     });
   },
   component: AboutPage,

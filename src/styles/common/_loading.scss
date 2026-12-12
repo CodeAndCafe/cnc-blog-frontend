@@ -3,8 +3,21 @@
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  color: var(--color-11);
+  color: var(--surface-page);
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100px;
+    height: 100%;
+    background-color: var(--surface-page);
+    animation: cnc-loading-move 4s linear infinite;
+    z-index: -1;
+  }
 }
+
 .loading-text {
   font-size: 80px;
   letter-spacing: 5px;
@@ -13,18 +26,8 @@
   position: relative;
   mix-blend-mode: difference;
 }
-.loading::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100px;
-  height: 100%;
-  background-color: var(--color-11);
-  animation: move 4s linear infinite;
-  z-index: -1;
-}
-@keyframes move {
+
+@keyframes cnc-loading-move {
   0%,
   100% {
     left: 0;

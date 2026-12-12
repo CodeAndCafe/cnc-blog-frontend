@@ -28,11 +28,11 @@ export default function BaseTab({ name }: TabType) {
   const background = `${color}2A`;
 
   return (
-    <div
+    <span
       style={{ color, backgroundColor: background }}
-      className="max-w-full break-words rounded-full px-[10px] py-[2px] text-sm font-medium leading-5"
+      className="inline-flex w-fit max-w-full items-center break-words rounded-full px-[10px] py-[2px] text-sm font-medium leading-5"
     >
       {name}
-    </div>
+    </span>
   );
 }

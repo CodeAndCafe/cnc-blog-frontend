@@ -23,8 +23,6 @@ import { useCookies } from 'react-cookie';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 
-import '@/styles/about.scss';
-
 import {
   type AboutLocale,
   type IAboutTeamPayload,

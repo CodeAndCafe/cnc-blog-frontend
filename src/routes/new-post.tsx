@@ -9,9 +9,7 @@ import React, {
   useState,
 } from 'react';
 import { Cookies } from 'react-cookie';
-
-import 'react-quill/dist/quill.snow.css';
-import '@/styles/new-post.scss';
+import quillSnowCss from 'react-quill/dist/quill.snow.css?url';
 
 import { requireAuthGuard } from '@/lib/auth-guard';
 
@@ -26,6 +24,7 @@ import UploadImage from '@/components/uploadImage';
 import { getCategoriesRequest } from '@/requests/common/categories';
 import { uploadImageRequest } from '@/requests/common/uploadImg';
 import { createPostRequest } from '@/requests/posts';
+import newPostCss from '@/styles/new-post.scss?url';
 import { isApiError } from '@/utils/error';
 
 const ReactQuillLazy = React.lazy(() => import('react-quill'));
@@ -36,6 +35,10 @@ export const Route = createFileRoute('/new-post')({
     meta: [
       { title: 'New Post | Code & Cafe' },
       { name: 'robots', content: 'noindex, nofollow, nocache' },
+    ],
+    links: [
+      { rel: 'stylesheet', href: quillSnowCss },
+      { rel: 'stylesheet', href: newPostCss },
     ],
   }),
   component: NewPostPage,

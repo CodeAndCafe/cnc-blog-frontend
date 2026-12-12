@@ -5,8 +5,6 @@ import dayjs from 'dayjs';
 import { ArrowUpRight } from 'lucide-react';
 import { useDispatch } from 'react-redux';
 
-import '@/styles/components/post-blog.scss';
-
 import { isReservedUsername } from '@/lib/seo/site';
 
 import PostShareActions from '@/components/chat/PostShareActions';
@@ -135,7 +133,7 @@ export default function PostBlog({
           </p>
         )}
         {!!postItems?.categories?.length && (
-          <div className="post-category">
+          <div className="post-category flex flex-wrap gap-2">
             {postItems.categories.map((item, index) => (
               <BaseTab key={`${item}-${index}`} name={item} />
             ))}

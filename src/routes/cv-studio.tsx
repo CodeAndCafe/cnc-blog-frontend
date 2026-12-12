@@ -25,8 +25,7 @@ import {
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useCookies } from 'react-cookie';
-
-import '@/styles/cv.scss';
+import quillSnowCss from 'react-quill/dist/quill.snow.css?url';
 
 import { requireAuthGuard } from '@/lib/auth-guard';
 
@@ -38,6 +37,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 
 import { getMyCvRequest, saveMyCvRequest } from '@/requests/cv';
+import cvCss from '@/styles/cv.scss?url';
 import { isApiError } from '@/utils/error';
 
 import {
@@ -68,6 +68,10 @@ export const Route = createFileRoute('/cv-studio')({
     meta: [
       { title: 'CV Studio | Code & Cafe' },
       { name: 'robots', content: 'noindex, nofollow, nocache' },
+    ],
+    links: [
+      { rel: 'stylesheet', href: quillSnowCss },
+      { rel: 'stylesheet', href: cvCss },
     ],
   }),
   component: CvStudioPage,
