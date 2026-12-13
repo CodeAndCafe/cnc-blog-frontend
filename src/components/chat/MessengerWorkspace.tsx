@@ -24,6 +24,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
+  useChatKeyboardScroll,
+  useMobileVisualViewport,
+} from '@/hooks/useChatKeyboardScroll';
+
+import {
   ChatConversationAvatar,
   ChatUserAvatar,
 } from '@/components/chat/ChatAvatar';
@@ -122,12 +127,13 @@ export default function MessengerWorkspace() {
   const [sendError, setSendError] = useState('');
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isDesktopRef = useRef(false);
   const conversationsRef = useRef(conversations);
   const dismissingQueryRef = useRef<string | null>(null);
+  const mobileViewport = useMobileVisualViewport(!isDesktop);
+  const isKeyboardOverlay = Boolean(mobileViewport?.isKeyboardOverlay);
 
   useEffect(() => {
     conversationsRef.current = conversations;
@@ -350,12 +356,26 @@ export default function MessengerWorkspace() {
     markRead,
   ]);
 
-  // Auto-scroll to bottom
-  useEffect(() => {
-    if (activeConversationId) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [activeConversationId, activeMessages.length]);
+  const lastActiveMessage =
+    activeMessages.length > 0
+      ? activeMessages[activeMessages.length - 1]
+      : null;
+  const isLastMessageOwn = Boolean(
+    currentUserId && lastActiveMessage?.sender?.id === currentUserId,
+  );
+
+  const {
+    containerRef: messagesContainerRef,
+    handleScroll: handleMessagesScroll,
+    handleComposerFocus,
+    pinToBottomOnSend,
+  } = useChatKeyboardScroll({
+    conversationId: activeConversationId,
+    isVisible: Boolean(activeConversation) && (isDesktop || mobileShowThread),
+    messageCount: activeMessages.length,
+    lastMessageId: lastActiveMessage?.id ?? null,
+    isLastMessageOwn,
+  });
 
   // Search directory users for starting new 1-on-1 DMs
   useEffect(() => {
@@ -572,6 +592,7 @@ export default function MessengerWorkspace() {
     setSending(true);
     setSendError('');
     setDraft('');
+    pinToBottomOnSend();
     try {
       await sendMessage(activeConversationId, content);
     } catch (error: unknown) {
@@ -593,7 +614,7 @@ export default function MessengerWorkspace() {
 
   if (!mounted) {
     return (
-      <div className="flex h-[calc(100vh-73px)] items-center justify-center bg-[var(--color-11)] supports-[height:100dvh]:h-[calc(100dvh-73px)]">
+      <div className="flex min-h-0 w-full flex-1 items-center justify-center bg-[var(--color-11)]">
         <Loader2 className="h-6 w-6 animate-spin text-[var(--color-02)]" />
       </div>
     );
@@ -605,7 +626,7 @@ export default function MessengerWorkspace() {
       ? `/messenger?c=${encodeURIComponent(queryConversationId)}`
       : '/messenger';
     return (
-      <main className="flex h-[calc(100vh-73px)] items-center justify-center bg-[var(--color-11)] px-4 supports-[height:100dvh]:h-[calc(100dvh-73px)]">
+      <main className="flex min-h-0 w-full flex-1 items-center justify-center bg-[var(--color-11)] px-4">
         <div className="w-full max-w-md rounded-2xl border border-foreground/20 bg-[var(--color-11)] p-6 text-center shadow-xl sm:p-8">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15 text-[var(--color-02)]">
             <MessageCircle className="h-7 w-7" />
@@ -827,7 +848,21 @@ export default function MessengerWorkspace() {
   };
 
   return (
-    <main className="flex h-[calc(100vh-73px)] w-full overflow-hidden bg-[var(--color-11)] text-[var(--color-01)] supports-[height:100dvh]:h-[calc(100dvh-73px)]">
+    <main
+      style={
+        mobileViewport?.isKeyboardOverlay
+          ? {
+              top: `${mobileViewport.offsetTop}px`,
+              height: `${mobileViewport.height}px`,
+            }
+          : undefined
+      }
+      className={
+        mobileViewport?.isKeyboardOverlay
+          ? 'fixed inset-x-0 z-[45] flex w-full overflow-hidden bg-[var(--color-11)] text-[var(--color-01)]'
+          : 'flex min-h-0 w-full flex-1 overflow-hidden bg-[var(--color-11)] text-[var(--color-01)]'
+      }
+    >
       {/* LEFT PANE: Conversations & Search */}
       <aside
         className={`flex h-full w-full shrink-0 flex-col border-r border-foreground/15 bg-[var(--color-11)] min-[768px]:w-[290px] lg:w-[340px] ${
@@ -1190,14 +1225,14 @@ export default function MessengerWorkspace() {
 
       {/* CENTER PANE: Active Thread */}
       <section
-        className={`flex min-w-0 flex-1 flex-col bg-[var(--color-11)] ${
+        className={`min-h-0 min-w-0 flex-1 flex-col bg-[var(--color-11)] ${
           mobileShowThread ? 'flex' : 'hidden min-[768px]:flex'
         }`}
       >
         {!activeConversation && isThreadLoading ? (
           <>
             {/* Thread Loading Skeleton Header with working mobile Back button */}
-            <header className="flex items-center justify-between gap-2 border-b border-foreground/15 px-2.5 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
+            <header className="flex shrink-0 items-center justify-between gap-2 border-b border-foreground/15 px-2.5 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
               <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                 <button
                   type="button"
@@ -1264,7 +1299,7 @@ export default function MessengerWorkspace() {
         ) : (
           <>
             {/* Thread Header */}
-            <header className="flex items-center justify-between gap-2 border-b border-foreground/15 px-2.5 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
+            <header className="flex shrink-0 items-center justify-between gap-2 border-b border-foreground/15 px-2.5 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
               <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                 <button
                   type="button"
@@ -1380,7 +1415,12 @@ export default function MessengerWorkspace() {
             </header>
 
             {/* Messages Scroll Area */}
-            <div className="flex-1 space-y-3 overflow-y-auto px-3 py-4 sm:px-5">
+            <div
+              ref={messagesContainerRef}
+              onScroll={handleMessagesScroll}
+              data-chat-messages-scroll="messenger"
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5"
+            >
               {isLoadingActiveMessages ? (
                 <div className="space-y-4 py-6">
                   <Skeleton className="h-12 w-3/5 rounded-2xl" />
@@ -1488,17 +1528,22 @@ export default function MessengerWorkspace() {
                   );
                 })
               )}
-              <div ref={messagesEndRef} />
             </div>
 
             {sendError && (
-              <div className="px-3 pb-1 text-xs text-rose-500 sm:px-5">
+              <div className="shrink-0 px-3 pb-1 text-xs text-rose-500 sm:px-5">
                 {sendError}
               </div>
             )}
 
             {/* Composer */}
-            <div className="flex items-end gap-2 border-t border-foreground/15 bg-[var(--color-11)] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-4 sm:pt-3">
+            <div
+              className={`flex shrink-0 items-end gap-2 border-t border-foreground/15 bg-[var(--color-11)] px-3 pt-2.5 sm:px-4 sm:pt-3 ${
+                isKeyboardOverlay
+                  ? 'pb-2.5'
+                  : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+              }`}
+            >
               <button
                 type="button"
                 disabled
@@ -1523,6 +1568,7 @@ export default function MessengerWorkspace() {
                 rows={1}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
+                onFocus={handleComposerFocus}
                 onKeyDown={handleComposerKeyDown}
                 placeholder={
                   isDesktop

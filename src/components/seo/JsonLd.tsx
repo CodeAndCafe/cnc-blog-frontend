@@ -2,7 +2,10 @@ import React from 'react';
 
 export interface IJsonLdProps {
   data:
-    Record<string, unknown> | Array<Record<string, unknown>> | null | undefined;
+    | Record<string, unknown>
+    | Array<Record<string, unknown>>
+    | null
+    | undefined;
   id?: string;
 }
 

@@ -5,11 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
-import {
-  type AppLocale,
-  LOCALE_OPTIONS,
-  useLocale,
-} from '@/hooks/useLocale';
+import { type AppLocale, LOCALE_OPTIONS, useLocale } from '@/hooks/useLocale';
 
 const POPOVER_WIDTH = 176;
 const POPOVER_VIEWPORT_PADDING = 12;

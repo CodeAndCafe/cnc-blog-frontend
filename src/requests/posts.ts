@@ -2,7 +2,14 @@ import axios from '@/lib/axios';
 
 import { API_URL } from '@/constants/api-config';
 
-import { ICreatePostPayload, IPostList } from '@/types/model/posts';
+import type {
+  ICreatePostPayload,
+  IMyPostsResponse,
+  IPostItemDetail,
+  IPostList,
+  IUpdatePostPayload,
+  IUpdatePostResponse,
+} from '@/types/model/posts';
 
 export const getPostsRequest = (pageNumber: number, pageSize: number) => {
   return axios
@@ -12,10 +19,28 @@ export const getPostsRequest = (pageNumber: number, pageSize: number) => {
     .then((res) => res.data);
 };
 
+export const getMyPostsRequest = () => {
+  return axios.get<IMyPostsResponse>(API_URL.MY_POSTS).then((res) => res.data);
+};
+
 export const getPostDetailRequest = (parramDetail: string | string[]) => {
-  return axios.get(`${API_URL.POSTS}/${parramDetail}`).then((res) => res.data);
+  const raw = Array.isArray(parramDetail) ? parramDetail[0] : parramDetail;
+  const encoded = encodeURIComponent((raw || '').trim());
+  return axios
+    .get<IPostItemDetail>(`${API_URL.POSTS}/${encoded}`)
+    .then((res) => res.data);
 };
 
 export const createPostRequest = (data: ICreatePostPayload) => {
   return axios.post(API_URL.POSTS, data).then((res) => res.data);
+};
+
+export const updatePostRequest = (
+  postIdOrSlug: string,
+  data: IUpdatePostPayload,
+) => {
+  const encoded = encodeURIComponent(postIdOrSlug.trim());
+  return axios
+    .put<IUpdatePostResponse>(`${API_URL.POSTS}/${encoded}`, data)
+    .then((res) => res.data);
 };

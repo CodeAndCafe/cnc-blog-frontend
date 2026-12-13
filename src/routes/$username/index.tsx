@@ -5,8 +5,11 @@ import {
   buildBreadcrumbJsonLd,
   buildProfilePageJsonLd,
 } from '@/lib/seo/jsonld';
+import { extractCvKeywords } from '@/lib/seo/keywords';
 import {
   DEFAULT_SITE_URL,
+  normalizeSeoLocale,
+  SITE_METADATA_BY_LOCALE,
   stripHtml,
   truncateDescription,
 } from '@/lib/seo/site';
@@ -61,6 +64,9 @@ export const Route = createFileRoute('/$username/')({
 
     const cvData = data.data;
     const siteUrl = (data.siteUrl || DEFAULT_SITE_URL).replace(/\/+$/, '');
+    const locale = normalizeSeoLocale(data.initialLocale);
+    const localeMeta =
+      SITE_METADATA_BY_LOCALE[locale] || SITE_METADATA_BY_LOCALE.vi;
     const canonicalUsername = cvData.user.username.trim();
     const displayName =
       cvData.cv.fullName?.trim() ||
@@ -68,26 +74,35 @@ export const Route = createFileRoute('/$username/')({
       canonicalUsername;
     const canonicalPath = `/${encodeURIComponent(canonicalUsername)}`;
     const canonicalUrl = `${siteUrl}${canonicalPath}`;
-    const title = `${displayName} (@${canonicalUsername}) — CV & Portfolio`;
+    const title = `${displayName} (@${canonicalUsername}) - CV & Portfolio`;
     const summaryParts = [
       cvData.cv.headline?.trim(),
       stripHtml(cvData.cv.tagline),
       stripHtml(cvData.cv.bio),
     ].filter(Boolean);
+    const fallbackBio =
+      locale === 'vi'
+        ? `Hồ sơ kỹ sư phần mềm, CV và portfolio tương tác của ${displayName} trên Code & Cafe.`
+        : locale === 'ja'
+          ? `${displayName} の開発者CV・ポートフォリオ (Code & Cafe)。`
+          : `${displayName}'s interactive developer CV and portfolio on Code & Cafe.`;
     const description = truncateDescription(
-      summaryParts.join(' — ') ||
-        `${displayName}'s interactive developer CV and portfolio on Code & Cafe.`,
-      160,
+      summaryParts.join(' - ') || fallbackBio,
+      165,
     );
+    const keywords = extractCvKeywords(cvData);
 
     return buildSeoHead({
       title,
       description,
+      keywords,
+      authors: [displayName],
       canonical: canonicalUrl,
       robots:
         'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
       ogType: 'profile',
       ogUrl: canonicalUrl,
+      ogLocale: localeMeta.ogLocale,
       image: {
         url: `${canonicalUrl}/opengraph-image`,
         width: 1200,
@@ -104,8 +119,12 @@ export const Route = createFileRoute('/$username/')({
 });
 
 function PublicCvPage() {
-  const { data, username, siteUrl } = Route.useLoaderData();
+  const { data, username, siteUrl, initialLocale } = Route.useLoaderData();
   const baseUrl = siteUrl.replace(/\/+$/, '');
+  const locale = normalizeSeoLocale(initialLocale);
+  const homeLabel = (
+    SITE_METADATA_BY_LOCALE[locale] || SITE_METADATA_BY_LOCALE.vi
+  ).homeLabel;
   const canonicalUsername = data?.user?.username?.trim() || username;
   const displayName = data
     ? data.cv.fullName?.trim() ||
@@ -125,7 +144,7 @@ function PublicCvPage() {
           <JsonLd
             id="jsonld-profile-breadcrumb"
             data={buildBreadcrumbJsonLd([
-              { name: 'Home', url: `${baseUrl}/` },
+              { name: homeLabel, url: `${baseUrl}/` },
               {
                 name: `${displayName} (@${canonicalUsername})`,
                 url: canonicalUrl,

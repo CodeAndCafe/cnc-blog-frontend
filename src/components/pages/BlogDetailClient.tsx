@@ -2,11 +2,13 @@
 
 import { Link } from '@tanstack/react-router';
 import dayjs from 'dayjs';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Check, Pencil } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { estimateReadingMinutes } from '@/lib/seo/keywords';
 import { isReservedUsername } from '@/lib/seo/site';
+import { useAuthViewer } from '@/hooks/useAuthViewer';
 
 import BaseTab from '@/components/base/BaseTab';
 import PostShareActions from '@/components/chat/PostShareActions';
@@ -15,6 +17,12 @@ import PostBlog from '@/components/post-blog';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import { getPostDetailRequest, getPostsRequest } from '@/requests/posts';
+import {
+  canEditPost,
+  getPostEditRef,
+  POST_UPDATED_FLASH_KEY,
+  resolvePostCoverUrl,
+} from '@/utils/post-ownership';
 import { formatEditorialDate } from '@/utils/realtimeUi';
 
 import type { IPostItem, IPostItemDetail } from '@/types/model/posts';
@@ -55,6 +63,7 @@ export default function BlogDetailClient({
   slugParam,
 }: BlogDetailClientProps) {
   const { t, i18n } = useTranslation();
+  const viewer = useAuthViewer();
   const [fallbackPost, setFallbackPost] = useState<IPostItemDetail | null>(
     null,
   );
@@ -65,6 +74,7 @@ export default function BlogDetailClient({
   const [isRecentLoading, setIsRecentLoading] = useState(
     initialRecentPosts === null,
   );
+  const [showUpdatedToast, setShowUpdatedToast] = useState(false);
 
   useEffect(() => {
     if (initialPost !== null) {
@@ -109,7 +119,7 @@ export default function BlogDetailClient({
 
     let cancelled = false;
     setIsRecentLoading(true);
-    getPostsRequest(1, 3)
+    getPostsRequest(1, 4)
       .then((response) => {
         if (!cancelled) {
           setFallbackRecentPosts(response?.posts || []);
@@ -132,7 +142,67 @@ export default function BlogDetailClient({
   }, [initialRecentPosts]);
 
   const post = initialPost ?? fallbackPost;
-  const recentPosts = initialRecentPosts ?? fallbackRecentPosts;
+  const recentPosts = useMemo(() => {
+    const raw = initialRecentPosts ?? fallbackRecentPosts;
+    if (!post) return raw.slice(0, 3);
+    const currentId = String(post.id ?? post._id ?? '').trim();
+    const currentSlug = (post.slug || slugParam || '').trim();
+    return raw
+      .filter((item) => {
+        const itemId = String(item.id ?? item._id ?? '').trim();
+        const itemSlug = (item.slug || '').trim();
+        if (currentId && itemId && itemId === currentId) return false;
+        if (currentSlug && itemSlug && itemSlug === currentSlug) return false;
+        return true;
+      })
+      .slice(0, 3);
+  }, [initialRecentPosts, fallbackRecentPosts, post, slugParam]);
+  const readingMinutes = useMemo(
+    () => (post?.content ? estimateReadingMinutes(post.content) : null),
+    [post?.content],
+  );
+
+  const canEdit = useMemo(() => canEditPost(post, viewer), [post, viewer]);
+  const editTargetRef = useMemo(
+    () => getPostEditRef(post) || slugParam.trim(),
+    [post, slugParam],
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !post) return;
+    try {
+      const flashedRef = window.sessionStorage.getItem(POST_UPDATED_FLASH_KEY);
+      if (
+        flashedRef &&
+        (flashedRef === post.slug ||
+          flashedRef === post.id ||
+          flashedRef === slugParam)
+      ) {
+        window.sessionStorage.removeItem(POST_UPDATED_FLASH_KEY);
+        setShowUpdatedToast(true);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [post, slugParam]);
+
+  useEffect(() => {
+    if (!showUpdatedToast) return;
+    const timer = setTimeout(() => setShowUpdatedToast(false), 3500);
+    return () => clearTimeout(timer);
+  }, [showUpdatedToast]);
+
+  const isEditedPost = useMemo(() => {
+    if (!post?.createdAt || !post?.updatedAt) return false;
+    const createdMs = Date.parse(post.createdAt);
+    const updatedMs = Date.parse(post.updatedAt);
+    if (!Number.isFinite(createdMs) || !Number.isFinite(updatedMs)) {
+      return false;
+    }
+    return updatedMs - createdMs > 60_000;
+  }, [post?.createdAt, post?.updatedAt]);
+
+  const coverImageSrc = resolvePostCoverUrl(post?.image);
 
   const formatDate = (date: string) => {
     return formatEditorialDate(date, i18n.resolvedLanguage || i18n.language);
@@ -155,11 +225,38 @@ export default function BlogDetailClient({
 
   return (
     <main className="blog-detail">
+      {showUpdatedToast && (
+        <div
+          role="status"
+          className="fixed inset-x-4 bottom-24 z-50 flex items-center gap-2 rounded-xl border border-primary/40 bg-[var(--surface-card)] px-4 py-3 text-sm font-medium text-[var(--color-01)] shadow-xl sm:inset-x-auto sm:bottom-24 sm:right-6 sm:max-w-md"
+        >
+          <Check
+            className="h-4 w-4 shrink-0 text-emerald-500"
+            aria-hidden="true"
+          />
+          <span className="min-w-0 break-words">
+            {t('pages.posts.updated_toast')}
+          </span>
+        </div>
+      )}
+
       <article className="post-detail">
-        <Link to="/" className="back-link">
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span suppressHydrationWarning>{t('pages.posts.back_to_all')}</span>
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link to="/" className="back-link">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span suppressHydrationWarning>{t('pages.posts.back_to_all')}</span>
+          </Link>
+          {canEdit && editTargetRef && (
+            <Link
+              to="/blogs/$blogId/edit"
+              params={{ blogId: editTargetRef }}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-4 py-2 text-sm font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px]"
+            >
+              <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{t('pages.posts.edit_post')}</span>
+            </Link>
+          )}
+        </div>
 
         {isDetailLoading ? (
           <div className="flex flex-col gap-5">
@@ -201,6 +298,30 @@ export default function BlogDetailClient({
                     {formatDate(post.createdAt)}
                   </time>
                 )}
+                {readingMinutes && (
+                  <>
+                    <span aria-hidden="true">•</span>
+                    <span suppressHydrationWarning>
+                      {t('pages.posts.reading_time', {
+                        minutes: readingMinutes,
+                      })}
+                    </span>
+                  </>
+                )}
+                {isEditedPost && post.updatedAt && (
+                  <>
+                    <span aria-hidden="true">•</span>
+                    <time
+                      dateTime={toIsoDate(post.updatedAt)}
+                      className="text-xs font-medium text-[var(--color-05)]"
+                      suppressHydrationWarning
+                    >
+                      {t('pages.posts.updated_at', {
+                        date: formatDate(post.updatedAt),
+                      })}
+                    </time>
+                  </>
+                )}
               </div>
               <h1 className="post-title">{post.title}</h1>
               {post.description && (
@@ -214,10 +335,10 @@ export default function BlogDetailClient({
                 </div>
               )}
               <PostShareActions post={post} variant="detail" />
-              {post.image && (
+              {coverImageSrc && (
                 <img
                   className="post-cover"
-                  src={post.image}
+                  src={coverImageSrc}
                   alt={post.title || t('pages.posts.cover_alt')}
                   loading="eager"
                   decoding="async"

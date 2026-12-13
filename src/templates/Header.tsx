@@ -240,7 +240,7 @@ export default function Header() {
 
   return (
     <>
-      <header className="cv-no-print sticky top-0 z-40 w-full border-b border-[var(--border-subtle)] bg-[var(--surface-glass)] backdrop-blur-xl">
+      <header className="cv-no-print sticky top-0 z-40 w-full shrink-0 border-b border-[var(--border-subtle)] bg-[var(--surface-glass)] backdrop-blur-xl">
         <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 xl:px-12">
           {/* Left: Brand */}
           <Link
@@ -286,7 +286,9 @@ export default function Header() {
                     aria-current={isMessengerActive ? 'page' : undefined}
                     aria-label={
                       chatUnreadCount > 0
-                        ? t('header.messengerUnread', { count: chatUnreadCount })
+                        ? t('header.messengerUnread', {
+                            count: chatUnreadCount,
+                          })
                         : t('header.messenger')
                     }
                     title={t('header.messenger')}

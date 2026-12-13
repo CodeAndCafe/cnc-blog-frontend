@@ -4,7 +4,11 @@ import {
   fetchPostsServer,
   fetchPublicCvIndexServer,
 } from '@/lib/seo/server-fetch';
-import { getSiteUrl, isReservedUsername } from '@/lib/seo/site';
+import {
+  getSiteUrl,
+  isReservedUsername,
+  resolveAbsoluteMediaUrl,
+} from '@/lib/seo/site';
 
 import type { IPostItem } from '@/types/model/posts';
 
@@ -17,6 +21,10 @@ interface SitemapEntry {
   lastModified?: Date;
   changeFrequency: 'daily' | 'weekly' | 'monthly';
   priority: number;
+  image?: {
+    loc: string;
+    title?: string;
+  };
 }
 
 function toValidDate(raw?: string | null): Date | undefined {
@@ -83,16 +91,25 @@ export const Route = createFileRoute('/sitemap.xml')({
           fetchPublicCvIndexServer(),
         ]);
 
+        const latestPostModified = posts
+          .map((post) => {
+            const p = post as IPostItem & { updatedAt?: string };
+            return toValidDate(p.updatedAt || p.createdAt);
+          })
+          .filter((d): d is Date => Boolean(d))
+          .sort((a, b) => b.getTime() - a.getTime())[0];
+
         const entries: SitemapEntry[] = [
           {
             url: `${siteUrl}/`,
+            ...(latestPostModified ? { lastModified: latestPostModified } : {}),
             changeFrequency: 'daily',
             priority: 1.0,
           },
           {
             url: `${siteUrl}/about`,
             changeFrequency: 'monthly',
-            priority: 0.6,
+            priority: 0.7,
           },
         ];
 
@@ -110,12 +127,21 @@ export const Route = createFileRoute('/sitemap.xml')({
           const lastModified = toValidDate(
             postWithUpdated.updatedAt || post.createdAt,
           );
+          const imageLoc = resolveAbsoluteMediaUrl(post.image);
 
           entries.push({
             url: `${siteUrl}/blogs/${encodeURIComponent(slug)}`,
             ...(lastModified ? { lastModified } : {}),
             changeFrequency: 'weekly',
-            priority: 0.85,
+            priority: 0.9,
+            ...(imageLoc
+              ? {
+                  image: {
+                    loc: imageLoc,
+                    title: post.title?.trim() || undefined,
+                  },
+                }
+              : {}),
           });
         }
 
@@ -156,13 +182,26 @@ export const Route = createFileRoute('/sitemap.xml')({
             }
             parts.push(`    <changefreq>${entry.changeFrequency}</changefreq>`);
             parts.push(`    <priority>${entry.priority.toFixed(1)}</priority>`);
+            if (entry.image) {
+              const imgParts = [
+                `      <image:loc>${escapeXml(entry.image.loc)}</image:loc>`,
+              ];
+              if (entry.image.title) {
+                imgParts.push(
+                  `      <image:title>${escapeXml(entry.image.title)}</image:title>`,
+                );
+              }
+              parts.push(
+                `    <image:image>\n${imgParts.join('\n')}\n    </image:image>`,
+              );
+            }
             return `  <url>\n${parts.join('\n')}\n  </url>`;
           })
           .join('\n');
 
         const xml = [
           '<?xml version="1.0" encoding="UTF-8"?>',
-          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
           urlsXml,
           '</urlset>',
           '',

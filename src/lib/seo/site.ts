@@ -5,12 +5,98 @@ import {
   IRuntimeConfig,
 } from '@/lib/runtime-config';
 
+export type SeoLocale = 'vi' | 'en' | 'ja';
+
 export const SITE_NAME = 'Code & Cafe';
 export const SITE_SHORT_NAME = 'Code & Cafe';
 export const SITE_TAGLINE = 'Brewing Ideas. Building Futures.';
 export const SITE_DESCRIPTION =
-  'Code & Cafe — Brewing Ideas. Building Futures. Technical blog, software engineering insights, and interactive developer CVs.';
+  'Blog kỹ thuật Code & Cafe chia sẻ chuyên sâu về Rust, .NET, C#, kiến trúc backend, tối ưu hiệu năng hệ thống và nền tảng tạo CV lập trình viên tương tác.';
 export const DEFAULT_SITE_URL = 'https://codeandcafe.com';
+
+export interface ISiteLocaleSeoMeta {
+  title: string;
+  description: string;
+  keywords: string[];
+  ogLocale: string;
+  alternateLocales: string[];
+  homeLabel: string;
+  pageLabel: (page: number) => string;
+}
+
+export const SITE_METADATA_BY_LOCALE: Record<SeoLocale, ISiteLocaleSeoMeta> = {
+  vi: {
+    title: 'Code & Cafe - Blog Lập Trình Rust, .NET & Kiến Trúc Hệ Thống',
+    description: SITE_DESCRIPTION,
+    keywords: [
+      'Code & Cafe',
+      'CNC Blog',
+      'blog lập trình',
+      'lập trình Rust',
+      'Rust backend',
+      'lập trình .NET',
+      'C#',
+      'kiến trúc hệ thống',
+      'tối ưu hiệu năng backend',
+      'PostgreSQL',
+      'Axum',
+      'CV lập trình viên',
+    ],
+    ogLocale: 'vi_VN',
+    alternateLocales: ['en_US', 'ja_JP'],
+    homeLabel: 'Trang chủ',
+    pageLabel: (page: number) => `Trang ${page}`,
+  },
+  en: {
+    title: 'Code & Cafe - Rust, .NET & Systems Engineering Blog',
+    description:
+      'Code & Cafe engineering blog covering Rust, .NET, C#, backend architecture, production benchmarks, and interactive developer CV portfolios.',
+    keywords: [
+      'Code & Cafe',
+      'software engineering blog',
+      'Rust backend',
+      '.NET roadmap',
+      'C#',
+      'system architecture',
+      'PostgreSQL',
+      'Axum',
+      'production benchmarks',
+      'developer CV',
+    ],
+    ogLocale: 'en_US',
+    alternateLocales: ['vi_VN', 'ja_JP'],
+    homeLabel: 'Home',
+    pageLabel: (page: number) => `Page ${page}`,
+  },
+  ja: {
+    title: 'Code & Cafe - Rust・.NET・システム設計技術ブログ',
+    description:
+      'Rust、.NET、C#、バックエンド設計、実測ベンチマーク、開発者向けインタラクティブCVを発信する技術ブログ Code & Cafe。',
+    keywords: [
+      'Code & Cafe',
+      '技術ブログ',
+      'Rust',
+      '.NET',
+      'C#',
+      'システム設計',
+      'バックエンド開発',
+      'PostgreSQL',
+      '開発者CV',
+    ],
+    ogLocale: 'ja_JP',
+    alternateLocales: ['vi_VN', 'en_US'],
+    homeLabel: 'ホーム',
+    pageLabel: (page: number) => `${page}ページ`,
+  },
+};
+
+export function normalizeSeoLocale(raw?: string | null): SeoLocale {
+  const base = (raw || '').trim().toLowerCase().split(/[-_]/)[0];
+  if (base === 'en' || base === 'ja') {
+    return base;
+  }
+  return 'vi';
+}
 
 /**
  * Route slugs reserved by frontend/backend system paths that cannot resolve as public CV usernames.
@@ -22,6 +108,8 @@ export const RESERVED_USERNAMES: ReadonlySet<string> = new Set([
   'forgot-password',
   'about',
   'new-post',
+  'edit-post',
+  'posts',
   'blogs',
   'cv-studio',
   'interviews',
@@ -36,6 +124,8 @@ export const RESERVED_USERNAMES: ReadonlySet<string> = new Set([
   'favicon.ico',
   'robots.txt',
   'sitemap.xml',
+  'rss.xml',
+  'feed.xml',
   'manifest.webmanifest',
   'manifest.json',
   'icon.png',

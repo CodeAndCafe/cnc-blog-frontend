@@ -49,9 +49,7 @@ function PresetMiniPreview({
   const canvas = isDark ? item.swatches.canvasDark : item.swatches.canvasLight;
   const card = isDark ? item.swatches.cardDark : item.swatches.cardLight;
   const accent = isDark ? item.swatches.accentDark : item.swatches.accentLight;
-  const amp = isDark
-    ? item.swatches.brandAmpDark
-    : item.swatches.brandAmpLight;
+  const amp = isDark ? item.swatches.brandAmpDark : item.swatches.brandAmpLight;
 
   return (
     <span
@@ -261,7 +259,10 @@ export default function ThemeSwitcher({ compact = false }: ThemeSwitcherProps) {
       Math.max(POPOVER_VIEWPORT_PADDING, rect.right - width),
       maxLeft,
     );
-    const top = Math.max(POPOVER_VIEWPORT_PADDING, rect.bottom + POPOVER_OFFSET_Y);
+    const top = Math.max(
+      POPOVER_VIEWPORT_PADDING,
+      rect.bottom + POPOVER_OFFSET_Y,
+    );
     setCoords({ top, left, width });
   }, []);
 

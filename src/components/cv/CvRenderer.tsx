@@ -1748,6 +1748,7 @@ export default function CvRenderer({
             <PostBlog
               key={post.id ?? `${post.title}-${idx}`}
               postItems={post}
+              showEditAction={!isPreview}
             />
           ))}
         </div>

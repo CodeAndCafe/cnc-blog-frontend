@@ -111,7 +111,9 @@ export default function AboutClient({
 
   const [mounted, setMounted] = useState(false);
   const [locale, setLocale] = useState<AboutLocale>(() =>
-    normalizeAboutLocale(i18n.resolvedLanguage || i18n.language || initialLocale),
+    normalizeAboutLocale(
+      i18n.resolvedLanguage || i18n.language || initialLocale,
+    ),
   );
   const [activeSection, setActiveSection] = useState<SectionId>('stage');
   const [selectedHeroMember, setSelectedHeroMember] =

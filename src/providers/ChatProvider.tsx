@@ -298,7 +298,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const isOnMessengerPage = useCallback(() => {
-    return pathname === '/messenger' || Boolean(pathname?.startsWith('/messenger/'));
+    return (
+      pathname === '/messenger' || Boolean(pathname?.startsWith('/messenger/'))
+    );
   }, [pathname]);
 
   const redirectToLogin = useCallback(() => {
@@ -616,7 +618,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
         if (payload.conversation) {
           updateConversations((prev) =>
-            upsertConversations(prev, [payload.conversation as IChatConversation]),
+            upsertConversations(prev, [
+              payload.conversation as IChatConversation,
+            ]),
           );
         }
 
@@ -752,10 +756,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       if (res?.message) {
         setMessagesByConversation((prev) => ({
           ...prev,
-          [conversationId]: mergeMessagesDeduped(
-            prev[conversationId] || [],
-            [res.message],
-          ),
+          [conversationId]: mergeMessagesDeduped(prev[conversationId] || [], [
+            res.message,
+          ]),
         }));
       }
 
@@ -994,7 +997,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   );
 
   const dmPostAuthor = useCallback(
-    async (post: IChatPostShareTarget): Promise<IForwardPostResponse | null> => {
+    async (
+      post: IChatPostShareTarget,
+    ): Promise<IForwardPostResponse | null> => {
       if (!token) {
         redirectToLogin();
         return null;

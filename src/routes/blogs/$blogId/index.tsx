@@ -5,10 +5,13 @@ import {
   buildBlogPostingJsonLd,
   buildBreadcrumbJsonLd,
 } from '@/lib/seo/jsonld';
+import { detectContentLanguage, extractPostKeywords } from '@/lib/seo/keywords';
 import {
   DEFAULT_SITE_URL,
+  normalizeSeoLocale,
   resolveAbsoluteMediaUrl,
   SITE_DESCRIPTION,
+  SITE_METADATA_BY_LOCALE,
   SITE_NAME,
   stripHtml,
   truncateDescription,
@@ -64,10 +67,11 @@ export const Route = createFileRoute('/blogs/$blogId/')({
       stripHtml(post.description) ||
         stripHtml(post.content) ||
         SITE_DESCRIPTION,
-      160,
+      165,
     );
-    const coverUrl =
-      resolveAbsoluteMediaUrl(post.image) || `${canonicalUrl}/opengraph-image`;
+    const resolvedPostCover = resolveAbsoluteMediaUrl(post.image);
+    const coverUrl = resolvedPostCover || `${canonicalUrl}/opengraph-image`;
+    const isGeneratedOgImage = !resolvedPostCover;
 
     const postWithDates = post as IPostItemDetail & { updatedAt?: string };
     const authorUsername = post.authorProfile?.username?.trim() || '';
@@ -79,26 +83,30 @@ export const Route = createFileRoute('/blogs/$blogId/')({
     const categories = Array.isArray(post.categories)
       ? post.categories.map((cat) => cat.trim()).filter(Boolean)
       : [];
+    const keywords = extractPostKeywords(post, 12);
+    const detectedLang = detectContentLanguage(`${post.title} ${description}`);
+    const ogLocale = detectedLang.replace('-', '_');
 
     return buildSeoHead({
       title: post.title,
       description,
-      keywords: categories.length > 0 ? categories : undefined,
+      keywords,
       authors: [authorName],
       canonical: canonicalUrl,
       robots:
         'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
       ogType: 'article',
       ogUrl: canonicalUrl,
+      ogLocale,
       image: {
         url: coverUrl,
-        width: 1200,
-        height: 630,
+        ...(isGeneratedOgImage ? { width: 1200, height: 630 } : {}),
         alt: post.title,
       },
       article: {
         publishedTime: post.createdAt || undefined,
         modifiedTime: postWithDates.updatedAt || post.createdAt || undefined,
+        section: categories[0] || undefined,
         authors: [authorName],
         tags: categories.length > 0 ? categories : undefined,
       },
@@ -108,8 +116,13 @@ export const Route = createFileRoute('/blogs/$blogId/')({
 });
 
 function BlogDetailPage() {
-  const { post, recentPosts, slugParam, siteUrl } = Route.useLoaderData();
+  const { post, recentPosts, slugParam, siteUrl, initialLocale } =
+    Route.useLoaderData();
   const baseUrl = siteUrl.replace(/\/+$/, '');
+  const locale = normalizeSeoLocale(initialLocale);
+  const homeLabel = (
+    SITE_METADATA_BY_LOCALE[locale] || SITE_METADATA_BY_LOCALE.vi
+  ).homeLabel;
   const canonicalSlug = post?.slug?.trim() || slugParam;
   const canonicalUrl = `${baseUrl}/blogs/${encodeURIComponent(canonicalSlug)}`;
 
@@ -124,7 +137,7 @@ function BlogDetailPage() {
           <JsonLd
             id="jsonld-blog-breadcrumb"
             data={buildBreadcrumbJsonLd([
-              { name: 'Home', url: `${baseUrl}/` },
+              { name: homeLabel, url: `${baseUrl}/` },
               { name: post.title, url: canonicalUrl },
             ])}
           />

@@ -42,8 +42,8 @@ function readDocumentCookie(name: string): string | null {
 export function hasClientAuthCookie(): boolean {
   return Boolean(
     readDocumentCookie('accessToken') ||
-    readDocumentCookie('refreshToken') ||
-    readDocumentCookie('ssoToken'),
+      readDocumentCookie('refreshToken') ||
+      readDocumentCookie('ssoToken'),
   );
 }
 

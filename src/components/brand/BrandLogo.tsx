@@ -128,14 +128,8 @@ function BrandEmblemSvg({
             y2="46"
             gradientUnits="userSpaceOnUse"
           >
-            <stop
-              offset="0%"
-              stopColor="var(--brand-bracket-start, #0f172a)"
-            />
-            <stop
-              offset="100%"
-              stopColor="var(--brand-bracket-end, #334155)"
-            />
+            <stop offset="0%" stopColor="var(--brand-bracket-start, #0f172a)" />
+            <stop offset="100%" stopColor="var(--brand-bracket-end, #334155)" />
           </linearGradient>
           <linearGradient
             id={beanGradId}

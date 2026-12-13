@@ -2,16 +2,22 @@
 
 import { Link } from '@tanstack/react-router';
 import dayjs from 'dayjs';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Pencil } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDispatch } from 'react-redux';
 
 import { isReservedUsername } from '@/lib/seo/site';
+import { useAuthViewer } from '@/hooks/useAuthViewer';
 
 import PostShareActions from '@/components/chat/PostShareActions';
 
 import { updatePostId } from '@/store/auth.store';
 
+import {
+  canEditPost,
+  getPostEditRef,
+  resolvePostCoverUrl,
+} from '@/utils/post-ownership';
 import { formatEditorialDate } from '@/utils/realtimeUi';
 
 import BaseTab from './base/BaseTab';
@@ -20,6 +26,7 @@ import { IPostType } from '@/types/model/posts';
 
 interface IPostBlogProps extends IPostType {
   priority?: boolean;
+  showEditAction?: boolean;
 }
 
 function toIsoDate(date?: string): string | undefined {
@@ -33,9 +40,11 @@ export default function PostBlog({
   customClass = '',
   onClick,
   priority = false,
+  showEditAction = true,
 }: IPostBlogProps) {
   const { t, i18n } = useTranslation();
   const dispatch = useDispatch();
+  const viewer = useAuthViewer();
 
   const formatDate = (date: string) => {
     return formatEditorialDate(date, i18n.resolvedLanguage || i18n.language);
@@ -46,6 +55,10 @@ export default function PostBlog({
     postItems.title ||
     String(postItems.id ?? postItems._id ?? '')
   ).trim();
+  const editRef = getPostEditRef(postItems);
+  const canEdit =
+    showEditAction && Boolean(editRef) && canEditPost(postItems, viewer);
+  const coverImageSrc = resolvePostCoverUrl(postItems.image);
 
   const authorUsername = postItems.authorProfile?.username?.trim() || '';
   const hasPublicAuthorProfile = Boolean(
@@ -71,10 +84,10 @@ export default function PostBlog({
 
   return (
     <article className={`post group relative ${customClass}`}>
-      {postItems.image && (
+      {coverImageSrc && (
         <img
           className="post-image"
-          src={postItems.image}
+          src={coverImageSrc}
           alt={postItems.title || t('pages.posts.cover_alt')}
           loading={priority ? 'eager' : 'lazy'}
           decoding="async"
@@ -147,6 +160,19 @@ export default function PostBlog({
           post={postItems}
           variant="card"
           className="relative z-10"
+          leadingActions={
+            canEdit ? (
+              <Link
+                to="/blogs/$blogId/edit"
+                params={{ blogId: editRef }}
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3 py-2 text-[11px] font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
+              >
+                <Pencil className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="whitespace-nowrap">{t('common.edit')}</span>
+              </Link>
+            ) : undefined
+          }
         />
       </div>
     </article>

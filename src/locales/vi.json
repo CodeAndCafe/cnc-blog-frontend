@@ -305,7 +305,11 @@
       "all_blog_posts": "Tất cả bài viết",
       "no_posts": "Chưa có bài viết nào",
       "back_to_all": "Quay lại tất cả bài viết",
-      "cover_alt": "Ảnh bìa bài viết Code & Cafe"
+      "cover_alt": "Ảnh bìa bài viết Code & Cafe",
+      "edit_post": "Chỉnh sửa bài viết",
+      "updated_at": "Cập nhật {{date}}",
+      "updated_toast": "Đã cập nhật bài viết thành công.",
+      "reading_time": "{{minutes}} phút đọc"
     },
     "login": {
       "title": "Đăng nhập vào tài khoản của bạn",
@@ -395,7 +399,35 @@
       "publishedTitle": "Đã đăng bài",
       "publishedSuccess": "Đăng bài viết thành công.",
       "publishError": "Không đăng được bài viết. Bạn thử lại nhé.",
-      "writeContentFirst": "Nhập nội dung trước khi đăng"
+      "writeContentFirst": "Nhập nội dung trước khi đăng",
+      "myPostsBtn": "Bài viết của tôi",
+      "myPostsTitle": "Bài viết đã đăng của bạn",
+      "myPostsSubtitle": "Chọn bài viết cũ bạn muốn xem lại hoặc chỉnh sửa.",
+      "myPostsSearchPlaceholder": "Tìm theo tiêu đề hoặc chuyên mục...",
+      "myPostsEmpty": "Bạn chưa đăng bài viết nào.",
+      "myPostsNoMatch": "Không tìm thấy bài viết phù hợp.",
+      "myPostsLoadError": "Không tải được danh sách bài viết của bạn.",
+      "viewPost": "Xem bài",
+      "editPost": "Chỉnh sửa"
+    },
+    "editPost": {
+      "title": "Chỉnh sửa bài viết",
+      "backToPost": "Quay lại bài viết",
+      "slugPreservedHint": "Đường dẫn bài viết được giữ nguyên:",
+      "saveChanges": "Lưu thay đổi",
+      "savingChanges": "Đang lưu...",
+      "coverUrlLabel": "Hoặc dán URL ảnh bìa",
+      "coverUrlPlaceholder": "https://... hoặc /images/...",
+      "titleRequired": "Tiêu đề bài viết không được để trống.",
+      "descriptionRequired": "Mô tả ngắn không được để trống.",
+      "contentRequired": "Nội dung bài viết không được để trống.",
+      "updateError": "Không thể cập nhật bài viết. Bạn thử lại nhé.",
+      "loadError": "Không tải được dữ liệu bài viết để chỉnh sửa.",
+      "notFoundTitle": "Không tìm thấy bài viết",
+      "notFoundDesc": "Bài viết này không tồn tại hoặc đã bị xóa.",
+      "forbiddenTitle": "Không có quyền chỉnh sửa",
+      "forbiddenDesc": "Chỉ tác giả bài viết mới có thể chỉnh sửa nội dung này.",
+      "readyToSave": "Sẵn sàng lưu"
     },
     "interviews": {
       "badge": "Cộng đồng CNC Tech",
@@ -620,5 +652,17 @@
       "loadingEditor": "Đang tải trình soạn thảo...",
       "copySuffix": "(Bản sao)"
     }
+  },
+  "share": {
+    "button": "Chia sẻ",
+    "modalTitle": "Chia sẻ bài viết",
+    "modalSubtitle": "Gửi nhanh sang các nền tảng khác hoặc sao chép liên kết",
+    "platformsHeading": "Nền tảng",
+    "copyLinkLabel": "Liên kết trực tiếp",
+    "copyButton": "Sao chép",
+    "copied": "Đã sao chép",
+    "email": "Email",
+    "nativeShare": "Chia sẻ qua ứng dụng khác",
+    "forwardMessenger": "Gửi vào CNC Messenger"
   }
 }

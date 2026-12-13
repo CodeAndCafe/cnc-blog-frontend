@@ -6,21 +6,26 @@ import {
   TEAM_USERNAMES,
 } from '@/lib/about/team-data';
 import {
+  countPlainWords,
+  detectContentLanguage,
+  estimateReadingMinutes,
+  extractCvSkillsForSeo,
+  extractPostKeywords,
+} from '@/lib/seo/keywords';
+import {
+  type SeoLocale,
   DEFAULT_SITE_URL,
   isReservedUsername,
   resolveAbsoluteMediaUrl,
   SITE_DESCRIPTION,
+  SITE_METADATA_BY_LOCALE,
   SITE_NAME,
   stripHtml,
   truncateDescription,
 } from '@/lib/seo/site';
 
-import type {
-  ICvEnvelopeResponse,
-  ISkillsData,
-  ITechStackData,
-} from '@/types/model/cv';
-import type { IPostItemDetail } from '@/types/model/posts';
+import type { ICvEnvelopeResponse } from '@/types/model/cv';
+import type { IPostItem, IPostItemDetail } from '@/types/model/posts';
 
 export type JsonLdNode = Record<string, unknown>;
 
@@ -60,9 +65,14 @@ function toSafeHttpUrl(raw?: string | null): string | undefined {
 /**
  * Build root `@graph` JSON-LD combining `Organization` and `WebSite` for Code & Cafe.
  */
-export function buildWebSiteOrganizationJsonLd(siteUrl: string): JsonLdNode {
+export function buildWebSiteOrganizationJsonLd(
+  siteUrl: string,
+  locale: SeoLocale = 'vi',
+): JsonLdNode {
   const base = normalizeSiteOrigin(siteUrl);
   const logoUrl = `${base}/brand/logo-mark-512.png`;
+  const localeMeta =
+    SITE_METADATA_BY_LOCALE[locale] || SITE_METADATA_BY_LOCALE.vi;
 
   return {
     '@context': 'https://schema.org',
@@ -73,7 +83,17 @@ export function buildWebSiteOrganizationJsonLd(siteUrl: string): JsonLdNode {
         name: SITE_NAME,
         alternateName: 'CNC Blog',
         url: `${base}/`,
-        description: SITE_DESCRIPTION,
+        description: localeMeta.description,
+        knowsAbout: [
+          'Rust',
+          '.NET',
+          'C#',
+          'Backend Architecture',
+          'PostgreSQL',
+          'TypeScript',
+          'React',
+          'Distributed Systems',
+        ],
         logo: {
           '@type': 'ImageObject',
           '@id': `${base}/#logo`,
@@ -92,13 +112,62 @@ export function buildWebSiteOrganizationJsonLd(siteUrl: string): JsonLdNode {
         '@id': `${base}/#website`,
         url: `${base}/`,
         name: SITE_NAME,
-        description: SITE_DESCRIPTION,
+        alternateName: localeMeta.title,
+        description: localeMeta.description,
         inLanguage: ['vi-VN', 'en-US', 'ja-JP'],
         publisher: {
           '@id': `${base}/#organization`,
         },
       },
     ],
+  };
+}
+
+/**
+ * Build Schema.org `CollectionPage` + `ItemList` JSON-LD for the homepage article feed.
+ */
+export function buildHomeCollectionJsonLd(
+  posts: IPostItem[],
+  siteUrl: string,
+  page = 1,
+  locale: SeoLocale = 'vi',
+): JsonLdNode {
+  const base = normalizeSiteOrigin(siteUrl);
+  const localeMeta =
+    SITE_METADATA_BY_LOCALE[locale] || SITE_METADATA_BY_LOCALE.vi;
+  const pageUrl = page > 1 ? `${base}/?page=${page}` : `${base}/`;
+  const validPosts = (posts || []).filter((p) => Boolean(p?.slug?.trim()));
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    '@id': `${pageUrl}#collection`,
+    url: pageUrl,
+    name:
+      page > 1
+        ? `${localeMeta.title} (${localeMeta.pageLabel(page)})`
+        : localeMeta.title,
+    description: localeMeta.description,
+    inLanguage: localeMeta.ogLocale.replace('_', '-'),
+    isPartOf: {
+      '@id': `${base}/#website`,
+    },
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: validPosts.length,
+      itemListElement: validPosts.map((post, index) => {
+        const slug = (post.slug || '').trim();
+        const postUrl = `${base}/blogs/${encodeURIComponent(slug)}`;
+        const coverUrl = resolveAbsoluteMediaUrl(post.image);
+        return {
+          '@type': 'ListItem',
+          position: index + 1,
+          url: postUrl,
+          name: post.title,
+          ...(coverUrl ? { image: coverUrl } : {}),
+        };
+      }),
+    },
   };
 }
 
@@ -121,13 +190,14 @@ export function buildBlogPostingJsonLd(
   );
   const imageUrl =
     resolveAbsoluteMediaUrl(post.image) || `${base}/brand/og-default.png`;
-  const wordCount = plainContent
-    ? plainContent.split(/\s+/).filter(Boolean).length
-    : undefined;
+  const wordCount = countPlainWords(plainContent);
+  const readingMinutes = estimateReadingMinutes(plainContent);
+  const inLanguage = detectContentLanguage(`${post.title} ${description}`);
 
   const categories = Array.isArray(post.categories)
     ? post.categories.map((cat) => cat.trim()).filter(Boolean)
     : [];
+  const enrichedKeywords = extractPostKeywords(post, 12);
 
   let author: JsonLdNode;
   if (post.authorProfile) {
@@ -191,59 +261,22 @@ export function buildBlogPostingJsonLd(
     isPartOf: {
       '@id': `${base}/#website`,
     },
+    inLanguage,
     ...(categories.length > 0
       ? {
           articleSection: categories[0],
-          keywords: categories.join(', '),
+          about: categories.map((cat) => ({ '@type': 'Thing', name: cat })),
         }
       : {}),
-    ...(wordCount && wordCount > 0 ? { wordCount } : {}),
+    ...(enrichedKeywords.length > 0 ? { keywords: enrichedKeywords } : {}),
+    ...(wordCount > 0
+      ? { wordCount, timeRequired: `PT${readingMinutes}M` }
+      : {}),
   };
 }
 
 function extractCvSkills(cvData: ICvEnvelopeResponse): string[] {
-  const skills = new Set<string>();
-  const blocks = Array.isArray(cvData.cv?.blocks) ? cvData.cv.blocks : [];
-
-  for (const block of blocks) {
-    if (!block?.visible || !block.data) {
-      continue;
-    }
-
-    if (block.type === 'skills') {
-      const data = block.data as Partial<ISkillsData>;
-      if (Array.isArray(data.groups)) {
-        for (const group of data.groups) {
-          if (!Array.isArray(group?.items)) continue;
-          for (const item of group.items) {
-            const name = typeof item?.name === 'string' ? item.name.trim() : '';
-            if (name) {
-              skills.add(name);
-            }
-          }
-        }
-      }
-    } else if (block.type === 'tech_stack') {
-      const data = block.data as Partial<ITechStackData>;
-      if (Array.isArray(data.groups)) {
-        for (const group of data.groups) {
-          if (!Array.isArray(group?.items)) continue;
-          for (const item of group.items) {
-            const name = typeof item?.name === 'string' ? item.name.trim() : '';
-            if (name) {
-              skills.add(name);
-            }
-          }
-        }
-      }
-    }
-
-    if (skills.size >= 25) {
-      break;
-    }
-  }
-
-  return Array.from(skills).slice(0, 25);
+  return extractCvSkillsForSeo(cvData, 25);
 }
 
 /**

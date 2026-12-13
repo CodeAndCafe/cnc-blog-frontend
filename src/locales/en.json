@@ -305,7 +305,11 @@
       "all_blog_posts": "All blog posts",
       "no_posts": "No posts yet",
       "back_to_all": "Back to all posts",
-      "cover_alt": "Code & Cafe article cover"
+      "cover_alt": "Code & Cafe article cover",
+      "edit_post": "Edit post",
+      "updated_at": "Updated {{date}}",
+      "updated_toast": "Post updated successfully.",
+      "reading_time": "{{minutes}} min read"
     },
     "login": {
       "title": "Sign in to your account",
@@ -395,7 +399,35 @@
       "publishedTitle": "Published",
       "publishedSuccess": "Post published successfully.",
       "publishError": "Unable to publish post. Please try again.",
-      "writeContentFirst": "Write some content before publishing"
+      "writeContentFirst": "Write some content before publishing",
+      "myPostsBtn": "My posts",
+      "myPostsTitle": "Your published posts",
+      "myPostsSubtitle": "Pick any existing article to view or edit.",
+      "myPostsSearchPlaceholder": "Search by title or category...",
+      "myPostsEmpty": "You have not published any posts yet.",
+      "myPostsNoMatch": "No matching posts found.",
+      "myPostsLoadError": "Could not load your posts.",
+      "viewPost": "View",
+      "editPost": "Edit"
+    },
+    "editPost": {
+      "title": "Edit post",
+      "backToPost": "Back to post",
+      "slugPreservedHint": "Permalink stays unchanged:",
+      "saveChanges": "Save changes",
+      "savingChanges": "Saving...",
+      "coverUrlLabel": "Or paste cover image URL",
+      "coverUrlPlaceholder": "https://... or /images/...",
+      "titleRequired": "Post title cannot be empty.",
+      "descriptionRequired": "Short description cannot be empty.",
+      "contentRequired": "Post content cannot be empty.",
+      "updateError": "Unable to update post. Please try again.",
+      "loadError": "Could not load this post for editing.",
+      "notFoundTitle": "Post not found",
+      "notFoundDesc": "This post does not exist or has been removed.",
+      "forbiddenTitle": "You cannot edit this post",
+      "forbiddenDesc": "Only the author of this post can edit its content.",
+      "readyToSave": "Ready to save"
     },
     "interviews": {
       "badge": "CNC Tech Community",
@@ -620,5 +652,17 @@
       "loadingEditor": "Loading editor...",
       "copySuffix": "(Copy)"
     }
+  },
+  "share": {
+    "button": "Share",
+    "modalTitle": "Share post",
+    "modalSubtitle": "Share to social platforms or copy the direct link",
+    "platformsHeading": "Platforms",
+    "copyLinkLabel": "Direct link",
+    "copyButton": "Copy",
+    "copied": "Copied",
+    "email": "Email",
+    "nativeShare": "Share via device apps",
+    "forwardMessenger": "Send to CNC Messenger"
   }
 }

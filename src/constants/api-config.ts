@@ -5,6 +5,7 @@ export const API_URL = {
   USER_PROFILE: '/api/users/profile',
   REFRESH_TOKEN: '/api/users/refresh-token',
   POSTS: '/api/posts',
+  MY_POSTS: '/api/me/posts',
   CREATE_USER: '/api/users',
   UPLOAD_IMAGE: '/api/upload/images',
   CATEGORIES: '/api/categories',

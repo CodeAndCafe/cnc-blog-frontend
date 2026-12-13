@@ -21,6 +21,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
+  useChatKeyboardScroll,
+  useMobileVisualViewport,
+} from '@/hooks/useChatKeyboardScroll';
+
+import {
   ChatConversationAvatar,
   ChatUserAvatar,
 } from '@/components/chat/ChatAvatar';
@@ -102,13 +107,33 @@ export default function BlogChatRightDock() {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [isMobileDock, setIsMobileDock] = useState(false);
 
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isMessengerRoute =
     pathname === '/messenger' || Boolean(pathname?.startsWith('/messenger/'));
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 639px)');
+    const syncMobileDock = () => {
+      setIsMobileDock(mq.matches);
+    };
+    syncMobileDock();
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', syncMobileDock);
+      return () => mq.removeEventListener('change', syncMobileDock);
+    }
+    mq.addListener(syncMobileDock);
+    return () => mq.removeListener(syncMobileDock);
+  }, []);
+
+  const mobileViewport = useMobileVisualViewport(
+    dockOpen && isAuthenticated && !isMessengerRoute && isMobileDock,
+  );
+  const isKeyboardOverlay = Boolean(mobileViewport?.isKeyboardOverlay);
 
   useEffect(() => {
     const el = composerRef.current;
@@ -254,12 +279,26 @@ export default function BlogChatRightDock() {
     markRead,
   ]);
 
-  // Auto-scroll to bottom on new message or thread change
-  useEffect(() => {
-    if (dockOpen && dockView === 'thread' && activeConversationId) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [dockOpen, dockView, activeConversationId, activeMessages.length]);
+  const lastActiveMessage =
+    activeMessages.length > 0
+      ? activeMessages[activeMessages.length - 1]
+      : null;
+  const isLastMessageOwn = Boolean(
+    currentUserId && lastActiveMessage?.sender?.id === currentUserId,
+  );
+
+  const {
+    containerRef: messagesContainerRef,
+    handleScroll: handleMessagesScroll,
+    handleComposerFocus,
+    pinToBottomOnSend,
+  } = useChatKeyboardScroll({
+    conversationId: activeConversationId,
+    isVisible: dockOpen && dockView === 'thread' && Boolean(activeConversation),
+    messageCount: activeMessages.length,
+    lastMessageId: lastActiveMessage?.id ?? null,
+    isLastMessageOwn,
+  });
 
   const filteredConversations = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -348,6 +387,7 @@ export default function BlogChatRightDock() {
     setSending(true);
     setSendError('');
     setDraft('');
+    pinToBottomOnSend();
     try {
       await sendMessage(activeConversationId, content);
     } catch (error: unknown) {
@@ -469,10 +509,21 @@ export default function BlogChatRightDock() {
       {dockOpen && isAuthenticated && (
         <section
           aria-label={t('chat.chatBoxAria')}
+          style={
+            mobileViewport?.isKeyboardOverlay
+              ? {
+                  top: `${mobileViewport.offsetTop + 8}px`,
+                  bottom: 'auto',
+                  height: `${Math.max(240, Math.min(520, mobileViewport.height - 16))}px`,
+                  maxHeight: `${Math.max(240, mobileViewport.height - 16)}px`,
+                  zIndex: 45,
+                }
+              : undefined
+          }
           className="fixed inset-x-2 bottom-2 z-30 flex h-[min(78dvh,520px)] max-h-[calc(100vh-5.5rem)] w-auto flex-col overflow-hidden rounded-2xl border border-foreground/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl supports-[height:100dvh]:max-h-[calc(100dvh-5.5rem)] sm:inset-x-auto sm:bottom-4 sm:right-4 sm:h-[520px] sm:w-[368px] sm:max-w-[calc(100vw-2rem)]"
         >
           {/* Dock Header */}
-          <div className="flex items-center justify-between gap-2 border-b border-foreground/15 bg-[var(--color-11)] px-3 py-2.5 sm:px-3.5">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-foreground/15 bg-[var(--color-11)] px-3 py-2.5 sm:px-3.5">
             {dockView === 'thread' ? (
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <button
@@ -993,7 +1044,12 @@ export default function BlogChatRightDock() {
               )}
 
               {/* Message Feed */}
-              <div className="flex-1 space-y-2.5 overflow-y-auto px-3 py-3">
+              <div
+                ref={messagesContainerRef}
+                onScroll={handleMessagesScroll}
+                data-chat-messages-scroll="dock"
+                className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-3 py-3"
+              >
                 {isLoadingActiveMessages ||
                 (!activeConversation && conversationsLoading) ? (
                   <div className="space-y-3 py-4">
@@ -1121,17 +1177,22 @@ export default function BlogChatRightDock() {
                     );
                   })
                 )}
-                <div ref={messagesEndRef} />
               </div>
 
               {sendError && (
-                <div className="px-3 pb-1 text-[11px] text-rose-500">
+                <div className="shrink-0 px-3 pb-1 text-[11px] text-rose-500">
                   {sendError}
                 </div>
               )}
 
               {/* Composer */}
-              <div className="flex items-end gap-1.5 border-t border-foreground/15 bg-[var(--color-11)] px-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+              <div
+                className={`flex shrink-0 items-end gap-1.5 border-t border-foreground/15 bg-[var(--color-11)] px-2.5 pt-2 ${
+                  isKeyboardOverlay
+                    ? 'pb-2'
+                    : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+                }`}
+              >
                 <button
                   type="button"
                   disabled
@@ -1156,6 +1217,7 @@ export default function BlogChatRightDock() {
                   rows={1}
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
+                  onFocus={handleComposerFocus}
                   onKeyDown={handleComposerKeyDown}
                   placeholder={t('chat.dockMessagePlaceholder')}
                   className="max-h-24 min-h-[36px] flex-1 resize-none overflow-y-auto rounded-2xl border border-border bg-muted/60 px-3 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)] sm:min-h-[34px] sm:text-xs"

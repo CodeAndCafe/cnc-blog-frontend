@@ -38,6 +38,7 @@ export interface IToggleType {
 export interface IUploadImageType {
   isAvatar?: boolean;
   classCustom?: string;
+  value?: string;
   onChange?: (event: string) => void;
 }
 

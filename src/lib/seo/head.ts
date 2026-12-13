@@ -30,6 +30,7 @@ export interface BuildSeoHeadOptions {
   article?: {
     publishedTime?: string;
     modifiedTime?: string;
+    section?: string;
     authors?: string[];
     tags?: string[];
   };
@@ -211,6 +212,12 @@ export function buildSeoHead(options: BuildSeoHeadOptions): SeoHeadResult {
           content: options.article.modifiedTime,
         });
       }
+      if (options.article.section) {
+        meta.push({
+          property: 'article:section',
+          content: options.article.section,
+        });
+      }
       if (options.article.authors) {
         for (const author of options.article.authors) {
           if (author.trim()) {
@@ -218,11 +225,12 @@ export function buildSeoHead(options: BuildSeoHeadOptions): SeoHeadResult {
           }
         }
       }
-      if (options.article.tags) {
-        for (const tag of options.article.tags) {
-          if (tag.trim()) {
-            meta.push({ property: 'article:tag', content: tag.trim() });
-          }
+      if (options.article.tags && options.article.tags.length > 0) {
+        const cleanTags = options.article.tags
+          .map((tag) => tag.trim())
+          .filter(Boolean);
+        if (cleanTags.length > 0) {
+          meta.push({ property: 'article:tag', content: cleanTags.join(', ') });
         }
       }
     }

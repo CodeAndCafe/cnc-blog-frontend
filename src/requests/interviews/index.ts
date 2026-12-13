@@ -60,9 +60,9 @@ export const updateInterviewRequest = (
 
 export const deleteInterviewRequest = (idOrSlug: string) => {
   return axios
-    .delete<{ message: string }>(
-      `${API_URL.INTERVIEWS}/${encodeURIComponent(idOrSlug)}`,
-    )
+    .delete<{
+      message: string;
+    }>(`${API_URL.INTERVIEWS}/${encodeURIComponent(idOrSlug)}`)
     .then((res) => res.data);
 };
 

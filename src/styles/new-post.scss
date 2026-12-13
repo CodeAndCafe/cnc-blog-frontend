@@ -40,6 +40,71 @@
     flex-direction: column;
   }
 
+  .edit-post-details {
+    margin-bottom: 18px;
+  }
+
+  .publish-btn--standalone {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0 18px;
+    border-radius: 9999px;
+    border: 1px solid transparent;
+    background: var(--color-02);
+    color: #ffffff;
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow:
+      0 1px 2px color-mix(in srgb, var(--color-02) 25%, transparent),
+      0 4px 12px -2px color-mix(in srgb, var(--color-02) 32%, transparent);
+    transition:
+      background-color 0.16s ease,
+      box-shadow 0.16s ease,
+      transform 0.12s ease;
+
+    .publish-btn-icon {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--color-02) 88%, #000000);
+    }
+
+    &:active:not(:disabled) {
+      transform: scale(0.975);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-02);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      background: var(--np-publish-disabled-bg);
+      color: var(--np-publish-disabled-text);
+      border-color: var(--np-border-subtle);
+      box-shadow: none;
+      cursor: not-allowed;
+      transform: none;
+    }
+  }
+
+  &--edit {
+    .editor-newsletter {
+      height: clamp(520px, 68dvh, 760px);
+    }
+  }
+
   .editor-newsletter {
     display: flex;
     flex-direction: column;
@@ -466,6 +531,14 @@
   --np-shadow:
     0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 40px -16px rgba(0, 0, 0, 0.65);
 
+  .publish-btn--standalone:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-02) 86%, #ffffff);
+  }
+
+  .publish-btn--standalone:focus-visible {
+    outline-color: color-mix(in srgb, var(--color-02) 55%, #ffffff);
+  }
+
   .editor-newsletter {
     .publish-btn:hover:not(:disabled) {
       background: color-mix(in srgb, var(--color-02) 86%, #ffffff);
@@ -480,6 +553,13 @@
 @media (max-width: 1023px) {
   .new-post {
     --np-site-header-height: 73px;
+
+    &--edit {
+      .editor-newsletter {
+        height: auto;
+        min-height: 0;
+      }
+    }
 
     .new-post-container {
       padding: 16px 24px 36px;
@@ -834,6 +914,15 @@
 
 @media (prefers-reduced-motion: reduce) {
   .new-post {
+    .publish-btn--standalone {
+      transition: none;
+      animation: none;
+
+      &:active:not(:disabled) {
+        transform: none !important;
+      }
+    }
+
     .editor-newsletter {
       .status-badge,
       .publish-btn {

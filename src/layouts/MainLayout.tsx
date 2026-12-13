@@ -35,9 +35,20 @@ export default function MainLayout({
   const showAuthenticatedChat = showLayout && mounted && isAuthenticated;
 
   return (
-    <div className="flex min-h-[100dvh] flex-col">
+    <div
+      className={
+        isMessengerPage
+          ? 'flex h-[100vh] flex-col overflow-hidden supports-[height:100dvh]:h-[100dvh]'
+          : 'flex min-h-[100dvh] flex-col'
+      }
+    >
       {showLayout && <Header />}
-      <div className="flex w-full min-w-0 flex-1 flex-col" {...props}>
+      <div
+        className={`flex w-full min-w-0 flex-1 flex-col ${
+          isMessengerPage ? 'min-h-0 overflow-hidden' : ''
+        }`}
+        {...props}
+      >
         {children}
       </div>
       {showLayout && !isMessengerPage && <Footer />}

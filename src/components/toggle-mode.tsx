@@ -30,13 +30,17 @@ export default function ToggleMode({ value, onChange = () => {} }: ToggleType) {
       />
       <Sun
         className={`relative z-10 h-4 w-4 transition-colors ${
-          isDark ? 'text-[var(--brand-amp)] opacity-75' : 'text-[var(--brand-amp)]'
+          isDark
+            ? 'text-[var(--brand-amp)] opacity-75'
+            : 'text-[var(--brand-amp)]'
         }`}
         aria-hidden="true"
       />
       <Moon
         className={`relative z-10 h-4 w-4 transition-colors ${
-          isDark ? 'text-[var(--brand-accent-ink)]' : 'text-[var(--color-05)] opacity-60'
+          isDark
+            ? 'text-[var(--brand-accent-ink)]'
+            : 'text-[var(--color-05)] opacity-60'
         }`}
         aria-hidden="true"
       />

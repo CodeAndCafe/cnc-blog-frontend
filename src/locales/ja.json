@@ -305,7 +305,11 @@
       "all_blog_posts": "すべての記事",
       "no_posts": "記事はまだありません",
       "back_to_all": "すべての記事に戻る",
-      "cover_alt": "Code & Cafe 記事カバー"
+      "cover_alt": "Code & Cafe 記事カバー",
+      "edit_post": "記事を編集",
+      "updated_at": "更新日: {{date}}",
+      "updated_toast": "記事を更新しました。",
+      "reading_time": "約{{minutes}}分"
     },
     "login": {
       "title": "アカウントにログイン",
@@ -395,7 +399,35 @@
       "publishedTitle": "公開完了",
       "publishedSuccess": "記事を公開しました。",
       "publishError": "記事を公開できませんでした。もう一度お試しください。",
-      "writeContentFirst": "公開するには本文を入力してください"
+      "writeContentFirst": "公開するには本文を入力してください",
+      "myPostsBtn": "自分の記事",
+      "myPostsTitle": "投稿した記事一覧",
+      "myPostsSubtitle": "閲覧または編集する記事を選択してください。",
+      "myPostsSearchPlaceholder": "タイトルやカテゴリーで検索...",
+      "myPostsEmpty": "まだ投稿した記事がありません。",
+      "myPostsNoMatch": "一致する記事が見つかりません。",
+      "myPostsLoadError": "記事一覧を読み込めませんでした。",
+      "viewPost": "表示",
+      "editPost": "編集"
+    },
+    "editPost": {
+      "title": "記事を編集",
+      "backToPost": "記事に戻る",
+      "slugPreservedHint": "パーマリンクは変更されません:",
+      "saveChanges": "変更を保存",
+      "savingChanges": "保存中...",
+      "coverUrlLabel": "またはカバー画像URLを貼り付け",
+      "coverUrlPlaceholder": "https://... または /images/...",
+      "titleRequired": "記事タイトルを入力してください。",
+      "descriptionRequired": "概要を入力してください。",
+      "contentRequired": "本文を入力してください。",
+      "updateError": "記事を更新できませんでした。もう一度お試しください。",
+      "loadError": "編集対象の記事を読み込めませんでした。",
+      "notFoundTitle": "記事が見つかりません",
+      "notFoundDesc": "この記事は存在しないか削除されました。",
+      "forbiddenTitle": "編集権限がありません",
+      "forbiddenDesc": "この記事を編集できるのは著者のみです。",
+      "readyToSave": "保存可能"
     },
     "interviews": {
       "badge": "CNC Tech コミュニティ",
@@ -620,5 +652,17 @@
       "loadingEditor": "エディターを読み込み中...",
       "copySuffix": "(コピー)"
     }
+  },
+  "share": {
+    "button": "共有",
+    "modalTitle": "記事を共有",
+    "modalSubtitle": "SNSで共有するか、直接リンクをコピーできます",
+    "platformsHeading": "プラットフォーム",
+    "copyLinkLabel": "直接リンク",
+    "copyButton": "コピー",
+    "copied": "コピー済み",
+    "email": "メール",
+    "nativeShare": "他のアプリで共有",
+    "forwardMessenger": "CNC Messenger に転送"
   }
 }

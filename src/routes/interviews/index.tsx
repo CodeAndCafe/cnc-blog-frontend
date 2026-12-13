@@ -30,6 +30,7 @@ import { useTranslation } from 'react-i18next';
 import { hasAuthSession, requireAuthGuard } from '@/lib/auth-guard';
 
 import InterviewComposerModal from '@/components/interviews/InterviewComposerModal';
+import ExternalShareModal from '@/components/share/ExternalShareModal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -126,6 +127,7 @@ function InterviewsHubPage() {
 
   // Action feedback states
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [shareItem, setShareItem] = useState<IInterviewItem | null>(null);
   const [helpfulBusyId, setHelpfulBusyId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [toastText, setToastText] = useState('');
@@ -627,8 +629,6 @@ function InterviewsHubPage() {
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {interviews.map((item) => {
             const previewText = stripHtmlForPreview(item.content);
-            const sharePath = `/interviews/${item.slug}`;
-            const isCopied = copiedKey === item.id;
             const resolvedAvatar = resolveMediaUrl(item.author.avatarUrl);
 
             return (
@@ -813,29 +813,12 @@ function InterviewsHubPage() {
 
                     <button
                       type="button"
-                      onClick={() =>
-                        handleCopyLink(
-                          item.id,
-                          sharePath,
-                          t('pages.interviews.copiedShareToast', {
-                            company: item.company,
-                            role: item.role,
-                          }),
-                        )
-                      }
+                      onClick={() => setShareItem(item)}
                       className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-foreground/25 px-3 py-2 text-xs font-medium text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)] sm:min-h-0 sm:px-2.5 sm:py-1.5"
                       title={t('pages.interviews.shareTooltip')}
                     >
-                      {isCopied ? (
-                        <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                      ) : (
-                        <Share2 className="h-3.5 w-3.5 shrink-0" />
-                      )}
-                      <span>
-                        {isCopied
-                          ? t('pages.interviews.copiedShort')
-                          : t('common.share')}
-                      </span>
+                      <Share2 className="h-3.5 w-3.5 shrink-0" />
+                      <span>{t('common.share')}</span>
                     </button>
 
                     {item.isOwner && (
@@ -896,6 +879,15 @@ function InterviewsHubPage() {
           setEditingItem(null);
         }}
         onSaved={handleSaved}
+      />
+
+      {/* External Share Modal */}
+      <ExternalShareModal
+        open={Boolean(shareItem)}
+        onClose={() => setShareItem(null)}
+        url={shareItem ? `/interviews/${shareItem.slug}` : '/interviews'}
+        title={shareItem ? `${shareItem.company} - ${shareItem.role}` : ''}
+        description={shareItem?.roundsSummary || shareItem?.tips || undefined}
       />
     </main>
   );

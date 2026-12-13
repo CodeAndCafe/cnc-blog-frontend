@@ -30,6 +30,7 @@ import { useTranslation } from 'react-i18next';
 import { hasAuthSession, requireAuthGuard } from '@/lib/auth-guard';
 
 import InterviewComposerModal from '@/components/interviews/InterviewComposerModal';
+import ExternalShareModal from '@/components/share/ExternalShareModal';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -101,7 +102,7 @@ function InterviewDetailPage() {
   const [item, setItem] = useState<IInterviewItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
-  const [copiedShare, setCopiedShare] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [helpfulBusy, setHelpfulBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -186,31 +187,8 @@ function InterviewDetailPage() {
     }
   }, [mounted, sessionReady, slug, loadDetail]);
 
-  const handleCopyShareLink = async () => {
-    const sharePath = item ? `/interviews/${item.slug}` : `/interviews/${slug}`;
-    const fullUrl =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}${sharePath}`
-        : sharePath;
-    try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(fullUrl);
-      } else {
-        const temp = document.createElement('textarea');
-        temp.value = fullUrl;
-        temp.style.position = 'fixed';
-        temp.style.opacity = '0';
-        document.body.appendChild(temp);
-        temp.select();
-        document.execCommand('copy');
-        document.body.removeChild(temp);
-      }
-      setCopiedShare(true);
-      setToastText(t('pages.interviews.copiedDetailToast'));
-      setTimeout(() => setCopiedShare(false), 2400);
-    } catch {
-      setToastText(t('pages.interviews.shareLinkFallback', { url: fullUrl }));
-    }
+  const handleOpenShare = () => {
+    setShareOpen(true);
   };
 
   const handleToggleHelpful = async () => {
@@ -475,19 +453,11 @@ function InterviewDetailPage() {
 
               <Button
                 type="button"
-                onClick={handleCopyShareLink}
+                onClick={handleOpenShare}
                 className="min-h-[44px] gap-2 bg-[var(--color-02)] text-white hover:bg-primary/90 sm:min-h-[40px]"
               >
-                {copiedShare ? (
-                  <Check className="h-4 w-4 shrink-0" />
-                ) : (
-                  <Share2 className="h-4 w-4 shrink-0" />
-                )}
-                <span>
-                  {copiedShare
-                    ? t('pages.interviews.copiedLinkBtn')
-                    : t('pages.interviews.sharePostBtn')}
-                </span>
+                <Share2 className="h-4 w-4 shrink-0" />
+                <span>{t('pages.interviews.sharePostBtn')}</span>
               </Button>
 
               {item.isOwner && (
@@ -628,6 +598,15 @@ function InterviewDetailPage() {
           setItem(updated);
           setToastText(t('pages.interviews.savedChangesToast'));
         }}
+      />
+
+      {/* External Share Modal */}
+      <ExternalShareModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        url={`/interviews/${item.slug || slug}`}
+        title={`${item.company} - ${item.role}`}
+        description={item.roundsSummary || item.tips || undefined}
       />
     </main>
   );

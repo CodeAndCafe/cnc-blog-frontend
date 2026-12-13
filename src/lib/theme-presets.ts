@@ -147,7 +147,5 @@ export function normalizeThemePreset(value: unknown): ThemePresetId {
 }
 
 export function getThemePresetMeta(preset: ThemePresetId): ThemePresetMeta {
-  return (
-    THEME_PRESETS.find((item) => item.id === preset) ?? THEME_PRESETS[0]
-  );
+  return THEME_PRESETS.find((item) => item.id === preset) ?? THEME_PRESETS[0];
 }

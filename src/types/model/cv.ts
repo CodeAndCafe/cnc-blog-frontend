@@ -1,12 +1,24 @@
 import type { IPostItem } from './posts';
 
 export type CvLayoutPreset =
-  'apple' | 'editorial' | 'split' | 'bento' | 'minimal';
+  | 'apple'
+  | 'editorial'
+  | 'split'
+  | 'bento'
+  | 'minimal';
 export type CvCoverStyle =
-  'apple_mesh' | 'editorial' | 'aurora' | 'grid' | 'minimal';
+  | 'apple_mesh'
+  | 'editorial'
+  | 'aurora'
+  | 'grid'
+  | 'minimal';
 export type CvBlockSpan = 'full' | 'half';
 export type CvBlockStyleVariant =
-  'default' | 'card' | 'bordered' | 'accent' | 'minimal';
+  | 'default'
+  | 'card'
+  | 'bordered'
+  | 'accent'
+  | 'minimal';
 
 export type CvBlockType =
   | 'apple_bento'
@@ -248,7 +260,10 @@ export interface IQuoteManifestoData {
 }
 
 export type CredentialKind =
-  'education' | 'language' | 'certification' | 'award';
+  | 'education'
+  | 'language'
+  | 'certification'
+  | 'award';
 
 export interface ICredentialItem {
   id: string;

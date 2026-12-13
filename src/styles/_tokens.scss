@@ -78,9 +78,12 @@
   --border-subtle: rgba(60, 60, 67, 0.11);
   --border-strong: rgba(60, 60, 67, 0.22);
   --border-divider: var(--border-color-01);
-  --shadow-card: 0 2px 14px rgba(0, 0, 0, 0.045), 0 1px 2px rgba(0, 0, 0, 0.025);
-  --shadow-card-hover: 0 12px 28px rgba(0, 0, 0, 0.09), 0 2px 6px rgba(0, 0, 0, 0.04);
-  --shadow-popover: 0 18px 44px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.06);
+  --shadow-card:
+    0 2px 14px rgba(0, 0, 0, 0.045), 0 1px 2px rgba(0, 0, 0, 0.025);
+  --shadow-card-hover:
+    0 12px 28px rgba(0, 0, 0, 0.09), 0 2px 6px rgba(0, 0, 0, 0.04);
+  --shadow-popover:
+    0 18px 44px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.06);
 
   /* Code & Cafe WCAG AA/AAA brand tokens (Light) */
   --brand-code-start: #0071e3;
@@ -158,8 +161,10 @@
   --border-subtle: rgba(255, 255, 255, 0.1);
   --border-strong: rgba(255, 255, 255, 0.2);
   --shadow-card: 0 6px 24px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.24);
-  --shadow-card-hover: 0 14px 34px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
-  --shadow-popover: 0 22px 54px rgba(0, 0, 0, 0.56), 0 4px 14px rgba(0, 0, 0, 0.34);
+  --shadow-card-hover:
+    0 14px 34px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-popover:
+    0 22px 54px rgba(0, 0, 0, 0.56), 0 4px 14px rgba(0, 0, 0, 0.34);
 
   /* Code & Cafe WCAG AA/AAA brand tokens (Dark) */
   --brand-code-start: #409cff;
@@ -221,8 +226,10 @@
   --surface-media-placeholder: rgba(111, 91, 78, 0.1);
   --border-subtle: rgba(66, 45, 31, 0.12);
   --border-strong: rgba(66, 45, 31, 0.24);
-  --shadow-card: 0 2px 14px rgba(45, 28, 16, 0.055), 0 1px 2px rgba(45, 28, 16, 0.03);
-  --shadow-card-hover: 0 12px 28px rgba(45, 28, 16, 0.11), 0 2px 6px rgba(45, 28, 16, 0.05);
+  --shadow-card:
+    0 2px 14px rgba(45, 28, 16, 0.055), 0 1px 2px rgba(45, 28, 16, 0.03);
+  --shadow-card-hover:
+    0 12px 28px rgba(45, 28, 16, 0.11), 0 2px 6px rgba(45, 28, 16, 0.05);
 
   --brand-code-start: #b45318;
   --brand-code-end: #8c3d0e;

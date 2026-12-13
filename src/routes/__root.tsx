@@ -13,9 +13,9 @@ import { useTranslation } from 'react-i18next';
 import { buildWebSiteOrganizationJsonLd } from '@/lib/seo/jsonld';
 import {
   DEFAULT_SITE_URL,
-  SITE_DESCRIPTION,
+  normalizeSeoLocale,
+  SITE_METADATA_BY_LOCALE,
   SITE_NAME,
-  SITE_TAGLINE,
 } from '@/lib/seo/site';
 
 import { JsonLd, serializeJsonLd } from '@/components/seo/JsonLd';
@@ -33,8 +33,13 @@ const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('theme');v
 
 export const Route = createRootRoute({
   loader: () => getRootShellDataFn(),
-  head: () => {
-    const defaultTitle = `${SITE_NAME} — ${SITE_TAGLINE}`;
+  head: ({ loaderData }) => {
+    const data = loaderData as IRootShellLoaderData | undefined;
+    const locale = normalizeSeoLocale(data?.initialLang);
+    const localeMeta =
+      SITE_METADATA_BY_LOCALE[locale] || SITE_METADATA_BY_LOCALE.vi;
+    const defaultTitle = localeMeta.title;
+    const defaultDesc = localeMeta.description;
     return {
       meta: [
         { charSet: 'utf-8' },
@@ -57,20 +62,20 @@ export const Route = createRootRoute({
           content: 'email=no, address=no, telephone=no',
         },
         { title: defaultTitle },
-        { name: 'description', content: SITE_DESCRIPTION },
+        { name: 'description', content: defaultDesc },
+        { name: 'keywords', content: localeMeta.keywords.join(', ') },
         { name: 'application-name', content: SITE_NAME },
         { name: 'author', content: SITE_NAME },
         { name: 'creator', content: SITE_NAME },
         { name: 'publisher', content: SITE_NAME },
         { property: 'og:site_name', content: SITE_NAME },
         { property: 'og:title', content: defaultTitle },
-        { property: 'og:description', content: SITE_DESCRIPTION },
-        { property: 'og:locale', content: 'vi_VN' },
-        { property: 'og:locale:alternate', content: 'en_US' },
+        { property: 'og:description', content: defaultDesc },
+        { property: 'og:locale', content: localeMeta.ogLocale },
         { property: 'og:type', content: 'website' },
         { name: 'twitter:card', content: 'summary_large_image' },
         { name: 'twitter:title', content: defaultTitle },
-        { name: 'twitter:description', content: SITE_DESCRIPTION },
+        { name: 'twitter:description', content: defaultDesc },
       ],
       links: [
         { rel: 'stylesheet', href: appCss },
@@ -78,6 +83,12 @@ export const Route = createRootRoute({
         { rel: 'icon', type: 'image/png', href: '/icon.png' },
         { rel: 'apple-touch-icon', href: '/apple-icon.png' },
         { rel: 'manifest', href: '/manifest.webmanifest' },
+        {
+          rel: 'alternate',
+          type: 'application/rss+xml',
+          title: `${SITE_NAME} RSS Feed`,
+          href: '/rss.xml',
+        },
       ],
     };
   },
@@ -107,7 +118,10 @@ function RootShell({ children }: { children: React.ReactNode }) {
       <body className="font-sans antialiased">
         <JsonLd
           id="jsonld-website-organization"
-          data={buildWebSiteOrganizationJsonLd(siteUrl)}
+          data={buildWebSiteOrganizationJsonLd(
+            siteUrl,
+            normalizeSeoLocale(initialLang),
+          )}
         />
         <AppProviders initialLang={initialLang}>
           <MainLayout>{children}</MainLayout>

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import axios from '@/lib/axios';
 
@@ -7,15 +7,18 @@ import { Input } from '@/components/ui/input';
 
 import { API_URL } from '@/constants/api-config';
 import { isApiError } from '@/utils/error';
+import { resolvePostCoverUrl } from '@/utils/post-ownership';
 
 import { IUploadImageType } from '@/types/common/components';
+
 export default function UploadImage({
   isAvatar,
   classCustom = '',
+  value,
   onChange,
 }: IUploadImageType) {
-  const [avatar, setAvatar] = useState('');
-  const [image, setImage] = useState('');
+  const [avatar, setAvatar] = useState(value ?? '');
+  const [image, setImage] = useState(value ?? '');
   const [dialogList, setDialogList] = useState({
     visible: false,
     message: '',
@@ -25,6 +28,13 @@ export default function UploadImage({
 
   const inputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    if (value !== undefined) {
+      setAvatar(value);
+      setImage(value);
+    }
+  }, [value]);
+
   const handleUploadImage = (event: React.ChangeEvent<HTMLInputElement>) => {
     const input = event.target;
     const files = input.files;
@@ -32,7 +42,7 @@ export default function UploadImage({
     if (!files || files.length === 0) return;
     const reader = new FileReader();
     reader.onload = () => {
-      getUploadImage(files);
+      void getUploadImage(files);
     };
     reader.readAsDataURL(files[0]);
   };
@@ -50,10 +60,11 @@ export default function UploadImage({
             'Content-Type': 'multipart/form-data',
           },
         });
-        setAvatar(response?.data?.filePath);
-        setImage(response?.data?.filePath);
+        const uploadedPath = response?.data?.filePath || '';
+        setAvatar(uploadedPath);
+        setImage(uploadedPath);
         if (onChange) {
-          onChange(response?.data?.filePath);
+          onChange(uploadedPath);
         }
       } catch (error: unknown) {
         let message = '';
@@ -81,6 +92,12 @@ export default function UploadImage({
   const handleClick = () => {
     inputRef.current?.click();
   };
+
+  const rawAvatarSrc = value !== undefined ? value : avatar;
+  const rawImageSrc = value !== undefined ? value : image;
+  const avatarSrc = resolvePostCoverUrl(rawAvatarSrc);
+  const imageSrc = resolvePostCoverUrl(rawImageSrc);
+
   return (
     <div className={`avatar-wrapper max-w-full ${classCustom}`}>
       {isAvatar && (
@@ -88,7 +105,7 @@ export default function UploadImage({
           onClick={handleClick}
           className="avatar-pic object-cover"
           alt="Avatar upload preview"
-          src={avatar}
+          src={avatarSrc}
         />
       )}
       {!isAvatar && (
@@ -96,7 +113,7 @@ export default function UploadImage({
           onClick={handleClick}
           className="image-pic object-cover"
           alt="Image upload preview"
-          src={image}
+          src={imageSrc}
         />
       )}
       <Input

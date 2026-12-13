@@ -13,10 +13,13 @@ export interface IPostItem {
   user_id?: string;
   authorProfile?: IPostAuthorProfile;
   createdAt: string;
+  updatedAt?: string;
   title: string;
   description: string;
   image: string;
   categories: string[];
+  isOwner?: boolean;
+  canEdit?: boolean;
 }
 
 export interface IPostItemDetail {
@@ -28,11 +31,14 @@ export interface IPostItemDetail {
   author: string;
   authorProfile?: IPostAuthorProfile;
   createdAt: string;
+  updatedAt?: string;
   title: string;
   description: string;
   image: string;
   categories: string[];
   content: string;
+  isOwner?: boolean;
+  canEdit?: boolean;
 }
 
 export interface IPostType {
@@ -44,10 +50,13 @@ export interface IPostType {
     user_id?: string;
     authorProfile?: IPostAuthorProfile;
     createdAt?: string;
+    updatedAt?: string;
     title?: string;
     description?: string;
     image?: string;
     categories?: string[];
+    isOwner?: boolean;
+    canEdit?: boolean;
   };
   customClass?: string;
   onClick?: () => void;
@@ -60,6 +69,10 @@ export interface IPostList {
   totalPosts: number;
 }
 
+export interface IMyPostsResponse {
+  posts: IPostItem[];
+}
+
 export interface ICreatePostPayload {
   title: string;
   description: string;
@@ -68,4 +81,17 @@ export interface ICreatePostPayload {
   content: string;
   user_id?: string;
   status: number;
+}
+
+export interface IUpdatePostPayload {
+  title: string;
+  description: string;
+  image?: string;
+  categories?: string[];
+  content: string;
+}
+
+export interface IUpdatePostResponse {
+  message: string;
+  post: IPostItemDetail;
 }

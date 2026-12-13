@@ -18,7 +18,12 @@ import {
   fetchPublicCvServer,
   fetchRecentPostsServer,
 } from '@/lib/seo/server-fetch';
-import { getSiteUrl, isReservedUsername } from '@/lib/seo/site';
+import {
+  type SeoLocale,
+  getSiteUrl,
+  isReservedUsername,
+  normalizeSeoLocale,
+} from '@/lib/seo/site';
 
 import type { ICvEnvelopeResponse } from '@/types/model/cv';
 import type { IPostItem, IPostItemDetail } from '@/types/model/posts';
@@ -66,6 +71,7 @@ export interface IHomeLoaderData {
   initialPosts: IPostItem[] | null;
   initialPage: number;
   initialTotalPages: number;
+  initialLocale: SeoLocale;
   siteUrl: string;
 }
 
@@ -80,6 +86,7 @@ export const getHomeDataFn = createServerFn({ method: 'GET' })
   }))
   .handler(async ({ data }): Promise<IHomeLoaderData> => {
     const page = data.page;
+    const initialLocale = normalizeSeoLocale(resolveLangFromCookies());
     const [recentPosts, postsResult] = await Promise.all([
       fetchRecentPostsServer(3),
       fetchPostsServer(page, 6),
@@ -100,6 +107,7 @@ export const getHomeDataFn = createServerFn({ method: 'GET' })
       initialPosts,
       initialPage: page,
       initialTotalPages,
+      initialLocale,
       siteUrl: getSiteUrl(),
     };
   });
@@ -153,6 +161,7 @@ export interface IBlogDetailLoaderData {
   post: IPostItemDetail | null;
   recentPosts: IPostItem[] | null;
   slugParam: string;
+  initialLocale: SeoLocale;
   siteUrl: string;
 }
 
@@ -163,6 +172,7 @@ export const getBlogDetailDataFn = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<IBlogDetailLoaderData> => {
     const decodedSlug = decodeRouteParam(data.blogId);
     const siteUrl = getSiteUrl();
+    const initialLocale = normalizeSeoLocale(resolveLangFromCookies());
 
     if (!decodedSlug) {
       return {
@@ -170,13 +180,14 @@ export const getBlogDetailDataFn = createServerFn({ method: 'GET' })
         post: null,
         recentPosts: null,
         slugParam: '',
+        initialLocale,
         siteUrl,
       };
     }
 
     const [postResult, recentPosts] = await Promise.all([
       fetchPostBySlugServer(decodedSlug),
-      fetchRecentPostsServer(3),
+      fetchRecentPostsServer(4),
     ]);
 
     const post = postResult.data;
@@ -188,6 +199,7 @@ export const getBlogDetailDataFn = createServerFn({ method: 'GET' })
       post,
       recentPosts: initialRecentPosts,
       slugParam: decodedSlug,
+      initialLocale,
       siteUrl,
     };
   });
@@ -197,6 +209,7 @@ export interface IPublicCvLoaderData {
   status: number;
   data: ICvEnvelopeResponse | null;
   username: string;
+  initialLocale: SeoLocale;
   siteUrl: string;
 }
 
@@ -210,6 +223,7 @@ export const getPublicCvDataFn = createServerFn({
   .handler(async ({ data }): Promise<IPublicCvLoaderData> => {
     const decodedUsername = decodeRouteParam(data.username);
     const siteUrl = getSiteUrl();
+    const initialLocale = normalizeSeoLocale(resolveLangFromCookies());
 
     if (!decodedUsername || isReservedUsername(decodedUsername)) {
       return {
@@ -217,6 +231,7 @@ export const getPublicCvDataFn = createServerFn({
         status: 404,
         data: null,
         username: decodedUsername,
+        initialLocale,
         siteUrl,
       };
     }
@@ -228,6 +243,7 @@ export const getPublicCvDataFn = createServerFn({
       status: cvResult.status,
       data: cvResult.data,
       username: decodedUsername,
+      initialLocale,
       siteUrl,
     };
   });

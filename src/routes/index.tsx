@@ -1,14 +1,15 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { buildSeoHead } from '@/lib/seo/head';
+import { type SeoLinkTag, buildSeoHead } from '@/lib/seo/head';
+import { buildHomeCollectionJsonLd } from '@/lib/seo/jsonld';
 import {
   DEFAULT_SITE_URL,
-  SITE_DESCRIPTION,
-  SITE_NAME,
-  SITE_TAGLINE,
+  normalizeSeoLocale,
+  SITE_METADATA_BY_LOCALE,
 } from '@/lib/seo/site';
 
 import HomeClient from '@/components/pages/HomeClient';
+import { JsonLd } from '@/components/seo/JsonLd';
 
 import { type IHomeLoaderData, getHomeDataFn } from '@/server/loaders';
 
@@ -38,28 +39,54 @@ export const Route = createFileRoute('/')({
   head: ({ loaderData }) => {
     const data = loaderData as IHomeLoaderData | undefined;
     const page = data?.initialPage ?? 1;
+    const totalPages = Math.max(1, data?.initialTotalPages ?? 1);
+    const locale = normalizeSeoLocale(data?.initialLocale);
+    const localeMeta =
+      SITE_METADATA_BY_LOCALE[locale] || SITE_METADATA_BY_LOCALE.vi;
     const siteUrl = (data?.siteUrl ?? DEFAULT_SITE_URL).replace(/\/+$/, '');
     const canonicalPath = page > 1 ? `/?page=${page}` : '/';
     const canonicalUrl = `${siteUrl}${canonicalPath}`;
-    const defaultTitle = `${SITE_NAME} — ${SITE_TAGLINE}`;
+    const defaultTitle = localeMeta.title;
     const description =
-      page > 1 ? `${SITE_DESCRIPTION} (Page ${page})` : SITE_DESCRIPTION;
+      page > 1
+        ? `${localeMeta.description} (${localeMeta.pageLabel(page)})`
+        : localeMeta.description;
+
+    const paginationLinks: SeoLinkTag[] = [];
+    if (page > 1) {
+      const prevHref =
+        page === 2 ? `${siteUrl}/` : `${siteUrl}/?page=${page - 1}`;
+      paginationLinks.push({ rel: 'prev', href: prevHref });
+    }
+    if (page < totalPages) {
+      paginationLinks.push({
+        rel: 'next',
+        href: `${siteUrl}/?page=${page + 1}`,
+      });
+    }
 
     return buildSeoHead({
-      title: page > 1 ? `Blog — Page ${page}` : defaultTitle,
-      titleTemplate: page > 1,
+      title:
+        page > 1
+          ? `${defaultTitle} - ${localeMeta.pageLabel(page)}`
+          : defaultTitle,
+      titleTemplate: false,
       description,
+      keywords: localeMeta.keywords,
       canonical: canonicalUrl,
       robots:
         'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
       ogType: 'website',
       ogUrl: canonicalUrl,
+      ogLocale: localeMeta.ogLocale,
+      ogAlternateLocales: localeMeta.alternateLocales,
       image: {
         url: `${siteUrl}/brand/og-default.png`,
         width: 1200,
         height: 630,
         alt: defaultTitle,
       },
+      extraLinks: paginationLinks.length > 0 ? paginationLinks : undefined,
     });
   },
   component: HomePage,
@@ -67,13 +94,29 @@ export const Route = createFileRoute('/')({
 
 function HomePage() {
   const data = Route.useLoaderData();
+  const baseUrl = (data.siteUrl || DEFAULT_SITE_URL).replace(/\/+$/, '');
+  const locale = normalizeSeoLocale(data.initialLocale);
+  const collectionPosts = data.initialPosts ?? data.initialRecentPosts ?? [];
 
   return (
-    <HomeClient
-      initialRecentPosts={data.initialRecentPosts}
-      initialPosts={data.initialPosts}
-      initialPage={data.initialPage}
-      initialTotalPages={data.initialTotalPages}
-    />
+    <>
+      {collectionPosts.length > 0 && (
+        <JsonLd
+          id="jsonld-home-collection"
+          data={buildHomeCollectionJsonLd(
+            collectionPosts,
+            baseUrl,
+            data.initialPage,
+            locale,
+          )}
+        />
+      )}
+      <HomeClient
+        initialRecentPosts={data.initialRecentPosts}
+        initialPosts={data.initialPosts}
+        initialPage={data.initialPage}
+        initialTotalPages={data.initialTotalPages}
+      />
+    </>
   );
 }
