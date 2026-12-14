@@ -24,7 +24,7 @@
 
   /* Primary controls synced directly to active site theme accent */
   --about-primary-bg: var(--color-02, #0071e3);
-  --about-primary-fg: #ffffff;
+  --about-primary-fg: hsl(var(--primary-foreground));
   --about-primary-hover: var(--color-03, #005bb5);
 
   /* 3 Equal Engineer Discipline Accents (Light WCAG AA+) */
@@ -101,7 +101,7 @@
   --about-hairline-strong: var(--border-strong, rgba(255, 255, 255, 0.2));
 
   --about-primary-bg: var(--color-02, #0a84ff);
-  --about-primary-fg: #ffffff;
+  --about-primary-fg: hsl(var(--primary-foreground));
   --about-primary-hover: var(--color-03, #0071e3);
 
   /* 3 Equal Engineer Discipline Accents (Dark WCAG AA+) */

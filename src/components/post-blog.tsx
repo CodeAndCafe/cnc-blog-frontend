@@ -166,7 +166,7 @@ export default function PostBlog({
                 to="/blogs/$blogId/edit"
                 params={{ blogId: editRef }}
                 onClick={(e) => e.stopPropagation()}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3 py-2 text-[11px] font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3 py-2 text-[11px] font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
               >
                 <Pencil className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span className="whitespace-nowrap">{t('common.edit')}</span>

@@ -71,6 +71,10 @@
     "triggerAria": "Đổi bảng màu giao diện ({{name}})",
     "triggerTitle": "Giao diện: {{name}}",
     "closeAria": "Đóng bảng chọn giao diện",
+    "categories": {
+      "signature": "Signature",
+      "iconic": "Nổi tiếng"
+    },
     "presets": {
       "apple-glass": {
         "name": "Liquid Glass",
@@ -95,6 +99,38 @@
       "rose-noir": {
         "name": "Sakura Velvet",
         "tagline": "Hồng trầm tinh tế"
+      },
+      "catppuccin": {
+        "name": "Catppuccin",
+        "tagline": "Pastel tím dịu mắt"
+      },
+      "tokyo-night": {
+        "name": "Tokyo Night",
+        "tagline": "Đêm xanh phố Tokyo"
+      },
+      "dracula": {
+        "name": "Dracula",
+        "tagline": "Tím gothic tương phản"
+      },
+      "gruvbox": {
+        "name": "Gruvbox",
+        "tagline": "Cam đất cổ điển"
+      },
+      "solarized": {
+        "name": "Solarized",
+        "tagline": "Kem ấm lục lam"
+      },
+      "kanagawa": {
+        "name": "Kanagawa",
+        "tagline": "Mực sumi sóng Nhật"
+      },
+      "monokai-pro": {
+        "name": "Monokai Pro",
+        "tagline": "San hô nền than"
+      },
+      "geist-mono": {
+        "name": "Geist Mono",
+        "tagline": "Đơn sắc Thụy Sĩ"
       }
     }
   },
@@ -650,7 +686,22 @@
       "uploadingImage": "Đang tải...",
       "removeImage": "Xóa ảnh",
       "loadingEditor": "Đang tải trình soạn thảo...",
-      "copySuffix": "(Bản sao)"
+      "copySuffix": "(Bản sao)",
+      "themeModeHeading": "Nguồn chủ đề màu",
+      "themeModeSync": "Đồng bộ Website",
+      "themeModePin": "Chọn theme riêng",
+      "themeSyncStatus": "Đang đồng bộ theo giao diện Website ({{name}})",
+      "themeSyncHint": "CV tự đổi màu theo bộ theme mà khách truy cập đang bật trên Code & Cafe.",
+      "themePresetHeading": "Bảng màu CV (14 bộ đồng bộ)",
+      "accentModePreset": "Theo bộ theme",
+      "accentModeCustom": "Màu nhấn tùy chỉnh",
+      "accentResetBtn": "Dùng màu mặc định của theme",
+      "visitorPolarityHeading": "Chế độ Sáng / Tối cho khách xem",
+      "polarityAuto": "Tự động",
+      "polarityLight": "Sáng",
+      "polarityDark": "Tối",
+      "polarityPrint": "In PDF",
+      "previewThemeLabel": "Xem thử"
     }
   },
   "share": {

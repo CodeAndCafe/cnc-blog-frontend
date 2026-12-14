@@ -1,4 +1,11 @@
+import type { ThemePresetId } from '@/lib/theme-presets';
+
 import type { IPostItem } from './posts';
+
+export type CvThemePresetSelection = 'sync' | ThemePresetId;
+export type CvAccentMode = 'preset' | 'custom';
+export type CvVisitorPolarity = 'auto' | 'light' | 'dark';
+export type CvPreviewPolarity = 'auto' | 'light' | 'dark' | 'print';
 
 export type CvLayoutPreset =
   | 'apple'
@@ -44,6 +51,44 @@ export interface ICvTheme {
   coverImageUrl: string;
   showPosts: boolean;
   compactMode: boolean;
+  themePreset?: CvThemePresetSelection;
+  accentMode?: CvAccentMode;
+  visitorPolarity?: CvVisitorPolarity;
+}
+
+export function resolveCvAccentMode(theme?: Partial<ICvTheme>): CvAccentMode {
+  if (theme?.accentMode === 'preset' || theme?.accentMode === 'custom') {
+    return theme.accentMode;
+  }
+  const hex = (theme?.accentColor || '').trim().toLowerCase();
+  if (hex && hex !== '#6941c6' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex)) {
+    return 'custom';
+  }
+  return 'preset';
+}
+
+export function computeHexRelativeLuminance(hex: string): number {
+  const cleaned = hex.trim().replace(/^#/, '');
+  const full =
+    cleaned.length === 3
+      ? cleaned
+          .split('')
+          .map((ch) => ch + ch)
+          .join('')
+      : cleaned;
+  if (!/^[0-9a-f]{6}$/i.test(full)) return 0;
+  const toLinear = (channel: number) => {
+    const s = channel / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  const r = toLinear(parseInt(full.slice(0, 2), 16));
+  const g = toLinear(parseInt(full.slice(2, 4), 16));
+  const b = toLinear(parseInt(full.slice(4, 6), 16));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function getContrastingAccentFg(hex: string): '#0a0a0a' | '#ffffff' {
+  return computeHexRelativeLuminance(hex) > 0.36 ? '#0a0a0a' : '#ffffff';
 }
 
 export interface ICvSocialLink {
@@ -342,6 +387,14 @@ export const CV_ACCENT_PRESETS = [
   { name: 'Ocean Blue', hex: '#026aa2' },
   { name: 'Emerald Leaf', hex: '#027a48' },
   { name: 'Warm Terracotta', hex: '#c4320a' },
+  { name: 'Catppuccin Mauve', hex: '#8839ef' },
+  { name: 'Tokyo Night Blue', hex: '#2260c4' },
+  { name: 'Dracula Purple', hex: '#644ac9' },
+  { name: 'Gruvbox Ochre', hex: '#af3a03' },
+  { name: 'Solarized Teal', hex: '#1a6fa8' },
+  { name: 'Kanagawa Indigo', hex: '#445f91' },
+  { name: 'Monokai Coral', hex: '#c72857' },
+  { name: 'Geist Mono', hex: '#171717' },
 ] as const;
 
 export const CV_BLOCK_CATALOG: Array<{
@@ -991,6 +1044,9 @@ export const CV_TEMPLATES: ICvTemplatePreset[] = [
         coverStyle: 'apple_mesh',
         showPosts: true,
         compactMode: false,
+        themePreset: 'sync',
+        accentMode: 'preset',
+        visitorPolarity: 'auto',
       },
       blocks: [
         createDefaultBlock('apple_bento'),
@@ -1070,6 +1126,9 @@ export const CV_TEMPLATES: ICvTemplatePreset[] = [
         accentColor: '#3538cd',
         coverStyle: 'grid',
         showPosts: true,
+        themePreset: 'sync',
+        accentMode: 'preset',
+        visitorPolarity: 'auto',
       },
       blocks: [
         createDefaultBlock('metrics'),
@@ -1100,6 +1159,9 @@ export const CV_TEMPLATES: ICvTemplatePreset[] = [
         accentColor: '#6941c6',
         coverStyle: 'aurora',
         showPosts: true,
+        themePreset: 'sync',
+        accentMode: 'preset',
+        visitorPolarity: 'auto',
       },
       blocks: [
         { ...createDefaultBlock('metrics'), span: 'full' },
@@ -1130,6 +1192,9 @@ export const CV_TEMPLATES: ICvTemplatePreset[] = [
         accentColor: '#c11574',
         coverStyle: 'editorial',
         showPosts: true,
+        themePreset: 'sync',
+        accentMode: 'preset',
+        visitorPolarity: 'auto',
       },
       blocks: [
         createDefaultBlock('rich_canvas'),
@@ -1150,7 +1215,11 @@ export const CV_TEMPLATES: ICvTemplatePreset[] = [
       theme: {
         ...current.theme,
         layout: 'bento',
+        accentColor: current.theme.accentColor || '#0071e3',
         coverStyle: 'minimal',
+        themePreset: 'sync',
+        accentMode: 'preset',
+        visitorPolarity: 'auto',
       },
       blocks: [createDefaultBlock('rich_canvas')],
     }),

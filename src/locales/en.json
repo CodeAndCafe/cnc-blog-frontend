@@ -71,6 +71,10 @@
     "triggerAria": "Change color theme ({{name}})",
     "triggerTitle": "Theme: {{name}}",
     "closeAria": "Close theme picker",
+    "categories": {
+      "signature": "Signature",
+      "iconic": "Iconic Dev"
+    },
     "presets": {
       "apple-glass": {
         "name": "Liquid Glass",
@@ -95,6 +99,38 @@
       "rose-noir": {
         "name": "Sakura Velvet",
         "tagline": "Soft Rosé Pine silk"
+      },
+      "catppuccin": {
+        "name": "Catppuccin",
+        "tagline": "Soothing pastel latte & mocha mauve"
+      },
+      "tokyo-night": {
+        "name": "Tokyo Night",
+        "tagline": "Midnight navy & electric Tokyo blue"
+      },
+      "dracula": {
+        "name": "Dracula",
+        "tagline": "Alucard parchment & gothic vampire purple"
+      },
+      "gruvbox": {
+        "name": "Gruvbox",
+        "tagline": "Retro warm paper & burnt ochre"
+      },
+      "solarized": {
+        "name": "Solarized",
+        "tagline": "Precision cream & abyssal teal blue"
+      },
+      "kanagawa": {
+        "name": "Kanagawa",
+        "tagline": "Washi lotus & ukiyo-e sumi indigo"
+      },
+      "monokai-pro": {
+        "name": "Monokai Pro",
+        "tagline": "Studio charcoal & warm coral magenta"
+      },
+      "geist-mono": {
+        "name": "Geist Mono",
+        "tagline": "Pure Swiss monochrome & OLED contrast"
       }
     }
   },
@@ -650,7 +686,22 @@
       "uploadingImage": "Uploading...",
       "removeImage": "Remove image",
       "loadingEditor": "Loading editor...",
-      "copySuffix": "(Copy)"
+      "copySuffix": "(Copy)",
+      "themeModeHeading": "Theme Source",
+      "themeModeSync": "Sync with Website",
+      "themeModePin": "Pin Custom Theme",
+      "themeSyncStatus": "Syncing with live Website theme ({{name}})",
+      "themeSyncHint": "Your CV automatically matches the visitor's active Code & Cafe theme.",
+      "themePresetHeading": "CV Color Theme (14 synced presets)",
+      "accentModePreset": "Preset Accent",
+      "accentModeCustom": "Custom Accent",
+      "accentResetBtn": "Reset to theme accent",
+      "visitorPolarityHeading": "Visitor Light / Dark Mode",
+      "polarityAuto": "Auto",
+      "polarityLight": "Light",
+      "polarityDark": "Dark",
+      "polarityPrint": "Print",
+      "previewThemeLabel": "Preview"
     }
   },
   "share": {

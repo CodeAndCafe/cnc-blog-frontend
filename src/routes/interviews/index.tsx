@@ -423,7 +423,7 @@ function InterviewsHubPage() {
                 setEditingItem(null);
                 setComposerOpen(true);
               }}
-              className="min-h-[44px] gap-2 bg-[var(--color-02)] text-white hover:bg-primary/90"
+              className="min-h-[44px] gap-2 bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] hover:bg-primary/90"
             >
               <Plus className="h-4 w-4 shrink-0" />
               <span>{t('pages.interviews.shareBtn')}</span>
@@ -543,7 +543,7 @@ function InterviewsHubPage() {
                 onClick={() => setSortMode(tab.value)}
                 className={`inline-flex min-h-[44px] items-center rounded-full px-4 py-2 text-xs font-medium transition-colors sm:min-h-0 sm:px-3.5 sm:py-1.5 ${
                   sortMode === tab.value
-                    ? 'bg-[var(--color-02)] text-white'
+                    ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                     : 'border border-foreground/25 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
                 }`}
               >
@@ -618,7 +618,7 @@ function InterviewsHubPage() {
                 setEditingItem(null);
                 setComposerOpen(true);
               }}
-              className="gap-2 bg-[var(--color-02)] text-white hover:bg-primary/90"
+              className="gap-2 bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] hover:bg-primary/90"
             >
               <Plus className="h-4 w-4" />
               <span>{t('pages.interviews.shareNowBtn')}</span>
@@ -851,7 +851,7 @@ function InterviewsHubPage() {
                     <Link
                       to="/interviews/$slug"
                       params={{ slug: item.slug }}
-                      className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-primary/10 px-3.5 py-2 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white sm:min-h-0 sm:px-3 sm:py-1.5"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-primary/10 px-3.5 py-2 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))] sm:min-h-0 sm:px-3 sm:py-1.5"
                     >
                       <span>{t('pages.interviews.readDetail')}</span>
                       <ArrowRight className="h-3.5 w-3.5 shrink-0" />

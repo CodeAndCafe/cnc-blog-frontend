@@ -112,7 +112,7 @@ export default function PublicCvClient({
   if (!data) {
     return (
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-5 px-4 py-14 text-center sm:px-6 sm:py-20">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-foreground/25 bg-primary/10 text-[var(--color-02)]">
+        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]">
           <Sparkles className="h-8 w-8" />
         </div>
         <h1 className="max-w-full break-all text-3xl font-bold tracking-tight text-[var(--color-01)]">
@@ -151,10 +151,10 @@ export default function PublicCvClient({
   return (
     <main className="flex flex-1 flex-col">
       {isOwner && !data.cv.isPublished && (
-        <div className="cv-no-print border-b border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-center text-sm text-[var(--color-01)]">
+        <div className="cv-no-print border-b border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-2.5 text-center text-sm text-[var(--color-01)]">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-3 gap-y-1">
             <span className="inline-flex items-center gap-1.5 break-words font-medium">
-              <EyeOff className="h-4 w-4 shrink-0 text-amber-500" />
+              <EyeOff className="h-4 w-4 shrink-0 text-[var(--color-07)]" />
               <span className="break-words">
                 {t('pages.cv.privateDraftNotice', {
                   username: data.user.username,
@@ -163,7 +163,7 @@ export default function PublicCvClient({
             </span>
             <Link
               to="/cv-studio"
-              className="inline-flex min-h-[44px] items-center font-semibold text-[var(--color-02)] underline sm:min-h-0"
+              className="inline-flex min-h-[44px] items-center font-semibold text-[var(--brand-accent-ink)] underline sm:min-h-0"
             >
               {t('pages.cv.openStudioToPublish')}
             </Link>
@@ -172,10 +172,10 @@ export default function PublicCvClient({
       )}
 
       {isOwner && !data.isCustomized && (
-        <div className="cv-no-print border-b border-primary/25 bg-primary/10 px-4 py-3 text-sm text-[var(--color-01)]">
+        <div className="cv-no-print border-b border-[var(--border-subtle)] bg-[var(--surface-accent-soft)] px-4 py-3 text-sm text-[var(--color-01)]">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-1 items-start gap-2 sm:items-center">
-              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-02)] sm:mt-0" />
+              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand-accent-ink)] sm:mt-0" />
               <span className="break-words">
                 {t('pages.cv.defaultCvBanner', {
                   username: data.user.username,

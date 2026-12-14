@@ -1095,7 +1095,7 @@ export default function PostCommentsSection({
                     size="sm"
                     onClick={() => handleSaveEdit(comment.id)}
                     disabled={isSavingEdit || !editText.trim()}
-                    className="h-10 min-h-[40px] gap-1 bg-[var(--color-02)] px-3.5 text-xs text-white hover:bg-primary/90 sm:h-7 sm:min-h-0 sm:px-3"
+                    className="h-10 min-h-[40px] gap-1 bg-[var(--color-02)] px-3.5 text-xs text-[hsl(var(--primary-foreground))] hover:bg-primary/90 sm:h-7 sm:min-h-0 sm:px-3"
                   >
                     {isSavingEdit ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1294,7 +1294,7 @@ export default function PostCommentsSection({
               onClick={() => setSortMode('newest')}
               className={`min-h-[40px] rounded-full px-3 py-1 font-medium transition-colors sm:min-h-0 ${
                 sortMode === 'newest'
-                  ? 'bg-[var(--color-02)] text-white'
+                  ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                   : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
               }`}
             >
@@ -1305,7 +1305,7 @@ export default function PostCommentsSection({
               onClick={() => setSortMode('oldest')}
               className={`min-h-[40px] rounded-full px-3 py-1 font-medium transition-colors sm:min-h-0 ${
                 sortMode === 'oldest'
-                  ? 'bg-[var(--color-02)] text-white'
+                  ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                   : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
               }`}
             >
@@ -1377,7 +1377,7 @@ export default function PostCommentsSection({
                   size="sm"
                   disabled={isSubmittingMain || !newCommentText.trim()}
                   onClick={handleSubmitMainComment}
-                  className="h-10 min-h-[40px] gap-1.5 rounded-full bg-[var(--color-02)] px-4 text-xs font-semibold text-white hover:bg-primary/90 sm:h-8 sm:min-h-0"
+                  className="h-10 min-h-[40px] gap-1.5 rounded-full bg-[var(--color-02)] px-4 text-xs font-semibold text-[hsl(var(--primary-foreground))] hover:bg-primary/90 sm:h-8 sm:min-h-0"
                 >
                   {isSubmittingMain ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1401,7 +1401,7 @@ export default function PostCommentsSection({
             </div>
             <Button
               asChild
-              className="min-h-[44px] w-full gap-2 rounded-full bg-[var(--color-02)] text-white hover:bg-primary/90 sm:w-auto"
+              className="min-h-[44px] w-full gap-2 rounded-full bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] hover:bg-primary/90 sm:w-auto"
             >
               <Link to="/login" search={{ redirect: redirectTarget }}>
                 <LogIn className="h-4 w-4" />
@@ -1535,7 +1535,7 @@ export default function PostCommentsSection({
                                     isSubmittingReply || !replyText.trim()
                                   }
                                   onClick={handleSubmitReply}
-                                  className="h-10 min-h-[40px] gap-1 rounded-full bg-[var(--color-02)] px-3.5 text-xs font-semibold text-white hover:bg-primary/90 sm:h-7 sm:min-h-0 sm:px-3"
+                                  className="h-10 min-h-[40px] gap-1 rounded-full bg-[var(--color-02)] px-3.5 text-xs font-semibold text-[hsl(var(--primary-foreground))] hover:bg-primary/90 sm:h-7 sm:min-h-0 sm:px-3"
                                 >
                                   {isSubmittingReply ? (
                                     <Loader2 className="h-3.5 w-3.5 animate-spin" />

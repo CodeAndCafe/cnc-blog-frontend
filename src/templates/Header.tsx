@@ -390,7 +390,7 @@ export default function Header() {
             ) : (
               <Link
                 to="/login"
-                className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-02)] px-4 text-[13px] font-semibold text-white shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-11)]"
+                className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-02)] px-4 text-[13px] font-semibold text-[hsl(var(--primary-foreground))] shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-11)]"
                 suppressHydrationWarning
               >
                 {t('header.login')}

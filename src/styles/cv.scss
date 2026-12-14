@@ -1,38 +1,50 @@
 /* Interactive Account-to-CV Renderer & Studio Styles
- * Apple HIG Adaptive Semantic System (Light & Dark Mode)
- * - Content layer: crisp opaque semantic surfaces, zero glass blur
+ * Synchronized 14-Preset Theme Token System (Light, Dark & Print Polarity)
+ * - Content layer: crisp opaque semantic surfaces derived from live Website tokens
  * - Functional layer: Liquid Glass strictly reserved for floating Apple nav bar
- * - Automatic Dark Mode accent legibility via --cv-accent-ink
+ * - Scoped [data-cv-theme-preset] + .cv-polarity-{light,dark,print} support
+ * - Adaptive WCAG contrast for both Preset accents and Custom user hex accents
  */
 
 .cv-canvas {
-  --cv-accent: var(--color-02);
-  --cv-accent-ink: color-mix(in srgb, var(--cv-accent) 85%, #000000);
-  --cv-accent-soft: color-mix(in srgb, var(--cv-accent) 10%, transparent);
-  --cv-accent-border: color-mix(in srgb, var(--cv-accent) 26%, transparent);
+  /* Re-resolve alias tokens on scoped CV containers so nested PostBlog/UI matches preset */
+  --surface-page: var(--color-11);
+  --ink-primary: var(--color-01);
+  --ink-secondary: var(--color-05);
+  --ink-masthead: var(--color-12);
 
-  /* Apple Light Semantic Surfaces & Inks */
-  --cv-bg: #ffffff;
-  --cv-surface: #f5f5f7;
-  --cv-surface-elevated: #ffffff;
-  --cv-surface-subtle: #fbfbfd;
-  --cv-ink: #1d1d1f;
-  --cv-ink-secondary: #6e6e73;
-  --cv-ink-tertiary: #86868b;
-  --cv-hairline: rgba(0, 0, 0, 0.08);
-  --cv-hairline-strong: rgba(0, 0, 0, 0.14);
-  --cv-card-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.03);
-  --cv-card-shadow-hover:
-    0 2px 8px rgba(0, 0, 0, 0.06), 0 18px 38px rgba(0, 0, 0, 0.06);
+  /* Live Website Semantic Surfaces & Inks */
+  --cv-bg: var(--color-11);
+  --cv-surface: var(--surface-card);
+  --cv-surface-elevated: var(--surface-elevated);
+  --cv-surface-subtle: color-mix(
+    in srgb,
+    var(--surface-card) 72%,
+    var(--color-11)
+  );
+  --cv-ink: var(--color-01);
+  --cv-ink-secondary: var(--color-05);
+  --cv-ink-tertiary: var(--ink-muted);
+  --cv-hairline: var(--border-subtle);
+  --cv-hairline-strong: var(--border-strong);
+  --cv-card-shadow: var(--shadow-card);
+  --cv-card-shadow-hover: var(--shadow-card-hover);
 
-  /* Liquid Glass Functional Layer Tokens (Light) */
-  --cv-glass-bg: rgba(255, 255, 255, 0.74);
-  --cv-glass-bg-opaque: #f5f5f7;
-  --cv-glass-border: rgba(0, 0, 0, 0.09);
-  --cv-glass-hover: rgba(0, 0, 0, 0.06);
+  /* Liquid Glass Functional Layer Tokens */
+  --cv-glass-bg: var(--surface-glass);
+  --cv-glass-bg-opaque: var(--surface-card);
+  --cv-glass-border: var(--border-subtle);
+  --cv-glass-hover: color-mix(in srgb, var(--color-01) 8%, transparent);
   --cv-glass-shadow:
-    0 10px 32px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    0 10px 32px color-mix(in srgb, var(--color-01) 8%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--surface-card) 60%, transparent);
+
+  /* Preset-Synchronized Accent Tokens */
+  --cv-accent: var(--color-02);
+  --cv-accent-ink: var(--brand-accent-ink);
+  --cv-accent-fg: hsl(var(--primary-foreground));
+  --cv-accent-soft: color-mix(in srgb, var(--cv-accent-ink) 12%, transparent);
+  --cv-accent-border: color-mix(in srgb, var(--cv-accent-ink) 28%, transparent);
 
   --cv-font-apple:
     -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter',
@@ -46,34 +58,46 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-.dark .cv-canvas {
-  /* Auto-brightened accent ink so ANY user accent stays crisp (>= 4.9:1) on dark navy */
+.cv-canvas.cv-polarity-light {
+  color-scheme: light;
+}
+
+.dark .cv-canvas:not(.cv-polarity-light):not(.cv-polarity-print),
+.cv-canvas.cv-polarity-dark {
+  color-scheme: dark;
+  --cv-accent-soft: color-mix(in srgb, var(--cv-accent-ink) 15%, transparent);
+  --cv-accent-border: color-mix(in srgb, var(--cv-accent-ink) 32%, transparent);
+  --cv-glass-hover: color-mix(in srgb, var(--color-01) 12%, transparent);
+  --cv-glass-shadow:
+    0 12px 36px rgba(0, 0, 0, 0.44),
+    inset 0 1px 0 color-mix(in srgb, var(--color-01) 12%, transparent);
+}
+
+/* Adaptive WCAG Contrast Derivation when author picks a Custom Accent Hex */
+.cv-canvas[data-cv-custom-accent='true'] {
+  --cv-accent-ink: color-mix(in srgb, var(--cv-accent) 82%, #000000);
+  --cv-accent-soft: color-mix(in srgb, var(--cv-accent-ink) 11%, transparent);
+  --cv-accent-border: color-mix(in srgb, var(--cv-accent-ink) 28%, transparent);
+
+  @supports (color: oklch(from red l c h)) {
+    --cv-accent-ink: oklch(from var(--cv-accent) clamp(0.24, l, 0.45) c h);
+  }
+}
+
+.dark
+  .cv-canvas[data-cv-custom-accent='true']:not(.cv-polarity-light):not(
+    .cv-polarity-print
+  ),
+.cv-canvas.cv-polarity-dark[data-cv-custom-accent='true'] {
   --cv-accent-ink: color-mix(in srgb, var(--cv-accent) 55%, #ffffff);
   --cv-accent-soft: color-mix(in srgb, var(--cv-accent-ink) 15%, transparent);
-  --cv-accent-border: color-mix(in srgb, var(--cv-accent-ink) 30%, transparent);
+  --cv-accent-border: color-mix(in srgb, var(--cv-accent-ink) 32%, transparent);
 
-  /* Apple Dark Mode Semantic Surfaces & Inks on CNC Blog's #090d1f canvas */
-  --cv-bg: #090d1f;
-  --cv-surface: #12182d;
-  --cv-surface-elevated: rgba(255, 255, 255, 0.045);
-  --cv-surface-subtle: rgba(255, 255, 255, 0.025);
-  --cv-ink: #f5f5f7;
-  --cv-ink-secondary: #a1a1aa;
-  --cv-ink-tertiary: #71717a;
-  --cv-hairline: rgba(255, 255, 255, 0.1);
-  --cv-hairline-strong: rgba(255, 255, 255, 0.18);
-  --cv-card-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.28), 0 12px 32px rgba(0, 0, 0, 0.24);
-  --cv-card-shadow-hover:
-    0 4px 12px rgba(0, 0, 0, 0.34), 0 22px 48px rgba(0, 0, 0, 0.36);
-
-  /* Liquid Glass Functional Layer Tokens (Dark) */
-  --cv-glass-bg: rgba(18, 24, 45, 0.74);
-  --cv-glass-bg-opaque: #12182d;
-  --cv-glass-border: rgba(255, 255, 255, 0.14);
-  --cv-glass-hover: rgba(255, 255, 255, 0.1);
-  --cv-glass-shadow:
-    0 12px 36px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  @supports (color: oklch(from red l c h)) {
+    --cv-accent-ink: oklch(
+      from var(--cv-accent) clamp(0.74, l, 0.86) min(c, 0.16) h
+    );
+  }
 }
 
 .cv-tabular {
@@ -228,11 +252,14 @@
   }
 }
 
-.dark .cv-canvas .cv-apple-hero__mesh {
+.dark
+  .cv-canvas:not(.cv-polarity-light):not(.cv-polarity-print)
+  .cv-apple-hero__mesh,
+.cv-canvas.cv-polarity-dark .cv-apple-hero__mesh {
   background:
     radial-gradient(
       58% 68% at 18% 10%,
-      color-mix(in srgb, var(--cv-accent) 26%, transparent),
+      color-mix(in srgb, var(--cv-accent) 24%, transparent),
       transparent 68%
     ),
     radial-gradient(
@@ -248,9 +275,7 @@
   border-radius: 9999px;
   border: 1px solid var(--cv-hairline-strong);
   background: var(--cv-surface);
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.06),
-    0 12px 28px rgba(0, 0, 0, 0.09);
+  box-shadow: var(--cv-card-shadow);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -263,9 +288,12 @@
   }
 }
 
-.dark .cv-canvas .cv-apple-avatar {
+.dark
+  .cv-canvas:not(.cv-polarity-light):not(.cv-polarity-print)
+  .cv-apple-avatar,
+.cv-canvas.cv-polarity-dark .cv-apple-avatar {
   box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 0 0 1px var(--cv-hairline),
     0 16px 36px rgba(0, 0, 0, 0.45);
 }
 
@@ -475,7 +503,7 @@
     /* Single prominent tinted action per Apple Liquid Glass HIG */
     &--primary {
       background: var(--cv-accent);
-      color: #ffffff;
+      color: var(--cv-accent-fg);
       border-color: var(--cv-accent);
       font-weight: 600;
 
@@ -604,22 +632,25 @@
   }
 }
 
-.dark .cv-canvas .cv-cover--apple_mesh {
+.dark
+  .cv-canvas:not(.cv-polarity-light):not(.cv-polarity-print)
+  .cv-cover--apple_mesh,
+.cv-canvas.cv-polarity-dark .cv-cover--apple_mesh {
   background:
     radial-gradient(
       circle at 16% 24%,
-      color-mix(in srgb, var(--cv-accent) 44%, transparent),
+      color-mix(in srgb, var(--cv-accent) 34%, transparent),
       transparent 58%
     ),
     radial-gradient(
       circle at 84% 20%,
-      color-mix(in srgb, var(--cv-accent-ink) 24%, transparent),
+      color-mix(in srgb, var(--cv-accent-ink) 20%, transparent),
       transparent 55%
     ),
     linear-gradient(
       135deg,
-      color-mix(in srgb, var(--cv-accent) 16%, #12182d),
-      #090d1f
+      color-mix(in srgb, var(--cv-accent-ink) 12%, var(--cv-surface)),
+      var(--cv-bg)
     );
 }
 
@@ -697,7 +728,7 @@
 
 .cv-accent-btn {
   background: var(--cv-accent);
-  color: #ffffff;
+  color: var(--cv-accent-fg);
   border-color: var(--cv-accent);
 
   &:hover {
@@ -789,13 +820,13 @@
     background:
       radial-gradient(
         circle at 90% 10%,
-        color-mix(in srgb, var(--cv-accent) 8%, transparent),
+        color-mix(in srgb, var(--cv-accent) 9%, transparent),
         transparent 58%
       ),
       linear-gradient(
         145deg,
-        color-mix(in srgb, var(--cv-accent) 6%, #ffffff),
-        color-mix(in srgb, var(--cv-accent) 2%, #ffffff)
+        color-mix(in srgb, var(--cv-accent) 7%, var(--cv-surface)),
+        color-mix(in srgb, var(--cv-accent) 2%, var(--cv-surface))
       );
 
     @media (min-width: 640px) {
@@ -819,17 +850,20 @@
   }
 }
 
-.dark .cv-canvas .cv-block--accent {
+.dark
+  .cv-canvas:not(.cv-polarity-light):not(.cv-polarity-print)
+  .cv-block--accent,
+.cv-canvas.cv-polarity-dark .cv-block--accent {
   background:
     radial-gradient(
       circle at 90% 12%,
-      color-mix(in srgb, var(--cv-accent) 26%, transparent),
+      color-mix(in srgb, var(--cv-accent-ink) 18%, transparent),
       transparent 60%
     ),
     linear-gradient(
       145deg,
-      color-mix(in srgb, var(--cv-accent) 14%, #12182d),
-      rgba(18, 24, 45, 0.94)
+      color-mix(in srgb, var(--cv-accent-ink) 10%, var(--cv-surface)),
+      var(--cv-surface)
     );
 }
 
@@ -942,13 +976,13 @@
     background:
       radial-gradient(
         circle at 88% 12%,
-        color-mix(in srgb, var(--cv-accent) 8%, transparent),
+        color-mix(in srgb, var(--cv-accent) 9%, transparent),
         transparent 62%
       ),
       linear-gradient(
         145deg,
-        color-mix(in srgb, var(--cv-accent) 6%, #ffffff),
-        color-mix(in srgb, var(--cv-accent) 2%, #ffffff)
+        color-mix(in srgb, var(--cv-accent) 7%, var(--cv-surface)),
+        color-mix(in srgb, var(--cv-accent) 2%, var(--cv-surface))
       );
 
     &:hover {
@@ -957,17 +991,20 @@
   }
 }
 
-.dark .cv-canvas .cv-bento-tile--accent {
+.dark
+  .cv-canvas:not(.cv-polarity-light):not(.cv-polarity-print)
+  .cv-bento-tile--accent,
+.cv-canvas.cv-polarity-dark .cv-bento-tile--accent {
   background:
     radial-gradient(
       circle at 88% 14%,
-      color-mix(in srgb, var(--cv-accent) 28%, transparent),
+      color-mix(in srgb, var(--cv-accent-ink) 18%, transparent),
       transparent 60%
     ),
     linear-gradient(
       145deg,
-      color-mix(in srgb, var(--cv-accent) 16%, #12182d),
-      rgba(18, 24, 45, 0.94)
+      color-mix(in srgb, var(--cv-accent-ink) 10%, var(--cv-surface)),
+      var(--cv-surface)
     );
 }
 
@@ -1573,15 +1610,9 @@
 
 @media (prefers-contrast: more) {
   .cv-canvas {
-    --cv-hairline: rgba(0, 0, 0, 0.22);
-    --cv-hairline-strong: rgba(0, 0, 0, 0.36);
-    --cv-ink-secondary: #3a3a3c;
-  }
-
-  .dark .cv-canvas {
-    --cv-hairline: rgba(255, 255, 255, 0.24);
-    --cv-hairline-strong: rgba(255, 255, 255, 0.4);
-    --cv-ink-secondary: #d4d4d8;
+    --cv-hairline: color-mix(in srgb, var(--cv-ink) 26%, transparent);
+    --cv-hairline-strong: color-mix(in srgb, var(--cv-ink) 44%, transparent);
+    --cv-ink-secondary: color-mix(in srgb, var(--cv-ink) 84%, var(--cv-bg));
   }
 
   .cv-apple-floatbar {
@@ -1610,8 +1641,57 @@
 }
 
 /* ============================================================================
- * Print / Export PDF Optimization
+ * Studio Print Preview Simulation & Real @media print PDF Optimization
  * ========================================================================== */
+
+.cv-canvas.cv-polarity-print,
+.dark .cv-canvas.cv-polarity-print {
+  color-scheme: light;
+  --cv-bg: #ffffff;
+  --cv-surface: #f8f8fa;
+  --cv-surface-elevated: #ffffff;
+  --cv-surface-subtle: #fbfbfd;
+  --cv-ink: #111111;
+  --cv-ink-secondary: #4a4a4f;
+  --cv-ink-tertiary: #636366;
+  --cv-hairline: rgba(17, 17, 17, 0.14);
+  --cv-hairline-strong: rgba(17, 17, 17, 0.24);
+  --cv-card-shadow: none;
+  --cv-card-shadow-hover: none;
+  --cv-glass-bg: #f8f8fa;
+  --cv-glass-bg-opaque: #f8f8fa;
+  --cv-glass-border: rgba(17, 17, 17, 0.16);
+  --cv-accent-ink: color-mix(in srgb, var(--cv-accent) 82%, #111111);
+  --cv-accent-soft: color-mix(in srgb, var(--cv-accent-ink) 10%, transparent);
+  --cv-accent-border: color-mix(in srgb, var(--cv-accent-ink) 28%, transparent);
+  background: #ffffff;
+  color: #111111;
+
+  @supports (color: oklch(from red l c h)) {
+    --cv-accent-ink: oklch(from var(--cv-accent) clamp(0.18, l, 0.42) c h);
+  }
+
+  .cv-no-print,
+  .cv-apple-floatbar {
+    display: none;
+  }
+
+  .cv-hero,
+  .cv-block,
+  .cv-bento-tile,
+  .cv-spotlight-card,
+  .cv-credential-card {
+    box-shadow: none;
+  }
+}
+
+.cv-canvas.cv-polarity-print[data-cv-theme-preset='geist-mono']:not(
+    [data-cv-custom-accent='true']
+  ) {
+  --cv-accent: #171717;
+  --cv-accent-ink: #171717;
+  --cv-accent-fg: #ffffff;
+}
 
 @media print {
   header,
@@ -1623,16 +1703,41 @@
 
   body,
   .cv-canvas,
-  .dark .cv-canvas {
+  .dark .cv-canvas,
+  .cv-canvas.cv-polarity-dark,
+  .cv-canvas.cv-polarity-light {
     --cv-bg: #ffffff;
     --cv-surface: #f8f8fa;
     --cv-surface-elevated: #ffffff;
+    --cv-surface-subtle: #fbfbfd;
     --cv-ink: #111111;
     --cv-ink-secondary: #4a4a4f;
+    --cv-ink-tertiary: #636366;
     --cv-hairline: rgba(0, 0, 0, 0.14);
-    --cv-accent-ink: var(--cv-accent);
+    --cv-hairline-strong: rgba(0, 0, 0, 0.24);
+    --cv-accent-ink: color-mix(in srgb, var(--cv-accent) 82%, #111111);
+    --cv-accent-soft: color-mix(in srgb, var(--cv-accent-ink) 10%, transparent);
+    --cv-accent-border: color-mix(
+      in srgb,
+      var(--cv-accent-ink) 28%,
+      transparent
+    );
     background: #ffffff !important;
     color: #111111 !important;
+
+    @supports (color: oklch(from red l c h)) {
+      --cv-accent-ink: oklch(from var(--cv-accent) clamp(0.18, l, 0.42) c h);
+    }
+  }
+
+  .dark[data-theme-preset='geist-mono']
+    .cv-canvas:not([data-cv-theme-preset]):not([data-cv-custom-accent='true']),
+  .cv-canvas[data-cv-theme-preset='geist-mono']:not(
+      [data-cv-custom-accent='true']
+    ) {
+    --cv-accent: #171717;
+    --cv-accent-ink: #171717;
+    --cv-accent-fg: #ffffff;
   }
 
   .cv-shell {

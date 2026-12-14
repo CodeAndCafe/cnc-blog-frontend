@@ -645,7 +645,7 @@ export default function MessengerWorkspace() {
                 search: { redirect: redirectTarget },
               })
             }
-            className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--color-02)] px-6 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+            className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--color-02)] px-6 py-2.5 text-sm font-semibold text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90"
           >
             <LogIn className="h-4 w-4" />
             <span>{t('chat.loginNow')}</span>
@@ -689,7 +689,7 @@ export default function MessengerWorkspace() {
             <Link
               to="/$username"
               params={{ username: peerUsername }}
-              className="mt-3.5 inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-4 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
+              className="mt-3.5 inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-4 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))]"
             >
               <span>{t('chat.viewCvUser', { username: peerUsername })}</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -718,8 +718,8 @@ export default function MessengerWorkspace() {
                 onClick={() => setShowAddMembers((prev) => !prev)}
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                   showAddMembers
-                    ? 'bg-[var(--color-02)] text-white'
-                    : 'bg-primary/10 text-[var(--color-02)] hover:bg-[var(--color-02)] hover:text-white'
+                    ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
+                    : 'bg-primary/10 text-[var(--color-02)] hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))]'
                 }`}
               >
                 <UserPlus className="h-3 w-3" />
@@ -893,8 +893,8 @@ export default function MessengerWorkspace() {
             onClick={() => setShowCreateGroupPanel((prev) => !prev)}
             className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
               showCreateGroupPanel
-                ? 'bg-[var(--color-02)] text-white'
-                : 'border border-primary/30 bg-primary/10 text-[var(--color-02)] hover:bg-[var(--color-02)] hover:text-white'
+                ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
+                : 'border border-primary/30 bg-primary/10 text-[var(--color-02)] hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))]'
             }`}
           >
             <Plus className="h-3.5 w-3.5" />
@@ -1034,7 +1034,7 @@ export default function MessengerWorkspace() {
                       <span
                         className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                           checked
-                            ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
+                            ? 'border-[var(--color-02)] bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                             : 'border-foreground/40'
                         }`}
                       >
@@ -1063,7 +1063,7 @@ export default function MessengerWorkspace() {
                   !newGroupTitle.trim() ||
                   newGroupSelectedIds.length === 0
                 }
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--color-02)] px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--color-02)] px-3.5 py-1.5 text-xs font-semibold text-[hsl(var(--primary-foreground))] disabled:opacity-50"
               >
                 {creatingGroup && (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1209,7 +1209,7 @@ export default function MessengerWorkspace() {
                             t('chat.startConversationPreview')}
                         </p>
                         {hasUnread && (
-                          <span className="inline-flex min-h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] px-1.5 text-[10px] font-bold leading-none text-white">
+                          <span className="inline-flex min-h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] px-1.5 text-[10px] font-bold leading-none text-[hsl(var(--primary-foreground))]">
                             {formatUnreadBadge(conv.unreadCount)}
                           </span>
                         )}
@@ -1289,7 +1289,7 @@ export default function MessengerWorkspace() {
                   setMobileShowThread(false);
                   setShowCreateGroupPanel(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-02)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-02)] px-4 py-2 text-xs font-semibold text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90"
               >
                 <Plus className="h-4 w-4" />
                 <span>{t('chat.createNewGroupBtn')}</span>
@@ -1369,8 +1369,8 @@ export default function MessengerWorkspace() {
                     aria-label={t('chat.addMembersToGroupAria')}
                     className={`inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-full border p-0 text-xs font-semibold transition-colors sm:h-auto sm:w-auto sm:px-3 sm:py-1.5 ${
                       showAddMembers
-                        ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
-                        : 'border-primary/35 bg-primary/10 text-[var(--color-02)] hover:bg-[var(--color-02)] hover:text-white'
+                        ? 'border-[var(--color-02)] bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
+                        : 'border-primary/35 bg-primary/10 text-[var(--color-02)] hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))]'
                     }`}
                   >
                     <UserPlus className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
@@ -1443,7 +1443,7 @@ export default function MessengerWorkspace() {
                     <button
                       type="button"
                       onClick={handleOpenAddMembers}
-                      className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-4 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
+                      className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-4 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))]"
                     >
                       <UserPlus className="h-3.5 w-3.5" />
                       <span>{t('chat.addMembersToGroupAria')}</span>
@@ -1493,7 +1493,7 @@ export default function MessengerWorkspace() {
                             <div
                               className={`max-w-full whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed [overflow-wrap:anywhere] sm:px-4 ${
                                 isOwn
-                                  ? 'rounded-tr-md bg-[var(--color-02)] text-white'
+                                  ? 'rounded-tr-md bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                                   : 'rounded-tl-md bg-muted text-[var(--color-01)]'
                               }`}
                             >
@@ -1583,7 +1583,7 @@ export default function MessengerWorkspace() {
                 disabled={sending || !draft.trim()}
                 onClick={() => void handleSendMessage()}
                 aria-label={t('chat.sendMessageAria')}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {sending ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

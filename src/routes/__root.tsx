@@ -29,7 +29,7 @@ import {
 } from '@/server/loaders';
 import appCss from '@/styles/app.scss?url';
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('theme');var d=t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var p=localStorage.getItem('themePreset');var valid={ 'apple-glass':1,'espresso-roast':1,'cyber-indigo':1,'matcha-zen':1,'nordic-aurora':1,'rose-noir':1 };var preset=valid[p]?p:'apple-glass';var r=document.documentElement;if(d){r.classList.add('dark');}else{r.classList.remove('dark');}r.setAttribute('data-theme-preset',preset);r.style.colorScheme=d?'dark':'light';}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('theme');var d=t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var p=localStorage.getItem('themePreset');var valid={ 'apple-glass':1,'espresso-roast':1,'cyber-indigo':1,'matcha-zen':1,'nordic-aurora':1,'rose-noir':1,'catppuccin':1,'tokyo-night':1,'dracula':1,'gruvbox':1,'solarized':1,'kanagawa':1,'monokai-pro':1,'geist-mono':1 };var preset=valid[p]?p:'apple-glass';var r=document.documentElement;if(d){r.classList.add('dark');}else{r.classList.remove('dark');}r.setAttribute('data-theme-preset',preset);r.style.colorScheme=d?'dark':'light';}catch(e){}})();`;
 
 export const Route = createRootRoute({
   loader: () => getRootShellDataFn(),

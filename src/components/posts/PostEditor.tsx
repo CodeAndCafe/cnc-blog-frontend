@@ -951,7 +951,7 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
                             type="button"
                             aria-label={t('common.delete')}
                             onClick={() => deleteCategory(index)}
-                            className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
+                            className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))]"
                           >
                             <X className="h-3 w-3" aria-hidden="true" />
                           </button>

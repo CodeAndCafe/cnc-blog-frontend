@@ -383,7 +383,7 @@ export default function InterviewComposerModal({
                       onClick={() => setDifficulty(item.value)}
                       className={`inline-flex min-h-[40px] items-center rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors sm:min-h-[36px] ${
                         difficulty === item.value
-                          ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
+                          ? 'border-[var(--color-02)] bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                           : 'border-foreground/30 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
                       }`}
                     >
@@ -404,7 +404,7 @@ export default function InterviewComposerModal({
                       onClick={() => setOutcome(item.value)}
                       className={`inline-flex min-h-[40px] items-center rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors sm:min-h-[36px] ${
                         outcome === item.value
-                          ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
+                          ? 'border-[var(--color-02)] bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                           : 'border-foreground/30 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-01)]'
                       }`}
                     >

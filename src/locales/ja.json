@@ -71,6 +71,10 @@
     "triggerAria": "カラーテーマを変更 ({{name}})",
     "triggerTitle": "テーマ: {{name}}",
     "closeAria": "テーマ設定を閉じる",
+    "categories": {
+      "signature": "シグネチャー",
+      "iconic": "定番・人気"
+    },
     "presets": {
       "apple-glass": {
         "name": "Liquid Glass",
@@ -95,6 +99,38 @@
       "rose-noir": {
         "name": "Sakura Velvet",
         "tagline": "落ち着いたローズピンク"
+      },
+      "catppuccin": {
+        "name": "Catppuccin",
+        "tagline": "優しいパステルとモーブ"
+      },
+      "tokyo-night": {
+        "name": "Tokyo Night",
+        "tagline": "都会の夜空と電光ブルー"
+      },
+      "dracula": {
+        "name": "Dracula",
+        "tagline": "ゴシック紫の高コントラスト"
+      },
+      "gruvbox": {
+        "name": "Gruvbox",
+        "tagline": "温かなレトロ紙と焦がし橙"
+      },
+      "solarized": {
+        "name": "Solarized",
+        "tagline": "精緻なクリームと深海ティール"
+      },
+      "kanagawa": {
+        "name": "Kanagawa",
+        "tagline": "和紙と浮世絵の墨藍"
+      },
+      "monokai-pro": {
+        "name": "Monokai Pro",
+        "tagline": "漆黒チャコールと鮮やか珊瑚"
+      },
+      "geist-mono": {
+        "name": "Geist Mono",
+        "tagline": "極限モノクロと漆黒OLED"
       }
     }
   },
@@ -650,7 +686,22 @@
       "uploadingImage": "アップロード中...",
       "removeImage": "画像を削除",
       "loadingEditor": "エディターを読み込み中...",
-      "copySuffix": "(コピー)"
+      "copySuffix": "(コピー)",
+      "themeModeHeading": "カラーテーマ設定",
+      "themeModeSync": "サイトと同期",
+      "themeModePin": "専用テーマを固定",
+      "themeSyncStatus": "サイトのテーマ（{{name}}）と自動同期中",
+      "themeSyncHint": "閲覧者が選択中の Code & Cafe テーマに合わせて自動切替します。",
+      "themePresetHeading": "CVカラーテーマ（14種同期）",
+      "accentModePreset": "テーマ標準",
+      "accentModeCustom": "カスタム強調色",
+      "accentResetBtn": "テーマ標準に戻す",
+      "visitorPolarityHeading": "閲覧者のライト/ダーク表示",
+      "polarityAuto": "自動",
+      "polarityLight": "ライト",
+      "polarityDark": "ダーク",
+      "polarityPrint": "印刷",
+      "previewThemeLabel": "プレビュー"
     }
   },
   "share": {

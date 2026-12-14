@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import {
+  type ThemePresetCategory,
   type ThemePresetId,
   type ThemePresetMeta,
   getThemePresetMeta,
@@ -100,11 +101,47 @@ function ThemePickerPanelContent({
   const { theme, setTheme, resolvedTheme, preset, setPreset, presets } =
     useTheme();
   const isDark = resolvedTheme === 'dark';
+  const activeMeta = useMemo(() => getThemePresetMeta(preset), [preset]);
+  const [activeCategory, setActiveCategory] = useState<ThemePresetCategory>(
+    activeMeta.category,
+  );
+
+  useEffect(() => {
+    setActiveCategory(activeMeta.category);
+  }, [activeMeta.category]);
+
+  const signaturePresets = useMemo(
+    () => presets.filter((item) => item.category === 'signature'),
+    [presets],
+  );
+  const iconicPresets = useMemo(
+    () => presets.filter((item) => item.category === 'iconic'),
+    [presets],
+  );
+  const visiblePresets =
+    activeCategory === 'signature' ? signaturePresets : iconicPresets;
 
   const handleSelectPreset = (id: ThemePresetId) => {
     setPreset(id);
     onSelectDone?.();
   };
+
+  const categoryTabs: ReadonlyArray<{
+    id: ThemePresetCategory;
+    label: string;
+    count: number;
+  }> = [
+    {
+      id: 'signature',
+      label: t('theme.categories.signature', { defaultValue: 'Signature' }),
+      count: signaturePresets.length,
+    },
+    {
+      id: 'iconic',
+      label: t('theme.categories.iconic', { defaultValue: 'Iconic Dev' }),
+      count: iconicPresets.length,
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -151,11 +188,53 @@ function ThemePickerPanelContent({
         </div>
 
         <div
+          role="tablist"
+          aria-label={t('theme.paletteAria')}
+          className="mb-2.5 grid grid-cols-2 gap-1.5 rounded-xl bg-[var(--surface-media-placeholder)] p-1"
+        >
+          {categoryTabs.map((tab) => {
+            const selected = activeCategory === tab.id;
+            const hasActivePreset = activeMeta.category === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setActiveCategory(tab.id)}
+                className={`inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
+                  selected
+                    ? 'bg-[var(--surface-card)] text-[var(--color-01)] shadow-sm'
+                    : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
+                }`}
+              >
+                <span className="truncate">{tab.label}</span>
+                <span
+                  className={`inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                    selected
+                      ? 'bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
+                      : 'bg-[var(--surface-media-placeholder)] text-[var(--color-05)]'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+                {!selected && hasActivePreset && (
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-02)]"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div
           role="radiogroup"
           aria-label={t('theme.paletteAria')}
           className={`grid grid-cols-2 ${compact ? 'gap-2' : 'gap-2.5'}`}
         >
-          {presets.map((item) => {
+          {visiblePresets.map((item) => {
             const active = preset === item.id;
             const presetName = t(`theme.presets.${item.id}.name`, {
               defaultValue: item.name,
@@ -163,6 +242,12 @@ function ThemePickerPanelContent({
             const presetTagline = t(`theme.presets.${item.id}.tagline`, {
               defaultValue: item.taglineVi,
             });
+            const accent = isDark
+              ? item.swatches.accentDark
+              : item.swatches.accentLight;
+            const accentFg = isDark
+              ? item.swatches.accentFgDark
+              : item.swatches.accentFgLight;
             return (
               <button
                 key={item.id}
@@ -191,7 +276,11 @@ function ThemePickerPanelContent({
                   {active && (
                     <span
                       aria-hidden="true"
-                      className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-white"
+                      className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full"
+                      style={{
+                        backgroundColor: accent,
+                        color: accentFg,
+                      }}
                     >
                       <Check className="h-2.5 w-2.5 stroke-[3]" />
                     </span>

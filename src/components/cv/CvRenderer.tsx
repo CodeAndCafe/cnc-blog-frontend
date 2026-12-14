@@ -32,38 +32,44 @@ import {
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isValidThemePreset } from '@/lib/theme-presets';
 import { normalizeAppLocale } from '@/hooks/useLocale';
 
 import PostBlog from '@/components/post-blog';
 import { Button } from '@/components/ui/button';
 
+import { useTheme } from '@/providers/theme-provider';
 import {
   resolveMediaUrl,
   safeHref,
   sanitizeCvHtml,
 } from '@/utils/sanitizeCvHtml';
 
-import type {
-  AppleBentoIcon,
-  CredentialKind,
-  IAppleBentoData,
-  ICalloutData,
-  ICredentialsBarData,
-  ICustomCardsData,
-  ICvBlock,
-  ICvProfile,
-  IEducationData,
-  IExperienceData,
-  IGalleryData,
-  IImpactSpotlightData,
-  ILinksData,
-  IMetricsData,
-  IProjectsData,
-  IPublicUserSummary,
-  IQuoteManifestoData,
-  IRichCanvasData,
-  ISkillsData,
-  ITechStackData,
+import {
+  type AppleBentoIcon,
+  type CredentialKind,
+  type CvPreviewPolarity,
+  type CvVisitorPolarity,
+  type IAppleBentoData,
+  type ICalloutData,
+  type ICredentialsBarData,
+  type ICustomCardsData,
+  type ICvBlock,
+  type ICvProfile,
+  type IEducationData,
+  type IExperienceData,
+  type IGalleryData,
+  type IImpactSpotlightData,
+  type ILinksData,
+  type IMetricsData,
+  type IProjectsData,
+  type IPublicUserSummary,
+  type IQuoteManifestoData,
+  type IRichCanvasData,
+  type ISkillsData,
+  type ITechStackData,
+  getContrastingAccentFg,
+  resolveCvAccentMode,
 } from '@/types/model/cv';
 import type { IPostItem } from '@/types/model/posts';
 
@@ -73,6 +79,7 @@ interface CvRendererProps {
   posts?: IPostItem[];
   isOwner?: boolean;
   isPreview?: boolean;
+  previewPolarity?: CvPreviewPolarity;
 }
 
 export type CvChromeLocale = 'vi' | 'en' | 'ja';
@@ -1324,8 +1331,10 @@ export default function CvRenderer({
   posts = [],
   isOwner = false,
   isPreview = false,
+  previewPolarity,
 }: CvRendererProps) {
   const { i18n } = useTranslation();
+  const { preset: sitePreset } = useTheme();
   const [copied, setCopied] = useState(false);
 
   const locale: CvChromeLocale = normalizeAppLocale(
@@ -1344,7 +1353,48 @@ export default function CvRenderer({
   const coverImgSrc = resolveMediaUrl(cv.theme?.coverImageUrl);
   const layout = cv.theme?.layout || 'editorial';
   const coverStyle = cv.theme?.coverStyle || 'aurora';
-  const accentColor = cv.theme?.accentColor || '#6941c6';
+
+  const pinnedPreset =
+    cv.theme?.themePreset &&
+    cv.theme.themePreset !== 'sync' &&
+    isValidThemePreset(cv.theme.themePreset)
+      ? cv.theme.themePreset
+      : null;
+
+  const savedPolarity: CvVisitorPolarity =
+    cv.theme?.visitorPolarity === 'light' ||
+    cv.theme?.visitorPolarity === 'dark'
+      ? cv.theme.visitorPolarity
+      : 'auto';
+
+  const effectivePolarity: CvPreviewPolarity =
+    previewPolarity && previewPolarity !== 'auto'
+      ? previewPolarity
+      : savedPolarity;
+
+  const dataCvPreset =
+    pinnedPreset ?? (effectivePolarity !== 'auto' ? sitePreset : undefined);
+
+  const polarityClass =
+    effectivePolarity === 'print'
+      ? 'cv-polarity-light cv-polarity-print'
+      : effectivePolarity === 'light'
+        ? 'cv-polarity-light'
+        : effectivePolarity === 'dark'
+          ? 'cv-polarity-dark'
+          : '';
+
+  const effectiveAccentMode = resolveCvAccentMode(cv.theme);
+  const rawAccentHex = (cv.theme?.accentColor || '').trim();
+  const isValidCustomHex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(rawAccentHex);
+  const isCustomAccent = effectiveAccentMode === 'custom' && isValidCustomHex;
+
+  const canvasStyle: React.CSSProperties | undefined = isCustomAccent
+    ? ({
+        '--cv-accent': rawAccentHex,
+        '--cv-accent-fg': getContrastingAccentFg(rawAccentHex),
+      } as React.CSSProperties)
+    : undefined;
 
   const handleCopyLink = async () => {
     if (typeof window === 'undefined') return;
@@ -1534,7 +1584,7 @@ export default function CvRenderer({
         >
           {copied ? (
             <>
-              <Check className="h-3.5 w-3.5 text-emerald-500" />
+              <Check className="h-3.5 w-3.5 text-[var(--color-08)]" />
               <span>{copy.copied}</span>
             </>
           ) : (
@@ -1622,7 +1672,7 @@ export default function CvRenderer({
             >
               {copied ? (
                 <>
-                  <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                  <Check className="h-3.5 w-3.5 shrink-0 text-[var(--color-08)]" />
                   <span className="hidden sm:inline">{copy.copied}</span>
                 </>
               ) : (
@@ -1762,8 +1812,10 @@ export default function CvRenderer({
   return (
     <div
       id="cv-top"
-      className="cv-canvas focus:outline-none"
-      style={{ '--cv-accent': accentColor } as React.CSSProperties}
+      className={`cv-canvas ${polarityClass} focus:outline-none`.trim()}
+      data-cv-theme-preset={dataCvPreset}
+      data-cv-custom-accent={isCustomAccent ? 'true' : undefined}
+      style={canvasStyle}
     >
       <div
         className={`cv-shell cv-shell--${layout} ${

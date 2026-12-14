@@ -264,7 +264,7 @@ export default function GroupAddMembersPicker({
                 <span
                   className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                     checked
-                      ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
+                      ? 'border-[var(--color-02)] bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                       : 'border-foreground/40'
                   }`}
                 >
@@ -300,7 +300,7 @@ export default function GroupAddMembersPicker({
             type="button"
             disabled={submitting || selectedUsers.length === 0}
             onClick={() => void handleSubmit()}
-            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-[var(--color-02)] px-3 py-1 text-[11px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-[var(--color-02)] px-3 py-1 text-[11px] font-semibold text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? (
               <Loader2 className="h-3 w-3 animate-spin" />

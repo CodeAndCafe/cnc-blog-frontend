@@ -14,21 +14,35 @@ import {
   Layers,
   LayoutGrid,
   Lock,
+  Monitor,
+  Moon,
   Palette,
   PanelLeft,
+  Pin,
   Plus,
+  Printer,
+  RefreshCw,
+  RotateCcw,
   Save,
   Sparkles,
+  Sun,
   Trash2,
   UserRound,
   Wand2,
 } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useCookies } from 'react-cookie';
 import { useTranslation } from 'react-i18next';
 import quillSnowCss from 'react-quill/dist/quill.snow.css?url';
 
 import { requireAuthGuard } from '@/lib/auth-guard';
+import {
+  type ThemePresetCategory,
+  type ThemePresetId,
+  type ThemePresetMeta,
+  getThemePresetMeta,
+  isValidThemePreset,
+} from '@/lib/theme-presets';
 
 import CvBlockEditor, { InlineImageField } from '@/components/cv/CvBlockEditor';
 import CvRenderer from '@/components/cv/CvRenderer';
@@ -37,6 +51,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 
+import { useTheme } from '@/providers/theme-provider';
 import { getMyCvRequest, saveMyCvRequest } from '@/requests/cv';
 import cvCss from '@/styles/cv.scss?url';
 import { isApiError } from '@/utils/error';
@@ -47,6 +62,8 @@ import {
   type CvBlockType,
   type CvCoverStyle,
   type CvLayoutPreset,
+  type CvPreviewPolarity,
+  type CvVisitorPolarity,
   type ICvBlock,
   type ICvProfile,
   type IPublicUserSummary,
@@ -54,6 +71,7 @@ import {
   CV_ACCENT_PRESETS,
   CV_BLOCK_CATALOG,
   CV_TEMPLATES,
+  resolveCvAccentMode,
   uid,
 } from '@/types/model/cv';
 import type { IPostItem } from '@/types/model/posts';
@@ -62,6 +80,65 @@ type StudioTab = 'identity' | 'blocks' | 'theme';
 type ViewMode = 'split' | 'editor' | 'preview';
 
 const AVATAR_QUICK_SEEDS = ['cnc', 'builder', 'designer', 'rust', 'editorial'];
+
+function CvThemeWireframePreview({
+  item,
+  isDark,
+}: {
+  item: ThemePresetMeta;
+  isDark: boolean;
+}) {
+  const canvas = isDark ? item.swatches.canvasDark : item.swatches.canvasLight;
+  const card = isDark ? item.swatches.cardDark : item.swatches.cardLight;
+  const accent = isDark ? item.swatches.accentDark : item.swatches.accentLight;
+  const amp = isDark ? item.swatches.brandAmpDark : item.swatches.brandAmpLight;
+  const neutralLine = isDark
+    ? 'rgba(255, 255, 255, 0.36)'
+    : 'rgba(17, 17, 17, 0.32)';
+
+  return (
+    <span
+      aria-hidden="true"
+      className="relative flex h-12 w-full items-center justify-between overflow-hidden rounded-lg p-1.5"
+      style={{
+        backgroundColor: canvas,
+        boxShadow: 'inset 0 0 0 1px rgba(128, 128, 128, 0.22)',
+      }}
+    >
+      <span
+        className="flex h-full flex-1 flex-col justify-between rounded-md p-1.5"
+        style={{ backgroundColor: card }}
+      >
+        <span className="flex items-center justify-between gap-1">
+          <span className="flex items-center gap-1">
+            <span
+              className="h-2.5 w-2.5 rounded-full"
+              style={{ backgroundColor: accent }}
+            />
+            <span
+              className="h-1.5 w-9 rounded-full"
+              style={{ backgroundColor: neutralLine }}
+            />
+          </span>
+          <span
+            className="h-1.5 w-1.5 rounded-full"
+            style={{ backgroundColor: amp }}
+          />
+        </span>
+        <span className="flex items-center gap-1">
+          <span
+            className="h-1.5 w-12 rounded-full"
+            style={{ backgroundColor: accent }}
+          />
+          <span
+            className="h-1.5 w-5 rounded-full"
+            style={{ backgroundColor: neutralLine }}
+          />
+        </span>
+      </span>
+    </span>
+  );
+}
 
 export const Route = createFileRoute('/cv-studio')({
   beforeLoad: () => requireAuthGuard('/cv-studio'),
@@ -82,6 +159,7 @@ function CvStudioPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [, setCookie] = useCookies(['username']);
+  const { preset: sitePreset, presets: themePresets, resolvedTheme } = useTheme();
 
   const [user, setUser] = useState<IPublicUserSummary | null>(null);
   const [cv, setCv] = useState<ICvProfile | null>(null);
@@ -96,9 +174,22 @@ function CvStudioPage() {
   const [mobileViewMode, setMobileViewMode] = useState<'editor' | 'preview'>(
     'editor',
   );
+  const [previewPolarity, setPreviewPolarity] =
+    useState<CvPreviewPolarity>('auto');
+  const [presetCategoryTab, setPresetCategoryTab] =
+    useState<ThemePresetCategory>('signature');
   const [expandedBlockId, setExpandedBlockId] = useState<string | null>(null);
   const [showTemplateMenu, setShowTemplateMenu] = useState(false);
   const [showAddPalette, setShowAddPalette] = useState(false);
+
+  const signaturePresets = useMemo(
+    () => themePresets.filter((item) => item.category === 'signature'),
+    [themePresets],
+  );
+  const iconicPresets = useMemo(
+    () => themePresets.filter((item) => item.category === 'iconic'),
+    [themePresets],
+  );
 
   const [statusBanner, setStatusBanner] = useState<{
     kind: 'success' | 'error';
@@ -130,6 +221,15 @@ function CvStudioPage() {
         }
         if (res.cv?.blocks?.length) {
           setExpandedBlockId(res.cv.blocks[0].id);
+        }
+        if (
+          res.cv?.theme?.themePreset &&
+          res.cv.theme.themePreset !== 'sync' &&
+          isValidThemePreset(res.cv.theme.themePreset)
+        ) {
+          setPresetCategoryTab(
+            getThemePresetMeta(res.cv.theme.themePreset).category,
+          );
         }
       })
       .catch((err: unknown) => {
@@ -310,14 +410,66 @@ function CvStudioPage() {
   const publicPath = `/${user.username}`;
   const fullPublicUrl = origin ? `${origin}${publicPath}` : publicPath;
 
+  const pinnedThemePreset: ThemePresetId | null =
+    cv.theme.themePreset &&
+    cv.theme.themePreset !== 'sync' &&
+    isValidThemePreset(cv.theme.themePreset)
+      ? cv.theme.themePreset
+      : null;
+  const isSyncedTheme = pinnedThemePreset === null;
+  const effectiveThemePresetId: ThemePresetId = pinnedThemePreset ?? sitePreset;
+  const effectivePresetMeta = getThemePresetMeta(effectiveThemePresetId);
+  const sitePresetMeta = getThemePresetMeta(sitePreset);
+
+  const activeSitePresetName = t(`theme.presets.${sitePresetMeta.id}.name`, {
+    defaultValue: sitePresetMeta.name,
+  });
+  const effectivePresetName = t(
+    `theme.presets.${effectivePresetMeta.id}.name`,
+    {
+      defaultValue: effectivePresetMeta.name,
+    },
+  );
+
+  const effectiveAccentMode = resolveCvAccentMode(cv.theme);
+  const activeVisitorPolarity: CvVisitorPolarity =
+    cv.theme.visitorPolarity === 'light' || cv.theme.visitorPolarity === 'dark'
+      ? cv.theme.visitorPolarity
+      : 'auto';
+
+  const siteIsDark = resolvedTheme === 'dark';
+  const previewCardsDark =
+    previewPolarity === 'dark'
+      ? true
+      : previewPolarity === 'light' || previewPolarity === 'print'
+        ? false
+        : activeVisitorPolarity === 'dark'
+          ? true
+          : activeVisitorPolarity === 'light'
+            ? false
+            : siteIsDark;
+
+  const displayedPresets =
+    presetCategoryTab === 'iconic' ? iconicPresets : signaturePresets;
+
+  const liveEffectiveSwatchAccent = previewCardsDark
+    ? effectivePresetMeta.swatches.accentDark
+    : effectivePresetMeta.swatches.accentLight;
+  const liveSiteSwatchAccent = siteIsDark
+    ? sitePresetMeta.swatches.accentDark
+    : sitePresetMeta.swatches.accentLight;
+  const liveSiteSwatchCanvas = siteIsDark
+    ? sitePresetMeta.swatches.canvasDark
+    : sitePresetMeta.swatches.canvasLight;
+
   return (
     <main className="flex flex-1 flex-col">
       {/* Sticky Studio Command Bar (non-sticky on < 768px so mobile keeps vertical space) */}
-      <div className="relative z-20 border-b border-foreground/20 bg-background/95 backdrop-blur-md md:sticky md:top-[73px] lg:top-[73px]">
+      <div className="relative z-20 border-b border-[var(--border-subtle)] bg-[var(--surface-glass)] backdrop-blur-md md:sticky md:top-[73px] lg:top-[73px]">
         <div className="mx-auto flex w-full max-w-[1520px] flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6">
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
             <div className="flex min-w-0 max-w-full items-center gap-2">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-[var(--color-02)]">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]">
                 <Sparkles className="h-4 w-4" />
               </div>
               <div className="min-w-0 flex-1">
@@ -325,7 +477,7 @@ function CvStudioPage() {
                   CV Studio
                 </h1>
                 <div className="flex min-w-0 items-center gap-1 text-xs text-[var(--color-05)]">
-                  <span className="max-w-[180px] truncate font-medium text-[var(--color-02)] sm:max-w-[300px]">
+                  <span className="max-w-[180px] truncate font-medium text-[var(--brand-accent-ink)] sm:max-w-[300px]">
                     {fullPublicUrl}
                   </span>
                   <button
@@ -336,7 +488,7 @@ function CvStudioPage() {
                     className="inline-flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded hover:text-[var(--color-01)] sm:min-h-0 sm:min-w-0 sm:p-1"
                   >
                     {copiedUrl ? (
-                      <Check className="h-3.5 w-3.5 text-emerald-500" />
+                      <Check className="h-3.5 w-3.5 text-[var(--color-08)]" />
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
@@ -356,8 +508,8 @@ function CvStudioPage() {
               }
               className={`inline-flex min-h-[40px] max-w-full items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors sm:min-h-0 ${
                 cv.isPublished
-                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                  : 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                  ? 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--color-08)]'
+                  : 'border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--color-07)]'
               }`}
             >
               {cv.isPublished ? (
@@ -392,7 +544,7 @@ function CvStudioPage() {
                 <span>{t('pages.cv.templatesBtn')}</span>
               </Button>
               {showTemplateMenu && (
-                <div className="absolute left-0 z-30 mt-2 max-h-[70dvh] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-foreground/25 bg-[var(--color-11)] p-2 shadow-2xl sm:left-auto sm:right-0">
+                <div className="absolute left-0 z-30 mt-2 max-h-[70dvh] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-glass-popover)] p-2 shadow-2xl backdrop-blur-xl sm:left-auto sm:right-0">
                   <div className="px-2.5 py-1.5 text-xs font-semibold text-[var(--color-05)]">
                     {t('pages.cv.templatesHeading')}
                   </div>
@@ -401,14 +553,14 @@ function CvStudioPage() {
                       key={tpl.id}
                       type="button"
                       onClick={() => handleApplyTemplate(tpl.id)}
-                      className="min-h-[44px] w-full rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-foreground/5"
+                      className="min-h-[44px] w-full rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-[var(--surface-media-placeholder)]"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-semibold text-[var(--color-01)]">
                           {tpl.name}
                         </span>
                         {tpl.id === 'apple-keynote' && (
-                          <span className="shrink-0 rounded-full bg-[#0071e3]/15 px-2 py-0.5 text-[10px] font-semibold text-[#0071e3] dark:text-[#60a5fa]">
+                          <span className="shrink-0 rounded-full bg-[var(--surface-accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--brand-accent-ink)]">
                             Apple HIG
                           </span>
                         )}
@@ -423,7 +575,7 @@ function CvStudioPage() {
             </div>
 
             {/* Desktop view mode toggle (>= 1024px) */}
-            <div className="hidden items-center rounded-lg border border-foreground/25 p-0.5 lg:flex">
+            <div className="hidden items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-0.5 lg:flex">
               {(
                 [
                   {
@@ -451,7 +603,7 @@ function CvStudioPage() {
                     onClick={() => setViewMode(m.id)}
                     className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                       viewMode === m.id
-                        ? 'bg-[var(--color-02)] text-white'
+                        ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                         : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
                     }`}
                   >
@@ -486,7 +638,7 @@ function CvStudioPage() {
               size="sm"
               disabled={saving}
               onClick={handleSave}
-              className="min-h-[40px] gap-1.5 bg-[var(--color-02)] text-white hover:bg-primary/90 sm:min-h-[36px]"
+              className="min-h-[40px] gap-1.5 bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] hover:opacity-90 sm:min-h-[36px]"
             >
               <Save className="h-3.5 w-3.5 shrink-0" />
               <span>
@@ -504,10 +656,10 @@ function CvStudioPage() {
       {/* Status notification */}
       {statusBanner && (
         <div
-          className={`border-b px-4 py-2.5 text-center text-sm ${
+          className={`border-b border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-2.5 text-center text-sm ${
             statusBanner.kind === 'success'
-              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-              : 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300'
+              ? 'text-[var(--color-08)]'
+              : 'text-[var(--color-09)]'
           }`}
         >
           <span className="break-words">{statusBanner.text}</span>
@@ -515,7 +667,7 @@ function CvStudioPage() {
             <Link
               to="/$username"
               params={{ username: user.username }}
-              className="ml-2 font-semibold underline"
+              className="ml-2 font-semibold text-[var(--brand-accent-ink)] underline"
             >
               {t('pages.cv.openPublicNow')} ↗
             </Link>
@@ -528,7 +680,7 @@ function CvStudioPage() {
         <div
           role="group"
           aria-label={t('pages.cv.studioViewAria')}
-          className="grid grid-cols-2 gap-1 rounded-xl border border-foreground/25 bg-foreground/[0.03] p-1"
+          className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-media-placeholder)] p-1"
         >
           {(
             [
@@ -550,7 +702,7 @@ function CvStudioPage() {
                 onClick={() => setMobileViewMode(mode.id)}
                 className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-all ${
                   active
-                    ? 'bg-[var(--color-02)] text-white shadow-sm'
+                    ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] shadow-sm'
                     : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
                 }`}
               >
@@ -577,7 +729,7 @@ function CvStudioPage() {
           }`}
         >
           {/* 3 Studio Tabs */}
-          <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-foreground/20 bg-foreground/[0.03] p-1">
+          <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-media-placeholder)] p-1">
             {(
               [
                 {
@@ -602,7 +754,7 @@ function CvStudioPage() {
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-xs font-semibold transition-all sm:min-h-[38px] sm:py-2 sm:text-sm ${
                     active
-                      ? 'bg-[var(--color-11)] text-[var(--color-02)] shadow-sm'
+                      ? 'bg-[var(--surface-card)] text-[var(--brand-accent-ink)] shadow-sm'
                       : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
                   }`}
                 >
@@ -615,7 +767,7 @@ function CvStudioPage() {
 
           {/* TAB 1: IDENTITY & CONTACT */}
           {activeTab === 'identity' && (
-            <div className="space-y-5 rounded-2xl border border-foreground/20 p-4 sm:p-5">
+            <div className="space-y-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5">
               <div className="space-y-3">
                 <h2 className="text-base font-bold text-[var(--color-01)]">
                   {t('pages.cv.identityHeading')}
@@ -643,7 +795,7 @@ function CvStudioPage() {
                             avatarUrl: presetUrl,
                           }))
                         }
-                        className="rounded-full border border-foreground/25 px-2.5 py-0.5 text-xs capitalize text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-02)]"
+                        className="rounded-full border border-[var(--border-subtle)] px-2.5 py-0.5 text-xs capitalize text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--brand-accent-ink)]"
                       >
                         {seed}
                       </button>
@@ -740,7 +892,7 @@ function CvStudioPage() {
                 </label>
               </div>
 
-              <div className="space-y-3 border-t border-foreground/15 pt-4">
+              <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
                 <h3 className="text-sm font-bold text-[var(--color-01)]">
                   {t('pages.cv.contactHeading')}
                 </h3>
@@ -796,7 +948,7 @@ function CvStudioPage() {
               </div>
 
               {/* Social Links */}
-              <div className="space-y-3 border-t border-foreground/15 pt-4">
+              <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-[var(--color-01)]">
                     {t('pages.cv.socialHeading')}
@@ -829,7 +981,7 @@ function CvStudioPage() {
                   {cv.socialLinks.map((social, idx) => (
                     <div
                       key={social.id || idx}
-                      className="flex flex-col gap-2 rounded-lg border border-foreground/15 p-2.5 sm:flex-row sm:items-center sm:border-0 sm:p-0"
+                      className="flex flex-col gap-2 rounded-lg border border-[var(--border-subtle)] p-2.5 sm:flex-row sm:items-center sm:border-0 sm:p-0"
                     >
                       <Input
                         value={social.label}
@@ -891,7 +1043,7 @@ function CvStudioPage() {
           {/* TAB 2: CREATIVE BLOCKS CANVAS */}
           {activeTab === 'blocks' && (
             <div className="space-y-4">
-              <div className="rounded-2xl border border-foreground/20 p-4">
+              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-base font-bold text-[var(--color-01)]">
@@ -905,7 +1057,7 @@ function CvStudioPage() {
                     type="button"
                     size="sm"
                     onClick={() => setShowAddPalette((v) => !v)}
-                    className="gap-1.5 bg-[var(--color-02)] text-white hover:bg-primary/90"
+                    className="gap-1.5 bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] hover:opacity-90"
                   >
                     <Plus className="h-4 w-4" />
                     <span>{t('pages.cv.addBlockBtn')}</span>
@@ -913,20 +1065,20 @@ function CvStudioPage() {
                 </div>
 
                 {showAddPalette && (
-                  <div className="mt-4 grid grid-cols-1 gap-2 border-t border-foreground/15 pt-4 sm:grid-cols-2">
+                  <div className="mt-4 grid grid-cols-1 gap-2 border-t border-[var(--border-subtle)] pt-4 sm:grid-cols-2">
                     {CV_BLOCK_CATALOG.map((item) => (
                       <button
                         key={item.type}
                         type="button"
                         onClick={() => handleAddBlock(item.type)}
-                        className="rounded-xl border border-foreground/20 p-3 text-left transition-all hover:border-[var(--color-02)] hover:bg-primary/5"
+                        className="rounded-xl border border-[var(--border-subtle)] p-3 text-left transition-all hover:border-[var(--color-02)] hover:bg-[var(--surface-accent-soft)]"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-sm font-semibold text-[var(--color-01)]">
                             {item.label}
                           </span>
                           {item.badge && (
-                            <span className="shrink-0 rounded-full bg-[#0071e3]/15 px-2 py-0.5 text-[10px] font-semibold text-[#0071e3] dark:text-[#60a5fa]">
+                            <span className="shrink-0 rounded-full bg-[var(--surface-accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--brand-accent-ink)]">
                               {item.badge}
                             </span>
                           )}
@@ -953,8 +1105,8 @@ function CvStudioPage() {
                       key={block.id}
                       className={`rounded-2xl border transition-colors ${
                         isExpanded
-                          ? 'border-primary/60 bg-[var(--color-11)]'
-                          : 'border-foreground/20 bg-background/70'
+                          ? 'border-[var(--color-02)] bg-[var(--surface-card)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--surface-card)]'
                       }`}
                     >
                       <div className="flex flex-col gap-2 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
@@ -966,7 +1118,7 @@ function CvStudioPage() {
                           className="flex min-h-[40px] w-full min-w-0 flex-1 items-center gap-2.5 text-left sm:min-h-0 sm:w-auto"
                         >
                           {isExpanded ? (
-                            <ChevronUp className="h-4 w-4 shrink-0 text-[var(--color-02)]" />
+                            <ChevronUp className="h-4 w-4 shrink-0 text-[var(--brand-accent-ink)]" />
                           ) : (
                             <ChevronDown className="h-4 w-4 shrink-0 text-[var(--color-05)]" />
                           )}
@@ -977,7 +1129,7 @@ function CvStudioPage() {
                                   catalogEntry?.label ||
                                   block.type}
                               </span>
-                              <span className="shrink-0 rounded bg-foreground/5 px-1.5 py-0.5 text-[10px] font-medium uppercase text-[var(--color-05)]">
+                              <span className="shrink-0 rounded bg-[var(--surface-media-placeholder)] px-1.5 py-0.5 text-[10px] font-medium uppercase text-[var(--color-05)]">
                                 {block.span === 'half' ? '1/2' : 'Full'}
                               </span>
                             </div>
@@ -987,14 +1139,14 @@ function CvStudioPage() {
                           </div>
                         </button>
 
-                        <div className="flex shrink-0 items-center justify-end gap-1 border-t border-foreground/10 pt-2 sm:border-t-0 sm:pt-0">
+                        <div className="flex shrink-0 items-center justify-end gap-1 border-t border-[var(--border-subtle)] pt-2 sm:border-t-0 sm:pt-0">
                           <button
                             type="button"
                             disabled={idx === 0}
                             onClick={() => handleMoveBlock(idx, -1)}
                             aria-label={t('pages.cv.moveUpAria')}
                             title={t('pages.cv.moveUpAria')}
-                            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-[var(--color-05)] hover:bg-foreground/5 hover:text-[var(--color-01)] disabled:opacity-30 sm:min-h-[32px] sm:min-w-[32px]"
+                            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-[var(--color-05)] hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--color-01)] disabled:opacity-30 sm:min-h-[32px] sm:min-w-[32px]"
                           >
                             <ArrowUp className="h-3.5 w-3.5" />
                           </button>
@@ -1004,7 +1156,7 @@ function CvStudioPage() {
                             onClick={() => handleMoveBlock(idx, 1)}
                             aria-label={t('pages.cv.moveDownAria')}
                             title={t('pages.cv.moveDownAria')}
-                            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-[var(--color-05)] hover:bg-foreground/5 hover:text-[var(--color-01)] disabled:opacity-30 sm:min-h-[32px] sm:min-w-[32px]"
+                            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-[var(--color-05)] hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--color-01)] disabled:opacity-30 sm:min-h-[32px] sm:min-w-[32px]"
                           >
                             <ArrowDown className="h-3.5 w-3.5" />
                           </button>
@@ -1025,12 +1177,12 @@ function CvStudioPage() {
                                 ? t('pages.cv.hideBlockAria')
                                 : t('pages.cv.showBlockAria')
                             }
-                            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-[var(--color-05)] hover:bg-foreground/5 hover:text-[var(--color-01)] sm:min-h-[32px] sm:min-w-[32px]"
+                            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-[var(--color-05)] hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--color-01)] sm:min-h-[32px] sm:min-w-[32px]"
                           >
                             {block.visible ? (
                               <Eye className="h-3.5 w-3.5" />
                             ) : (
-                              <EyeOff className="h-3.5 w-3.5 text-amber-500" />
+                              <EyeOff className="h-3.5 w-3.5 text-[var(--color-07)]" />
                             )}
                           </button>
                           <button
@@ -1038,7 +1190,7 @@ function CvStudioPage() {
                             onClick={() => handleDuplicateBlock(idx)}
                             aria-label={t('pages.cv.duplicateBlockAria')}
                             title={t('pages.cv.duplicateBlockAria')}
-                            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-[var(--color-05)] hover:bg-foreground/5 hover:text-[var(--color-01)] sm:min-h-[32px] sm:min-w-[32px]"
+                            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-[var(--color-05)] hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--color-01)] sm:min-h-[32px] sm:min-w-[32px]"
                           >
                             <Copy className="h-3.5 w-3.5" />
                           </button>
@@ -1047,7 +1199,7 @@ function CvStudioPage() {
                             onClick={() => handleDeleteBlock(block.id)}
                             aria-label={t('pages.cv.deleteBlockAria')}
                             title={t('pages.cv.deleteBlockAria')}
-                            className="ml-2 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-[var(--color-05)] hover:bg-red-500/10 hover:text-red-500 sm:min-h-[32px] sm:min-w-[32px]"
+                            className="ml-2 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-[var(--color-05)] hover:bg-red-500/10 hover:text-[var(--color-09)] sm:min-h-[32px] sm:min-w-[32px]"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -1055,7 +1207,7 @@ function CvStudioPage() {
                       </div>
 
                       {isExpanded && (
-                        <div className="space-y-4 border-t border-foreground/15 p-3.5 sm:p-4">
+                        <div className="space-y-4 border-t border-[var(--border-subtle)] p-3.5 sm:p-4">
                           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                             <div className="space-y-1">
                               <label className="text-xs font-medium text-[var(--color-05)]">
@@ -1094,7 +1246,7 @@ function CvStudioPage() {
                           </div>
 
                           {/* Span & Style controls */}
-                          <div className="flex flex-wrap items-center gap-4 rounded-lg bg-foreground/[0.03] px-3 py-2 text-xs">
+                          <div className="flex flex-wrap items-center gap-4 rounded-lg bg-[var(--surface-media-placeholder)] px-3 py-2 text-xs">
                             <div className="flex items-center gap-1.5">
                               <span className="font-medium text-[var(--color-05)]">
                                 {t('pages.cv.widthLabel')}
@@ -1124,7 +1276,7 @@ function CvStudioPage() {
                                   }
                                   className={`inline-flex min-h-[36px] items-center rounded px-2.5 py-1.5 font-medium sm:min-h-0 sm:px-2 sm:py-0.5 ${
                                     block.span === opt.id
-                                      ? 'bg-[var(--color-02)] text-white'
+                                      ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                                       : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
                                   }`}
                                 >
@@ -1174,7 +1326,7 @@ function CvStudioPage() {
                                   }
                                   className={`inline-flex min-h-[36px] items-center rounded px-2.5 py-1.5 font-medium sm:min-h-0 sm:px-2 sm:py-0.5 ${
                                     block.styleVariant === opt.id
-                                      ? 'bg-[var(--color-02)] text-white'
+                                      ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                                       : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
                                   }`}
                                 >
@@ -1201,12 +1353,459 @@ function CvStudioPage() {
 
           {/* TAB 3: LAYOUT & THEME */}
           {activeTab === 'theme' && (
-            <div className="space-y-6 rounded-2xl border border-foreground/20 p-4 sm:p-5">
-              <div className="space-y-3">
-                <h2 className="flex items-center gap-2 text-base font-bold text-[var(--color-01)]">
-                  <LayoutGrid className="h-4 w-4 text-[var(--color-02)]" />
+            <div className="space-y-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5">
+              {/* Theme Source: Sync with Website vs Pin Custom Preset */}
+              <div className="space-y-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="flex items-center gap-2 text-base font-bold text-[var(--color-01)]">
+                    <Palette className="h-4 w-4 text-[var(--brand-accent-ink)]" />
+                    <span>{t('pages.cv.themeModeHeading')}</span>
+                  </h2>
+                  <span className="rounded-full bg-[var(--surface-accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand-accent-ink)]">
+                    {themePresets.length}
+                  </span>
+                </div>
+
+                <div
+                  role="radiogroup"
+                  aria-label={t('pages.cv.themeModeHeading')}
+                  className="grid grid-cols-2 gap-1.5 rounded-xl bg-[var(--surface-media-placeholder)] p-1"
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={isSyncedTheme}
+                    onClick={() =>
+                      updateCv((prev) => ({
+                        ...prev,
+                        theme: {
+                          ...prev.theme,
+                          themePreset: 'sync',
+                          accentMode:
+                            prev.theme.accentMode === 'custom'
+                              ? 'custom'
+                              : 'preset',
+                        },
+                      }))
+                    }
+                    className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                      isSyncedTheme
+                        ? 'bg-[var(--surface-card)] text-[var(--color-01)] shadow-sm'
+                        : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
+                    }`}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">
+                      {t('pages.cv.themeModeSync')}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={!isSyncedTheme}
+                    onClick={() => {
+                      const targetPreset = pinnedThemePreset ?? sitePreset;
+                      setPresetCategoryTab(
+                        getThemePresetMeta(targetPreset).category,
+                      );
+                      updateCv((prev) => ({
+                        ...prev,
+                        theme: {
+                          ...prev.theme,
+                          themePreset: targetPreset,
+                          accentMode:
+                            prev.theme.accentMode === 'custom'
+                              ? 'custom'
+                              : 'preset',
+                        },
+                      }));
+                    }}
+                    className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                      !isSyncedTheme
+                        ? 'bg-[var(--surface-card)] text-[var(--color-01)] shadow-sm'
+                        : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
+                    }`}
+                  >
+                    <Pin className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">
+                      {t('pages.cv.themeModePin')}
+                    </span>
+                  </button>
+                </div>
+
+                {isSyncedTheme ? (
+                  <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-accent-soft)] p-3.5">
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full"
+                        style={{
+                          backgroundColor: liveSiteSwatchCanvas,
+                          boxShadow: 'inset 0 0 0 1px rgba(128, 128, 128, 0.3)',
+                        }}
+                      >
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: liveSiteSwatchAccent }}
+                        />
+                      </span>
+                      <span className="text-xs font-semibold text-[var(--color-01)]">
+                        {t('pages.cv.themeSyncStatus', {
+                          name: activeSitePresetName,
+                        })}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[var(--color-05)]">
+                      {t('pages.cv.themeSyncHint')}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[var(--color-05)]">
+                        {t('pages.cv.themePresetHeading')}
+                      </span>
+                      <span className="truncate rounded-full bg-[var(--surface-accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand-accent-ink)]">
+                        {effectivePresetName}
+                      </span>
+                    </div>
+
+                    {/* 2-Tab Category Switcher: Signature (6) | Iconic Dev (8) */}
+                    <div
+                      role="tablist"
+                      aria-label={t('pages.cv.themePresetHeading')}
+                      className="grid grid-cols-2 gap-1.5 rounded-xl bg-[var(--surface-media-placeholder)] p-1"
+                    >
+                      {(
+                        [
+                          {
+                            id: 'signature' as const,
+                            label: t('theme.categories.signature'),
+                            count: signaturePresets.length,
+                          },
+                          {
+                            id: 'iconic' as const,
+                            label: t('theme.categories.iconic'),
+                            count: iconicPresets.length,
+                          },
+                        ] as const
+                      ).map((cat) => {
+                        const active = presetCategoryTab === cat.id;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => setPresetCategoryTab(cat.id)}
+                            className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                              active
+                                ? 'bg-[var(--surface-card)] text-[var(--color-01)] shadow-sm'
+                                : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
+                            }`}
+                          >
+                            <span className="truncate">{cat.label}</span>
+                            <span className="rounded-full bg-[var(--surface-media-placeholder)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-05)]">
+                              {cat.count}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* 2-Column Visual Wireframe Micro-Card Grid */}
+                    <div
+                      role="radiogroup"
+                      aria-label={t('pages.cv.themePresetHeading')}
+                      className="grid grid-cols-2 gap-2.5"
+                    >
+                      {displayedPresets.map((item) => {
+                        const active = pinnedThemePreset === item.id;
+                        const accent = previewCardsDark
+                          ? item.swatches.accentDark
+                          : item.swatches.accentLight;
+                        const accentFg = previewCardsDark
+                          ? item.swatches.accentFgDark
+                          : item.swatches.accentFgLight;
+                        const presetName = t(`theme.presets.${item.id}.name`, {
+                          defaultValue: item.name,
+                        });
+                        const presetTagline = t(
+                          `theme.presets.${item.id}.tagline`,
+                          {
+                            defaultValue: item.taglineVi,
+                          },
+                        );
+
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            onClick={() =>
+                              updateCv((prev) => ({
+                                ...prev,
+                                theme: {
+                                  ...prev.theme,
+                                  themePreset: item.id,
+                                  accentMode:
+                                    prev.theme.accentMode === 'custom'
+                                      ? 'custom'
+                                      : 'preset',
+                                },
+                              }))
+                            }
+                            className={`group relative flex flex-col gap-2 rounded-xl border p-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
+                              active
+                                ? 'border-[var(--color-02)] bg-[var(--surface-accent-soft)] shadow-sm'
+                                : 'border-[var(--border-subtle)] bg-[var(--surface-card)] hover:border-[var(--border-strong)]'
+                            }`}
+                          >
+                            <CvThemeWireframePreview
+                              item={item}
+                              isDark={previewCardsDark}
+                            />
+                            <div className="flex items-start justify-between gap-1 px-0.5">
+                              <div className="min-w-0">
+                                <div className="truncate text-xs font-semibold text-[var(--color-01)]">
+                                  {presetName}
+                                </div>
+                                <div className="mt-0.5 line-clamp-1 text-[11px] text-[var(--color-05)]">
+                                  {presetTagline}
+                                </div>
+                              </div>
+                              {active && (
+                                <span
+                                  aria-hidden="true"
+                                  className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full"
+                                  style={{
+                                    backgroundColor: accent,
+                                    color: accentFg,
+                                  }}
+                                >
+                                  <Check className="h-2.5 w-2.5 stroke-[3]" />
+                                </span>
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Accent Mode: Preset Accent vs Custom Accent Override */}
+              <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-[var(--color-01)]">
+                    {t('pages.cv.accentHeading')}
+                  </h3>
+                  {effectiveAccentMode === 'custom' && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateCv((prev) => ({
+                          ...prev,
+                          theme: {
+                            ...prev.theme,
+                            accentMode: 'preset',
+                          },
+                        }))
+                      }
+                      className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1 text-[11px] font-semibold text-[var(--brand-accent-ink)] transition-colors hover:border-[var(--color-02)]"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>{t('pages.cv.accentResetBtn')}</span>
+                    </button>
+                  )}
+                </div>
+
+                <div
+                  role="radiogroup"
+                  aria-label={t('pages.cv.accentHeading')}
+                  className="grid grid-cols-2 gap-1.5 rounded-xl bg-[var(--surface-media-placeholder)] p-1"
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={effectiveAccentMode === 'preset'}
+                    onClick={() =>
+                      updateCv((prev) => ({
+                        ...prev,
+                        theme: {
+                          ...prev.theme,
+                          accentMode: 'preset',
+                        },
+                      }))
+                    }
+                    className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                      effectiveAccentMode === 'preset'
+                        ? 'bg-[var(--surface-card)] text-[var(--color-01)] shadow-sm'
+                        : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: liveEffectiveSwatchAccent }}
+                    />
+                    <span className="truncate">
+                      {t('pages.cv.accentModePreset')}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={effectiveAccentMode === 'custom'}
+                    onClick={() =>
+                      updateCv((prev) => ({
+                        ...prev,
+                        theme: {
+                          ...prev.theme,
+                          accentMode: 'custom',
+                          accentColor:
+                            prev.theme.accentColor ||
+                            effectivePresetMeta.swatches.accentLight,
+                        },
+                      }))
+                    }
+                    className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                      effectiveAccentMode === 'custom'
+                        ? 'bg-[var(--surface-card)] text-[var(--color-01)] shadow-sm'
+                        : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
+                    }`}
+                  >
+                    <span className="truncate">
+                      {t('pages.cv.accentModeCustom')}
+                    </span>
+                  </button>
+                </div>
+
+                {effectiveAccentMode === 'custom' && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    {CV_ACCENT_PRESETS.map((presetOpt) => (
+                      <button
+                        key={presetOpt.hex}
+                        type="button"
+                        onClick={() =>
+                          updateCv((prev) => ({
+                            ...prev,
+                            theme: {
+                              ...prev.theme,
+                              accentMode: 'custom',
+                              accentColor: presetOpt.hex,
+                            },
+                          }))
+                        }
+                        title={presetOpt.name}
+                        className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-all ${
+                          (cv.theme.accentColor || '').toLowerCase() ===
+                          presetOpt.hex
+                            ? 'border-[var(--color-02)] bg-[var(--surface-accent-soft)] text-[var(--color-01)] shadow-sm'
+                            : 'border-[var(--border-subtle)] text-[var(--color-05)] hover:border-[var(--border-strong)] hover:text-[var(--color-01)]'
+                        }`}
+                      >
+                        <span
+                          className="h-3 w-3 shrink-0 rounded-full"
+                          style={{
+                            backgroundColor: presetOpt.hex,
+                            boxShadow:
+                              'inset 0 0 0 1px rgba(128, 128, 128, 0.25)',
+                          }}
+                        />
+                        <span>{presetOpt.name}</span>
+                      </button>
+                    ))}
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[var(--border-subtle)] px-3 py-1 text-xs font-medium text-[var(--color-01)]">
+                      <input
+                        type="color"
+                        value={cv.theme.accentColor || '#0071e3'}
+                        onChange={(e) =>
+                          updateCv((prev) => ({
+                            ...prev,
+                            theme: {
+                              ...prev.theme,
+                              accentMode: 'custom',
+                              accentColor: e.target.value,
+                            },
+                          }))
+                        }
+                        className="h-4 w-5 cursor-pointer border-0 bg-transparent p-0"
+                      />
+                      <span>
+                        {t('pages.cv.accentCustom', {
+                          hex: cv.theme.accentColor || '#0071e3',
+                        })}
+                      </span>
+                    </label>
+                  </div>
+                )}
+              </div>
+
+              {/* Visitor Light / Dark Polarity */}
+              <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
+                <h3 className="text-sm font-bold text-[var(--color-01)]">
+                  {t('pages.cv.visitorPolarityHeading')}
+                </h3>
+                <div
+                  role="radiogroup"
+                  aria-label={t('pages.cv.visitorPolarityHeading')}
+                  className="grid grid-cols-3 gap-1.5 rounded-xl bg-[var(--surface-media-placeholder)] p-1"
+                >
+                  {(
+                    [
+                      {
+                        value: 'auto' as const,
+                        label: t('pages.cv.polarityAuto'),
+                        Icon: Monitor,
+                      },
+                      {
+                        value: 'light' as const,
+                        label: t('pages.cv.polarityLight'),
+                        Icon: Sun,
+                      },
+                      {
+                        value: 'dark' as const,
+                        label: t('pages.cv.polarityDark'),
+                        Icon: Moon,
+                      },
+                    ] as const
+                  ).map(({ value, label, Icon }) => {
+                    const active = activeVisitorPolarity === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() =>
+                          updateCv((prev) => ({
+                            ...prev,
+                            theme: { ...prev.theme, visitorPolarity: value },
+                          }))
+                        }
+                        className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-all ${
+                          active
+                            ? 'bg-[var(--surface-card)] text-[var(--color-01)] shadow-sm'
+                            : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Layout Presets */}
+              <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
+                <h3 className="flex items-center gap-2 text-sm font-bold text-[var(--color-01)]">
+                  <LayoutGrid className="h-4 w-4 text-[var(--brand-accent-ink)]" />
                   <span>{t('pages.cv.layoutHeading')}</span>
-                </h2>
+                </h3>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {(
                     [
@@ -1256,8 +1855,8 @@ function CvStudioPage() {
                         opt.id === 'apple' ? 'sm:col-span-2' : ''
                       } ${
                         cv.theme.layout === opt.id
-                          ? 'border-[var(--color-02)] bg-primary/10'
-                          : 'border-foreground/25 hover:border-primary/50'
+                          ? 'border-[var(--color-02)] bg-[var(--surface-accent-soft)]'
+                          : 'border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -1265,7 +1864,7 @@ function CvStudioPage() {
                           {opt.title}
                         </span>
                         {opt.badge && (
-                          <span className="rounded-full bg-[#0071e3]/15 px-2 py-0.5 text-[10px] font-semibold text-[#0071e3] dark:text-[#60a5fa]">
+                          <span className="rounded-full bg-[var(--surface-accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--brand-accent-ink)]">
                             {opt.badge}
                           </span>
                         )}
@@ -1279,7 +1878,7 @@ function CvStudioPage() {
               </div>
 
               {/* Cover Banner Style */}
-              <div className="space-y-3 border-t border-foreground/15 pt-4">
+              <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
                 <h3 className="text-sm font-bold text-[var(--color-01)]">
                   {t('pages.cv.coverHeading')}
                 </h3>
@@ -1302,10 +1901,10 @@ function CvStudioPage() {
                           theme: { ...prev.theme, coverStyle: opt.id },
                         }))
                       }
-                      className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
+                      className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
                         cv.theme.coverStyle === opt.id
-                          ? 'border-[var(--color-02)] bg-primary/15 text-[var(--color-02)]'
-                          : 'border-foreground/25 text-[var(--color-05)]'
+                          ? 'border-[var(--color-02)] bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
+                          : 'border-[var(--border-subtle)] text-[var(--color-05)] hover:border-[var(--border-strong)] hover:text-[var(--color-01)]'
                       }`}
                     >
                       {opt.label}
@@ -1324,63 +1923,9 @@ function CvStudioPage() {
                 />
               </div>
 
-              {/* Accent Color */}
-              <div className="space-y-3 border-t border-foreground/15 pt-4">
-                <h3 className="text-sm font-bold text-[var(--color-01)]">
-                  {t('pages.cv.accentHeading')}
-                </h3>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  {CV_ACCENT_PRESETS.map((preset) => (
-                    <button
-                      key={preset.hex}
-                      type="button"
-                      onClick={() =>
-                        updateCv((prev) => ({
-                          ...prev,
-                          theme: { ...prev.theme, accentColor: preset.hex },
-                        }))
-                      }
-                      title={preset.name}
-                      className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-all ${
-                        cv.theme.accentColor.toLowerCase() === preset.hex
-                          ? 'border-[var(--color-01)] shadow-sm'
-                          : 'border-foreground/25'
-                      }`}
-                    >
-                      <span
-                        className="h-3.5 w-3.5 rounded-full"
-                        style={{ backgroundColor: preset.hex }}
-                      />
-                      <span>{preset.name}</span>
-                    </button>
-                  ))}
-                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-foreground/25 px-3 py-1 text-xs font-medium">
-                    <input
-                      type="color"
-                      value={cv.theme.accentColor}
-                      onChange={(e) =>
-                        updateCv((prev) => ({
-                          ...prev,
-                          theme: {
-                            ...prev.theme,
-                            accentColor: e.target.value,
-                          },
-                        }))
-                      }
-                      className="h-4 w-5 cursor-pointer border-0 bg-transparent p-0"
-                    />
-                    <span>
-                      {t('pages.cv.accentCustom', {
-                        hex: cv.theme.accentColor,
-                      })}
-                    </span>
-                  </label>
-                </div>
-              </div>
-
               {/* Display switches */}
-              <div className="space-y-3 border-t border-foreground/15 pt-4">
-                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-foreground/20 p-3.5">
+              <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] p-3.5">
                   <div>
                     <div className="text-sm font-semibold text-[var(--color-01)]">
                       {t('pages.cv.showPostsTitle')}
@@ -1402,7 +1947,7 @@ function CvStudioPage() {
                   />
                 </label>
 
-                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-foreground/20 p-3.5">
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] p-3.5">
                   <div>
                     <div className="text-sm font-semibold text-[var(--color-01)]">
                       {t('pages.cv.compactModeTitle')}
@@ -1443,8 +1988,8 @@ function CvStudioPage() {
                 : 'lg:col-span-7 lg:block'
           }`}
         >
-          <div className="overflow-hidden rounded-2xl border border-foreground/25 bg-[var(--color-11)] shadow-sm">
-            <div className="flex items-center justify-between gap-2 border-b border-foreground/15 bg-foreground/[0.03] px-4 py-2.5 text-xs text-[var(--color-05)]">
+          <div className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-media-placeholder)] px-3.5 py-2.5 text-xs text-[var(--color-05)] sm:px-4">
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-red-400/80" />
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-400/80" />
@@ -1453,14 +1998,86 @@ function CvStudioPage() {
                   {t('pages.cv.livePreviewLabel')} - {fullPublicUrl}
                 </span>
               </div>
-              <span className="shrink-0 rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-02)]">
-                {cv.theme.layout === 'apple'
-                  ? 'Apple Showcase'
-                  : cv.theme.layout}
-              </span>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Active CV Theme Badge */}
+                <span className="inline-flex max-w-[180px] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-01)]">
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: liveEffectiveSwatchAccent }}
+                  />
+                  <span className="truncate">{effectivePresetName}</span>
+                </span>
+
+                {/* Active Layout Badge */}
+                <span className="shrink-0 rounded-full bg-[var(--surface-accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand-accent-ink)]">
+                  {cv.theme.layout === 'apple'
+                    ? 'Apple Showcase'
+                    : cv.theme.layout}
+                </span>
+
+                {/* Preview Polarity Switcher: Auto | Light | Dark | Print */}
+                <div
+                  role="radiogroup"
+                  aria-label={t('pages.cv.previewThemeLabel')}
+                  className="inline-flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-0.5"
+                >
+                  {(
+                    [
+                      {
+                        value: 'auto' as const,
+                        label: t('pages.cv.polarityAuto'),
+                        Icon: Monitor,
+                      },
+                      {
+                        value: 'light' as const,
+                        label: t('pages.cv.polarityLight'),
+                        Icon: Sun,
+                      },
+                      {
+                        value: 'dark' as const,
+                        label: t('pages.cv.polarityDark'),
+                        Icon: Moon,
+                      },
+                      {
+                        value: 'print' as const,
+                        label: t('pages.cv.polarityPrint'),
+                        Icon: Printer,
+                      },
+                    ] as const
+                  ).map(({ value, label, Icon }) => {
+                    const active = previewPolarity === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        title={label}
+                        onClick={() => setPreviewPolarity(value)}
+                        className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
+                          active
+                            ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] shadow-sm'
+                            : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
+                        }`}
+                      >
+                        <Icon className="h-3 w-3 shrink-0" />
+                        <span className="hidden sm:inline">{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
             <div className="lg:max-h-[calc(100dvh-175px)] lg:overflow-y-auto">
-              <CvRenderer user={user} cv={cv} posts={posts} isPreview />
+              <CvRenderer
+                user={user}
+                cv={cv}
+                posts={posts}
+                isPreview
+                previewPolarity={previewPolarity}
+              />
             </div>
           </div>
         </section>

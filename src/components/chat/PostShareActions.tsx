@@ -1,6 +1,6 @@
 'use client';
 
-import { Loader2, MessageCircle, Send, Share2 } from 'lucide-react';
+import { Loader2, MessageCircle, Share2 } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -46,12 +46,6 @@ export default function PostShareActions({
     setShareModalOpen(true);
   };
 
-  const handleForwardClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    openForwardModal(post);
-  };
-
   const handleDmAuthorClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
@@ -94,7 +88,7 @@ export default function PostShareActions({
               type="button"
               onClick={handleOpenExternalShare}
               data-share-trigger="external"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3.5 py-2 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px]"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3.5 py-2 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px]"
             >
               <Share2 className="h-3.5 w-3.5 shrink-0" />
               <span className="whitespace-nowrap">{t('share.button')}</span>
@@ -102,20 +96,9 @@ export default function PostShareActions({
 
             <button
               type="button"
-              onClick={handleForwardClick}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-foreground/30 bg-[var(--color-11)] px-3.5 py-2 text-xs font-semibold text-[var(--color-01)] transition-colors hover:border-[var(--color-02)] hover:bg-primary/10 hover:text-[var(--color-02)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px]"
-            >
-              <Send className="h-3.5 w-3.5 shrink-0" />
-              <span className="whitespace-nowrap">
-                {t('chat.forwardGroup')}
-              </span>
-            </button>
-
-            <button
-              type="button"
               disabled={isDmLoading}
               onClick={handleDmAuthorClick}
-              className="inline-flex min-h-[40px] min-w-0 max-w-full items-center gap-1.5 rounded-full bg-[var(--color-02)] px-3.5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[34px]"
+              className="inline-flex min-h-[40px] min-w-0 max-w-full items-center gap-1.5 rounded-full bg-[var(--color-02)] px-3.5 py-2 text-xs font-semibold text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[34px]"
             >
               {isDmLoading ? (
                 <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
@@ -154,15 +137,6 @@ export default function PostShareActions({
 
         <button
           type="button"
-          onClick={handleForwardClick}
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-foreground/25 bg-[var(--color-11)] px-3 py-2 text-[11px] font-semibold text-[var(--color-01)] transition-colors hover:border-[var(--color-02)] hover:bg-primary/10 hover:text-[var(--color-02)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
-        >
-          <Send className="h-3 w-3 shrink-0" />
-          <span className="whitespace-nowrap">{t('chat.forwardGroup')}</span>
-        </button>
-
-        <button
-          type="button"
           disabled={isDmLoading}
           onClick={handleDmAuthorClick}
           title={
@@ -170,7 +144,7 @@ export default function PostShareActions({
               ? t('chat.dmAuthorFull', { username: authorUsername })
               : t('chat.dmAuthor')
           }
-          className="inline-flex min-h-[40px] min-w-0 max-w-full items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-2 text-[11px] font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
+          className="inline-flex min-h-[40px] min-w-0 max-w-full items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-2 text-[11px] font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
         >
           {isDmLoading ? (
             <Loader2 className="h-3 w-3 shrink-0 animate-spin" />

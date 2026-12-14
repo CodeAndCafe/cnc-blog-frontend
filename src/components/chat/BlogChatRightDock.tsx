@@ -458,7 +458,7 @@ export default function BlogChatRightDock() {
           }
           className="group fixed bottom-4 right-4 z-30 flex h-12 w-12 items-center justify-center rounded-full border border-foreground/25 bg-background/95 p-0 text-[var(--color-01)] shadow-xl backdrop-blur-md transition-all hover:border-primary/60 sm:bottom-10 sm:right-0 sm:h-auto sm:w-auto sm:gap-2 sm:rounded-l-2xl sm:rounded-r-none sm:border-r-0 sm:py-2.5 sm:pl-3 sm:pr-3.5 sm:hover:pr-4"
         >
-          <span className="relative flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-02)] text-white shadow-sm sm:h-8 sm:w-8">
+          <span className="relative flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] shadow-sm sm:h-8 sm:w-8">
             <MessageCircle className="h-4 w-4" />
             {isAuthenticated && isConnected && (
               <span
@@ -574,7 +574,7 @@ export default function BlogChatRightDock() {
               </div>
             ) : (
               <div className="flex min-w-0 items-center gap-2">
-                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-white">
+                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]">
                   <MessageCircle className="h-4 w-4" />
                 </span>
                 <span className="truncate text-sm font-bold text-[var(--color-01)]">
@@ -605,7 +605,7 @@ export default function BlogChatRightDock() {
                     aria-expanded={showGroupMembers}
                     className={`inline-flex items-center justify-center rounded-full p-1.5 transition-colors ${
                       showGroupMembers
-                        ? 'bg-[var(--color-02)] text-white'
+                        ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                         : 'text-[var(--color-02)] hover:bg-primary/10'
                     }`}
                   >
@@ -679,7 +679,7 @@ export default function BlogChatRightDock() {
                     onClick={() => setShowCreateGroup((prev) => !prev)}
                     className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                       showCreateGroup
-                        ? 'bg-[var(--color-02)] text-white'
+                        ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                         : 'border border-primary/30 text-[var(--color-02)] hover:bg-primary/10'
                     }`}
                   >
@@ -761,7 +761,7 @@ export default function BlogChatRightDock() {
                             <span
                               className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                                 checked
-                                  ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
+                                  ? 'border-[var(--color-02)] bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                                   : 'border-foreground/40'
                               }`}
                             >
@@ -790,7 +790,7 @@ export default function BlogChatRightDock() {
                         !groupTitle.trim() ||
                         groupSelectedIds.length === 0
                       }
-                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-02)] px-3 py-1 text-xs font-semibold text-white disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-02)] px-3 py-1 text-xs font-semibold text-[hsl(var(--primary-foreground))] disabled:opacity-50"
                     >
                       {creatingGroup && (
                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -934,7 +934,7 @@ export default function BlogChatRightDock() {
                                   t('chat.startConversationPreview')}
                               </p>
                               {hasUnread && (
-                                <span className="inline-flex min-h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] px-1 text-[10px] font-bold leading-none text-white">
+                                <span className="inline-flex min-h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] px-1 text-[10px] font-bold leading-none text-[hsl(var(--primary-foreground))]">
                                   {formatUnreadBadge(conv.unreadCount)}
                                 </span>
                               )}
@@ -1069,7 +1069,7 @@ export default function BlogChatRightDock() {
                     <button
                       type="button"
                       onClick={() => setDockView('list')}
-                      className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3.5 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3.5 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))]"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" />
                       <span>{t('chat.backToList')}</span>
@@ -1091,7 +1091,7 @@ export default function BlogChatRightDock() {
                       <button
                         type="button"
                         onClick={() => setShowGroupMembers(true)}
-                        className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white"
+                        className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))]"
                       >
                         <UserPlus className="h-3.5 w-3.5" />
                         <span>{t('chat.addMembers')}</span>
@@ -1141,7 +1141,7 @@ export default function BlogChatRightDock() {
                               <div
                                 className={`max-w-full whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[13px] leading-relaxed [overflow-wrap:anywhere] ${
                                   isOwn
-                                    ? 'rounded-tr-md bg-[var(--color-02)] text-white'
+                                    ? 'rounded-tr-md bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                                     : 'rounded-tl-md bg-muted text-[var(--color-01)]'
                                 }`}
                               >
@@ -1228,7 +1228,7 @@ export default function BlogChatRightDock() {
                   disabled={sending || !draft.trim() || !activeConversationId}
                   onClick={() => void handleSendMessage()}
                   aria-label={t('chat.sendMessageAria')}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:h-8 sm:w-8"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:h-8 sm:w-8"
                 >
                   {sending ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />

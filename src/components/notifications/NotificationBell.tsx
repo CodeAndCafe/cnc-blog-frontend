@@ -91,7 +91,7 @@ function NotificationKindBadge({ kind }: { kind: NotificationKind }) {
       return (
         <span
           aria-hidden="true"
-          className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[var(--color-11)] bg-[var(--color-02)] text-white"
+          className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[var(--color-11)] bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]"
         >
           <AtSign className="h-2.5 w-2.5" />
         </span>

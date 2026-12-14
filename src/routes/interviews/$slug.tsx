@@ -454,7 +454,7 @@ function InterviewDetailPage() {
               <Button
                 type="button"
                 onClick={handleOpenShare}
-                className="min-h-[44px] gap-2 bg-[var(--color-02)] text-white hover:bg-primary/90 sm:min-h-[40px]"
+                className="min-h-[44px] gap-2 bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] hover:bg-primary/90 sm:min-h-[40px]"
               >
                 <Share2 className="h-4 w-4 shrink-0" />
                 <span>{t('pages.interviews.sharePostBtn')}</span>
@@ -538,7 +538,7 @@ function InterviewDetailPage() {
                   className="min-w-0 space-y-2.5 overflow-hidden rounded-xl border border-foreground/20 bg-foreground/[0.02] p-4"
                 >
                   <div className="flex items-start gap-3">
-                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-xs font-bold text-white">
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-xs font-bold text-[hsl(var(--primary-foreground))]">
                       {index + 1}
                     </span>
                     <h3 className="min-w-0 flex-1 break-words text-sm font-semibold leading-relaxed text-[var(--color-01)] md:text-base">

@@ -289,7 +289,7 @@ export default function ExternalShareModal({
               <button
                 type="button"
                 onClick={() => void handleCopy()}
-                className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg bg-[var(--color-02)] px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg bg-[var(--color-02)] px-3 py-1.5 text-xs font-semibold text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {copied ? (
                   <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -309,7 +309,7 @@ export default function ExternalShareModal({
                 <button
                   type="button"
                   onClick={() => void handleNativeShare()}
-                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-primary/35 bg-primary/10 px-3.5 py-2 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-primary/35 bg-primary/10 px-3.5 py-2 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Share2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{t('share.nativeShare')}</span>

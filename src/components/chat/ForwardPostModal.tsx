@@ -380,7 +380,7 @@ export default function ForwardPostModal() {
               onClick={() => setActiveTab('groups')}
               className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 activeTab === 'groups'
-                  ? 'bg-[var(--color-02)] text-white'
+                  ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                   : 'bg-foreground/10 text-[var(--color-05)] hover:text-[var(--color-01)]'
               }`}
             >
@@ -393,7 +393,7 @@ export default function ForwardPostModal() {
               onClick={() => setActiveTab('direct')}
               className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 activeTab === 'direct'
-                  ? 'bg-[var(--color-02)] text-white'
+                  ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                   : 'bg-foreground/10 text-[var(--color-05)] hover:text-[var(--color-01)]'
               }`}
             >
@@ -493,7 +493,7 @@ export default function ForwardPostModal() {
                               <span
                                 className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                                   checked
-                                    ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
+                                    ? 'border-[var(--color-02)] bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                                     : 'border-foreground/40'
                                 }`}
                               >
@@ -519,7 +519,7 @@ export default function ForwardPostModal() {
                           newGroupMemberIds.length === 0
                         }
                         onClick={handleCreateGroupInline}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-02)] px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-02)] px-3 py-1.5 text-xs font-semibold text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {creatingGroup && (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -569,7 +569,7 @@ export default function ForwardPostModal() {
                         <span
                           className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
                             checked
-                              ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
+                              ? 'border-[var(--color-02)] bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                               : 'border-foreground/40'
                           }`}
                         >
@@ -616,7 +616,7 @@ export default function ForwardPostModal() {
                         <span
                           className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
                             checked
-                              ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
+                              ? 'border-[var(--color-02)] bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                               : 'border-foreground/40'
                           }`}
                         >
@@ -669,7 +669,7 @@ export default function ForwardPostModal() {
                         <span
                           className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
                             checked
-                              ? 'border-[var(--color-02)] bg-[var(--color-02)] text-white'
+                              ? 'border-[var(--color-02)] bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                               : 'border-foreground/40'
                           }`}
                         >
@@ -723,7 +723,7 @@ export default function ForwardPostModal() {
               type="button"
               disabled={submitting || totalSelected === 0}
               onClick={handleSubmitForward}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--color-02)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--color-02)] px-4 py-2 text-xs font-semibold text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

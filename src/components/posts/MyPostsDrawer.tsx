@@ -208,7 +208,7 @@ export default function MyPostsDrawer({
                         to="/blogs/$blogId/edit"
                         params={{ blogId: editRef }}
                         onClick={() => onOpenChange(false)}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[var(--color-02)] px-3.5 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[var(--color-02)] px-3.5 py-1.5 text-xs font-semibold text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                         <span>{t('pages.newPost.editPost')}</span>
