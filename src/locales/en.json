@@ -199,7 +199,6 @@
     "title": "Messenger",
     "shareSectionTitle": "Share & Discuss",
     "authorPrefix": "Author:",
-    "forwardGroup": "Forward to group",
     "dmAuthor": "Message author",
     "dmAuthorFull": "Message author (@{{username}})",
     "openingDm": "Opening...",

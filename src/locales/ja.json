@@ -199,7 +199,6 @@
     "title": "Messenger",
     "shareSectionTitle": "共有とディスカッション",
     "authorPrefix": "著者:",
-    "forwardGroup": "グループへ転送",
     "dmAuthor": "著者にDM",
     "dmAuthorFull": "著者にDM (@{{username}})",
     "openingDm": "開いています...",

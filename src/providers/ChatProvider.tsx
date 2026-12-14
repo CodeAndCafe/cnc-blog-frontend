@@ -124,7 +124,6 @@ interface IChatContextValue {
   dockView: ChatDockView;
   forwardModalPost: IChatPostShareTarget | null;
   forwardModalHint: string | null;
-  forwardModalIsOwnPost: boolean;
   dmLoadingPostRef: string | null;
   chatNotice: string | null;
   setActiveConversationId: (conversationId: string | null) => void;
@@ -207,7 +206,6 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const [forwardModalPost, setForwardModalPost] =
     useState<IChatPostShareTarget | null>(null);
   const [forwardModalHint, setForwardModalHint] = useState<string | null>(null);
-  const [forwardModalIsOwnPost, setForwardModalIsOwnPost] = useState(false);
   const [dmLoadingPostRef, setDmLoadingPostRef] = useState<string | null>(null);
   const [chatNotice, setChatNotice] = useState<string | null>(null);
 
@@ -552,7 +550,6 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       setDockView('list');
       setForwardModalPost(null);
       setForwardModalHint(null);
-      setForwardModalIsOwnPost(false);
       setDmLoadingPostRef(null);
     }
 
@@ -915,7 +912,6 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       setForwardModalPost(post);
-      setForwardModalIsOwnPost(Boolean(opts?.isOwnPost));
       setForwardModalHint(
         opts?.hint ||
           (opts?.isOwnPost ? tRef.current('chat.ownPostHint') : null),
@@ -928,7 +924,6 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const closeForwardModal = useCallback(() => {
     setForwardModalPost(null);
     setForwardModalHint(null);
-    setForwardModalIsOwnPost(false);
   }, []);
 
   const mergeForwardResult = useCallback(
@@ -1080,7 +1075,6 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       dockView,
       forwardModalPost,
       forwardModalHint,
-      forwardModalIsOwnPost,
       dmLoadingPostRef,
       chatNotice,
       setActiveConversationId,
@@ -1119,7 +1113,6 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       dockView,
       forwardModalPost,
       forwardModalHint,
-      forwardModalIsOwnPost,
       dmLoadingPostRef,
       chatNotice,
       setActiveConversationId,
