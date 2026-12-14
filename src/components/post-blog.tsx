@@ -3,16 +3,19 @@
 import { Link } from '@tanstack/react-router';
 import dayjs from 'dayjs';
 import { ArrowUpRight, Pencil } from 'lucide-react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDispatch } from 'react-redux';
 
 import { isReservedUsername } from '@/lib/seo/site';
 import { useAuthViewer } from '@/hooks/useAuthViewer';
+import { useLocale } from '@/hooks/useLocale';
 
 import PostShareActions from '@/components/chat/PostShareActions';
 
 import { updatePostId } from '@/store/auth.store';
 
+import { resolveLocalizedPost } from '@/utils/post-i18n';
 import {
   canEditPost,
   getPostEditRef,
@@ -45,6 +48,23 @@ export default function PostBlog({
   const { t, i18n } = useTranslation();
   const dispatch = useDispatch();
   const viewer = useAuthViewer();
+  const { currentLocale } = useLocale();
+
+  const localized = useMemo(
+    () => resolveLocalizedPost(postItems, currentLocale),
+    [postItems, currentLocale],
+  );
+  const displayTitle = localized.title;
+  const displayDescription = localized.description;
+
+  const localizedShareTarget = useMemo(
+    () => ({
+      ...postItems,
+      title: displayTitle,
+      description: displayDescription,
+    }),
+    [postItems, displayTitle, displayDescription],
+  );
 
   const formatDate = (date: string) => {
     return formatEditorialDate(date, i18n.resolvedLanguage || i18n.language);
@@ -52,7 +72,7 @@ export default function PostBlog({
 
   const slugOrTitle = (
     postItems.slug ||
-    postItems.title ||
+    displayTitle ||
     String(postItems.id ?? postItems._id ?? '')
   ).trim();
   const editRef = getPostEditRef(postItems);
@@ -88,7 +108,7 @@ export default function PostBlog({
         <img
           className="post-image"
           src={coverImageSrc}
-          alt={postItems.title || t('pages.posts.cover_alt')}
+          alt={displayTitle || t('pages.posts.cover_alt')}
           loading={priority ? 'eager' : 'lazy'}
           decoding="async"
           fetchPriority={priority ? 'high' : undefined}
@@ -116,9 +136,9 @@ export default function PostBlog({
             )}
           </div>
         )}
-        {postItems.title && (
+        {displayTitle && (
           <div className="post-title-row">
-            <h3 className="post-title" title={postItems.title}>
+            <h3 className="post-title" title={displayTitle}>
               {slugOrTitle ? (
                 <Link
                   to="/blogs/$blogId"
@@ -126,7 +146,7 @@ export default function PostBlog({
                   onClick={handleNavigate}
                   className="text-inherit no-underline after:absolute after:inset-0 after:z-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-[var(--color-02)]"
                 >
-                  {postItems.title}
+                  {displayTitle}
                 </Link>
               ) : (
                 <Link
@@ -134,7 +154,7 @@ export default function PostBlog({
                   onClick={handleNavigate}
                   className="text-inherit no-underline after:absolute after:inset-0 after:z-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-[var(--color-02)]"
                 >
-                  {postItems.title}
+                  {displayTitle}
                 </Link>
               )}
             </h3>
@@ -144,9 +164,9 @@ export default function PostBlog({
             />
           </div>
         )}
-        {postItems.description && (
-          <p className="post-description" title={postItems.description}>
-            {postItems.description}
+        {displayDescription && (
+          <p className="post-description" title={displayDescription}>
+            {displayDescription}
           </p>
         )}
         {!!postItems?.categories?.length && (
@@ -157,7 +177,7 @@ export default function PostBlog({
           </div>
         )}
         <PostShareActions
-          post={postItems}
+          post={localizedShareTarget}
           variant="card"
           className="relative z-10"
           leadingActions={

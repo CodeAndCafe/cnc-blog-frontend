@@ -77,20 +77,35 @@ export function detectContentLanguage(
   return 'en-US';
 }
 
+const CJK_CHAR_GLOBAL_PATTERN = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9faf]/g;
+
 export function countPlainWords(htmlOrText?: string | null): number {
   const plain = stripHtml(htmlOrText);
   if (!plain) {
     return 0;
   }
-  return plain.split(/\s+/).filter(Boolean).length;
+  const cjkMatches = plain.match(CJK_CHAR_GLOBAL_PATTERN);
+  const cjkCount = cjkMatches ? cjkMatches.length : 0;
+  const nonCjkWords = plain
+    .replace(CJK_CHAR_GLOBAL_PATTERN, ' ')
+    .split(/\s+/)
+    .filter(Boolean).length;
+  return cjkCount + nonCjkWords;
 }
 
 export function estimateReadingMinutes(htmlOrText?: string | null): number {
-  const words = countPlainWords(htmlOrText);
-  if (words <= 0) {
+  const plain = stripHtml(htmlOrText);
+  if (!plain) {
     return 1;
   }
-  return Math.max(1, Math.ceil(words / 220));
+  const cjkMatches = plain.match(CJK_CHAR_GLOBAL_PATTERN);
+  const cjkCount = cjkMatches ? cjkMatches.length : 0;
+  const nonCjkWords = plain
+    .replace(CJK_CHAR_GLOBAL_PATTERN, ' ')
+    .split(/\s+/)
+    .filter(Boolean).length;
+  const minutes = cjkCount / 500 + nonCjkWords / 220;
+  return Math.max(1, Math.ceil(minutes));
 }
 
 export function extractPostKeywords(

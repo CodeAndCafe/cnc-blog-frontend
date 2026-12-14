@@ -24,6 +24,8 @@ import {
   truncateDescription,
 } from '@/lib/seo/site';
 
+import { POST_LOCALE_META, resolveLocalizedPost } from '@/utils/post-i18n';
+
 import type { ICvEnvelopeResponse } from '@/types/model/cv';
 import type { IPostItem, IPostItemDetail } from '@/types/model/posts';
 
@@ -159,11 +161,17 @@ export function buildHomeCollectionJsonLd(
         const slug = (post.slug || '').trim();
         const postUrl = `${base}/blogs/${encodeURIComponent(slug)}`;
         const coverUrl = resolveAbsoluteMediaUrl(post.image);
+        const localized = resolveLocalizedPost(post, locale);
+        const localizedDesc = truncateDescription(
+          stripHtml(localized.description),
+          160,
+        );
         return {
           '@type': 'ListItem',
           position: index + 1,
           url: postUrl,
-          name: post.title,
+          name: localized.title,
+          ...(localizedDesc ? { description: localizedDesc } : {}),
           ...(coverUrl ? { image: coverUrl } : {}),
         };
       }),
@@ -177,27 +185,39 @@ export function buildHomeCollectionJsonLd(
 export function buildBlogPostingJsonLd(
   post: IPostItemDetail,
   siteUrl: string,
+  locale?: SeoLocale,
 ): JsonLdNode {
   const base = normalizeSiteOrigin(siteUrl);
   const slugSegment = encodeURIComponent(post.slug || post.id);
   const postUrl = `${base}/blogs/${slugSegment}`;
   const postWithDates = post as IPostItemDetail & { updatedAt?: string };
 
-  const plainContent = stripHtml(post.content);
+  const localized = resolveLocalizedPost(post, locale);
+  const plainContent = stripHtml(localized.content);
   const description = truncateDescription(
-    stripHtml(post.description) || plainContent || SITE_DESCRIPTION,
+    stripHtml(localized.description) || plainContent || SITE_DESCRIPTION,
     200,
   );
   const imageUrl =
     resolveAbsoluteMediaUrl(post.image) || `${base}/brand/og-default.png`;
   const wordCount = countPlainWords(plainContent);
   const readingMinutes = estimateReadingMinutes(plainContent);
-  const inLanguage = detectContentLanguage(`${post.title} ${description}`);
+  const inLanguage =
+    post.translations || post.defaultLocale
+      ? POST_LOCALE_META[localized.resolvedLocale].bcp47
+      : detectContentLanguage(`${localized.title} ${description}`);
 
   const categories = Array.isArray(post.categories)
     ? post.categories.map((cat) => cat.trim()).filter(Boolean)
     : [];
-  const enrichedKeywords = extractPostKeywords(post, 12);
+  const enrichedKeywords = extractPostKeywords(
+    {
+      title: localized.title,
+      description: localized.description,
+      categories: post.categories,
+    },
+    12,
+  );
 
   let author: JsonLdNode;
   if (post.authorProfile) {
@@ -239,7 +259,7 @@ export function buildBlogPostingJsonLd(
       '@id': postUrl,
     },
     url: postUrl,
-    headline: post.title,
+    headline: localized.title,
     description,
     image: [imageUrl],
     ...(post.createdAt ? { datePublished: post.createdAt } : {}),

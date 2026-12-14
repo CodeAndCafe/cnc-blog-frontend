@@ -2,14 +2,19 @@
 
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import {
+  AlertCircle,
   ArrowLeft,
+  Check,
+  Copy,
   Eye,
   FileText,
+  Globe,
   Lock,
   PenLine,
   RotateCcw,
   Save,
   Send,
+  Star,
   Trash2,
   X,
 } from 'lucide-react';
@@ -26,6 +31,7 @@ import { useTranslation } from 'react-i18next';
 
 import { hasAuthSession } from '@/lib/auth-guard';
 import { useAuthViewer } from '@/hooks/useAuthViewer';
+import { useLocale } from '@/hooks/useLocale';
 
 import BaseDialog from '@/components/base/BaseDialog';
 import NewBaseDialog from '@/components/base/NewBaseDialog';
@@ -47,12 +53,22 @@ import {
 import { clearAuthCookies } from '@/utils/auth';
 import { isApiError } from '@/utils/error';
 import {
+  hasMeaningfulHtmlContent,
+  normalizePostLocale,
+  POST_LOCALE_META,
+  POST_LOCALES,
+} from '@/utils/post-i18n';
+import {
   canEditPost,
   getPostEditRef,
   POST_UPDATED_FLASH_KEY,
 } from '@/utils/post-ownership';
 
-import type { IPostItemDetail } from '@/types/model/posts';
+import type {
+  IPostItemDetail,
+  IPostTranslations,
+  PostLocale,
+} from '@/types/model/posts';
 
 const ReactQuillLazy = React.lazy(() => import('react-quill'));
 
@@ -62,6 +78,54 @@ export interface PostEditorProps {
 }
 
 type LoadErrorKind = 'none' | 'not_found' | 'forbidden' | 'error';
+type DraftCompletionStatus = 'complete' | 'partial' | 'empty';
+
+interface LocaleDraft {
+  title: string;
+  description: string;
+  content: string;
+}
+
+type LocaleDraftsMap = Record<PostLocale, LocaleDraft>;
+
+interface EditorToastState {
+  kind: 'error' | 'info';
+  message: string;
+}
+
+function createEmptyDrafts(): LocaleDraftsMap {
+  return {
+    vi: { title: '', description: '', content: '' },
+    en: { title: '', description: '', content: '' },
+    ja: { title: '', description: '', content: '' },
+  };
+}
+
+function getDraftStatus(draft: LocaleDraft): DraftCompletionStatus {
+  const hasTitle = draft.title.trim().length > 0;
+  const hasDescription = draft.description.trim().length > 0;
+  const hasBody = hasMeaningfulHtmlContent(draft.content);
+  if (hasTitle && hasDescription && hasBody) {
+    return 'complete';
+  }
+  if (!hasTitle && !hasDescription && !hasBody) {
+    return 'empty';
+  }
+  return 'partial';
+}
+
+function formatLocaleDisplay(loc: PostLocale): string {
+  const meta = POST_LOCALE_META[loc];
+  return `${meta.nativeLabel} (${meta.shortLabel})`;
+}
+
+function escapeHtmlAttr(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
 
 function QuillLoadingFallback() {
   const { t } = useTranslation();
@@ -122,7 +186,10 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
   const navigate = useNavigate();
   const router = useRouter();
   const viewer = useAuthViewer();
+  const { currentLocale } = useLocale();
   const [cookies] = useCookies(['accessToken', 'ssoToken', 'refreshToken']);
+
+  const initialCreateLocale = normalizePostLocale(currentLocale);
 
   const [mounted, setMounted] = useState(false);
   const [sessionReady, setSessionReady] = useState(mode === 'create');
@@ -131,25 +198,31 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
   const [loadErrorKind, setLoadErrorKind] = useState<LoadErrorKind>('none');
   const [loadErrorMessage, setLoadErrorMessage] = useState('');
 
-  const [itemModal, setItemModal] = useState<{
-    title: string;
-    description: string;
+  const [drafts, setDrafts] = useState<LocaleDraftsMap>(() =>
+    createEmptyDrafts(),
+  );
+  const [activeLang, setActiveLang] = useState<PostLocale>(() =>
+    mode === 'create' ? initialCreateLocale : 'vi',
+  );
+  const [defaultLocale, setDefaultLocale] = useState<PostLocale>(() =>
+    mode === 'create' ? initialCreateLocale : 'vi',
+  );
+  const [quillRevision, setQuillRevision] = useState(0);
+
+  const [sharedMeta, setSharedMeta] = useState<{
     image: string;
     categoryList: string[];
   }>({
-    title: '',
-    description: '',
     image: '',
     categoryList: [],
   });
   const [category, setCategory] = useState<string>('');
   const [categoryMenu, setCategorymenu] = useState<string[]>([]);
   const [categoryDisable, setCategoryDisable] = useState(false);
-  const [content, setContent] = useState('');
   const [mobilePane, setMobilePane] = useState<'editor' | 'preview'>('editor');
-  const [disabledPublish, setDisabledPublish] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [toast, setToast] = useState<EditorToastState | null>(null);
   const [myPostsOpen, setMyPostsOpen] = useState(false);
 
   const [dialogList, setDialogList] = useState({
@@ -173,6 +246,8 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
   const categoryRef = useRef<HTMLInputElement>(null);
   const viewerRef = useRef(viewer);
   const tRef = useRef(t);
+  const activeLangRef = useRef<PostLocale>(activeLang);
+  const currentLocaleRef = useRef<PostLocale>(initialCreateLocale);
 
   useEffect(() => {
     viewerRef.current = viewer;
@@ -183,7 +258,25 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
   }, [t]);
 
   useEffect(() => {
+    activeLangRef.current = activeLang;
+  }, [activeLang]);
+
+  useEffect(() => {
+    currentLocaleRef.current = normalizePostLocale(currentLocale);
+  }, [currentLocale]);
+
+  useEffect(() => {
     setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const showToast = useCallback((kind: 'error' | 'info', message: string) => {
+    setToast({ kind, message });
   }, []);
 
   const hasClientToken = Boolean(
@@ -266,16 +359,51 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
         return;
       }
 
+      const fetchedDefault = normalizePostLocale(fetched.defaultLocale);
+      const hydratedDrafts = createEmptyDrafts();
+
+      for (const loc of POST_LOCALES) {
+        const entry = fetched.translations?.[loc];
+        const isDefault = loc === fetchedDefault;
+        hydratedDrafts[loc] = {
+          title:
+            entry?.title && entry.title.length > 0
+              ? entry.title
+              : isDefault
+                ? fetched.title || ''
+                : '',
+          description:
+            entry?.description && entry.description.length > 0
+              ? entry.description
+              : isDefault
+                ? fetched.description || ''
+                : '',
+          content:
+            entry?.content && entry.content.length > 0
+              ? entry.content
+              : isDefault
+                ? fetched.content || ''
+                : '',
+        };
+      }
+
+      const uiLocale = currentLocaleRef.current;
+      const initialActive =
+        getDraftStatus(hydratedDrafts[uiLocale]) !== 'empty'
+          ? uiLocale
+          : fetchedDefault;
+
       setLoadedPost(fetched);
-      setItemModal({
-        title: fetched.title || '',
-        description: fetched.description || '',
+      setDrafts(hydratedDrafts);
+      setDefaultLocale(fetchedDefault);
+      setActiveLang(initialActive);
+      setSharedMeta({
         image: fetched.image || '',
         categoryList: Array.isArray(fetched.categories)
           ? normalizeCategories(fetched.categories)
           : [],
       });
-      setContent(fetched.content || '');
+      setQuillRevision((prev) => prev + 1);
     } catch (error: unknown) {
       if (isAuthError(error)) {
         redirectToLogin();
@@ -309,21 +437,56 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
     }
   }, [mode, mounted, sessionReady, blogId, loadExistingPost]);
 
-  const handleContentChange = useCallback(
-    (value: string, _delta?: unknown, source?: string) => {
-      if (value === '<p><br></p>' || value === '') {
-        // Avoid wiping pre-filled content during silent/API Quill initialization
-        if (source === 'user' || mode === 'create') {
-          setContent('');
-        }
-      } else {
-        setContent(value);
-      }
+  const handleDraftFieldChange = useCallback(
+    (loc: PostLocale, field: 'title' | 'description', value: string) => {
+      setDrafts((prev) => ({
+        ...prev,
+        [loc]: {
+          ...prev[loc],
+          [field]: value,
+        },
+      }));
     },
-    [mode],
+    [],
+  );
+
+  const handleLocaleContentChange = useCallback(
+    (loc: PostLocale, value: string, source?: string) => {
+      const isBlank = value === '<p><br></p>' || value === '';
+      if (isBlank) {
+        if (source === 'user') {
+          setDrafts((prev) =>
+            prev[loc].content === ''
+              ? prev
+              : {
+                  ...prev,
+                  [loc]: { ...prev[loc], content: '' },
+                },
+          );
+        }
+        return;
+      }
+      setDrafts((prev) =>
+        prev[loc].content === value
+          ? prev
+          : {
+              ...prev,
+              [loc]: { ...prev[loc], content: value },
+            },
+      );
+    },
+    [],
+  );
+
+  const handleActiveContentChange = useCallback(
+    (value: string, _delta?: unknown, source?: string) => {
+      handleLocaleContentChange(activeLang, value, source);
+    },
+    [activeLang, handleLocaleContentChange],
   );
 
   const getImage = useCallback(() => {
+    const targetLang = activeLangRef.current;
     const input: HTMLInputElement = document.createElement('input');
     input.setAttribute('type', 'file');
     input.setAttribute('accept', 'image/*');
@@ -332,30 +495,47 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
     input.onchange = async () => {
       if (!input.files || input.files.length === 0) return;
       const file: File | undefined = input.files[0];
-      if (file) {
-        try {
-          const dataBody = new FormData();
-          dataBody.append('file', file);
-          dataBody.append('FileName', file.name);
-          const response = await uploadImageRequest(dataBody);
-          const filePath = response?.data?.filePath;
-          if (!filePath) return;
+      if (!file) return;
+
+      try {
+        const dataBody = new FormData();
+        dataBody.append('file', file);
+        dataBody.append('FileName', file.name);
+        const response = await uploadImageRequest(dataBody);
+        const filePath = response?.data?.filePath;
+        if (!filePath) return;
+
+        if (activeLangRef.current === targetLang) {
           const editor = document.querySelector(
             '#quillId .ql-container .ql-editor',
           );
-          const imageElement = document.createElement('img');
-          imageElement.src = filePath;
-          editor?.appendChild(imageElement);
-        } catch (error: unknown) {
-          const message =
-            isApiError(error) && error.message
-              ? error.message
-              : t('errors.genericTitle');
-          setFormError(message);
+          if (editor) {
+            const imageElement = document.createElement('img');
+            imageElement.src = filePath;
+            editor.appendChild(imageElement);
+            return;
+          }
         }
+
+        const imgTag = `<p><img src="${escapeHtmlAttr(filePath)}" alt="" /></p>`;
+        setDrafts((prev) => ({
+          ...prev,
+          [targetLang]: {
+            ...prev[targetLang],
+            content: `${prev[targetLang].content}${imgTag}`,
+          },
+        }));
+        setQuillRevision((prev) => prev + 1);
+      } catch (error: unknown) {
+        const message =
+          isApiError(error) && error.message
+            ? error.message
+            : tRef.current('errors.genericTitle');
+        setFormError(message);
+        showToast('error', message);
       }
     };
-  }, [t]);
+  }, [showToast]);
 
   const quillModules = useMemo(
     () => ({
@@ -386,31 +566,65 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
     [getImage],
   );
 
-  const hasContent = useMemo(() => {
-    const trimmed = content.trim();
-    return trimmed.length > 0 && trimmed !== '<p><br></p>';
-  }, [content]);
+  const draftStatuses = useMemo<Record<PostLocale, DraftCompletionStatus>>(
+    () => ({
+      vi: getDraftStatus(drafts.vi),
+      en: getDraftStatus(drafts.en),
+      ja: getDraftStatus(drafts.ja),
+    }),
+    [drafts],
+  );
+
+  const activeDraft = drafts[activeLang];
+  const activeDraftStatus = draftStatuses[activeLang];
+  const defaultDraft = drafts[defaultLocale];
+
+  const activeHasBody = useMemo(
+    () => hasMeaningfulHtmlContent(activeDraft.content),
+    [activeDraft.content],
+  );
+
+  const defaultHasBody = useMemo(
+    () => hasMeaningfulHtmlContent(defaultDraft.content),
+    [defaultDraft.content],
+  );
+
+  const hasAnyContent = useMemo(
+    () => POST_LOCALES.some((loc) => draftStatuses[loc] !== 'empty'),
+    [draftStatuses],
+  );
+
+  const hasPartialSecondary = useMemo(
+    () =>
+      POST_LOCALES.some(
+        (loc) => loc !== defaultLocale && draftStatuses[loc] === 'partial',
+      ),
+    [defaultLocale, draftStatuses],
+  );
+
+  const isReadyStatus =
+    mode === 'edit'
+      ? draftStatuses[defaultLocale] === 'complete' && !hasPartialSecondary
+      : defaultHasBody && !hasPartialSecondary;
+
+  const disabledPublish = !hasAnyContent;
 
   const wordCount = useMemo(() => {
-    if (!content) return 0;
-    const plainText = content
+    if (!activeDraft.content) return 0;
+    const plainText = activeDraft.content
       .replace(/<[^>]*>/g, ' ')
       .replace(/&nbsp;/gi, ' ')
       .replace(/\s+/g, ' ')
       .trim();
     if (!plainText) return 0;
     return plainText.split(' ').filter(Boolean).length;
-  }, [content]);
+  }, [activeDraft.content]);
 
   const wordCountLabel = t('pages.newPost.words', { count: wordCount });
 
   useEffect(() => {
-    setDisabledPublish(!hasContent);
-  }, [hasContent]);
-
-  useEffect(() => {
-    setCategoryDisable(itemModal.categoryList.length >= 5);
-  }, [itemModal.categoryList]);
+    setCategoryDisable(sharedMeta.categoryList.length >= 5);
+  }, [sharedMeta.categoryList]);
 
   useEffect(() => {
     const trimmed = category.trim();
@@ -424,9 +638,9 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
       .then((response) => {
         if (cancelled) return;
         const list = Array.isArray(response) ? response : [];
-        if (itemModal.categoryList.length > 0) {
+        if (sharedMeta.categoryList.length > 0) {
           const existing = new Set(
-            itemModal.categoryList.map((c) => c.toLowerCase()),
+            sharedMeta.categoryList.map((c) => c.toLowerCase()),
           );
           setCategorymenu(
             list.filter(
@@ -447,18 +661,141 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
     return () => {
       cancelled = true;
     };
-  }, [category, itemModal.categoryList]);
+  }, [category, sharedMeta.categoryList]);
 
-  const clearModalItem = () => {
-    setItemModal({
-      title: '',
-      description: '',
+  const resetCreateForm = useCallback(() => {
+    const baseLocale = currentLocaleRef.current;
+    setDrafts(createEmptyDrafts());
+    setDefaultLocale(baseLocale);
+    setActiveLang(baseLocale);
+    setSharedMeta({
       image: '',
       categoryList: [],
     });
     setCategory('');
     setFormError('');
-  };
+    setQuillRevision((prev) => prev + 1);
+  }, []);
+
+  const handleSetAsDefault = useCallback(() => {
+    if (activeLang === defaultLocale || activeDraftStatus === 'empty') return;
+    setDefaultLocale(activeLang);
+    setFormError('');
+  }, [activeLang, defaultLocale, activeDraftStatus]);
+
+  const handleCopyLayoutFromDefault = useCallback(() => {
+    if (activeLang === defaultLocale || !defaultHasBody) return;
+    const sourceContent = drafts[defaultLocale].content;
+    setDrafts((prev) => ({
+      ...prev,
+      [activeLang]: {
+        ...prev[activeLang],
+        content: sourceContent,
+      },
+    }));
+    setQuillRevision((prev) => prev + 1);
+    showToast(
+      'info',
+      t('pages.newPost.copyLayoutSuccess', {
+        lang: POST_LOCALE_META[defaultLocale].shortLabel,
+        target: POST_LOCALE_META[activeLang].shortLabel,
+      }),
+    );
+  }, [activeLang, defaultLocale, defaultHasBody, drafts, showToast, t]);
+
+  const handleClearActiveDraft = useCallback(() => {
+    if (activeLang === defaultLocale) return;
+    setDrafts((prev) => ({
+      ...prev,
+      [activeLang]: { title: '', description: '', content: '' },
+    }));
+    setQuillRevision((prev) => prev + 1);
+    setFormError('');
+  }, [activeLang, defaultLocale]);
+
+  const findPartialSecondaryLocale = useCallback((): PostLocale | null => {
+    for (const loc of POST_LOCALES) {
+      if (loc !== defaultLocale && draftStatuses[loc] === 'partial') {
+        return loc;
+      }
+    }
+    return null;
+  }, [defaultLocale, draftStatuses]);
+
+  const validateAndBuildTranslations = useCallback(():
+    | {
+        ok: true;
+        defaultLocale: PostLocale;
+        title: string;
+        description: string;
+        content: string;
+        translations: IPostTranslations;
+      }
+    | {
+        ok: false;
+        message: string;
+        focusLocale: PostLocale;
+      } => {
+    const partialLocale = findPartialSecondaryLocale();
+    if (partialLocale) {
+      return {
+        ok: false,
+        message: t('pages.newPost.partialTranslationError', {
+          lang: formatLocaleDisplay(partialLocale),
+        }),
+        focusLocale: partialLocale,
+      };
+    }
+
+    const defDraft = drafts[defaultLocale];
+    const trimmedTitle = defDraft.title.trim();
+    const trimmedDescription = defDraft.description.trim();
+    const hasDefBody = hasMeaningfulHtmlContent(defDraft.content);
+
+    if (!trimmedTitle) {
+      return {
+        ok: false,
+        message: t('pages.editPost.titleRequired'),
+        focusLocale: defaultLocale,
+      };
+    }
+
+    if (!trimmedDescription) {
+      return {
+        ok: false,
+        message: t('pages.editPost.descriptionRequired'),
+        focusLocale: defaultLocale,
+      };
+    }
+
+    if (!hasDefBody) {
+      return {
+        ok: false,
+        message: t('pages.editPost.contentRequired'),
+        focusLocale: defaultLocale,
+      };
+    }
+
+    const translations: IPostTranslations = {};
+    for (const loc of POST_LOCALES) {
+      if (draftStatuses[loc] === 'complete') {
+        translations[loc] = {
+          title: drafts[loc].title.trim(),
+          description: drafts[loc].description.trim(),
+          content: drafts[loc].content,
+        };
+      }
+    }
+
+    return {
+      ok: true,
+      defaultLocale,
+      title: trimmedTitle,
+      description: trimmedDescription,
+      content: defDraft.content,
+      translations,
+    };
+  }, [defaultLocale, drafts, draftStatuses, findPartialSecondaryLocale, t]);
 
   const handleCancelDialog = () => {
     setDialogList((prev) => ({
@@ -470,6 +807,28 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
   const submitHandler = () => {
     if (disabledPublish) return;
     setFormError('');
+
+    const partialLocale = findPartialSecondaryLocale();
+    if (partialLocale) {
+      const msg = t('pages.newPost.partialTranslationError', {
+        lang: formatLocaleDisplay(partialLocale),
+      });
+      setActiveLang(partialLocale);
+      setFormError(msg);
+      showToast('error', msg);
+      return;
+    }
+
+    if (!defaultHasBody) {
+      const msg = t('pages.newPost.defaultLangRequired', {
+        lang: formatLocaleDisplay(defaultLocale),
+      });
+      setActiveLang(defaultLocale);
+      setFormError(msg);
+      showToast('error', msg);
+      return;
+    }
+
     setModalList((prev) => ({
       ...prev,
       visible: true,
@@ -488,7 +847,13 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
     }));
   };
 
-  const postNewBlog = async () => {
+  const postNewBlog = async (validated: {
+    defaultLocale: PostLocale;
+    title: string;
+    description: string;
+    content: string;
+    translations: IPostTranslations;
+  }) => {
     if (isSubmitting) return;
     setIsSubmitting(true);
     setFormError('');
@@ -500,11 +865,13 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
     const browserCookies = new Cookies();
     const payload = {
       user_id: viewer.userId || browserCookies.get('userId'),
-      title: itemModal.title.trim(),
-      content,
-      categories: normalizeCategories(itemModal.categoryList),
-      description: itemModal.description.trim(),
-      image: itemModal.image.trim(),
+      defaultLocale: validated.defaultLocale,
+      title: validated.title,
+      description: validated.description,
+      content: validated.content,
+      translations: validated.translations,
+      categories: normalizeCategories(sharedMeta.categoryList),
+      image: sharedMeta.image.trim(),
       status: 1,
     };
 
@@ -515,8 +882,7 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
         visible: false,
         submitBtn: t('pages.newPost.publish'),
       }));
-      clearModalItem();
-      setContent('');
+      resetCreateForm();
       await router.invalidate();
       const createdSlug = response?.post?.slug || response?.post?.id;
       setDialogList({
@@ -546,6 +912,7 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
         message = error.message;
       }
       setFormError(message);
+      showToast('error', message);
       setModalList((prev) => ({
         ...prev,
         submitBtn: t('pages.newPost.publish'),
@@ -558,29 +925,11 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
   const handleSaveEdit = async () => {
     if (isSubmitting || !loadedPost) return;
 
-    const trimmedTitle = itemModal.title.trim();
-    const trimmedDescription = itemModal.description.trim();
-
-    if (!trimmedTitle) {
-      setFormError(t('pages.editPost.titleRequired'));
-      errorBannerRef.current?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center',
-      });
-      return;
-    }
-
-    if (!trimmedDescription) {
-      setFormError(t('pages.editPost.descriptionRequired'));
-      errorBannerRef.current?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center',
-      });
-      return;
-    }
-
-    if (!hasContent) {
-      setFormError(t('pages.editPost.contentRequired'));
+    const validated = validateAndBuildTranslations();
+    if (!validated.ok) {
+      setActiveLang(validated.focusLocale);
+      setFormError(validated.message);
+      showToast('error', validated.message);
       errorBannerRef.current?.scrollIntoView({
         behavior: 'smooth',
         block: 'center',
@@ -592,15 +941,17 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
     setFormError('');
 
     const targetRef = getPostEditRef(loadedPost) || blogId.trim();
-    const cleanedCategories = normalizeCategories(itemModal.categoryList);
+    const cleanedCategories = normalizeCategories(sharedMeta.categoryList);
 
     try {
       const response = await updatePostRequest(targetRef, {
-        title: trimmedTitle,
-        description: trimmedDescription,
-        content,
+        defaultLocale: validated.defaultLocale,
+        title: validated.title,
+        description: validated.description,
+        content: validated.content,
+        translations: validated.translations,
         categories: cleanedCategories,
-        image: itemModal.image.trim(),
+        image: sharedMeta.image.trim(),
       });
 
       const canonicalSlug =
@@ -628,6 +979,7 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
           ? error.message
           : t('pages.editPost.updateError');
       setFormError(message);
+      showToast('error', message);
       errorBannerRef.current?.scrollIntoView({
         behavior: 'smooth',
         block: 'center',
@@ -637,38 +989,33 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
     }
   };
 
-  function validateCreatePayload(payload: object) {
-    for (const [key, value] of Object.entries(payload)) {
-      if (
-        value === undefined ||
-        value === null ||
-        value === '' ||
-        (typeof value === 'string' && value.trim() === '') ||
-        (Array.isArray(value) && value.length === 0)
-      ) {
-        return `The value of [${key}] cannot be empty.`;
-      }
-    }
-    return;
-  }
-
   const handleSubmitModal = () => {
-    const validationError = validateCreatePayload(itemModal);
-    if (validationError) {
-      setFormError(validationError);
+    const validated = validateAndBuildTranslations();
+    if (!validated.ok) {
+      if (validated.focusLocale !== defaultLocale) {
+        setModalList((prev) => ({ ...prev, visible: false }));
+        setActiveLang(validated.focusLocale);
+      }
+      setFormError(validated.message);
+      showToast('error', validated.message);
       return;
     }
-    void postNewBlog();
-  };
 
-  const handleChangeTitle = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
-  ) => {
-    setItemModal((prev) => ({ ...prev, title: e.target.value }));
-  };
+    if (normalizeCategories(sharedMeta.categoryList).length === 0) {
+      const msg = t('pages.newPost.categoriesRequired');
+      setFormError(msg);
+      showToast('error', msg);
+      return;
+    }
 
-  const handleDescription = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setItemModal((prev) => ({ ...prev, description: e.target.value }));
+    if (!sharedMeta.image.trim()) {
+      const msg = t('pages.newPost.coverImageRequired');
+      setFormError(msg);
+      showToast('error', msg);
+      return;
+    }
+
+    void postNewBlog(validated);
   };
 
   const handleCategory = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -677,7 +1024,7 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
 
   const handleAddItemCategoryMenu = (item: string) => {
     if (categoryDisable) return;
-    setItemModal((prev) => ({
+    setSharedMeta((prev) => ({
       ...prev,
       categoryList: normalizeCategories([...prev.categoryList, item]),
     }));
@@ -687,14 +1034,14 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
   const handleAddCurrentCategory = () => {
     const trimmed = category.trim();
     if (!trimmed || categoryDisable) return;
-    const exists = itemModal.categoryList.some(
+    const exists = sharedMeta.categoryList.some(
       (existing) => existing.toLowerCase() === trimmed.toLowerCase(),
     );
     if (exists) {
       setCategory('');
       return;
     }
-    setItemModal((prev) => ({
+    setSharedMeta((prev) => ({
       ...prev,
       categoryList: [...prev.categoryList, trimmed],
     }));
@@ -711,13 +1058,19 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
   };
 
   const deleteCategory = (index: number) => {
-    const updatedCategoryList = [...itemModal.categoryList];
+    const updatedCategoryList = [...sharedMeta.categoryList];
     updatedCategoryList.splice(index, 1);
-    setItemModal((prev) => ({ ...prev, categoryList: updatedCategoryList }));
+    setSharedMeta((prev) => ({ ...prev, categoryList: updatedCategoryList }));
   };
 
   const handleUploadImage = async (file: string) => {
-    setItemModal((prev) => ({ ...prev, image: file }));
+    setSharedMeta((prev) => ({ ...prev, image: file }));
+  };
+
+  const statusLabelFor = (status: DraftCompletionStatus): string => {
+    if (status === 'complete') return t('pages.newPost.langStatusComplete');
+    if (status === 'partial') return t('pages.newPost.langStatusPartial');
+    return t('pages.newPost.langStatusEmpty');
   };
 
   const backToPostRef =
@@ -797,8 +1150,52 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
       ? `edit-${loadedPost.id || loadedPost.slug || blogId}`
       : 'create-post';
 
+  const activeHasPreview =
+    activeDraft.title.trim().length > 0 ||
+    activeDraft.description.trim().length > 0 ||
+    activeHasBody;
+
+  const showCopyLayoutBtn =
+    activeLang !== defaultLocale && !activeHasBody && defaultHasBody;
+  const showSetDefaultBtn =
+    activeLang !== defaultLocale && activeDraftStatus !== 'empty';
+  const showClearDraftBtn =
+    activeLang !== defaultLocale && activeDraftStatus === 'partial';
+
   return (
     <div className={`new-post ${mode === 'edit' ? 'new-post--edit' : ''}`}>
+      {toast && (
+        <div
+          role={toast.kind === 'error' ? 'alert' : 'status'}
+          className={`fixed inset-x-4 bottom-24 z-50 flex items-center gap-2.5 rounded-xl border bg-[var(--surface-card)] px-4 py-3 text-sm font-medium text-[var(--color-01)] shadow-xl sm:inset-x-auto sm:bottom-24 sm:right-6 sm:max-w-md ${
+            toast.kind === 'error'
+              ? 'border-destructive/45'
+              : 'border-[var(--border-subtle)]'
+          }`}
+        >
+          {toast.kind === 'error' ? (
+            <AlertCircle
+              className="h-4 w-4 shrink-0 text-destructive"
+              aria-hidden="true"
+            />
+          ) : (
+            <Check
+              className="h-4 w-4 shrink-0 text-[var(--color-08)]"
+              aria-hidden="true"
+            />
+          )}
+          <span className="min-w-0 flex-1 break-words">{toast.message}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label={t('common.close')}
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--color-01)]"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       <main className="new-post-container">
         {mode === 'edit' && loadedPost && (
           <section className="edit-post-details">
@@ -859,42 +1256,19 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 shadow-sm sm:p-5 lg:grid-cols-12">
-              <div className="space-y-4 lg:col-span-7">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="edit-post-title"
-                    className="block text-sm font-semibold text-[var(--color-01)]"
-                  >
-                    {t('pages.newPost.postTitle')}
-                  </label>
-                  <Input
-                    id="edit-post-title"
-                    value={itemModal.title}
-                    placeholder={t('pages.newPost.postTitlePlaceholder')}
-                    onChange={handleChangeTitle}
-                    className="bg-[var(--color-11)] text-base font-medium"
-                  />
-                </div>
+            <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 shadow-sm sm:p-5">
+              <div className="mb-4 flex items-center gap-2 border-b border-[var(--border-subtle)] pb-3">
+                <Globe
+                  className="h-4 w-4 shrink-0 text-[var(--color-02)]"
+                  aria-hidden="true"
+                />
+                <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-05)]">
+                  {t('pages.newPost.sharedSettingsHeading')}
+                </span>
+              </div>
 
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="edit-post-description"
-                    className="block text-sm font-semibold text-[var(--color-01)]"
-                  >
-                    {t('pages.newPost.description')}
-                  </label>
-                  <Textarea
-                    id="edit-post-description"
-                    value={itemModal.description}
-                    placeholder={t('pages.newPost.descriptionPlaceholder')}
-                    onChange={handleDescription}
-                    rows={3}
-                    className="bg-[var(--color-11)] text-sm"
-                  />
-                </div>
-
-                <div className="space-y-2">
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                <div className="space-y-2 lg:col-span-7">
                   <label
                     htmlFor="edit-post-category"
                     className="block text-sm font-semibold text-[var(--color-01)]"
@@ -939,9 +1313,9 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
                     </div>
                   )}
 
-                  {itemModal.categoryList.length > 0 && (
+                  {sharedMeta.categoryList.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2 pt-1">
-                      {itemModal.categoryList.map((item, index) => (
+                      {sharedMeta.categoryList.map((item, index) => (
                         <span
                           key={`${item}-${index}`}
                           className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 py-1 pl-3 pr-1.5 text-xs font-semibold text-[var(--color-02)]"
@@ -960,53 +1334,53 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
                     </div>
                   )}
                 </div>
-              </div>
 
-              <div className="flex flex-col gap-3 lg:col-span-5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-[var(--color-01)]">
-                    {t('pages.newPost.coverImage')}
-                  </span>
-                  {itemModal.image.trim() && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setItemModal((prev) => ({ ...prev, image: '' }))
-                      }
-                      className="inline-flex items-center gap-1 text-xs font-medium text-destructive hover:underline"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{t('pages.newPost.removeImage')}</span>
-                    </button>
-                  )}
-                </div>
+                <div className="flex flex-col gap-3 lg:col-span-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-[var(--color-01)]">
+                      {t('pages.newPost.coverImage')}
+                    </span>
+                    {sharedMeta.image.trim() && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSharedMeta((prev) => ({ ...prev, image: '' }))
+                        }
+                        className="inline-flex items-center gap-1 text-xs font-medium text-destructive hover:underline"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{t('pages.newPost.removeImage')}</span>
+                      </button>
+                    )}
+                  </div>
 
-                <UploadImage
-                  classCustom="h-[160px] w-full rounded-xl sm:h-[185px]"
-                  value={itemModal.image}
-                  onChange={handleUploadImage}
-                />
-
-                <div className="space-y-1">
-                  <label
-                    htmlFor="edit-post-cover-url"
-                    className="block text-xs font-medium text-[var(--color-05)]"
-                  >
-                    {t('pages.editPost.coverUrlLabel')}
-                  </label>
-                  <Input
-                    id="edit-post-cover-url"
-                    type="text"
-                    value={itemModal.image}
-                    placeholder={t('pages.editPost.coverUrlPlaceholder')}
-                    onChange={(e) =>
-                      setItemModal((prev) => ({
-                        ...prev,
-                        image: e.target.value,
-                      }))
-                    }
-                    className="bg-[var(--color-11)] text-xs"
+                  <UploadImage
+                    classCustom="h-[150px] w-full rounded-xl sm:h-[170px]"
+                    value={sharedMeta.image}
+                    onChange={handleUploadImage}
                   />
+
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="edit-post-cover-url"
+                      className="block text-xs font-medium text-[var(--color-05)]"
+                    >
+                      {t('pages.editPost.coverUrlLabel')}
+                    </label>
+                    <Input
+                      id="edit-post-cover-url"
+                      type="text"
+                      value={sharedMeta.image}
+                      placeholder={t('pages.editPost.coverUrlPlaceholder')}
+                      onChange={(e) =>
+                        setSharedMeta((prev) => ({
+                          ...prev,
+                          image: e.target.value,
+                        }))
+                      }
+                      className="bg-[var(--color-11)] text-xs"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -1024,15 +1398,17 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
                 <span className="word-count">{wordCountLabel}</span>
                 <span
                   className={`status-badge ${
-                    hasContent ? 'status-badge--ready' : 'status-badge--draft'
+                    isReadyStatus
+                      ? 'status-badge--ready'
+                      : 'status-badge--draft'
                   }`}
                 >
                   <span className="status-dot" aria-hidden="true" />
                   {mode === 'edit'
-                    ? hasContent
+                    ? isReadyStatus
                       ? t('pages.editPost.readyToSave')
                       : t('pages.newPost.draft')
-                    : hasContent
+                    : isReadyStatus
                       ? t('pages.newPost.readyToPublish')
                       : t('pages.newPost.draft')}
                 </span>
@@ -1092,6 +1468,92 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
               </div>
             </div>
           </div>
+
+          <div className="lang-tabs-bar">
+            <div
+              className="lang-tabs-list"
+              role="tablist"
+              aria-label={t('pages.newPost.languagesLabel')}
+            >
+              {POST_LOCALES.map((loc) => {
+                const meta = POST_LOCALE_META[loc];
+                const isActive = activeLang === loc;
+                const isDefault = defaultLocale === loc;
+                const status = draftStatuses[loc];
+
+                return (
+                  <button
+                    key={loc}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => {
+                      setActiveLang(loc);
+                      setFormError('');
+                    }}
+                    className={`lang-tab ${isActive ? 'lang-tab--active' : ''} lang-tab--${status}`}
+                  >
+                    <span
+                      className={`lang-tab-dot lang-tab-dot--${status}`}
+                      title={statusLabelFor(status)}
+                      aria-hidden="true"
+                    />
+                    <span className="lang-tab-code">{meta.shortLabel}</span>
+                    <span className="lang-tab-native">{meta.nativeLabel}</span>
+                    {isDefault && (
+                      <span className="lang-tab-default-pill">
+                        {t('pages.newPost.defaultBadge')}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="lang-tabs-actions">
+              {showCopyLayoutBtn && (
+                <button
+                  type="button"
+                  onClick={handleCopyLayoutFromDefault}
+                  className="lang-action-btn"
+                >
+                  <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {t('pages.newPost.copyLayoutFrom', {
+                      lang: POST_LOCALE_META[defaultLocale].shortLabel,
+                    })}
+                  </span>
+                </button>
+              )}
+
+              {showSetDefaultBtn && (
+                <button
+                  type="button"
+                  onClick={handleSetAsDefault}
+                  className="lang-action-btn"
+                >
+                  <Star className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{t('pages.newPost.setAsDefault')}</span>
+                </button>
+              )}
+
+              {showClearDraftBtn && (
+                <button
+                  type="button"
+                  onClick={handleClearActiveDraft}
+                  className="lang-action-btn lang-action-btn--danger"
+                >
+                  <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {t('pages.newPost.clearLangDraft', {
+                      lang: POST_LOCALE_META[activeLang].shortLabel,
+                    })}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+
           <div
             className="mobile-pane-switcher"
             role="group"
@@ -1120,15 +1582,80 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
               <span>{t('pages.newPost.livePreview')}</span>
             </button>
           </div>
+
           <div className={`edit-post edit-post--mobile-${mobilePane}`}>
             <div className="editor-pane">
+              <div className="locale-meta-fields">
+                <div className="locale-meta-field">
+                  <label
+                    htmlFor={`post-title-${activeLang}`}
+                    className="locale-meta-label"
+                  >
+                    <span>
+                      {t('pages.newPost.langTabTitleLabel', {
+                        lang: POST_LOCALE_META[activeLang].shortLabel,
+                      })}
+                    </span>
+                    {activeLang === defaultLocale && (
+                      <span className="locale-required-mark" aria-hidden="true">
+                        *
+                      </span>
+                    )}
+                  </label>
+                  <Input
+                    id={`post-title-${activeLang}`}
+                    value={activeDraft.title}
+                    placeholder={t('pages.newPost.postTitlePlaceholder')}
+                    onChange={(e) =>
+                      handleDraftFieldChange(
+                        activeLang,
+                        'title',
+                        e.target.value,
+                      )
+                    }
+                    className="locale-title-input"
+                  />
+                </div>
+                <div className="locale-meta-field">
+                  <label
+                    htmlFor={`post-desc-${activeLang}`}
+                    className="locale-meta-label"
+                  >
+                    <span>
+                      {t('pages.newPost.langTabDescLabel', {
+                        lang: POST_LOCALE_META[activeLang].shortLabel,
+                      })}
+                    </span>
+                    {activeLang === defaultLocale && (
+                      <span className="locale-required-mark" aria-hidden="true">
+                        *
+                      </span>
+                    )}
+                  </label>
+                  <Textarea
+                    id={`post-desc-${activeLang}`}
+                    value={activeDraft.description}
+                    placeholder={t('pages.newPost.descriptionPlaceholder')}
+                    onChange={(e) =>
+                      handleDraftFieldChange(
+                        activeLang,
+                        'description',
+                        e.target.value,
+                      )
+                    }
+                    rows={2}
+                    className="locale-desc-input"
+                  />
+                </div>
+              </div>
+
               {mounted ? (
                 <Suspense fallback={<QuillLoadingFallback />}>
                   <ReactQuillLazy
-                    key={editorMountKey}
+                    key={`${editorMountKey}-${activeLang}-${quillRevision}`}
                     id="quillId"
-                    value={content}
-                    onChange={handleContentChange}
+                    value={activeDraft.content}
+                    onChange={handleActiveContentChange}
                     modules={quillModules}
                     bounds="#quillId"
                     placeholder={t('pages.newPost.storyPlaceholder')}
@@ -1139,6 +1666,7 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
                 <QuillLoadingFallback />
               )}
             </div>
+
             <div className="ql-snow editor-content">
               <div className="mobile-preview-header">
                 <div className="pane-heading">
@@ -1148,11 +1676,41 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
                   </span>
                 </div>
               </div>
-              {hasContent ? (
-                <div
-                  className="ql-editor preview-body w-full"
-                  dangerouslySetInnerHTML={{ __html: content }}
-                />
+              {activeHasPreview ? (
+                <div className="preview-article-wrap">
+                  {(activeDraft.title.trim() ||
+                    activeDraft.description.trim()) && (
+                    <header className="preview-article-header">
+                      <span className="preview-locale-chip">
+                        {t('pages.newPost.previewMetaBadge', {
+                          lang: `${POST_LOCALE_META[activeLang].shortLabel} · ${POST_LOCALE_META[activeLang].nativeLabel}`,
+                        })}
+                      </span>
+                      {activeDraft.title.trim() && (
+                        <h2 className="preview-article-title">
+                          {activeDraft.title}
+                        </h2>
+                      )}
+                      {activeDraft.description.trim() && (
+                        <p className="preview-article-desc">
+                          {activeDraft.description}
+                        </p>
+                      )}
+                    </header>
+                  )}
+                  {activeHasBody ? (
+                    <div
+                      className="ql-editor preview-body w-full"
+                      dangerouslySetInnerHTML={{ __html: activeDraft.content }}
+                    />
+                  ) : (
+                    <div className="ql-editor preview-body preview-empty preview-empty--compact w-full">
+                      <p className="preview-empty-hint">
+                        {t('pages.newPost.previewEmptyHint')}
+                      </p>
+                    </div>
+                  )}
+                </div>
               ) : (
                 <div className="ql-editor preview-body preview-empty w-full">
                   <div className="preview-empty-card">
@@ -1188,25 +1746,81 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
                   {formError}
                 </div>
               )}
+
               <div className="content">
-                <div className="title">{t('pages.newPost.postTitle')}</div>
+                <div className="title">
+                  {t('pages.newPost.languagesSummary')}
+                </div>
+                <div className="publish-lang-summary">
+                  {POST_LOCALES.map((loc) => {
+                    const status = draftStatuses[loc];
+                    const isDefault = loc === defaultLocale;
+                    return (
+                      <span
+                        key={loc}
+                        className={`publish-lang-pill publish-lang-pill--${status}`}
+                      >
+                        <span
+                          className={`lang-tab-dot lang-tab-dot--${status}`}
+                          aria-hidden="true"
+                        />
+                        <span className="font-semibold">
+                          {POST_LOCALE_META[loc].shortLabel}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{statusLabelFor(status)}</span>
+                        {isDefault && (
+                          <span className="publish-lang-default">
+                            ({t('pages.newPost.defaultBadge')})
+                          </span>
+                        )}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="content">
+                <div className="title">
+                  {t('pages.newPost.langTabTitleLabel', {
+                    lang: POST_LOCALE_META[defaultLocale].shortLabel,
+                  })}
+                </div>
                 <Textarea
                   ref={textAreaRef}
-                  value={itemModal.title}
+                  value={defaultDraft.title}
                   placeholder={t('pages.newPost.postTitlePlaceholder')}
-                  onChange={handleChangeTitle}
+                  onChange={(e) =>
+                    handleDraftFieldChange(
+                      defaultLocale,
+                      'title',
+                      e.target.value,
+                    )
+                  }
                   className="title-input"
                 />
               </div>
+
               <div className="content">
-                <div className="title">{t('pages.newPost.description')}</div>
+                <div className="title">
+                  {t('pages.newPost.langTabDescLabel', {
+                    lang: POST_LOCALE_META[defaultLocale].shortLabel,
+                  })}
+                </div>
                 <Textarea
-                  value={itemModal.description}
+                  value={defaultDraft.description}
                   placeholder={t('pages.newPost.descriptionPlaceholder')}
-                  onChange={handleDescription}
+                  onChange={(e) =>
+                    handleDraftFieldChange(
+                      defaultLocale,
+                      'description',
+                      e.target.value,
+                    )
+                  }
                   className="title-input text-area"
                 />
               </div>
+
               <div className="content">
                 <div className="title">{t('pages.newPost.categories')}</div>
                 <div className="flex items-center gap-2">
@@ -1244,9 +1858,9 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
                     ))}
                   </div>
                 )}
-                {itemModal.categoryList.length > 0 && (
+                {sharedMeta.categoryList.length > 0 && (
                   <div className="category-list">
-                    {itemModal.categoryList.map((item, index) => (
+                    {sharedMeta.categoryList.map((item, index) => (
                       <div className="category-item" key={index}>
                         <span>{item}</span>
                         <button
@@ -1262,11 +1876,12 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
                   </div>
                 )}
               </div>
+
               <div className="content">
                 <div className="title">{t('pages.newPost.coverImage')}</div>
                 <UploadImage
                   classCustom="w-full max-w-[400px] h-[160px] sm:h-[220px]"
-                  value={itemModal.image}
+                  value={sharedMeta.image}
                   onChange={handleUploadImage}
                 />
               </div>

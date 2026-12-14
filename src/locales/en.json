@@ -344,7 +344,9 @@
       "edit_post": "Edit post",
       "updated_at": "Updated {{date}}",
       "updated_toast": "Post updated successfully.",
-      "reading_time": "{{minutes}} min read"
+      "reading_time": "{{minutes}} min read",
+      "available_languages": "Available languages",
+      "translation_fallback_notice": "This post is not yet available in {{requested}}. Showing the {{shown}} version."
     },
     "login": {
       "title": "Sign in to your account",
@@ -443,7 +445,25 @@
       "myPostsNoMatch": "No matching posts found.",
       "myPostsLoadError": "Could not load your posts.",
       "viewPost": "View",
-      "editPost": "Edit"
+      "editPost": "Edit",
+      "languagesLabel": "Post languages",
+      "defaultBadge": "Default",
+      "setAsDefault": "Set as default",
+      "copyLayoutFrom": "Copy layout from {{lang}}",
+      "copyLayoutSuccess": "Copied layout from {{lang}} to {{target}}.",
+      "langStatusComplete": "Complete",
+      "langStatusPartial": "Incomplete",
+      "langStatusEmpty": "Empty",
+      "langTabTitleLabel": "Title ({{lang}})",
+      "langTabDescLabel": "Short description ({{lang}})",
+      "languagesSummary": "Published languages",
+      "defaultLangRequired": "Default language ({{lang}}) requires a title, short description, and content.",
+      "partialTranslationError": "The {{lang}} translation is incomplete. Fill in its title, description, and content, or clear this tab before submitting.",
+      "categoriesRequired": "Please add at least one category.",
+      "coverImageRequired": "Please add a cover image for the post.",
+      "sharedSettingsHeading": "Shared settings (all languages)",
+      "previewMetaBadge": "Previewing {{lang}}",
+      "clearLangDraft": "Clear {{lang}} draft"
     },
     "editPost": {
       "title": "Edit post",

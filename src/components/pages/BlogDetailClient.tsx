@@ -2,13 +2,14 @@
 
 import { Link } from '@tanstack/react-router';
 import dayjs from 'dayjs';
-import { ArrowLeft, Check, Pencil } from 'lucide-react';
+import { ArrowLeft, Check, Globe, Languages, Pencil } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { estimateReadingMinutes } from '@/lib/seo/keywords';
 import { isReservedUsername } from '@/lib/seo/site';
 import { useAuthViewer } from '@/hooks/useAuthViewer';
+import { useLocale } from '@/hooks/useLocale';
 
 import BaseTab from '@/components/base/BaseTab';
 import PostShareActions from '@/components/chat/PostShareActions';
@@ -17,6 +18,7 @@ import PostBlog from '@/components/post-blog';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import { getPostDetailRequest, getPostsRequest } from '@/requests/posts';
+import { POST_LOCALE_META, resolveLocalizedPost } from '@/utils/post-i18n';
 import {
   canEditPost,
   getPostEditRef,
@@ -64,6 +66,7 @@ export default function BlogDetailClient({
 }: BlogDetailClientProps) {
   const { t, i18n } = useTranslation();
   const viewer = useAuthViewer();
+  const { currentLocale, changeLanguage } = useLocale();
   const [fallbackPost, setFallbackPost] = useState<IPostItemDetail | null>(
     null,
   );
@@ -142,6 +145,18 @@ export default function BlogDetailClient({
   }, [initialRecentPosts]);
 
   const post = initialPost ?? fallbackPost;
+  const localized = useMemo(
+    () => (post ? resolveLocalizedPost(post, currentLocale) : null),
+    [post, currentLocale],
+  );
+  const localizedShareTarget = useMemo(() => {
+    if (!post || !localized) return null;
+    return {
+      ...post,
+      title: localized.title,
+      description: localized.description,
+    };
+  }, [post, localized]);
   const recentPosts = useMemo(() => {
     const raw = initialRecentPosts ?? fallbackRecentPosts;
     if (!post) return raw.slice(0, 3);
@@ -158,8 +173,9 @@ export default function BlogDetailClient({
       .slice(0, 3);
   }, [initialRecentPosts, fallbackRecentPosts, post, slugParam]);
   const readingMinutes = useMemo(
-    () => (post?.content ? estimateReadingMinutes(post.content) : null),
-    [post?.content],
+    () =>
+      localized?.content ? estimateReadingMinutes(localized.content) : null,
+    [localized?.content],
   );
 
   const canEdit = useMemo(() => canEditPost(post, viewer), [post, viewer]);
@@ -209,8 +225,8 @@ export default function BlogDetailClient({
   };
 
   const processedContent = useMemo(
-    () => enhancePostHtml(post?.content),
-    [post?.content],
+    () => enhancePostHtml(localized?.content),
+    [localized?.content],
   );
 
   const authorUsername = post?.authorProfile?.username?.trim() || '';
@@ -271,61 +287,138 @@ export default function BlogDetailClient({
             <Skeleton className="h-32 w-full" />
           </div>
         ) : (
-          post && (
+          post &&
+          localized && (
             <>
-              <div className="post-date flex flex-wrap items-center gap-x-2 gap-y-1">
-                {authorDisplayName && (
-                  <>
-                    {hasPublicAuthorProfile ? (
-                      <Link
-                        to="/$username"
-                        params={{ username: authorUsername }}
-                        className="hover:underline"
-                      >
-                        {authorDisplayName}
-                      </Link>
-                    ) : (
-                      <span>{authorDisplayName}</span>
-                    )}
-                    {post.createdAt && <span aria-hidden="true">•</span>}
-                  </>
-                )}
-                {post.createdAt && (
-                  <time
-                    dateTime={toIsoDate(post.createdAt)}
-                    suppressHydrationWarning
-                  >
-                    {formatDate(post.createdAt)}
-                  </time>
-                )}
-                {readingMinutes && (
-                  <>
-                    <span aria-hidden="true">•</span>
-                    <span suppressHydrationWarning>
-                      {t('pages.posts.reading_time', {
-                        minutes: readingMinutes,
-                      })}
-                    </span>
-                  </>
-                )}
-                {isEditedPost && post.updatedAt && (
-                  <>
-                    <span aria-hidden="true">•</span>
+              <div className="post-date flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  {authorDisplayName && (
+                    <>
+                      {hasPublicAuthorProfile ? (
+                        <Link
+                          to="/$username"
+                          params={{ username: authorUsername }}
+                          className="hover:underline"
+                        >
+                          {authorDisplayName}
+                        </Link>
+                      ) : (
+                        <span>{authorDisplayName}</span>
+                      )}
+                      {post.createdAt && <span aria-hidden="true">•</span>}
+                    </>
+                  )}
+                  {post.createdAt && (
                     <time
-                      dateTime={toIsoDate(post.updatedAt)}
-                      className="text-xs font-medium text-[var(--color-05)]"
+                      dateTime={toIsoDate(post.createdAt)}
                       suppressHydrationWarning
                     >
-                      {t('pages.posts.updated_at', {
-                        date: formatDate(post.updatedAt),
-                      })}
+                      {formatDate(post.createdAt)}
                     </time>
-                  </>
+                  )}
+                  {readingMinutes && (
+                    <>
+                      <span aria-hidden="true">•</span>
+                      <span suppressHydrationWarning>
+                        {t('pages.posts.reading_time', {
+                          minutes: readingMinutes,
+                        })}
+                      </span>
+                    </>
+                  )}
+                  {isEditedPost && post.updatedAt && (
+                    <>
+                      <span aria-hidden="true">•</span>
+                      <time
+                        dateTime={toIsoDate(post.updatedAt)}
+                        className="text-xs font-medium text-[var(--color-05)]"
+                        suppressHydrationWarning
+                      >
+                        {t('pages.posts.updated_at', {
+                          date: formatDate(post.updatedAt),
+                        })}
+                      </time>
+                    </>
+                  )}
+                </div>
+
+                {localized.availableLocales.length > 1 && (
+                  <div
+                    role="group"
+                    aria-label={t('pages.posts.available_languages')}
+                    className="inline-flex items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-0.5"
+                  >
+                    <Globe
+                      className="ml-1.5 mr-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-05)]"
+                      aria-hidden="true"
+                    />
+                    {localized.availableLocales.map((loc) => {
+                      const isCurrent = loc === localized.resolvedLocale;
+                      const meta = POST_LOCALE_META[loc];
+                      return (
+                        <button
+                          key={loc}
+                          type="button"
+                          onClick={() => changeLanguage(loc)}
+                          aria-pressed={isCurrent}
+                          title={meta.nativeLabel}
+                          className={`inline-flex min-h-[26px] items-center rounded-full px-2.5 text-[11px] font-bold tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                            isCurrent
+                              ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] shadow-sm'
+                              : 'text-[var(--color-05)] hover:bg-[var(--surface-card)] hover:text-[var(--color-01)]'
+                          }`}
+                        >
+                          {meta.shortLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
-              <h1 className="post-title">{post.title}</h1>
-              {post.description && (
-                <p className="post-description">{post.description}</p>
+
+              {localized.isFallback && (
+                <div
+                  role="note"
+                  className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3.5 py-2.5 text-xs text-[var(--color-05)]"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Languages
+                      className="h-4 w-4 shrink-0 text-[var(--color-02)]"
+                      aria-hidden="true"
+                    />
+                    <span className="leading-relaxed" suppressHydrationWarning>
+                      {t('pages.posts.translation_fallback_notice', {
+                        requested: t(`common.language.${currentLocale}`),
+                        shown:
+                          POST_LOCALE_META[localized.resolvedLocale]
+                            .nativeLabel,
+                      })}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {localized.availableLocales.map((loc) => {
+                      const meta = POST_LOCALE_META[loc];
+                      return (
+                        <button
+                          key={loc}
+                          type="button"
+                          onClick={() => changeLanguage(loc)}
+                          className="inline-flex min-h-[28px] items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-01)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <span>{meta.shortLabel}</span>
+                          <span className="font-normal text-[var(--color-05)]">
+                            {meta.nativeLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <h1 className="post-title">{localized.title}</h1>
+              {localized.description && (
+                <p className="post-description">{localized.description}</p>
               )}
               {!!post?.categories?.length && (
                 <div className="post-category">
@@ -334,12 +427,17 @@ export default function BlogDetailClient({
                   ))}
                 </div>
               )}
-              <PostShareActions post={post} variant="detail" />
+              {localizedShareTarget && (
+                <PostShareActions
+                  post={localizedShareTarget}
+                  variant="detail"
+                />
+              )}
               {coverImageSrc && (
                 <img
                   className="post-cover"
                   src={coverImageSrc}
-                  alt={post.title || t('pages.posts.cover_alt')}
+                  alt={localized.title || t('pages.posts.cover_alt')}
                   loading="eager"
                   decoding="async"
                   fetchPriority="high"

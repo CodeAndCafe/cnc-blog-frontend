@@ -24,6 +24,7 @@ import {
   type IBlogDetailLoaderData,
   getBlogDetailDataFn,
 } from '@/server/loaders';
+import { POST_LOCALE_META, resolveLocalizedPost } from '@/utils/post-i18n';
 
 import type { IPostItemDetail } from '@/types/model/posts';
 
@@ -58,14 +59,16 @@ export const Route = createFileRoute('/blogs/$blogId/')({
     }
 
     const post = data.post;
+    const lang = normalizeSeoLocale(data.initialLocale);
+    const localized = resolveLocalizedPost(post, lang);
     const siteUrl = (data.siteUrl || DEFAULT_SITE_URL).replace(/\/+$/, '');
     const canonicalSlug = (post.slug || data.slugParam).trim();
     const canonicalPath = `/blogs/${encodeURIComponent(canonicalSlug)}`;
     const canonicalUrl = `${siteUrl}${canonicalPath}`;
 
     const description = truncateDescription(
-      stripHtml(post.description) ||
-        stripHtml(post.content) ||
+      stripHtml(localized.description) ||
+        stripHtml(localized.content) ||
         SITE_DESCRIPTION,
       165,
     );
@@ -83,12 +86,27 @@ export const Route = createFileRoute('/blogs/$blogId/')({
     const categories = Array.isArray(post.categories)
       ? post.categories.map((cat) => cat.trim()).filter(Boolean)
       : [];
-    const keywords = extractPostKeywords(post, 12);
-    const detectedLang = detectContentLanguage(`${post.title} ${description}`);
-    const ogLocale = detectedLang.replace('-', '_');
+    const keywords = extractPostKeywords(
+      {
+        title: localized.title,
+        description: localized.description,
+        categories: post.categories,
+      },
+      12,
+    );
+    const ogLocale =
+      post.translations || post.defaultLocale
+        ? POST_LOCALE_META[localized.resolvedLocale].ogLocale
+        : detectContentLanguage(`${localized.title} ${description}`).replace(
+            '-',
+            '_',
+          );
+    const ogAlternateLocales = localized.availableLocales
+      .filter((loc) => loc !== localized.resolvedLocale)
+      .map((loc) => POST_LOCALE_META[loc].ogLocale);
 
     return buildSeoHead({
-      title: post.title,
+      title: localized.title,
       description,
       keywords,
       authors: [authorName],
@@ -98,10 +116,11 @@ export const Route = createFileRoute('/blogs/$blogId/')({
       ogType: 'article',
       ogUrl: canonicalUrl,
       ogLocale,
+      ...(ogAlternateLocales.length > 0 ? { ogAlternateLocales } : {}),
       image: {
         url: coverUrl,
         ...(isGeneratedOgImage ? { width: 1200, height: 630 } : {}),
-        alt: post.title,
+        alt: localized.title,
       },
       article: {
         publishedTime: post.createdAt || undefined,
@@ -120,6 +139,7 @@ function BlogDetailPage() {
     Route.useLoaderData();
   const baseUrl = siteUrl.replace(/\/+$/, '');
   const locale = normalizeSeoLocale(initialLocale);
+  const localized = post ? resolveLocalizedPost(post, locale) : null;
   const homeLabel = (
     SITE_METADATA_BY_LOCALE[locale] || SITE_METADATA_BY_LOCALE.vi
   ).homeLabel;
@@ -128,17 +148,17 @@ function BlogDetailPage() {
 
   return (
     <>
-      {post && (
+      {post && localized && (
         <>
           <JsonLd
             id="jsonld-blog-posting"
-            data={buildBlogPostingJsonLd(post, baseUrl)}
+            data={buildBlogPostingJsonLd(post, baseUrl, locale)}
           />
           <JsonLd
             id="jsonld-blog-breadcrumb"
             data={buildBreadcrumbJsonLd([
               { name: homeLabel, url: `${baseUrl}/` },
-              { name: post.title, url: canonicalUrl },
+              { name: localized.title, url: canonicalUrl },
             ])}
           />
         </>

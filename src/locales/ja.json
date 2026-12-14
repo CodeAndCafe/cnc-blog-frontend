@@ -344,7 +344,9 @@
       "edit_post": "記事を編集",
       "updated_at": "更新日: {{date}}",
       "updated_toast": "記事を更新しました。",
-      "reading_time": "約{{minutes}}分"
+      "reading_time": "約{{minutes}}分",
+      "available_languages": "対応言語",
+      "translation_fallback_notice": "この記事は{{requested}}版がまだありません。{{shown}}版を表示しています。"
     },
     "login": {
       "title": "アカウントにログイン",
@@ -443,7 +445,25 @@
       "myPostsNoMatch": "一致する記事が見つかりません。",
       "myPostsLoadError": "記事一覧を読み込めませんでした。",
       "viewPost": "表示",
-      "editPost": "編集"
+      "editPost": "編集",
+      "languagesLabel": "記事の言語",
+      "defaultBadge": "デフォルト",
+      "setAsDefault": "デフォルトに設定",
+      "copyLayoutFrom": "{{lang}}のレイアウトをコピー",
+      "copyLayoutSuccess": "{{lang}}のレイアウトを{{target}}にコピーしました。",
+      "langStatusComplete": "完了",
+      "langStatusPartial": "入力途中",
+      "langStatusEmpty": "未入力",
+      "langTabTitleLabel": "タイトル ({{lang}})",
+      "langTabDescLabel": "概要 ({{lang}})",
+      "languagesSummary": "公開する言語",
+      "defaultLangRequired": "デフォルト言語（{{lang}}）にはタイトル、概要、本文のすべてが必要です。",
+      "partialTranslationError": "{{lang}}版の翻訳が途中です。タイトル・概要・本文をすべて入力するか、このタブを空にしてください。",
+      "categoriesRequired": "カテゴリーを1つ以上追加してください。",
+      "coverImageRequired": "カバー画像を設定してください。",
+      "sharedSettingsHeading": "共通設定（すべての言語）",
+      "previewMetaBadge": "{{lang}}版をプレビュー中",
+      "clearLangDraft": "{{lang}}の下書きをクリア"
     },
     "editPost": {
       "title": "記事を編集",

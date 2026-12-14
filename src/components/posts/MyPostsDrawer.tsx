@@ -11,6 +11,8 @@ import {
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useLocale } from '@/hooks/useLocale';
+
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -24,6 +26,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 import { getMyPostsRequest } from '@/requests/posts';
 import { isApiError } from '@/utils/error';
+import {
+  getAvailablePostLocales,
+  POST_LOCALE_META,
+  resolveLocalizedPost,
+} from '@/utils/post-i18n';
 import { getPostEditRef, resolvePostCoverUrl } from '@/utils/post-ownership';
 import { formatEditorialDate } from '@/utils/realtimeUi';
 
@@ -39,6 +46,7 @@ export default function MyPostsDrawer({
   onOpenChange,
 }: MyPostsDrawerProps) {
   const { t, i18n } = useTranslation();
+  const { currentLocale } = useLocale();
   const [posts, setPosts] = useState<IPostItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -71,6 +79,20 @@ export default function MyPostsDrawer({
     const normalized = query.trim().toLowerCase();
     if (!normalized) return posts;
     return posts.filter((post) => {
+      const localized = resolveLocalizedPost(post, currentLocale);
+      const inLocalizedTitle = localized.title
+        .toLowerCase()
+        .includes(normalized);
+      const inLocalizedDesc = localized.description
+        .toLowerCase()
+        .includes(normalized);
+      const inTranslations = post.translations
+        ? Object.values(post.translations).some(
+            (entry) =>
+              (entry?.title || '').toLowerCase().includes(normalized) ||
+              (entry?.description || '').toLowerCase().includes(normalized),
+          )
+        : false;
       const inTitle = (post.title || '').toLowerCase().includes(normalized);
       const inDesc = (post.description || '')
         .toLowerCase()
@@ -78,9 +100,16 @@ export default function MyPostsDrawer({
       const inCats = (post.categories || []).some((cat) =>
         cat.toLowerCase().includes(normalized),
       );
-      return inTitle || inDesc || inCats;
+      return (
+        inLocalizedTitle ||
+        inLocalizedDesc ||
+        inTranslations ||
+        inTitle ||
+        inDesc ||
+        inCats
+      );
     });
-  }, [posts, query]);
+  }, [posts, query, currentLocale]);
 
   const activeLang = i18n.resolvedLanguage || i18n.language || 'vi';
 
@@ -153,6 +182,8 @@ export default function MyPostsDrawer({
             filteredPosts.map((post) => {
               const editRef = getPostEditRef(post);
               const coverSrc = resolvePostCoverUrl(post.image);
+              const localized = resolveLocalizedPost(post, currentLocale);
+              const availableLocales = getAvailablePostLocales(post);
 
               return (
                 <div
@@ -163,7 +194,7 @@ export default function MyPostsDrawer({
                     {coverSrc ? (
                       <img
                         src={coverSrc}
-                        alt={post.title || t('pages.posts.cover_alt')}
+                        alt={localized.title || t('pages.posts.cover_alt')}
                         loading="lazy"
                         decoding="async"
                         className="h-14 w-20 shrink-0 rounded-lg border border-foreground/15 object-cover"
@@ -176,9 +207,24 @@ export default function MyPostsDrawer({
 
                     <div className="min-w-0 flex-1 space-y-1">
                       <h3 className="line-clamp-2 break-words text-sm font-semibold leading-snug text-[var(--color-01)]">
-                        {post.title}
+                        {localized.title}
                       </h3>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--color-05)]">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--color-05)]">
+                        <span className="inline-flex items-center gap-1">
+                          {availableLocales.map((loc) => (
+                            <span
+                              key={loc}
+                              title={POST_LOCALE_META[loc].nativeLabel}
+                              className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-bold leading-none tracking-wide ${
+                                loc === localized.defaultLocale
+                                  ? 'border-primary/35 bg-primary/10 text-[var(--color-02)]'
+                                  : 'border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--color-01)]'
+                              }`}
+                            >
+                              {POST_LOCALE_META[loc].shortLabel}
+                            </span>
+                          ))}
+                        </span>
                         {post.createdAt && (
                           <span>
                             {formatEditorialDate(post.createdAt, activeLang)}

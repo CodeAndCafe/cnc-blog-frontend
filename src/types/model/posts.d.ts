@@ -1,3 +1,13 @@
+export type PostLocale = 'vi' | 'en' | 'ja';
+
+export interface IPostTranslation {
+  title: string;
+  description: string;
+  content?: string;
+}
+
+export type IPostTranslations = Partial<Record<PostLocale, IPostTranslation>>;
+
 export interface IPostAuthorProfile {
   id: string;
   username: string;
@@ -18,6 +28,9 @@ export interface IPostItem {
   description: string;
   image: string;
   categories: string[];
+  defaultLocale?: PostLocale;
+  availableLocales?: PostLocale[];
+  translations?: IPostTranslations;
   isOwner?: boolean;
   canEdit?: boolean;
 }
@@ -37,6 +50,9 @@ export interface IPostItemDetail {
   image: string;
   categories: string[];
   content: string;
+  defaultLocale?: PostLocale;
+  availableLocales?: PostLocale[];
+  translations?: IPostTranslations;
   isOwner?: boolean;
   canEdit?: boolean;
 }
@@ -55,6 +71,9 @@ export interface IPostType {
     description?: string;
     image?: string;
     categories?: string[];
+    defaultLocale?: PostLocale;
+    availableLocales?: PostLocale[];
+    translations?: IPostTranslations;
     isOwner?: boolean;
     canEdit?: boolean;
   };
@@ -79,6 +98,9 @@ export interface ICreatePostPayload {
   image: string;
   categories: string[];
   content: string;
+  defaultLocale?: PostLocale;
+  availableLocales?: PostLocale[];
+  translations?: IPostTranslations;
   user_id?: string;
   status: number;
 }
@@ -89,6 +111,9 @@ export interface IUpdatePostPayload {
   image?: string;
   categories?: string[];
   content: string;
+  defaultLocale?: PostLocale;
+  availableLocales?: PostLocale[];
+  translations?: IPostTranslations;
 }
 
 export interface IUpdatePostResponse {

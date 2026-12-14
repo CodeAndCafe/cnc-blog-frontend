@@ -344,7 +344,9 @@
       "edit_post": "Chỉnh sửa bài viết",
       "updated_at": "Cập nhật {{date}}",
       "updated_toast": "Đã cập nhật bài viết thành công.",
-      "reading_time": "{{minutes}} phút đọc"
+      "reading_time": "{{minutes}} phút đọc",
+      "available_languages": "Ngôn ngữ bài viết",
+      "translation_fallback_notice": "Bài viết này chưa có bản {{requested}}. Đang hiển thị phiên bản {{shown}}."
     },
     "login": {
       "title": "Đăng nhập vào tài khoản của bạn",
@@ -443,7 +445,25 @@
       "myPostsNoMatch": "Không tìm thấy bài viết phù hợp.",
       "myPostsLoadError": "Không tải được danh sách bài viết của bạn.",
       "viewPost": "Xem bài",
-      "editPost": "Chỉnh sửa"
+      "editPost": "Chỉnh sửa",
+      "languagesLabel": "Ngôn ngữ bài viết",
+      "defaultBadge": "Mặc định",
+      "setAsDefault": "Đặt làm mặc định",
+      "copyLayoutFrom": "Chép bố cục từ {{lang}}",
+      "copyLayoutSuccess": "Đã sao chép bố cục từ bản {{lang}} sang {{target}}.",
+      "langStatusComplete": "Đủ",
+      "langStatusPartial": "Chưa đủ",
+      "langStatusEmpty": "Chưa có",
+      "langTabTitleLabel": "Tiêu đề ({{lang}})",
+      "langTabDescLabel": "Mô tả ngắn ({{lang}})",
+      "languagesSummary": "Ngôn ngữ xuất bản",
+      "defaultLangRequired": "Ngôn ngữ mặc định ({{lang}}) cần có đầy đủ tiêu đề, mô tả ngắn và nội dung.",
+      "partialTranslationError": "Bản dịch {{lang}} đang điền dở. Hãy bổ sung đủ tiêu đề, mô tả ngắn và nội dung hoặc xóa trắng tab này.",
+      "categoriesRequired": "Vui lòng chọn ít nhất 1 chuyên mục.",
+      "coverImageRequired": "Vui lòng tải lên hoặc nhập ảnh bìa bài viết.",
+      "sharedSettingsHeading": "Thiết lập dùng chung (tất cả ngôn ngữ)",
+      "previewMetaBadge": "Đang xem bản {{lang}}",
+      "clearLangDraft": "Xóa bản {{lang}}"
     },
     "editPost": {
       "title": "Chỉnh sửa bài viết",
