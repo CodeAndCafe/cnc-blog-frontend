@@ -484,6 +484,25 @@
       "forbiddenDesc": "Chỉ tác giả bài viết mới có thể chỉnh sửa nội dung này.",
       "readyToSave": "Sẵn sàng lưu"
     },
+    "deletePost": {
+      "button": "Xoá bài viết",
+      "buttonShort": "Xoá",
+      "modalTitle": "Xoá bài viết",
+      "confirmPrompt": "Bạn có chắc muốn xoá bài viết này?",
+      "description": "Bài viết sẽ bị gỡ khỏi trang chủ và không còn truy cập được nữa. Hành động này không thể hoàn tác.",
+      "postLabel": "Bài viết sẽ bị xoá",
+      "untitledPost": "Bài viết chưa có tiêu đề",
+      "cancel": "Hủy",
+      "confirmButton": "Xoá bài viết",
+      "deleting": "Đang xoá...",
+      "deletedToast": "Đã xoá bài viết thành công.",
+      "deletedToastWithTitle": "Đã xoá bài viết \"{{title}}\" thành công.",
+      "deleteError": "Không thể xoá bài viết. Bạn thử lại nhé.",
+      "unauthorizedError": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để xoá bài viết.",
+      "forbiddenError": "Bạn không có quyền xoá bài viết này.",
+      "notFoundError": "Bài viết không tồn tại hoặc đã bị xoá trước đó.",
+      "deletePostAria": "Xoá bài viết {{title}}"
+    },
     "interviews": {
       "badge": "Cộng đồng CNC Tech",
       "title": "Kinh nghiệm phỏng vấn",

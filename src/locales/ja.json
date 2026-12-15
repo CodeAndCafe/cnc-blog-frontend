@@ -484,6 +484,25 @@
       "forbiddenDesc": "この記事を編集できるのは著者のみです。",
       "readyToSave": "保存可能"
     },
+    "deletePost": {
+      "button": "記事を削除",
+      "buttonShort": "削除",
+      "modalTitle": "記事を削除",
+      "confirmPrompt": "この記事を削除してもよろしいですか？",
+      "description": "この記事はホームページから削除され、アクセスできなくなります。この操作は元に戻せません。",
+      "postLabel": "削除対象の記事",
+      "untitledPost": "無題の記事",
+      "cancel": "キャンセル",
+      "confirmButton": "記事を削除",
+      "deleting": "削除中...",
+      "deletedToast": "記事を削除しました。",
+      "deletedToastWithTitle": "記事「{{title}}」を削除しました。",
+      "deleteError": "記事を削除できませんでした。もう一度お試しください。",
+      "unauthorizedError": "セッションの有効期限が切れました。再度ログインしてから削除してください。",
+      "forbiddenError": "この記事を削除する権限がありません。",
+      "notFoundError": "この記事は存在しないか、すでに削除されています。",
+      "deletePostAria": "記事「{{title}}」を削除"
+    },
     "interviews": {
       "badge": "CNC Tech コミュニティ",
       "title": "面接体験記",

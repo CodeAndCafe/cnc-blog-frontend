@@ -195,3 +195,4 @@ export function getPostEditRef(
 }
 
 export const POST_UPDATED_FLASH_KEY = 'cnc_post_updated_ref';
+export const POST_DELETED_FLASH_KEY = 'cnc_blog_post_deleted_flash';

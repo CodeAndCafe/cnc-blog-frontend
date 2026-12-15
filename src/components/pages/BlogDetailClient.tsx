@@ -1,8 +1,15 @@
 'use client';
 
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import dayjs from 'dayjs';
-import { ArrowLeft, Check, Globe, Languages, Pencil } from 'lucide-react';
+import {
+  ArrowLeft,
+  Check,
+  Globe,
+  Languages,
+  Pencil,
+  Trash2,
+} from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -15,13 +22,21 @@ import BaseTab from '@/components/base/BaseTab';
 import PostShareActions from '@/components/chat/PostShareActions';
 import PostCommentsSection from '@/components/comments/PostCommentsSection';
 import PostBlog from '@/components/post-blog';
+import DeletePostDialog, {
+  getDeletePostErrorMessage,
+} from '@/components/posts/DeletePostDialog';
 import { Skeleton } from '@/components/ui/skeleton';
 
-import { getPostDetailRequest, getPostsRequest } from '@/requests/posts';
+import {
+  deletePostRequest,
+  getPostDetailRequest,
+  getPostsRequest,
+} from '@/requests/posts';
 import { POST_LOCALE_META, resolveLocalizedPost } from '@/utils/post-i18n';
 import {
   canEditPost,
   getPostEditRef,
+  POST_DELETED_FLASH_KEY,
   POST_UPDATED_FLASH_KEY,
   resolvePostCoverUrl,
 } from '@/utils/post-ownership';
@@ -65,6 +80,8 @@ export default function BlogDetailClient({
   slugParam,
 }: BlogDetailClientProps) {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+  const router = useRouter();
   const viewer = useAuthViewer();
   const { currentLocale, changeLanguage } = useLocale();
   const [fallbackPost, setFallbackPost] = useState<IPostItemDetail | null>(
@@ -78,6 +95,9 @@ export default function BlogDetailClient({
     initialRecentPosts === null,
   );
   const [showUpdatedToast, setShowUpdatedToast] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
     if (initialPost !== null) {
@@ -208,6 +228,36 @@ export default function BlogDetailClient({
     return () => clearTimeout(timer);
   }, [showUpdatedToast]);
 
+  useEffect(() => {
+    setDeleteDialogOpen(false);
+    setDeleteError('');
+    setIsDeleting(false);
+  }, [slugParam]);
+
+  const handleConfirmDelete = async () => {
+    if (isDeleting || !post || !editTargetRef) return;
+    setIsDeleting(true);
+    setDeleteError('');
+
+    try {
+      await deletePostRequest(editTargetRef);
+      const localizedTitle =
+        localized?.title?.trim() || post.title?.trim() || '';
+      try {
+        window.sessionStorage.setItem(POST_DELETED_FLASH_KEY, localizedTitle);
+      } catch {
+        // Ignore storage errors in restricted environments
+      }
+      setDeleteDialogOpen(false);
+      await router.invalidate();
+      await navigate({ to: '/', replace: true });
+    } catch (error: unknown) {
+      setDeleteError(getDeletePostErrorMessage(error, t));
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   const isEditedPost = useMemo(() => {
     if (!post?.createdAt || !post?.updatedAt) return false;
     const createdMs = Date.parse(post.createdAt);
@@ -263,14 +313,27 @@ export default function BlogDetailClient({
             <span suppressHydrationWarning>{t('pages.posts.back_to_all')}</span>
           </Link>
           {canEdit && editTargetRef && (
-            <Link
-              to="/blogs/$blogId/edit"
-              params={{ blogId: editTargetRef }}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-4 py-2 text-sm font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px]"
-            >
-              <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{t('pages.posts.edit_post')}</span>
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to="/blogs/$blogId/edit"
+                params={{ blogId: editTargetRef }}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-4 py-2 text-sm font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px]"
+              >
+                <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{t('pages.posts.edit_post')}</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteError('');
+                  setDeleteDialogOpen(true);
+                }}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-red-500/35 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-600 transition-colors hover:border-red-600 hover:bg-red-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:border-red-400/35 dark:bg-red-500/15 dark:text-red-400 dark:hover:border-red-600 dark:hover:bg-red-600 dark:hover:text-white sm:min-h-[36px]"
+              >
+                <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{t('pages.deletePost.buttonShort')}</span>
+              </button>
+            </div>
           )}
         </div>
 
@@ -479,6 +542,21 @@ export default function BlogDetailClient({
               ))}
         </div>
       </aside>
+      {canEdit && post && editTargetRef && (
+        <DeletePostDialog
+          open={deleteDialogOpen}
+          postTitle={localized?.title || post.title || ''}
+          deleting={isDeleting}
+          errorMessage={deleteError}
+          onCancel={() => {
+            if (!isDeleting) {
+              setDeleteDialogOpen(false);
+              setDeleteError('');
+            }
+          }}
+          onConfirm={() => void handleConfirmDelete()}
+        />
+      )}
     </main>
   );
 }

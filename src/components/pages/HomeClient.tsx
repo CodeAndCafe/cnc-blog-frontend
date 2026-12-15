@@ -1,5 +1,6 @@
 'use client';
 
+import { Check, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -16,6 +17,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 
 import { getPostsRequest } from '@/requests/posts';
+import { POST_DELETED_FLASH_KEY } from '@/utils/post-ownership';
 
 import type { IPostItem } from '@/types/model/posts';
 
@@ -104,6 +106,30 @@ export default function HomeClient({
     initialRecentPosts === null,
   );
   const [isListLoading, setIsListLoading] = useState(initialPosts === null);
+  const [deletedToastTitle, setDeletedToastTitle] = useState<string | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const flashedTitle = window.sessionStorage.getItem(
+        POST_DELETED_FLASH_KEY,
+      );
+      if (flashedTitle !== null) {
+        window.sessionStorage.removeItem(POST_DELETED_FLASH_KEY);
+        setDeletedToastTitle(flashedTitle.trim());
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  useEffect(() => {
+    if (deletedToastTitle === null) return;
+    const timer = setTimeout(() => setDeletedToastTitle(null), 4000);
+    return () => clearTimeout(timer);
+  }, [deletedToastTitle]);
 
   useEffect(() => {
     if (initialRecentPosts !== null) {
@@ -186,6 +212,32 @@ export default function HomeClient({
 
   return (
     <main className="blog-page">
+      {deletedToastTitle !== null && (
+        <div
+          role="status"
+          className="fixed inset-x-4 bottom-24 z-50 flex items-center gap-2 rounded-xl border border-primary/40 bg-[var(--surface-card)] px-4 py-3 text-sm font-medium text-[var(--color-01)] shadow-xl sm:inset-x-auto sm:bottom-24 sm:right-6 sm:max-w-md"
+        >
+          <Check
+            className="h-4 w-4 shrink-0 text-emerald-500"
+            aria-hidden="true"
+          />
+          <span className="min-w-0 flex-1 break-words">
+            {deletedToastTitle
+              ? t('pages.deletePost.deletedToastWithTitle', {
+                  title: deletedToastTitle,
+                })
+              : t('pages.deletePost.deletedToast')}
+          </span>
+          <button
+            type="button"
+            onClick={() => setDeletedToastTitle(null)}
+            aria-label={t('common.close')}
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--ink-muted)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)]"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <h1 className="blog-header">THE BLOG</h1>
       <div className="blog-body">
         <section className="recent-blog-post">

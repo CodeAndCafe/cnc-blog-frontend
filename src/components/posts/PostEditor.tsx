@@ -35,6 +35,9 @@ import { useLocale } from '@/hooks/useLocale';
 
 import BaseDialog from '@/components/base/BaseDialog';
 import NewBaseDialog from '@/components/base/NewBaseDialog';
+import DeletePostDialog, {
+  getDeletePostErrorMessage,
+} from '@/components/posts/DeletePostDialog';
 import MyPostsDrawer from '@/components/posts/MyPostsDrawer';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -47,6 +50,7 @@ import { getCategoriesRequest } from '@/requests/common/categories';
 import { uploadImageRequest } from '@/requests/common/uploadImg';
 import {
   createPostRequest,
+  deletePostRequest,
   getPostDetailRequest,
   updatePostRequest,
 } from '@/requests/posts';
@@ -57,10 +61,12 @@ import {
   normalizePostLocale,
   POST_LOCALE_META,
   POST_LOCALES,
+  resolveLocalizedPost,
 } from '@/utils/post-i18n';
 import {
   canEditPost,
   getPostEditRef,
+  POST_DELETED_FLASH_KEY,
   POST_UPDATED_FLASH_KEY,
 } from '@/utils/post-ownership';
 
@@ -224,6 +230,9 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
   const [formError, setFormError] = useState('');
   const [toast, setToast] = useState<EditorToastState | null>(null);
   const [myPostsOpen, setMyPostsOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const [dialogList, setDialogList] = useState({
     visible: false,
@@ -1076,6 +1085,68 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
   const backToPostRef =
     loadedPost?.slug?.trim() || loadedPost?.id?.trim() || blogId.trim();
 
+  const canDeleteLoadedPost = useMemo(
+    () =>
+      mode === 'edit' &&
+      Boolean(loadedPost) &&
+      canEditPost(loadedPost, {
+        isAuthenticated: viewer.isAuthenticated || sessionReady,
+        userId: viewer.userId,
+        username: viewer.username,
+      }),
+    [
+      mode,
+      loadedPost,
+      viewer.isAuthenticated,
+      viewer.userId,
+      viewer.username,
+      sessionReady,
+    ],
+  );
+
+  const deletePostTitle = useMemo(() => {
+    if (!loadedPost) return '';
+    const resolved = resolveLocalizedPost(loadedPost, currentLocale);
+    return (
+      resolved.title.trim() ||
+      drafts[defaultLocale].title.trim() ||
+      loadedPost.title?.trim() ||
+      ''
+    );
+  }, [loadedPost, currentLocale, drafts, defaultLocale]);
+
+  const handleConfirmDelete = async () => {
+    if (isDeleting || isSubmitting || !loadedPost) return;
+    const targetRef = getPostEditRef(loadedPost) || blogId.trim();
+    if (!targetRef) return;
+
+    setIsDeleting(true);
+    setDeleteError('');
+
+    try {
+      await deletePostRequest(targetRef);
+      const localizedTitle =
+        deletePostTitle.trim() || loadedPost.title?.trim() || '';
+      try {
+        window.sessionStorage.setItem(POST_DELETED_FLASH_KEY, localizedTitle);
+      } catch {
+        // Ignore storage errors in restricted environments
+      }
+      setDeleteDialogOpen(false);
+      await router.invalidate();
+      await navigate({ to: '/', replace: true });
+    } catch (error: unknown) {
+      if (isAuthError(error)) {
+        setDeleteDialogOpen(false);
+        redirectToLogin();
+        return;
+      }
+      setDeleteError(getDeletePostErrorMessage(error, t));
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   // Edit mode loading / error / forbidden states
   if (mode === 'edit') {
     if (!mounted || !sessionReady || isLoadingPost) {
@@ -1221,6 +1292,20 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {canDeleteLoadedPost && (
+                  <button
+                    type="button"
+                    disabled={isSubmitting || isDeleting}
+                    onClick={() => {
+                      setDeleteError('');
+                      setDeleteDialogOpen(true);
+                    }}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-red-500/35 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-600 transition-colors hover:border-red-600 hover:bg-red-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-400/35 dark:bg-red-500/15 dark:text-red-400 dark:hover:border-red-600 dark:hover:bg-red-600 dark:hover:text-white"
+                  >
+                    <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{t('pages.deletePost.buttonShort')}</span>
+                  </button>
+                )}
                 <Button
                   asChild
                   variant="outline"
@@ -1233,7 +1318,7 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
                 <button
                   type="button"
                   className="publish-btn publish-btn--standalone"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isDeleting}
                   onClick={() => void handleSaveEdit()}
                 >
                   <Save className="publish-btn-icon" aria-hidden="true" />
@@ -1890,6 +1975,22 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
           <NewBaseDialog dialogList={dialogList} />
           <MyPostsDrawer open={myPostsOpen} onOpenChange={setMyPostsOpen} />
         </>
+      )}
+
+      {mode === 'edit' && loadedPost && canDeleteLoadedPost && (
+        <DeletePostDialog
+          open={deleteDialogOpen}
+          postTitle={deletePostTitle}
+          deleting={isDeleting}
+          errorMessage={deleteError}
+          onCancel={() => {
+            if (!isDeleting) {
+              setDeleteDialogOpen(false);
+              setDeleteError('');
+            }
+          }}
+          onConfirm={() => void handleConfirmDelete()}
+        />
       )}
     </div>
   );

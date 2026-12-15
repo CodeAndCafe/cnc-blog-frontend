@@ -120,3 +120,10 @@ export interface IUpdatePostResponse {
   message: string;
   post: IPostItemDetail;
 }
+
+export interface IDeletePostResponse {
+  message: string;
+  deleted?: boolean;
+  postId?: string;
+  slug?: string;
+}

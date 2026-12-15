@@ -4,6 +4,7 @@ import { API_URL } from '@/constants/api-config';
 
 import type {
   ICreatePostPayload,
+  IDeletePostResponse,
   IMyPostsResponse,
   IPostItemDetail,
   IPostList,
@@ -42,5 +43,12 @@ export const updatePostRequest = (
   const encoded = encodeURIComponent(postIdOrSlug.trim());
   return axios
     .put<IUpdatePostResponse>(`${API_URL.POSTS}/${encoded}`, data)
+    .then((res) => res.data);
+};
+
+export const deletePostRequest = (postIdOrSlug: string) => {
+  const encoded = encodeURIComponent(postIdOrSlug.trim());
+  return axios
+    .delete<IDeletePostResponse>(`${API_URL.POSTS}/${encoded}`)
     .then((res) => res.data);
 };

@@ -484,6 +484,25 @@
       "forbiddenDesc": "Only the author of this post can edit its content.",
       "readyToSave": "Ready to save"
     },
+    "deletePost": {
+      "button": "Delete post",
+      "buttonShort": "Delete",
+      "modalTitle": "Delete post",
+      "confirmPrompt": "Are you sure you want to delete this post?",
+      "description": "This post will be removed from the homepage and will no longer be accessible. This action cannot be undone.",
+      "postLabel": "Post to be deleted",
+      "untitledPost": "Untitled post",
+      "cancel": "Cancel",
+      "confirmButton": "Delete post",
+      "deleting": "Deleting...",
+      "deletedToast": "Post deleted successfully.",
+      "deletedToastWithTitle": "Deleted \"{{title}}\" successfully.",
+      "deleteError": "Unable to delete this post. Please try again.",
+      "unauthorizedError": "Your session has expired. Please sign in again to delete this post.",
+      "forbiddenError": "You do not have permission to delete this post.",
+      "notFoundError": "This post does not exist or has already been deleted.",
+      "deletePostAria": "Delete post {{title}}"
+    },
     "interviews": {
       "badge": "CNC Tech Community",
       "title": "Interview Experiences",
