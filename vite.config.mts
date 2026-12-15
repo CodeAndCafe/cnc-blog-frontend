@@ -1,5 +1,3 @@
-import { fileURLToPath } from 'node:url';
-
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import viteReact from '@vitejs/plugin-react';
 import { nitro } from 'nitro/vite';
@@ -33,14 +31,6 @@ export default defineConfig({
       },
     }),
   ],
-  css: {
-    preprocessorOptions: {
-      scss: {
-        loadPaths: [fileURLToPath(new URL('./src/styles', import.meta.url))],
-        additionalData: `@use 'mixins' as *;\n`,
-      },
-    },
-  },
   resolve: {
     tsconfigPaths: true,
   },

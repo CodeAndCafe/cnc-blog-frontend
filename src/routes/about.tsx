@@ -9,7 +9,7 @@ import AboutClient from '@/components/pages/AboutClient';
 import { JsonLd } from '@/components/seo/JsonLd';
 
 import { type IAboutLoaderData, getAboutDataFn } from '@/server/loaders';
-import aboutCss from '@/styles/about.scss?url';
+import aboutCss from '@/styles/about.css?url';
 
 const OG_LOCALE_MAP: Record<AboutLocale, string> = {
   vi: 'vi_VN',

@@ -1,0 +1,12 @@
+/* =============================================================================
+   Global App Stylesheet (Single root <link> in src/routes/__root.tsx)
+   Cascade order: fonts -> Tailwind -> design tokens -> common -> core blog pages
+   ============================================================================= */
+
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/lora';
+@import './tailwind.css';
+@import './tokens.css';
+@import './common/post-card.css';
+@import './pages/home.css';
+@import './pages/blog-detail.css';

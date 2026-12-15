@@ -50,7 +50,6 @@
     "react-redux": "^9.1.2",
     "redux-persist": "^6.0.0",
     "satori": "^0.33.5",
-    "sass": "^1.77.6",
     "tailwind-merge": "^2.5.2",
     "tailwindcss-animate": "^1.0.7",
     "zod": "^3.23.8"

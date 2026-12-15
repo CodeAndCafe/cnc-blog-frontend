@@ -66,10 +66,15 @@ const config = {
           from: { height: 'var(--radix-accordion-content-height)' },
           to: { height: '0' },
         },
+        'cnc-loading-move': {
+          '0%, 100%': { left: '0' },
+          '50%': { left: 'calc(100% - 100px)' },
+        },
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
+        'cnc-loading-move': 'cnc-loading-move 4s linear infinite',
       },
     },
     screens: {

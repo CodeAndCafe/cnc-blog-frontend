@@ -5,7 +5,7 @@ import { requireAuthGuard } from '@/lib/auth-guard';
 
 import PostEditor from '@/components/posts/PostEditor';
 
-import newPostCss from '@/styles/new-post.scss?url';
+import newPostCss from '@/styles/new-post.css?url';
 
 export const Route = createFileRoute('/blogs/$blogId/edit')({
   beforeLoad: ({ params }) =>

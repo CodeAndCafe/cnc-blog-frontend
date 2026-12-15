@@ -53,7 +53,7 @@ import { Textarea } from '@/components/ui/textarea';
 
 import { useTheme } from '@/providers/theme-provider';
 import { getMyCvRequest, saveMyCvRequest } from '@/requests/cv';
-import cvCss from '@/styles/cv.scss?url';
+import cvCss from '@/styles/cv.css?url';
 import { isApiError } from '@/utils/error';
 
 import {
@@ -159,7 +159,11 @@ function CvStudioPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [, setCookie] = useCookies(['username']);
-  const { preset: sitePreset, presets: themePresets, resolvedTheme } = useTheme();
+  const {
+    preset: sitePreset,
+    presets: themePresets,
+    resolvedTheme,
+  } = useTheme();
 
   const [user, setUser] = useState<IPublicUserSummary | null>(null);
   const [cv, setCv] = useState<ICvProfile | null>(null);

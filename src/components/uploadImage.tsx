@@ -99,11 +99,13 @@ export default function UploadImage({
   const imageSrc = resolvePostCoverUrl(rawImageSrc);
 
   return (
-    <div className={`avatar-wrapper max-w-full ${classCustom}`}>
+    <div
+      className={`relative max-w-full overflow-hidden shadow-[1px_1px_15px_-5px_black] transition-all duration-300 [transition-timing-function:ease] hover:scale-105 hover:cursor-pointer ${classCustom}`}
+    >
       {isAvatar && (
         <img
           onClick={handleClick}
-          className="avatar-pic object-cover"
+          className="h-full w-full object-cover transition-all duration-300 [transition-timing-function:ease] after:absolute after:left-1/2 after:top-1/2 after:flex after:h-full after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:items-center after:justify-center after:bg-[var(--color-13)] after:content-[url('/images/icon/user.svg')]"
           alt="Avatar upload preview"
           src={avatarSrc}
         />
@@ -111,7 +113,7 @@ export default function UploadImage({
       {!isAvatar && (
         <img
           onClick={handleClick}
-          className="image-pic object-cover"
+          className="relative h-full w-full rounded-[4px] object-cover transition-all duration-300 [transition-timing-function:ease] after:absolute after:left-1/2 after:top-1/2 after:flex after:h-full after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:items-center after:justify-center after:bg-[#ecf0f1] after:content-[url('/images/icon/add-pic.svg')]"
           alt="Image upload preview"
           src={imageSrc}
         />

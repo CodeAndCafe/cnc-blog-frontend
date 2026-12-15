@@ -1,10 +1,10 @@
-// =============================================================================
-// Design Tokens — Unified Synchronized Web + Mobile + CV Studio Theme System
-// Single source of truth for typography, Tailwind HSL theme, semantic surfaces,
-// Code & Cafe brand palette, legacy --color-01..14 aliases, and 14 synchronized
-// theme presets (6 Signature + 8 Iconic Dev, each supporting Light & Dark mode
-// both globally on :root and scoped on [data-cv-theme-preset] CV containers).
-// =============================================================================
+/* =============================================================================
+   Design Tokens — Unified Synchronized Web + Mobile + CV Studio Theme System
+   Single source of truth for typography, Tailwind HSL theme, semantic surfaces,
+   Code & Cafe brand palette, legacy --color-01..14 aliases, and 14 synchronized
+   theme presets (6 Signature + 8 Iconic Dev, each supporting Light & Dark mode
+   both globally on :root and scoped on [data-cv-theme-preset] CV containers).
+   ============================================================================= */
 
 /* ---------------------------------------------------------------------------
    0. Scoped CV Container Polarity Defaults (zero-specificity :where resets)

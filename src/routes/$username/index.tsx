@@ -18,7 +18,7 @@ import PublicCvClient from '@/components/pages/PublicCvClient';
 import { JsonLd } from '@/components/seo/JsonLd';
 
 import { type IPublicCvLoaderData, getPublicCvDataFn } from '@/server/loaders';
-import cvCss from '@/styles/cv.scss?url';
+import cvCss from '@/styles/cv.css?url';
 
 export const Route = createFileRoute('/$username/')({
   loader: async ({ params }) => {
