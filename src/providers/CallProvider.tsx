@@ -808,7 +808,10 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         syncRoomToState();
         void refreshDevices();
       });
+      let hasConnected = false;
+
       room.on(lk.RoomEvent.Disconnected, () => {
+        if (!hasConnected) return;
         if (roomRef.current !== room) return;
         roomRef.current = null;
         activeSpeakersRef.current = [];
@@ -831,36 +834,65 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
 
       try {
         await room.connect(tokenRes.livekitUrl, tokenRes.token);
+        hasConnected = true;
       } catch (connectErr) {
         if (connectAttemptRef.current !== attemptId) {
+          intentionalDisconnectRef.current = true;
           try {
+            room.removeAllListeners();
             await room.disconnect(true);
           } catch {
             // noop
+          } finally {
+            intentionalDisconnectRef.current = false;
           }
           return;
         }
-        roomRef.current = null;
+        if (roomRef.current === room) {
+          roomRef.current = null;
+        }
+        activeSpeakersRef.current = [];
+        intentionalDisconnectRef.current = true;
         try {
           room.removeAllListeners();
           await room.disconnect(true);
         } catch {
           // noop
+        } finally {
+          intentionalDisconnectRef.current = false;
         }
-        const rawErrMsg = connectErr instanceof Error ? connectErr.message : '';
+        const rawErrMsg =
+          connectErr instanceof Error ? connectErr.message.trim() : '';
+        const localizedFallback = tRef.current('call.errorConnectFailed');
+        const errorMessage =
+          rawErrMsg && rawErrMsg !== localizedFallback
+            ? `${localizedFallback} (${rawErrMsg})`
+            : localizedFallback;
         setActiveSession((prev) =>
           prev && prev.call.id === call.id
             ? {
                 ...prev,
                 phase: 'error',
+                minimized: false,
                 errorCode: 'LIVEKIT_CONNECT_FAILED',
-                errorMessage:
-                  rawErrMsg || tRef.current('call.errorConnectFailed'),
+                errorMessage,
               }
             : prev,
         );
-        // Notify backend we couldn't stay in the call
-        void leaveCallRequest(call.id).catch(() => {});
+        if (activeSessionRef.current?.call.id !== call.id) {
+          showCallNotice(errorMessage);
+        }
+        // Notify backend we couldn't stay in the call (at most once)
+        if (!leavingCallIdsRef.current.has(call.id)) {
+          leavingCallIdsRef.current.add(call.id);
+          void leaveCallRequest(call.id)
+            .catch(() => {
+              // Ignore cleanup leave errors
+            })
+            .finally(() => {
+              leavingCallIdsRef.current.delete(call.id);
+            });
+        }
         return;
       }
 
@@ -1363,7 +1395,10 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
           setIncomingCall(null);
         }
 
-        if (activeSessionRef.current?.call.id === call.id) {
+        if (
+          activeSessionRef.current?.call.id === call.id &&
+          activeSessionRef.current.phase !== 'error'
+        ) {
           connectAttemptRef.current += 1;
           void disconnectCurrentRoom();
           setActiveSession(null);
