@@ -10,6 +10,7 @@ import {
   MessageCircle,
   Minus,
   Paperclip,
+  Phone,
   Plus,
   RotateCcw,
   Search,
@@ -17,6 +18,7 @@ import {
   Smile,
   UserPlus,
   Users,
+  Video,
   X,
 } from 'lucide-react';
 import React, {
@@ -34,6 +36,7 @@ import {
   useMobileVisualViewport,
 } from '@/hooks/useChatKeyboardScroll';
 
+import ActiveCallBanner from '@/components/call/ActiveCallBanner';
 import {
   ChatConversationAvatar,
   ChatUserAvatar,
@@ -47,6 +50,7 @@ import GroupAddMembersPicker from '@/components/chat/GroupAddMembersPicker';
 import SharedPostCard from '@/components/chat/SharedPostCard';
 import { Skeleton } from '@/components/ui/skeleton';
 
+import { useCallActions, useCallDirectory } from '@/providers/CallProvider';
 import { useChat } from '@/providers/ChatProvider';
 import { searchChatUsersRequest } from '@/requests/chat';
 import { isApiError } from '@/utils/error';
@@ -267,6 +271,9 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
   const activeLang = i18n.resolvedLanguage || i18n.language || 'vi';
   const pathname = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
+  const { startCall } = useCallActions();
+  const { isBusyStarting } = useCallDirectory();
+
   const {
     mounted,
     isAuthenticated,
@@ -794,6 +801,34 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
             )}
 
             <div className="flex items-center gap-1">
+              {dockView === 'thread' && activeConversation && (
+                <>
+                  <button
+                    type="button"
+                    disabled={isBusyStarting}
+                    onClick={() =>
+                      void startCall(activeConversation.id, 'audio')
+                    }
+                    title={t('call.startAudioCall')}
+                    aria-label={t('call.startAudioCall')}
+                    className="inline-flex items-center justify-center rounded-full p-1.5 text-[var(--color-02)] transition-colors hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Phone className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isBusyStarting}
+                    onClick={() =>
+                      void startCall(activeConversation.id, 'video')
+                    }
+                    title={t('call.startVideoCall')}
+                    aria-label={t('call.startVideoCall')}
+                    className="inline-flex items-center justify-center rounded-full p-1.5 text-[var(--color-02)] transition-colors hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Video className="h-4 w-4" />
+                  </button>
+                </>
+              )}
               {dockView === 'thread' &&
                 activeConversation?.kind === 'group' && (
                   <button
@@ -1206,6 +1241,12 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
           {/* ACTIVE THREAD VIEW */}
           {dockView === 'thread' && (
             <div className="flex min-h-0 flex-1 flex-col">
+              {activeConversation && (
+                <ActiveCallBanner
+                  conversationId={activeConversation.id}
+                  compact
+                />
+              )}
               {memberFeedback && (
                 <div
                   role="status"

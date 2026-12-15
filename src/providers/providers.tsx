@@ -8,6 +8,7 @@ import { getBrowserCookies } from '@/lib/axios';
 
 import { persistor, store } from '@/store/auth.store';
 
+import { CallProvider } from '@/providers/CallProvider';
 import { ChatProvider } from '@/providers/ChatProvider';
 import { I18nProviders } from '@/providers/i18n-provider';
 import { NotificationProvider } from '@/providers/NotificationProvider';
@@ -40,7 +41,9 @@ export function AppProviders({
         <Provider store={store}>
           <I18nProviders initialLang={initialLang}>
             <NotificationProvider>
-              <ChatProvider>{children}</ChatProvider>
+              <ChatProvider>
+                <CallProvider>{children}</CallProvider>
+              </ChatProvider>
             </NotificationProvider>
           </I18nProviders>
         </Provider>

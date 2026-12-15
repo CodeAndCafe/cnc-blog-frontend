@@ -16,6 +16,8 @@ const ForwardPostModal = lazy(
   () => import('@/components/chat/ForwardPostModal'),
 );
 
+const CallOverlayRoot = lazy(() => import('@/components/call/CallOverlayRoot'));
+
 export default function MainLayout({
   children,
   ...props
@@ -56,6 +58,7 @@ export default function MainLayout({
         <Suspense fallback={null}>
           <BlogChatRightDock />
           {forwardModalPost ? <ForwardPostModal /> : null}
+          <CallOverlayRoot />
         </Suspense>
       )}
     </div>

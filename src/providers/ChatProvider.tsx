@@ -157,6 +157,10 @@ export interface IChatActionsContextValue {
   dmPostAuthor: (
     post: IChatPostShareTarget,
   ) => Promise<IForwardPostResponse | null>;
+  subscribeCallEvents: (
+    listener: (event: IChatStreamEvent) => void,
+  ) => () => void;
+  subscribeCallResync: (listener: () => void) => () => void;
 }
 
 export interface IChatStoreContextValue {
@@ -255,6 +259,27 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const currentUserIdRef = useRef<string>('');
   const tokenRef = useRef<string>('');
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const callEventListenersRef = useRef<Set<(event: IChatStreamEvent) => void>>(
+    new Set(),
+  );
+  const callResyncListenersRef = useRef<Set<() => void>>(new Set());
+
+  const subscribeCallEvents = useCallback(
+    (listener: (event: IChatStreamEvent) => void) => {
+      callEventListenersRef.current.add(listener);
+      return () => {
+        callEventListenersRef.current.delete(listener);
+      };
+    },
+    [],
+  );
+
+  const subscribeCallResync = useCallback((listener: () => void) => {
+    callResyncListenersRef.current.add(listener);
+    return () => {
+      callResyncListenersRef.current.delete(listener);
+    };
+  }, []);
 
   useEffect(() => {
     startTransition(() => {
@@ -690,6 +715,13 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       if (activeId) {
         void loadMessages(activeId, { force: true });
       }
+      callResyncListenersRef.current.forEach((listener) => {
+        try {
+          listener();
+        } catch {
+          // Isolate call resync listener errors from chat SSE stream
+        }
+      });
     };
 
     const handleConnected = (event: MessageEvent<string>) => {
@@ -820,6 +852,18 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
             } else if (!currentUserIdRef.current) {
               void refreshConversations();
             }
+            break;
+          }
+          case 'call_started':
+          case 'call_updated':
+          case 'call_ended': {
+            callEventListenersRef.current.forEach((listener) => {
+              try {
+                listener(payload);
+              } catch {
+                // Isolate call event listener errors from chat SSE stream
+              }
+            });
             break;
           }
           default:
@@ -1285,6 +1329,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       closeForwardModal,
       forwardPost,
       dmPostAuthor,
+      subscribeCallEvents,
+      subscribeCallResync,
     }),
     [
       setActiveConversationId,
@@ -1302,6 +1348,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       closeForwardModal,
       forwardPost,
       dmPostAuthor,
+      subscribeCallEvents,
+      subscribeCallResync,
     ],
   );
 

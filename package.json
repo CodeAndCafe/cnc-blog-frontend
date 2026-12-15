@@ -38,6 +38,7 @@
     "date-fns": "^4.1.0",
     "dayjs": "^1.11.13",
     "i18next": "^25.6.3",
+    "livekit-client": "^2.26.3",
     "lucide-react": "^0.428.0",
     "nitro": "3.0.261211-rc",
     "react": "^18.3.1",

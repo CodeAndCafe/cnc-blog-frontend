@@ -1,3 +1,5 @@
+import type { IChatCall } from '@/types/model/call';
+
 export type ChatConversationKind = 'direct' | 'group';
 
 export interface IChatUserDirectory {
@@ -97,7 +99,10 @@ export type ChatStreamEventKind =
   | 'message_created'
   | 'conversation_created'
   | 'conversation_updated'
-  | 'conversation_read';
+  | 'conversation_read'
+  | 'call_started'
+  | 'call_updated'
+  | 'call_ended';
 
 export interface IChatStreamConnectedEvent {
   totalUnread: number;
@@ -108,6 +113,7 @@ export interface IChatStreamEvent {
   totalUnread: number;
   conversation?: IChatConversation;
   message?: IChatMessage;
+  call?: IChatCall;
   conversationId?: string;
   readerUserId?: string;
   lastReadAt?: string;

@@ -13,6 +13,7 @@ import {
   MessageCircle,
   PanelRight,
   Paperclip,
+  Phone,
   Plus,
   RotateCcw,
   Search,
@@ -20,6 +21,7 @@ import {
   Smile,
   UserPlus,
   Users,
+  Video,
   X,
 } from 'lucide-react';
 import React, {
@@ -37,6 +39,7 @@ import {
   useMobileVisualViewport,
 } from '@/hooks/useChatKeyboardScroll';
 
+import ActiveCallBanner from '@/components/call/ActiveCallBanner';
 import {
   ChatConversationAvatar,
   ChatUserAvatar,
@@ -50,6 +53,7 @@ import GroupAddMembersPicker from '@/components/chat/GroupAddMembersPicker';
 import SharedPostCard from '@/components/chat/SharedPostCard';
 import { Skeleton } from '@/components/ui/skeleton';
 
+import { useCallActions, useCallDirectory } from '@/providers/CallProvider';
 import { useChat } from '@/providers/ChatProvider';
 import { searchChatUsersRequest } from '@/requests/chat';
 import { isApiError } from '@/utils/error';
@@ -286,6 +290,9 @@ export default function MessengerWorkspace() {
     () => new URLSearchParams(searchStr).get('c') || '',
     [searchStr],
   );
+
+  const { startCall } = useCallActions();
+  const { isBusyStarting } = useCallDirectory();
 
   const {
     mounted,
@@ -1660,6 +1667,28 @@ export default function MessengerWorkspace() {
               </div>
 
               <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={isBusyStarting}
+                  onClick={() => void startCall(activeConversation.id, 'audio')}
+                  title={t('call.startAudioCall')}
+                  aria-label={t('call.startAudioCall')}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-foreground/25 text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:bg-primary/10 hover:text-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:w-9"
+                >
+                  <Phone className="h-4 w-4" />
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isBusyStarting}
+                  onClick={() => void startCall(activeConversation.id, 'video')}
+                  title={t('call.startVideoCall')}
+                  aria-label={t('call.startVideoCall')}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-foreground/25 text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:bg-primary/10 hover:text-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:w-9"
+                >
+                  <Video className="h-4 w-4" />
+                </button>
+
                 {activeConversation.kind === 'group' && (
                   <button
                     type="button"
@@ -1712,6 +1741,8 @@ export default function MessengerWorkspace() {
                 </button>
               </div>
             </header>
+
+            <ActiveCallBanner conversationId={activeConversation.id} />
 
             {/* Messages Scroll Area */}
             <div
