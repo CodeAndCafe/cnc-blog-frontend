@@ -14,6 +14,8 @@ import React, {
 import { useCookies } from 'react-cookie';
 import { useTranslation } from 'react-i18next';
 
+import { clearChatAttachmentBlobCache } from '@/hooks/useChatAttachmentBlobUrl';
+
 import {
   getPostAuthorId,
   getPostShareRef,
@@ -32,6 +34,8 @@ import {
   getChatStreamUrl,
   markChatConversationReadRequest,
   sendChatMessageRequest,
+  toggleChatMessageReactionRequest,
+  uploadChatAttachmentsRequest,
 } from '@/requests/chat';
 import { isValidUuid } from '@/utils/auth';
 import { isApiError } from '@/utils/error';
@@ -40,12 +44,15 @@ import type {
   IChatConversation,
   IChatMessage,
   IChatPostShareTarget,
+  IChatReactionSummary,
   IChatStreamConnectedEvent,
   IChatStreamEvent,
   IForwardModalOptions,
   IForwardPostPayload,
   IForwardPostResponse,
   ISendChatMessageResponse,
+  IToggleChatReactionResponse,
+  IUploadChatAttachmentsResponse,
 } from '@/types/model/chat';
 
 export type ChatDockView = 'list' | 'thread';
@@ -109,6 +116,65 @@ function classifyLoadMessagesError(error: unknown): LoadMessagesStatus {
   return 'error';
 }
 
+function applyOptimisticReactionToggle(
+  existing: IChatReactionSummary[] | undefined,
+  emoji: string,
+  userId: string,
+): IChatReactionSummary[] {
+  const list = Array.isArray(existing) ? existing : [];
+  const idx = list.findIndex((item) => item.emoji === emoji);
+  if (idx === -1) {
+    return [
+      ...list,
+      {
+        emoji,
+        count: 1,
+        userIds: userId ? [userId] : [],
+        reactedByMe: true,
+      },
+    ];
+  }
+
+  const target = list[idx];
+  const alreadyReacted =
+    target.reactedByMe || (Boolean(userId) && target.userIds.includes(userId));
+
+  if (alreadyReacted) {
+    const nextUserIds = userId
+      ? target.userIds.filter((id) => id !== userId)
+      : target.userIds;
+    const nextCount = Math.max(0, target.count - 1);
+    if (nextCount <= 0) {
+      return [...list.slice(0, idx), ...list.slice(idx + 1)];
+    }
+    return list.map((item, i) =>
+      i === idx
+        ? {
+            ...item,
+            count: nextCount,
+            userIds: nextUserIds,
+            reactedByMe: false,
+          }
+        : item,
+    );
+  }
+
+  const nextUserIds =
+    userId && !target.userIds.includes(userId)
+      ? [...target.userIds, userId]
+      : target.userIds;
+  return list.map((item, i) =>
+    i === idx
+      ? {
+          ...item,
+          count: item.count + 1,
+          userIds: nextUserIds,
+          reactedByMe: true,
+        }
+      : item,
+  );
+}
+
 export interface IChatMetaContextValue {
   mounted: boolean;
   isAuthenticated: boolean;
@@ -130,6 +196,19 @@ export interface IChatActionsContextValue {
     content: string,
     sharedPostRef?: string,
   ) => Promise<ISendChatMessageResponse | null>;
+  sendAttachmentsMessage: (
+    conversationId: string,
+    files: File[],
+    opts?: {
+      content?: string;
+      onUploadProgress?: (percent: number) => void;
+    },
+  ) => Promise<IUploadChatAttachmentsResponse | null>;
+  toggleMessageReaction: (
+    conversationId: string,
+    messageId: string,
+    emoji: string,
+  ) => Promise<IToggleChatReactionResponse | null>;
   markRead: (conversationId: string) => Promise<void>;
   openDirectChat: (
     recipientUserId: string,
@@ -247,6 +326,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   );
   const markingReadRef = useRef<Set<string>>(new Set());
   const conversationsRef = useRef<IChatConversation[]>([]);
+  const messagesByConversationRef = useRef<Record<string, IChatMessage[]>>({});
+  messagesByConversationRef.current = messagesByConversation;
+  const reactionReqSeqRef = useRef<Map<string, number>>(new Map());
   const conversationsErrorRef = useRef<string | null>(null);
   const activeConversationIdRef = useRef<string | null>(null);
   const prevTokenRef = useRef<string | null>(null);
@@ -642,6 +724,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       markingReadRef.current.clear();
       globalSseMessageSeqRef.current = 0;
       convSseMessageSeqRef.current.clear();
+      reactionReqSeqRef.current.clear();
+      clearChatAttachmentBlobCache();
       conversationsErrorRef.current = null;
       startTransition(() => {
         setSessionVersion((v) => v + 1);
@@ -757,6 +841,28 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         const payload = JSON.parse(event.data) as IChatStreamEvent;
         if (!payload || !payload.kind) return;
 
+        // Reaction updates patch ONLY message.reactions in place: never touch
+        // totalUnread, conversation unreadCount/lastMessageAt, or auto-scroll counters.
+        if (payload.kind === 'message_reaction_updated') {
+          const convId = payload.conversationId;
+          const msgId = payload.messageId;
+          if (convId && msgId && Array.isArray(payload.reactions)) {
+            const nextReactions = payload.reactions;
+            setMessagesByConversation((prev) => {
+              const list = prev[convId];
+              if (!list || list.length === 0) return prev;
+              let changed = false;
+              const nextList = list.map((msg) => {
+                if (msg.id !== msgId) return msg;
+                changed = true;
+                return { ...msg, reactions: nextReactions };
+              });
+              return changed ? { ...prev, [convId]: nextList } : prev;
+            });
+          }
+          return;
+        }
+
         if (typeof payload.totalUnread === 'number') {
           setTotalUnread(payload.totalUnread);
         }
@@ -798,13 +904,17 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                   const isOwn =
                     Boolean(currentUserIdRef.current) &&
                     incomingMsg.sender?.id === currentUserIdRef.current;
+                  const firstAttachment = incomingMsg.attachments?.[0];
+                  const attachmentCount = incomingMsg.attachments?.length || 0;
                   const preview =
                     incomingMsg.content?.trim() ||
                     (incomingMsg.sharedPost
                       ? tRef.current('chat.sharedPostPreview', {
                           title: incomingMsg.sharedPost.title,
                         })
-                      : '');
+                      : attachmentCount > 0
+                        ? firstAttachment?.fileName || ''
+                        : '');
                   updateConversations((prev) =>
                     sortConversations(
                       prev.map((c) =>
@@ -1013,6 +1123,138 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       return res;
     },
     [updateConversations],
+  );
+
+  const sendAttachmentsMessage = useCallback(
+    async (
+      conversationId: string,
+      files: File[],
+      opts?: {
+        content?: string;
+        onUploadProgress?: (percent: number) => void;
+      },
+    ): Promise<IUploadChatAttachmentsResponse | null> => {
+      if (!tokenRef.current || !conversationId || files.length === 0) {
+        return null;
+      }
+
+      const res = await uploadChatAttachmentsRequest(
+        conversationId,
+        files,
+        opts,
+      );
+
+      if (res?.conversation) {
+        updateConversations((prev) =>
+          upsertConversations(prev, [res.conversation]),
+        );
+      }
+      if (res?.message) {
+        const mergedMessage: IChatMessage =
+          !res.message.attachments?.length && res.attachments?.length
+            ? { ...res.message, attachments: res.attachments }
+            : res.message;
+        setMessagesByConversation((prev) => ({
+          ...prev,
+          [conversationId]: mergeMessagesDeduped(prev[conversationId] || [], [
+            mergedMessage,
+          ]),
+        }));
+      }
+
+      return res;
+    },
+    [updateConversations],
+  );
+
+  const toggleMessageReaction = useCallback(
+    async (
+      conversationId: string,
+      messageId: string,
+      emoji: string,
+    ): Promise<IToggleChatReactionResponse | null> => {
+      const trimmedEmoji = emoji.trim();
+      if (!tokenRef.current || !conversationId || !messageId || !trimmedEmoji) {
+        return null;
+      }
+
+      const epoch = sessionEpochRef.current;
+      const reqSeq = (reactionReqSeqRef.current.get(messageId) || 0) + 1;
+      reactionReqSeqRef.current.set(messageId, reqSeq);
+
+      const currentList = messagesByConversationRef.current[conversationId] || [];
+      const targetMsg = currentList.find((msg) => msg.id === messageId);
+      const prevReactions = targetMsg?.reactions;
+      const optimisticReactions = applyOptimisticReactionToggle(
+        prevReactions,
+        trimmedEmoji,
+        currentUserIdRef.current,
+      );
+
+      setMessagesByConversation((prev) => {
+        const list = prev[conversationId];
+        if (!list || list.length === 0) return prev;
+        let changed = false;
+        const nextList = list.map((msg) => {
+          if (msg.id !== messageId) return msg;
+          changed = true;
+          return { ...msg, reactions: optimisticReactions };
+        });
+        return changed ? { ...prev, [conversationId]: nextList } : prev;
+      });
+
+      try {
+        const res = await toggleChatMessageReactionRequest(
+          messageId,
+          trimmedEmoji,
+        );
+        if (sessionEpochRef.current !== epoch) {
+          return null;
+        }
+        if (
+          reactionReqSeqRef.current.get(messageId) === reqSeq &&
+          Array.isArray(res?.reactions)
+        ) {
+          const reconciledReactions = res.reactions;
+          setMessagesByConversation((prev) => {
+            const list = prev[conversationId];
+            if (!list || list.length === 0) return prev;
+            let changed = false;
+            const nextList = list.map((msg) => {
+              if (msg.id !== messageId) return msg;
+              changed = true;
+              return { ...msg, reactions: reconciledReactions };
+            });
+            return changed ? { ...prev, [conversationId]: nextList } : prev;
+          });
+        }
+        return res;
+      } catch (error: unknown) {
+        if (
+          sessionEpochRef.current === epoch &&
+          reactionReqSeqRef.current.get(messageId) === reqSeq
+        ) {
+          setMessagesByConversation((prev) => {
+            const list = prev[conversationId];
+            if (!list || list.length === 0) return prev;
+            let changed = false;
+            const nextList = list.map((msg) => {
+              if (msg.id !== messageId) return msg;
+              changed = true;
+              return { ...msg, reactions: prevReactions };
+            });
+            return changed ? { ...prev, [conversationId]: nextList } : prev;
+          });
+          const errMessage =
+            isApiError(error) && error.message.trim()
+              ? error.message.trim()
+              : tRef.current('chat.reactionFailed');
+          showNotice(errMessage);
+        }
+        return null;
+      }
+    },
+    [showNotice],
   );
 
   const openDirectChat = useCallback(
@@ -1319,6 +1561,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       refreshConversations,
       loadMessages,
       sendMessage,
+      sendAttachmentsMessage,
+      toggleMessageReaction,
       markRead,
       openDirectChat,
       createGroup,
@@ -1338,6 +1582,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       refreshConversations,
       loadMessages,
       sendMessage,
+      sendAttachmentsMessage,
+      toggleMessageReaction,
       markRead,
       openDirectChat,
       createGroup,

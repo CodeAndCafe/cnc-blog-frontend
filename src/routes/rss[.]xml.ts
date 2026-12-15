@@ -31,9 +31,17 @@ function toRfc822Date(raw?: string | null): string | undefined {
 }
 
 function guessImageMimeType(url: string): string {
-  const lower = url.toLowerCase();
+  let pathname = url;
+  try {
+    pathname = new URL(url, 'https://codeandcafe.com').pathname;
+  } catch {
+    pathname = url.split(/[?#]/, 1)[0] ?? url;
+  }
+  const lower = pathname.toLowerCase();
   if (lower.endsWith('.png')) return 'image/png';
   if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.gif')) return 'image/gif';
+  if (lower.endsWith('.avif')) return 'image/avif';
   return 'image/jpeg';
 }
 

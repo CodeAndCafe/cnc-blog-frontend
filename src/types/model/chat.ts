@@ -28,12 +28,32 @@ export interface ISharedPostPreview {
   authorFullName: string;
 }
 
+export type ChatAttachmentKind = 'image' | 'video' | 'audio' | 'file';
+
+export interface IChatAttachment {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  kind: ChatAttachmentKind;
+  downloadUrl: string;
+}
+
+export interface IChatReactionSummary {
+  emoji: string;
+  count: number;
+  userIds: string[];
+  reactedByMe: boolean;
+}
+
 export interface IChatMessage {
   id: string;
   conversationId: string;
   sender: IChatUserDirectory;
   content: string;
   sharedPost?: ISharedPostPreview;
+  attachments?: IChatAttachment[];
+  reactions?: IChatReactionSummary[];
   createdAt: string;
 }
 
@@ -75,6 +95,20 @@ export interface ISendChatMessageResponse {
   conversation: IChatConversation;
 }
 
+export interface IUploadChatAttachmentsResponse {
+  message: IChatMessage;
+  conversation: IChatConversation;
+  attachments: IChatAttachment[];
+}
+
+export interface IToggleChatReactionResponse {
+  conversationId: string;
+  messageId: string;
+  emoji: string;
+  reacted: boolean;
+  reactions: IChatReactionSummary[];
+}
+
 export interface IForwardPostPayload {
   postRef: string;
   conversationIds?: string[];
@@ -97,6 +131,7 @@ export interface IMarkConversationReadResponse {
 
 export type ChatStreamEventKind =
   | 'message_created'
+  | 'message_reaction_updated'
   | 'conversation_created'
   | 'conversation_updated'
   | 'conversation_read'
@@ -117,6 +152,11 @@ export interface IChatStreamEvent {
   conversationId?: string;
   readerUserId?: string;
   lastReadAt?: string;
+  messageId?: string;
+  actorUserId?: string;
+  emoji?: string;
+  reacted?: boolean;
+  reactions?: IChatReactionSummary[];
 }
 
 export interface IChatPostAuthorPreview {

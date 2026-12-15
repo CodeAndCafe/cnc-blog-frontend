@@ -12,6 +12,8 @@ import type {
   IForwardPostResponse,
   IMarkConversationReadResponse,
   ISendChatMessageResponse,
+  IToggleChatReactionResponse,
+  IUploadChatAttachmentsResponse,
 } from '@/types/model/chat';
 
 export const searchChatUsersRequest = (q = '', limit = 20) => {
@@ -79,6 +81,81 @@ export const sendChatMessageRequest = (
     .post<ISendChatMessageResponse>(
       `${API_URL.CHAT}/conversations/${encodeURIComponent(conversationId)}/messages`,
       payload,
+    )
+    .then((res) => res.data);
+};
+
+export const uploadChatAttachmentsRequest = (
+  conversationId: string,
+  files: File[],
+  opts?: {
+    content?: string;
+    onUploadProgress?: (percent: number) => void;
+  },
+) => {
+  const formData = new FormData();
+  for (const file of files) {
+    formData.append('file', file);
+  }
+  const trimmedContent = opts?.content?.trim();
+  if (trimmedContent) {
+    formData.append('content', trimmedContent);
+  }
+
+  return axios
+    .post<IUploadChatAttachmentsResponse>(
+      `${API_URL.CHAT}/conversations/${encodeURIComponent(conversationId)}/attachments`,
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+        timeout: 120_000,
+        onUploadProgress: opts?.onUploadProgress
+          ? (event) => {
+              const total = event.total || 0;
+              if (total > 0) {
+                const percent = Math.min(
+                  100,
+                  Math.max(0, Math.round((event.loaded * 100) / total)),
+                );
+                opts.onUploadProgress?.(percent);
+              }
+            }
+          : undefined,
+      },
+    )
+    .then((res) => res.data);
+};
+
+export const fetchChatAttachmentBlob = (
+  downloadUrl: string,
+  opts?: {
+    inline?: boolean;
+    signal?: AbortSignal;
+  },
+) => {
+  const params =
+    opts?.inline && !downloadUrl.includes('inline=') ? { inline: 1 } : undefined;
+
+  return axios
+    .get<Blob>(downloadUrl, {
+      responseType: 'blob',
+      timeout: 120_000,
+      params,
+      signal: opts?.signal,
+    })
+    .then((res) => res.data);
+};
+
+export const toggleChatMessageReactionRequest = (
+  messageId: string,
+  emoji: string,
+) => {
+  return axios
+    .post<IToggleChatReactionResponse>(
+      `${API_URL.CHAT}/messages/${encodeURIComponent(messageId)}/reactions`,
+      { emoji },
     )
     .then((res) => res.data);
 };

@@ -8,6 +8,7 @@ import {
   Check,
   ExternalLink,
   FileText,
+  Image as ImageIcon,
   Loader2,
   LogIn,
   MessageCircle,
@@ -19,15 +20,18 @@ import {
   Search,
   SendHorizontal,
   Smile,
+  Upload,
   UserPlus,
   Users,
   Video,
   X,
 } from 'lucide-react';
 import React, {
+  forwardRef,
   startTransition,
   useCallback,
   useEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
@@ -40,15 +44,30 @@ import {
 } from '@/hooks/useChatKeyboardScroll';
 
 import ActiveCallBanner from '@/components/call/ActiveCallBanner';
+import ChatAttachmentComposerStrip, {
+  type IPendingChatAttachment,
+  isPreviewableImageFile,
+  validateIncomingChatFiles,
+} from '@/components/chat/ChatAttachmentComposerStrip';
 import {
   ChatConversationAvatar,
   ChatUserAvatar,
 } from '@/components/chat/ChatAvatar';
+import ChatEmojiPickerPopover from '@/components/chat/ChatEmojiPickerPopover';
 import {
   formatUnreadBadge,
   getConversationDisplayTitle,
   getConversationSubtitle,
 } from '@/components/chat/chatHelpers';
+import ChatMessageAttachments, {
+  AuthenticatedImageTile,
+  ChatAttachmentLightbox,
+  ChatFileCard,
+} from '@/components/chat/ChatMessageAttachments';
+import {
+  ChatMessageReactionBar,
+  ChatMessageReactionPills,
+} from '@/components/chat/ChatMessageReactions';
 import GroupAddMembersPicker from '@/components/chat/GroupAddMembersPicker';
 import SharedPostCard from '@/components/chat/SharedPostCard';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -61,12 +80,35 @@ import { formatFullTimestamp, formatRelativeTime } from '@/utils/realtimeUi';
 import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
 
 import type {
+  IChatAttachment,
   IChatUserDirectory,
   ISendChatMessageResponse,
   ISharedPostPreview,
+  IUploadChatAttachmentsResponse,
 } from '@/types/model/chat';
 
 type MessengerFilter = 'all' | 'unread' | 'group';
+
+function normalizeClipboardFile(file: File, index: number): File {
+  if (file.name && file.name.trim()) return file;
+  const ext = (file.type || 'image/png').split('/')[1] || 'png';
+  return new File([file], `pasted-image-${Date.now()}-${index}.${ext}`, {
+    type: file.type || 'image/png',
+  });
+}
+
+function isInteractiveMessageTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return Boolean(
+    target.closest(
+      'a, button, input, textarea, [role="button"], [role="dialog"]',
+    ),
+  );
+}
+
+interface MessengerChatComposerHandle {
+  addFiles: (files: File[]) => void;
+}
 
 interface MessengerChatComposerProps {
   conversationId: string | null;
@@ -75,207 +117,554 @@ interface MessengerChatComposerProps {
     content: string,
     sharedPostRef?: string,
   ) => Promise<ISendChatMessageResponse | null>;
+  sendAttachmentsMessage: (
+    conversationId: string,
+    files: File[],
+    opts?: {
+      content?: string;
+      onUploadProgress?: (percent: number) => void;
+    },
+  ) => Promise<IUploadChatAttachmentsResponse | null>;
   onFocus: () => void;
   onBeforeSend: () => void;
   isKeyboardOverlay: boolean;
   isDesktop: boolean;
 }
 
-const MessengerChatComposer = React.memo(function MessengerChatComposer({
-  conversationId,
-  sendMessage,
-  onFocus,
-  onBeforeSend,
-  isKeyboardOverlay,
-  isDesktop,
-}: MessengerChatComposerProps) {
-  const { t } = useTranslation();
-  const [draftsByConversation, setDraftsByConversation] = useState<
-    Record<string, string>
-  >({});
-  const [sendingByConversation, setSendingByConversation] = useState<
-    Record<string, boolean>
-  >({});
-  const [sendErrorByConversation, setSendErrorByConversation] = useState<
-    Record<string, string>
-  >({});
+const MessengerChatComposer = React.memo(
+  forwardRef<MessengerChatComposerHandle, MessengerChatComposerProps>(
+    function MessengerChatComposer(
+      {
+        conversationId,
+        sendMessage,
+        sendAttachmentsMessage,
+        onFocus,
+        onBeforeSend,
+        isKeyboardOverlay,
+        isDesktop,
+      },
+      ref,
+    ) {
+      const { t } = useTranslation();
+      const [draftsByConversation, setDraftsByConversation] = useState<
+        Record<string, string>
+      >({});
+      const [pendingFilesByConversation, setPendingFilesByConversation] =
+        useState<Record<string, IPendingChatAttachment[]>>({});
+      const [uploadProgressByConversation, setUploadProgressByConversation] =
+        useState<Record<string, number | null>>({});
+      const [sendingByConversation, setSendingByConversation] = useState<
+        Record<string, boolean>
+      >({});
+      const [sendErrorByConversation, setSendErrorByConversation] = useState<
+        Record<string, string>
+      >({});
 
-  const composerRef = useRef<HTMLTextAreaElement | null>(null);
-  const draftsRef = useRef<Record<string, string>>({});
-  draftsRef.current = draftsByConversation;
-  const sendingConversationsRef = useRef<Set<string>>(new Set());
+      const composerRef = useRef<HTMLTextAreaElement | null>(null);
+      const fileInputRef = useRef<HTMLInputElement | null>(null);
+      const draftsRef = useRef<Record<string, string>>({});
+      draftsRef.current = draftsByConversation;
+      const pendingFilesRef = useRef<Record<string, IPendingChatAttachment[]>>(
+        {},
+      );
+      pendingFilesRef.current = pendingFilesByConversation;
+      const sendingConversationsRef = useRef<Set<string>>(new Set());
+      const objectUrlsRef = useRef<Set<string>>(new Set());
+      const localIdSeqRef = useRef<number>(0);
 
-  const draft = conversationId
-    ? (draftsByConversation[conversationId] ?? '')
-    : '';
-  const isSending = conversationId
-    ? Boolean(sendingByConversation[conversationId])
-    : false;
-  const sendError = conversationId
-    ? (sendErrorByConversation[conversationId] ?? '')
-    : '';
+      useEffect(() => {
+        const urls = objectUrlsRef.current;
+        return () => {
+          urls.forEach((url) => URL.revokeObjectURL(url));
+          urls.clear();
+        };
+      }, []);
 
-  useEffect(() => {
-    const el = composerRef.current;
-    if (!el) return;
-    if (!draft) {
-      el.style.height = '';
-      return;
-    }
-    const rafId = window.requestAnimationFrame(() => {
-      el.style.height = 'auto';
-      el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
-    });
-    return () => window.cancelAnimationFrame(rafId);
-  }, [draft, conversationId]);
+      const draft = conversationId
+        ? (draftsByConversation[conversationId] ?? '')
+        : '';
+      const pendingFiles = useMemo(
+        () =>
+          conversationId ? (pendingFilesByConversation[conversationId] ?? []) : [],
+        [conversationId, pendingFilesByConversation],
+      );
+      const uploadProgress = conversationId
+        ? (uploadProgressByConversation[conversationId] ?? null)
+        : null;
+      const isSending = conversationId
+        ? Boolean(sendingByConversation[conversationId])
+        : false;
+      const sendError = conversationId
+        ? (sendErrorByConversation[conversationId] ?? '')
+        : '';
 
-  const handleDraftChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    if (!conversationId) return;
-    const nextVal = e.target.value;
-    setDraftsByConversation((prev) => ({ ...prev, [conversationId]: nextVal }));
-  };
+      useEffect(() => {
+        const el = composerRef.current;
+        if (!el) return;
+        if (!draft) {
+          el.style.height = '';
+          return;
+        }
+        const rafId = window.requestAnimationFrame(() => {
+          el.style.height = 'auto';
+          el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+        });
+        return () => window.cancelAnimationFrame(rafId);
+      }, [draft, conversationId]);
 
-  const handleSendMessage = useCallback(async () => {
-    const targetConvId = conversationId;
-    if (!targetConvId) return;
-    if (sendingConversationsRef.current.has(targetConvId)) return;
+      const addFiles = useCallback(
+        (incoming: File[]) => {
+          const targetConvId = conversationId;
+          if (!targetConvId || incoming.length === 0) return;
+          if (sendingConversationsRef.current.has(targetConvId)) return;
 
-    const content = (draftsRef.current[targetConvId] || '').trim();
-    if (!content) return;
+          const existing = pendingFilesRef.current[targetConvId] ?? [];
+          const { accepted, error } = validateIncomingChatFiles(
+            existing,
+            incoming,
+            t,
+          );
 
-    sendingConversationsRef.current.add(targetConvId);
-    setSendingByConversation((prev) => ({ ...prev, [targetConvId]: true }));
-    setSendErrorByConversation((prev) => {
-      if (!prev[targetConvId]) return prev;
-      const next = { ...prev };
-      delete next[targetConvId];
-      return next;
-    });
-    setDraftsByConversation((prev) => {
-      if (!prev[targetConvId]) return prev;
-      const next = { ...prev };
-      delete next[targetConvId];
-      return next;
-    });
-    onBeforeSend();
+          if (error) {
+            setSendErrorByConversation((prev) => ({
+              ...prev,
+              [targetConvId]: error,
+            }));
+          } else {
+            setSendErrorByConversation((prev) => {
+              if (!prev[targetConvId]) return prev;
+              const next = { ...prev };
+              delete next[targetConvId];
+              return next;
+            });
+          }
 
-    try {
-      const res = await sendMessage(targetConvId, content);
-      if (!res || !res.message) {
+          if (accepted.length === 0) return;
+
+          const nextItems: IPendingChatAttachment[] = accepted.map((file) => {
+            localIdSeqRef.current += 1;
+            const isImage = isPreviewableImageFile(file);
+            let previewUrl: string | undefined;
+            if (isImage && typeof URL !== 'undefined') {
+              previewUrl = URL.createObjectURL(file);
+              objectUrlsRef.current.add(previewUrl);
+            }
+            return {
+              localId: `pending-${Date.now()}-${localIdSeqRef.current}`,
+              file,
+              previewUrl,
+              isImage,
+              status: 'pending',
+            };
+          });
+
+          setPendingFilesByConversation((prev) => ({
+            ...prev,
+            [targetConvId]: [...(prev[targetConvId] ?? []), ...nextItems],
+          }));
+        },
+        [conversationId, t],
+      );
+
+      useImperativeHandle(ref, () => ({ addFiles }), [addFiles]);
+
+      const handleRemovePendingFile = useCallback(
+        (localId: string) => {
+          const targetConvId = conversationId;
+          if (!targetConvId) return;
+          if (sendingConversationsRef.current.has(targetConvId)) return;
+
+          const current = pendingFilesRef.current[targetConvId] ?? [];
+          const removed = current.find((item) => item.localId === localId);
+          if (removed?.previewUrl) {
+            URL.revokeObjectURL(removed.previewUrl);
+            objectUrlsRef.current.delete(removed.previewUrl);
+          }
+
+          setPendingFilesByConversation((prev) => {
+            const list = prev[targetConvId] ?? [];
+            const filtered = list.filter((item) => item.localId !== localId);
+            if (filtered.length === 0) {
+              const next = { ...prev };
+              delete next[targetConvId];
+              return next;
+            }
+            return { ...prev, [targetConvId]: filtered };
+          });
+        },
+        [conversationId],
+      );
+
+      const handleFileInputChange = (
+        e: React.ChangeEvent<HTMLInputElement>,
+      ) => {
+        const files = e.target.files ? Array.from(e.target.files) : [];
+        e.target.value = '';
+        if (files.length > 0) {
+          addFiles(files);
+        }
+      };
+
+      const handleDraftChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+        if (!conversationId) return;
+        const nextVal = e.target.value;
         setDraftsByConversation((prev) => ({
           ...prev,
-          [targetConvId]: prev[targetConvId] ? prev[targetConvId] : content,
+          [conversationId]: nextVal,
         }));
-        setSendErrorByConversation((prev) => ({
-          ...prev,
-          [targetConvId]: t('chat.sendFailed'),
-        }));
-      }
-    } catch (error: unknown) {
-      setDraftsByConversation((prev) => ({
-        ...prev,
-        [targetConvId]: prev[targetConvId] ? prev[targetConvId] : content,
-      }));
-      setSendErrorByConversation((prev) => ({
-        ...prev,
-        [targetConvId]:
-          isApiError(error) && error.message.trim()
-            ? error.message
-            : t('chat.sendFailed'),
-      }));
-    } finally {
-      sendingConversationsRef.current.delete(targetConvId);
-      setSendingByConversation((prev) => {
-        if (!prev[targetConvId]) return prev;
-        const next = { ...prev };
-        delete next[targetConvId];
-        return next;
-      });
-    }
-  }, [conversationId, onBeforeSend, sendMessage, t]);
+      };
 
-  const handleComposerKeyDown = (
-    e: React.KeyboardEvent<HTMLTextAreaElement>,
-  ) => {
-    if (
-      e.nativeEvent.isComposing ||
-      (e.nativeEvent as KeyboardEvent).keyCode === 229
-    ) {
-      return;
-    }
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      void handleSendMessage();
-    }
-  };
+      const handleInsertEmoji = useCallback(
+        (emoji: string) => {
+          const targetConvId = conversationId;
+          if (!targetConvId) return;
+          const el = composerRef.current;
+          const currentText = draftsRef.current[targetConvId] ?? '';
+          const start =
+            el && typeof el.selectionStart === 'number'
+              ? el.selectionStart
+              : currentText.length;
+          const end =
+            el && typeof el.selectionEnd === 'number'
+              ? el.selectionEnd
+              : start;
+          const nextText = `${currentText.slice(0, start)}${emoji}${currentText.slice(end)}`;
+          const nextCaret = start + emoji.length;
 
-  return (
-    <>
-      {sendError && (
-        <div className="shrink-0 px-3 pb-1 text-xs text-rose-500 sm:px-5">
-          {sendError}
-        </div>
-      )}
+          setDraftsByConversation((prev) => ({
+            ...prev,
+            [targetConvId]: nextText,
+          }));
 
-      {/* Composer */}
-      <div
-        className={`flex shrink-0 items-end gap-2 border-t border-foreground/15 bg-[var(--color-11)] px-3 pt-2.5 sm:px-4 sm:pt-3 ${
-          isKeyboardOverlay
-            ? 'pb-2.5'
-            : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'
-        }`}
-      >
-        <button
-          type="button"
-          disabled
-          title={t('chat.attachmentsSoonTitle')}
-          aria-label={t('chat.attachFileSoonAria')}
-          className="hidden h-9 w-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-muted-foreground/50 opacity-60 sm:inline-flex"
-        >
-          <Paperclip className="h-[18px] w-[18px]" />
-        </button>
-        <button
-          type="button"
-          disabled
-          title={t('chat.attachmentsSoonTitle')}
-          aria-label={t('chat.emojiSoonAria')}
-          className="hidden h-9 w-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-muted-foreground/50 opacity-60 sm:inline-flex"
-        >
-          <Smile className="h-[18px] w-[18px]" />
-        </button>
-
-        <textarea
-          ref={composerRef}
-          rows={1}
-          value={draft}
-          onChange={handleDraftChange}
-          onFocus={onFocus}
-          onKeyDown={handleComposerKeyDown}
-          placeholder={
-            isDesktop
-              ? t('chat.messagePlaceholder')
-              : t('chat.dockMessagePlaceholder')
+          if (typeof window !== 'undefined') {
+            window.requestAnimationFrame(() => {
+              const inputEl = composerRef.current;
+              if (!inputEl) return;
+              inputEl.focus();
+              try {
+                inputEl.setSelectionRange(nextCaret, nextCaret);
+              } catch {
+                // Ignore selection range errors on unsupported inputs
+              }
+            });
           }
-          className="max-h-32 min-h-[40px] flex-1 resize-none overflow-y-auto rounded-2xl border border-border bg-muted/60 px-3.5 py-2 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)] sm:px-4 sm:py-2.5 sm:text-sm"
-        />
+        },
+        [conversationId],
+      );
 
-        <button
-          type="button"
-          disabled={isSending || !draft.trim() || !conversationId}
-          onClick={() => void handleSendMessage()}
-          aria-label={t('chat.sendMessageAria')}
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {isSending ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <SendHorizontal className="h-4 w-4" />
+      const handleComposerPaste = useCallback(
+        (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+          const clipboard = e.clipboardData;
+          if (!clipboard) return;
+          const pastedFiles: File[] = [];
+          if (clipboard.items && clipboard.items.length > 0) {
+            for (let i = 0; i < clipboard.items.length; i += 1) {
+              const item = clipboard.items[i];
+              if (item.kind === 'file') {
+                const file = item.getAsFile();
+                if (file) {
+                  pastedFiles.push(normalizeClipboardFile(file, i));
+                }
+              }
+            }
+          } else if (clipboard.files && clipboard.files.length > 0) {
+            for (let i = 0; i < clipboard.files.length; i += 1) {
+              pastedFiles.push(normalizeClipboardFile(clipboard.files[i], i));
+            }
+          }
+          if (pastedFiles.length === 0) return;
+          const plainText = clipboard.getData('text/plain');
+          if (!plainText) {
+            e.preventDefault();
+          }
+          addFiles(pastedFiles);
+        },
+        [addFiles],
+      );
+
+      const handleSendMessage = useCallback(async () => {
+        const targetConvId = conversationId;
+        if (!targetConvId) return;
+        if (sendingConversationsRef.current.has(targetConvId)) return;
+
+        const content = (draftsRef.current[targetConvId] || '').trim();
+        const queuedItems = pendingFilesRef.current[targetConvId] ?? [];
+        if (!content && queuedItems.length === 0) return;
+
+        sendingConversationsRef.current.add(targetConvId);
+        setSendingByConversation((prev) => ({ ...prev, [targetConvId]: true }));
+        setSendErrorByConversation((prev) => {
+          if (!prev[targetConvId]) return prev;
+          const next = { ...prev };
+          delete next[targetConvId];
+          return next;
+        });
+
+        if (queuedItems.length > 0) {
+          const uploadedIds = new Set(queuedItems.map((item) => item.localId));
+          setPendingFilesByConversation((prev) => ({
+            ...prev,
+            [targetConvId]: (prev[targetConvId] ?? []).map((item) =>
+              uploadedIds.has(item.localId)
+                ? { ...item, status: 'uploading' }
+                : item,
+            ),
+          }));
+          setUploadProgressByConversation((prev) => ({
+            ...prev,
+            [targetConvId]: 0,
+          }));
+          onBeforeSend();
+
+          try {
+            const res = await sendAttachmentsMessage(
+              targetConvId,
+              queuedItems.map((item) => item.file),
+              {
+                content: content || undefined,
+                onUploadProgress: (percent) => {
+                  setUploadProgressByConversation((prev) => ({
+                    ...prev,
+                    [targetConvId]: percent,
+                  }));
+                },
+              },
+            );
+
+            if (!res || !res.message) {
+              setPendingFilesByConversation((prev) => ({
+                ...prev,
+                [targetConvId]: (prev[targetConvId] ?? []).map((item) =>
+                  uploadedIds.has(item.localId)
+                    ? { ...item, status: 'error' }
+                    : item,
+                ),
+              }));
+              setSendErrorByConversation((prev) => ({
+                ...prev,
+                [targetConvId]: t('chat.attachmentSendFailed'),
+              }));
+            } else {
+              for (const item of queuedItems) {
+                if (item.previewUrl) {
+                  URL.revokeObjectURL(item.previewUrl);
+                  objectUrlsRef.current.delete(item.previewUrl);
+                }
+              }
+              setPendingFilesByConversation((prev) => {
+                const remaining = (prev[targetConvId] ?? []).filter(
+                  (item) => !uploadedIds.has(item.localId),
+                );
+                if (remaining.length === 0) {
+                  const next = { ...prev };
+                  delete next[targetConvId];
+                  return next;
+                }
+                return { ...prev, [targetConvId]: remaining };
+              });
+              if (content) {
+                setDraftsByConversation((prev) => {
+                  if (!prev[targetConvId]) return prev;
+                  const next = { ...prev };
+                  delete next[targetConvId];
+                  return next;
+                });
+              }
+            }
+          } catch (error: unknown) {
+            setPendingFilesByConversation((prev) => ({
+              ...prev,
+              [targetConvId]: (prev[targetConvId] ?? []).map((item) =>
+                uploadedIds.has(item.localId)
+                  ? { ...item, status: 'error' }
+                  : item,
+              ),
+            }));
+            setSendErrorByConversation((prev) => ({
+              ...prev,
+              [targetConvId]:
+                isApiError(error) && error.message.trim()
+                  ? error.message
+                  : t('chat.attachmentSendFailed'),
+            }));
+          } finally {
+            sendingConversationsRef.current.delete(targetConvId);
+            setSendingByConversation((prev) => {
+              if (!prev[targetConvId]) return prev;
+              const next = { ...prev };
+              delete next[targetConvId];
+              return next;
+            });
+            setUploadProgressByConversation((prev) => {
+              if (!(targetConvId in prev)) return prev;
+              const next = { ...prev };
+              delete next[targetConvId];
+              return next;
+            });
+          }
+          return;
+        }
+
+        setDraftsByConversation((prev) => {
+          if (!prev[targetConvId]) return prev;
+          const next = { ...prev };
+          delete next[targetConvId];
+          return next;
+        });
+        onBeforeSend();
+
+        try {
+          const res = await sendMessage(targetConvId, content);
+          if (!res || !res.message) {
+            setDraftsByConversation((prev) => ({
+              ...prev,
+              [targetConvId]: prev[targetConvId] ? prev[targetConvId] : content,
+            }));
+            setSendErrorByConversation((prev) => ({
+              ...prev,
+              [targetConvId]: t('chat.sendFailed'),
+            }));
+          }
+        } catch (error: unknown) {
+          setDraftsByConversation((prev) => ({
+            ...prev,
+            [targetConvId]: prev[targetConvId] ? prev[targetConvId] : content,
+          }));
+          setSendErrorByConversation((prev) => ({
+            ...prev,
+            [targetConvId]:
+              isApiError(error) && error.message.trim()
+                ? error.message
+                : t('chat.sendFailed'),
+          }));
+        } finally {
+          sendingConversationsRef.current.delete(targetConvId);
+          setSendingByConversation((prev) => {
+            if (!prev[targetConvId]) return prev;
+            const next = { ...prev };
+            delete next[targetConvId];
+            return next;
+          });
+        }
+      }, [conversationId, onBeforeSend, sendAttachmentsMessage, sendMessage, t]);
+
+      const handleComposerKeyDown = (
+        e: React.KeyboardEvent<HTMLTextAreaElement>,
+      ) => {
+        if (
+          e.nativeEvent.isComposing ||
+          (e.nativeEvent as KeyboardEvent).keyCode === 229
+        ) {
+          return;
+        }
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          void handleSendMessage();
+        }
+      };
+
+      const canSend =
+        Boolean(conversationId) &&
+        !isSending &&
+        (Boolean(draft.trim()) || pendingFiles.length > 0);
+
+      return (
+        <>
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            onChange={handleFileInputChange}
+            className="hidden"
+          />
+
+          <ChatAttachmentComposerStrip
+            items={pendingFiles}
+            uploadProgress={uploadProgress}
+            isUploading={isSending && pendingFiles.length > 0}
+            onRemove={handleRemovePendingFile}
+            onRetry={() => void handleSendMessage()}
+          />
+
+          {sendError && (
+            <div className="shrink-0 px-3 pb-1 pt-1 text-xs text-rose-500 sm:px-5">
+              {sendError}
+            </div>
           )}
-        </button>
-      </div>
-    </>
-  );
-});
+
+          {/* Composer */}
+          <div
+            className={`flex shrink-0 items-end gap-1.5 border-t border-foreground/15 bg-[var(--color-11)] px-3 pt-2.5 sm:gap-2 sm:px-4 sm:pt-3 ${
+              isKeyboardOverlay
+                ? 'pb-2.5'
+                : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+            }`}
+          >
+            <button
+              type="button"
+              disabled={!conversationId || isSending}
+              onClick={() => fileInputRef.current?.click()}
+              title={t('chat.attachFileTitle')}
+              aria-label={t('chat.attachFileAria')}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Paperclip className="h-[18px] w-[18px]" />
+            </button>
+
+            <ChatEmojiPickerPopover
+              mode="composer"
+              side="top"
+              align="start"
+              disabled={!conversationId || isSending}
+              onSelectEmoji={handleInsertEmoji}
+              trigger={
+                <button
+                  type="button"
+                  disabled={!conversationId || isSending}
+                  title={t('chat.emojiPickerTitle')}
+                  aria-label={t('chat.emojiPickerAria')}
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Smile className="h-[18px] w-[18px]" />
+                </button>
+              }
+            />
+
+            <textarea
+              ref={composerRef}
+              rows={1}
+              value={draft}
+              onChange={handleDraftChange}
+              onFocus={onFocus}
+              onPaste={handleComposerPaste}
+              onKeyDown={handleComposerKeyDown}
+              placeholder={
+                isDesktop
+                  ? t('chat.messagePlaceholder')
+                  : t('chat.dockMessagePlaceholder')
+              }
+              className="max-h-32 min-h-[40px] flex-1 resize-none overflow-y-auto rounded-2xl border border-border bg-muted/60 px-3.5 py-2 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)] sm:px-4 sm:py-2.5 sm:text-sm"
+            />
+
+            <button
+              type="button"
+              disabled={!canSend}
+              onClick={() => void handleSendMessage()}
+              aria-label={t('chat.sendMessageAria')}
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {isSending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <SendHorizontal className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+        </>
+      );
+    },
+  ),
+);
 
 export default function MessengerWorkspace() {
   const { t, i18n } = useTranslation();
@@ -309,10 +698,14 @@ export default function MessengerWorkspace() {
     loadingMessagesByConversation,
     activeConversationId,
     activeConversation,
+    chatNotice,
+    clearChatNotice,
     setActiveConversationId,
     refreshConversations,
     loadMessages,
     sendMessage,
+    sendAttachmentsMessage,
+    toggleMessageReaction,
     markRead,
     openDirectChat,
     createGroup,
@@ -349,8 +742,19 @@ export default function MessengerWorkspace() {
   const [showAddMembers, setShowAddMembers] = useState(false);
   const [memberFeedback, setMemberFeedback] = useState('');
 
+  // Attachments drag-and-drop, info media lightbox, and touch reaction toggle
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
+  const [infoLightboxIndex, setInfoLightboxIndex] = useState<number | null>(
+    null,
+  );
+  const [activeReactionMsgId, setActiveReactionMsgId] = useState<string | null>(
+    null,
+  );
+
   const [nowMs, setNowMs] = useState(() => Date.now());
 
+  const composerHandleRef = useRef<MessengerChatComposerHandle | null>(null);
+  const dragDepthRef = useRef<number>(0);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isDesktopRef = useRef(false);
   const conversationsRef = useRef(conversations);
@@ -551,6 +955,10 @@ export default function MessengerWorkspace() {
     setShowAddMembers(false);
     setMobileShowInfo(false);
     setMemberFeedback('');
+    setInfoLightboxIndex(null);
+    setActiveReactionMsgId(null);
+    setIsDraggingFiles(false);
+    dragDepthRef.current = 0;
     if (feedbackTimerRef.current) {
       clearTimeout(feedbackTimerRef.current);
       feedbackTimerRef.current = null;
@@ -716,6 +1124,27 @@ export default function MessengerWorkspace() {
     });
   }, [conversations, filter, searchQuery, t]);
 
+  // Shared media & files extracted from active thread messages
+  const { sharedMediaInThread, sharedFilesInThread } = useMemo(() => {
+    const seenIds = new Set<string>();
+    const media: IChatAttachment[] = [];
+    const files: IChatAttachment[] = [];
+    for (let i = activeMessages.length - 1; i >= 0; i -= 1) {
+      const attachments = activeMessages[i]?.attachments;
+      if (!attachments || attachments.length === 0) continue;
+      for (const att of attachments) {
+        if (!att?.id || seenIds.has(att.id)) continue;
+        seenIds.add(att.id);
+        if (att.kind === 'image') {
+          media.push(att);
+        } else {
+          files.push(att);
+        }
+      }
+    }
+    return { sharedMediaInThread: media, sharedFilesInThread: files };
+  }, [activeMessages]);
+
   // Shared posts extracted from active thread messages
   const sharedPostsInThread = useMemo<ISharedPostPreview[]>(() => {
     const seen = new Set<string>();
@@ -837,6 +1266,42 @@ export default function MessengerWorkspace() {
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [mobileShowInfo]);
+
+  const handleThreadDragEnter = (e: React.DragEvent<HTMLElement>) => {
+    if (!activeConversation) return;
+    if (!Array.from(e.dataTransfer?.types || []).includes('Files')) return;
+    e.preventDefault();
+    dragDepthRef.current += 1;
+    setIsDraggingFiles(true);
+  };
+
+  const handleThreadDragOver = (e: React.DragEvent<HTMLElement>) => {
+    if (!activeConversation) return;
+    if (!Array.from(e.dataTransfer?.types || []).includes('Files')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  };
+
+  const handleThreadDragLeave = (e: React.DragEvent<HTMLElement>) => {
+    if (!activeConversation) return;
+    if (!Array.from(e.dataTransfer?.types || []).includes('Files')) return;
+    e.preventDefault();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setIsDraggingFiles(false);
+    }
+  };
+
+  const handleThreadDrop = (e: React.DragEvent<HTMLElement>) => {
+    if (!activeConversation) return;
+    e.preventDefault();
+    dragDepthRef.current = 0;
+    setIsDraggingFiles(false);
+    const files = e.dataTransfer?.files ? Array.from(e.dataTransfer.files) : [];
+    if (files.length > 0) {
+      composerHandleRef.current?.addFiles(files);
+    }
+  };
 
   const handleOpenAddMembers = () => {
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
@@ -1027,6 +1492,59 @@ export default function MessengerWorkspace() {
             </div>
           </div>
         )}
+
+        {/* Shared Media Section */}
+        <div className="border-b border-foreground/15 py-4">
+          <h4 className="mb-2.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--color-05)]">
+            <ImageIcon className="h-3.5 w-3.5" />
+            <span>
+              {t('chat.sharedMediaHeading', {
+                count: sharedMediaInThread.length,
+              })}
+            </span>
+          </h4>
+
+          {sharedMediaInThread.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-foreground/20 px-3 py-4 text-center text-xs text-[var(--color-05)]">
+              {t('chat.noSharedMedia')}
+            </p>
+          ) : (
+            <div className="grid max-h-60 grid-cols-3 gap-1.5 overflow-y-auto pr-0.5">
+              {sharedMediaInThread.map((img, idx) => (
+                <AuthenticatedImageTile
+                  key={img.id}
+                  attachment={img}
+                  onClick={() => setInfoLightboxIndex(idx)}
+                  className="aspect-square w-full"
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Shared Files Section */}
+        <div className="border-b border-foreground/15 py-4">
+          <h4 className="mb-2.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--color-05)]">
+            <Paperclip className="h-3.5 w-3.5" />
+            <span>
+              {t('chat.sharedFilesHeading', {
+                count: sharedFilesInThread.length,
+              })}
+            </span>
+          </h4>
+
+          {sharedFilesInThread.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-foreground/20 px-3 py-4 text-center text-xs text-[var(--color-05)]">
+              {t('chat.noSharedFiles')}
+            </p>
+          ) : (
+            <div className="max-h-56 space-y-2 overflow-y-auto pr-0.5">
+              {sharedFilesInThread.map((file) => (
+                <ChatFileCard key={file.id} attachment={file} compact />
+              ))}
+            </div>
+          )}
+        </div>
 
         {/* Shared Posts Section */}
         <div className="py-4">
@@ -1500,10 +2018,27 @@ export default function MessengerWorkspace() {
 
       {/* CENTER PANE: Active Thread */}
       <section
-        className={`min-h-0 min-w-0 flex-1 flex-col bg-[var(--color-11)] ${
+        onDragEnter={handleThreadDragEnter}
+        onDragOver={handleThreadDragOver}
+        onDragLeave={handleThreadDragLeave}
+        onDrop={handleThreadDrop}
+        className={`relative min-h-0 min-w-0 flex-1 flex-col bg-[var(--color-11)] ${
           mobileShowThread ? 'flex' : 'hidden min-[768px]:flex'
         }`}
       >
+        {isDraggingFiles && activeConversation && (
+          <div className="pointer-events-none absolute inset-3 z-40 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--color-02)] bg-[var(--color-11)]/90 text-center shadow-lg backdrop-blur-sm">
+            <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/15 text-[var(--color-02)]">
+              <Upload className="h-6 w-6" />
+            </div>
+            <p className="text-sm font-bold text-[var(--color-01)]">
+              {t('chat.dropFilesTitle')}
+            </p>
+            <p className="mt-1 text-xs text-[var(--color-05)]">
+              {t('chat.dropFilesHint')}
+            </p>
+          </div>
+        )}
         {!activeConversation && isThreadLoading ? (
           <>
             {/* Thread Loading Skeleton Header with working mobile Back button */}
@@ -1748,8 +2283,11 @@ export default function MessengerWorkspace() {
             <div
               ref={messagesContainerRef}
               onScroll={handleMessagesScroll}
+              onClick={() => {
+                if (activeReactionMsgId) setActiveReactionMsgId(null);
+              }}
               data-chat-messages-scroll="messenger"
-              className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5"
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-5 sm:px-5"
             >
               {isLoadingActiveMessages ? (
                 <div className="space-y-4 py-6">
@@ -1781,13 +2319,19 @@ export default function MessengerWorkspace() {
                   )}
                 </div>
               ) : (
-                activeMessages.map((msg) => {
+                activeMessages.map((msg, msgIndex) => {
                   const isOwn =
                     Boolean(currentUserId) && msg.sender?.id === currentUserId;
                   const senderName =
                     msg.sender?.fullName ||
                     msg.sender?.username ||
                     t('chat.memberFallback');
+                  const hasAttachments =
+                    Array.isArray(msg.attachments) &&
+                    msg.attachments.length > 0;
+                  const hasReactions =
+                    Array.isArray(msg.reactions) && msg.reactions.length > 0;
+
                   return (
                     <div
                       key={msg.id}
@@ -1815,10 +2359,40 @@ export default function MessengerWorkspace() {
                         )}
 
                         <div
-                          className={`flex min-w-0 max-w-[85%] flex-col gap-1 sm:max-w-[75%] ${
+                          onClick={(e) => {
+                            if (isInteractiveMessageTarget(e.target)) return;
+                            const selection =
+                              typeof window !== 'undefined'
+                                ? window.getSelection()?.toString()
+                                : '';
+                            if (selection) return;
+                            e.stopPropagation();
+                            setActiveReactionMsgId((prev) =>
+                              prev === msg.id ? null : msg.id,
+                            );
+                          }}
+                          className={`group/msg relative flex min-w-0 max-w-[85%] flex-col gap-1 sm:max-w-[75%] ${
                             isOwn ? 'items-end' : 'items-start'
                           }`}
                         >
+                          <ChatMessageReactionBar
+                            isOwnMessage={isOwn}
+                            isFirstMessage={msgIndex === 0}
+                            forceOpen={activeReactionMsgId === msg.id}
+                            onSelectEmoji={(emoji) =>
+                              void toggleMessageReaction(
+                                activeConversation.id,
+                                msg.id,
+                                emoji,
+                              )
+                            }
+                            onCloseForceOpen={() =>
+                              setActiveReactionMsgId((prev) =>
+                                prev === msg.id ? null : prev,
+                              )
+                            }
+                          />
+
                           {msg.content && (
                             <div
                               className={`max-w-full whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed [overflow-wrap:anywhere] sm:px-4 ${
@@ -1831,10 +2405,34 @@ export default function MessengerWorkspace() {
                             </div>
                           )}
 
+                          {hasAttachments && msg.attachments && (
+                            <ChatMessageAttachments
+                              attachments={msg.attachments}
+                              isOwnMessage={isOwn}
+                            />
+                          )}
+
                           {msg.sharedPost && (
                             <SharedPostCard
                               post={msg.sharedPost}
                               isOwnMessage={isOwn}
+                            />
+                          )}
+
+                          {hasReactions && (
+                            <ChatMessageReactionPills
+                              reactions={msg.reactions}
+                              isOwnMessage={isOwn}
+                              currentUserId={currentUserId}
+                              members={activeConversation.members}
+                              peerUser={activeConversation.peerUser}
+                              onToggleReaction={(emoji) =>
+                                void toggleMessageReaction(
+                                  activeConversation.id,
+                                  msg.id,
+                                  emoji,
+                                )
+                              }
                             />
                           )}
 
@@ -1861,8 +2459,10 @@ export default function MessengerWorkspace() {
             </div>
 
             <MessengerChatComposer
+              ref={composerHandleRef}
               conversationId={activeConversationId}
               sendMessage={sendMessage}
+              sendAttachmentsMessage={sendAttachmentsMessage}
               onFocus={handleComposerFocus}
               onBeforeSend={pinToBottomOnSend}
               isKeyboardOverlay={isKeyboardOverlay}
@@ -1907,6 +2507,30 @@ export default function MessengerWorkspace() {
             </div>
             {renderInfoPaneContent()}
           </aside>
+        </div>
+      )}
+      {sharedMediaInThread.length > 0 && (
+        <ChatAttachmentLightbox
+          images={sharedMediaInThread}
+          activeIndex={infoLightboxIndex}
+          onChangeIndex={setInfoLightboxIndex}
+        />
+      )}
+
+      {chatNotice && (
+        <div
+          role="status"
+          className="fixed bottom-20 right-4 z-50 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-xl border border-primary/30 bg-[var(--color-11)] px-3.5 py-2.5 text-xs text-[var(--color-01)] shadow-xl sm:bottom-6 sm:max-w-[340px]"
+        >
+          <span className="min-w-0 flex-1 break-words">{chatNotice}</span>
+          <button
+            type="button"
+            onClick={clearChatNotice}
+            aria-label={t('chat.dismissNoticeAria')}
+            className="shrink-0 rounded-full p-0.5 text-[var(--color-05)] hover:text-[var(--color-01)]"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
     </main>

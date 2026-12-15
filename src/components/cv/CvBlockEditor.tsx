@@ -91,6 +91,15 @@ const APPLE_BENTO_ICON_OPTIONS: Array<{
 
 const ReactQuillLazy = lazy(() => import('react-quill'));
 
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 function ClientQuillEditor({
   value,
   onChange,
@@ -1218,14 +1227,11 @@ export default function CvBlockEditor({
               const altBase = block.title?.trim()
                 ? `${block.title.trim()} illustration`
                 : 'Portfolio illustration';
-              const safeAlt = altBase
-                .replace(/&/g, '&amp;')
-                .replace(/"/g, '&quot;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;');
+              const safeUrl = escapeHtmlAttr(url);
+              const safeAlt = escapeHtmlAttr(altBase);
               onChangeData({
                 ...data,
-                html: `${html}<p><img src="${url}" alt="${safeAlt}" /></p>`,
+                html: `${html}<p><img src="${safeUrl}" alt="${safeAlt}" /></p>`,
               });
             }}
           />
