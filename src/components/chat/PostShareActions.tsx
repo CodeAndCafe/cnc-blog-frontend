@@ -1,19 +1,22 @@
 'use client';
 
 import { Loader2, MessageCircle, Share2 } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
   getPostAuthorDisplay,
   getPostShareRef,
 } from '@/components/chat/chatHelpers';
-import ExternalShareModal from '@/components/share/ExternalShareModal';
 
-import { useChat } from '@/providers/ChatProvider';
+import { useChatActions } from '@/providers/ChatProvider';
 import { buildPostShareUrl } from '@/utils/social-share';
 
 import type { IChatPostShareTarget } from '@/types/model/chat';
+
+const ExternalShareModal = lazy(
+  () => import('@/components/share/ExternalShareModal'),
+);
 
 export interface PostShareActionsProps {
   post: IChatPostShareTarget;
@@ -22,20 +25,28 @@ export interface PostShareActionsProps {
   leadingActions?: React.ReactNode;
 }
 
-export default function PostShareActions({
+const PostShareActions = React.memo(function PostShareActions({
   post,
   variant = 'card',
   className = '',
   leadingActions,
 }: PostShareActionsProps) {
   const { t } = useTranslation();
-  const { openForwardModal, dmPostAuthor, dmLoadingPostRef } = useChat();
+  const { openForwardModal, dmPostAuthor } = useChatActions();
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [isDmLoading, setIsDmLoading] = useState(false);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const postRef = getPostShareRef(post);
   if (!postRef) return null;
 
-  const isDmLoading = dmLoadingPostRef === postRef;
   const authorDisplay = getPostAuthorDisplay(post);
   const authorUsername = post.authorProfile?.username;
   const shareUrl = buildPostShareUrl(post.slug || postRef);
@@ -46,23 +57,34 @@ export default function PostShareActions({
     setShareModalOpen(true);
   };
 
-  const handleDmAuthorClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleDmAuthorClick = async (
+    e: React.MouseEvent<HTMLButtonElement>,
+  ) => {
     e.preventDefault();
     e.stopPropagation();
     if (isDmLoading) return;
-    void dmPostAuthor(post);
+    setIsDmLoading(true);
+    try {
+      await dmPostAuthor(post);
+    } finally {
+      if (isMountedRef.current) {
+        setIsDmLoading(false);
+      }
+    }
   };
 
-  const shareModal = (
-    <ExternalShareModal
-      open={shareModalOpen}
-      onClose={() => setShareModalOpen(false)}
-      url={shareUrl}
-      title={post.title || 'Code & Cafe'}
-      description={post.description}
-      onForwardInApp={() => openForwardModal(post)}
-    />
-  );
+  const shareModal = shareModalOpen ? (
+    <Suspense fallback={null}>
+      <ExternalShareModal
+        open={shareModalOpen}
+        onClose={() => setShareModalOpen(false)}
+        url={shareUrl}
+        title={post.title || 'Code & Cafe'}
+        description={post.description}
+        onForwardInApp={() => openForwardModal(post)}
+      />
+    </Suspense>
+  ) : null;
 
   if (variant === 'detail') {
     return (
@@ -97,7 +119,7 @@ export default function PostShareActions({
             <button
               type="button"
               disabled={isDmLoading}
-              onClick={handleDmAuthorClick}
+              onClick={(e) => void handleDmAuthorClick(e)}
               className="inline-flex min-h-[40px] min-w-0 max-w-full items-center gap-1.5 rounded-full bg-[var(--color-02)] px-3.5 py-2 text-xs font-semibold text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[34px]"
             >
               {isDmLoading ? (
@@ -138,7 +160,7 @@ export default function PostShareActions({
         <button
           type="button"
           disabled={isDmLoading}
-          onClick={handleDmAuthorClick}
+          onClick={(e) => void handleDmAuthorClick(e)}
           title={
             authorUsername
               ? t('chat.dmAuthorFull', { username: authorUsername })
@@ -157,4 +179,6 @@ export default function PostShareActions({
       {shareModal}
     </>
   );
-}
+});
+
+export default PostShareActions;

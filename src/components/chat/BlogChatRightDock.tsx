@@ -2,6 +2,7 @@
 
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
+  AlertCircle,
   ArrowLeft,
   Check,
   Loader2,
@@ -10,6 +11,7 @@ import {
   Minus,
   Paperclip,
   Plus,
+  RotateCcw,
   Search,
   SendHorizontal,
   Smile,
@@ -17,7 +19,14 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -43,11 +52,217 @@ import { searchChatUsersRequest } from '@/requests/chat';
 import { isApiError } from '@/utils/error';
 import { formatFullTimestamp, formatRelativeTime } from '@/utils/realtimeUi';
 
-import type { IChatUserDirectory } from '@/types/model/chat';
+import type {
+  IChatUserDirectory,
+  ISendChatMessageResponse,
+} from '@/types/model/chat';
 
 type DockFilter = 'all' | 'group' | 'unread';
 
-export default function BlogChatRightDock() {
+interface DockChatComposerProps {
+  conversationId: string | null;
+  sendMessage: (
+    conversationId: string,
+    content: string,
+    sharedPostRef?: string,
+  ) => Promise<ISendChatMessageResponse | null>;
+  onFocus: () => void;
+  onBeforeSend: () => void;
+  isKeyboardOverlay: boolean;
+}
+
+const DockChatComposer = React.memo(function DockChatComposer({
+  conversationId,
+  sendMessage,
+  onFocus,
+  onBeforeSend,
+  isKeyboardOverlay,
+}: DockChatComposerProps) {
+  const { t } = useTranslation();
+  const [draftsByConversation, setDraftsByConversation] = useState<
+    Record<string, string>
+  >({});
+  const [sendingByConversation, setSendingByConversation] = useState<
+    Record<string, boolean>
+  >({});
+  const [sendErrorByConversation, setSendErrorByConversation] = useState<
+    Record<string, string>
+  >({});
+
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const draftsRef = useRef<Record<string, string>>({});
+  draftsRef.current = draftsByConversation;
+  const sendingConversationsRef = useRef<Set<string>>(new Set());
+
+  const draft = conversationId
+    ? (draftsByConversation[conversationId] ?? '')
+    : '';
+  const isSending = conversationId
+    ? Boolean(sendingByConversation[conversationId])
+    : false;
+  const sendError = conversationId
+    ? (sendErrorByConversation[conversationId] ?? '')
+    : '';
+
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    if (!draft) {
+      el.style.height = '';
+      return;
+    }
+    const rafId = window.requestAnimationFrame(() => {
+      el.style.height = 'auto';
+      el.style.height = `${Math.min(el.scrollHeight, 96)}px`;
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [draft, conversationId]);
+
+  const handleDraftChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    if (!conversationId) return;
+    const nextVal = e.target.value;
+    setDraftsByConversation((prev) => ({ ...prev, [conversationId]: nextVal }));
+  };
+
+  const handleSendMessage = useCallback(async () => {
+    const targetConvId = conversationId;
+    if (!targetConvId) return;
+    if (sendingConversationsRef.current.has(targetConvId)) return;
+
+    const content = (draftsRef.current[targetConvId] || '').trim();
+    if (!content) return;
+
+    sendingConversationsRef.current.add(targetConvId);
+    setSendingByConversation((prev) => ({ ...prev, [targetConvId]: true }));
+    setSendErrorByConversation((prev) => {
+      if (!prev[targetConvId]) return prev;
+      const next = { ...prev };
+      delete next[targetConvId];
+      return next;
+    });
+    setDraftsByConversation((prev) => {
+      if (!prev[targetConvId]) return prev;
+      const next = { ...prev };
+      delete next[targetConvId];
+      return next;
+    });
+    onBeforeSend();
+
+    try {
+      const res = await sendMessage(targetConvId, content);
+      if (!res || !res.message) {
+        setDraftsByConversation((prev) => ({
+          ...prev,
+          [targetConvId]: prev[targetConvId] ? prev[targetConvId] : content,
+        }));
+        setSendErrorByConversation((prev) => ({
+          ...prev,
+          [targetConvId]: t('chat.sendFailed'),
+        }));
+      }
+    } catch (error: unknown) {
+      setDraftsByConversation((prev) => ({
+        ...prev,
+        [targetConvId]: prev[targetConvId] ? prev[targetConvId] : content,
+      }));
+      setSendErrorByConversation((prev) => ({
+        ...prev,
+        [targetConvId]:
+          isApiError(error) && error.message.trim()
+            ? error.message
+            : t('chat.sendFailed'),
+      }));
+    } finally {
+      sendingConversationsRef.current.delete(targetConvId);
+      setSendingByConversation((prev) => {
+        if (!prev[targetConvId]) return prev;
+        const next = { ...prev };
+        delete next[targetConvId];
+        return next;
+      });
+    }
+  }, [conversationId, onBeforeSend, sendMessage, t]);
+
+  const handleComposerKeyDown = (
+    e: React.KeyboardEvent<HTMLTextAreaElement>,
+  ) => {
+    if (
+      e.nativeEvent.isComposing ||
+      (e.nativeEvent as KeyboardEvent).keyCode === 229
+    ) {
+      return;
+    }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      void handleSendMessage();
+    }
+  };
+
+  return (
+    <>
+      {sendError && (
+        <div className="shrink-0 px-3 pb-1 text-[11px] text-rose-500">
+          {sendError}
+        </div>
+      )}
+
+      {/* Composer */}
+      <div
+        className={`flex shrink-0 items-end gap-1.5 border-t border-foreground/15 bg-[var(--color-11)] px-2.5 pt-2 ${
+          isKeyboardOverlay
+            ? 'pb-2'
+            : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+        }`}
+      >
+        <button
+          type="button"
+          disabled
+          title={t('chat.attachmentsSoonTitle')}
+          aria-label={t('chat.attachFileSoonAria')}
+          className="hidden h-8 w-8 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-muted-foreground/50 opacity-60 sm:inline-flex"
+        >
+          <Paperclip className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          disabled
+          title={t('chat.attachmentsSoonTitle')}
+          aria-label={t('chat.emojiSoonAria')}
+          className="hidden h-8 w-8 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-muted-foreground/50 opacity-60 sm:inline-flex"
+        >
+          <Smile className="h-4 w-4" />
+        </button>
+
+        <textarea
+          ref={composerRef}
+          rows={1}
+          value={draft}
+          onChange={handleDraftChange}
+          onFocus={onFocus}
+          onKeyDown={handleComposerKeyDown}
+          placeholder={t('chat.dockMessagePlaceholder')}
+          className="max-h-24 min-h-[36px] flex-1 resize-none overflow-y-auto rounded-2xl border border-border bg-muted/60 px-3 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)] sm:min-h-[34px] sm:text-xs"
+        />
+
+        <button
+          type="button"
+          disabled={isSending || !draft.trim() || !conversationId}
+          onClick={() => void handleSendMessage()}
+          aria-label={t('chat.sendMessageAria')}
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:h-8 sm:w-8"
+        >
+          {isSending ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <SendHorizontal className="h-3.5 w-3.5" />
+          )}
+        </button>
+      </div>
+    </>
+  );
+});
+
+const BlogChatRightDock = React.memo(function BlogChatRightDock() {
   const { t, i18n } = useTranslation();
   const activeLang = i18n.resolvedLanguage || i18n.language || 'vi';
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -58,6 +273,7 @@ export default function BlogChatRightDock() {
     currentUserId,
     conversations,
     conversationsLoading,
+    conversationsError,
     totalUnread,
     isConnected,
     messagesByConversation,
@@ -70,6 +286,7 @@ export default function BlogChatRightDock() {
     clearChatNotice,
     setActiveConversationId,
     setDockView,
+    refreshConversations,
     loadMessages,
     sendMessage,
     markRead,
@@ -85,6 +302,7 @@ export default function BlogChatRightDock() {
     IChatUserDirectory[]
   >([]);
   const [searchingUsers, setSearchingUsers] = useState(false);
+  const [directStartError, setDirectStartError] = useState('');
 
   // Inline "+ Tạo nhóm" form
   const [showCreateGroup, setShowCreateGroup] = useState(false);
@@ -102,14 +320,9 @@ export default function BlogChatRightDock() {
   const [showGroupMembers, setShowGroupMembers] = useState(false);
   const [memberFeedback, setMemberFeedback] = useState('');
 
-  // Composer state
-  const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
-  const [sendError, setSendError] = useState('');
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [isMobileDock, setIsMobileDock] = useState(false);
 
-  const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isMessengerRoute =
@@ -119,7 +332,9 @@ export default function BlogChatRightDock() {
     if (typeof window === 'undefined') return;
     const mq = window.matchMedia('(max-width: 639px)');
     const syncMobileDock = () => {
-      setIsMobileDock(mq.matches);
+      startTransition(() => {
+        setIsMobileDock(mq.matches);
+      });
     };
     syncMobileDock();
     if (typeof mq.addEventListener === 'function') {
@@ -135,19 +350,29 @@ export default function BlogChatRightDock() {
   );
   const isKeyboardOverlay = Boolean(mobileViewport?.isKeyboardOverlay);
 
+  // Only run 60s relative-time clock while the dock is open and tab is visible
   useEffect(() => {
-    const el = composerRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 96)}px`;
-  }, [draft, activeConversationId, dockOpen, dockView]);
-
-  useEffect(() => {
+    if (!dockOpen || isMessengerRoute) return;
+    setNowMs(Date.now());
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       setNowMs(Date.now());
     }, 60_000);
-    return () => clearInterval(interval);
-  }, []);
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        setNowMs(Date.now());
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
+    return () => {
+      clearInterval(interval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibility);
+      }
+    };
+  }, [dockOpen, isMessengerRoute]);
 
   // Search directory users when searchQuery is non-empty in list view
   useEffect(() => {
@@ -326,20 +551,25 @@ export default function BlogChatRightDock() {
   const handleOpenConversation = (conversationId: string) => {
     setActiveConversationId(conversationId);
     setDockView('thread');
-    setSendError('');
+    setDirectStartError('');
     void loadMessages(conversationId);
     void markRead(conversationId);
   };
 
   const handleStartDirectFromSearch = async (userId: string) => {
+    setDirectStartError('');
     try {
       const conv = await openDirectChat(userId, { openInDock: true });
       if (conv?.id) {
         setSearchQuery('');
         setUserSearchResults([]);
       }
-    } catch {
-      // Ignore transient error
+    } catch (error: unknown) {
+      setDirectStartError(
+        isApiError(error) && error.message.trim()
+          ? error.message
+          : t('chat.loadConvError'),
+      );
     }
   };
 
@@ -376,34 +606,6 @@ export default function BlogChatRightDock() {
       );
     } finally {
       setCreatingGroup(false);
-    }
-  };
-
-  const handleSendMessage = async () => {
-    if (!activeConversationId || sending) return;
-    const content = draft.trim();
-    if (!content) return;
-
-    setSending(true);
-    setSendError('');
-    setDraft('');
-    pinToBottomOnSend();
-    try {
-      await sendMessage(activeConversationId, content);
-    } catch (error: unknown) {
-      setDraft(content);
-      setSendError(isApiError(error) ? error.message : t('chat.sendFailed'));
-    } finally {
-      setSending(false);
-    }
-  };
-
-  const handleComposerKeyDown = (
-    e: React.KeyboardEvent<HTMLTextAreaElement>,
-  ) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      void handleSendMessage();
     }
   };
 
@@ -456,18 +658,15 @@ export default function BlogChatRightDock() {
               ? t('chat.openChatBoxUnreadAria', { count: totalUnread })
               : t('chat.openChatBoxAria')
           }
-          className="group fixed bottom-4 right-4 z-30 flex h-12 w-12 items-center justify-center rounded-full border border-foreground/25 bg-background/95 p-0 text-[var(--color-01)] shadow-xl backdrop-blur-md transition-all hover:border-primary/60 sm:bottom-10 sm:right-0 sm:h-auto sm:w-auto sm:gap-2 sm:rounded-l-2xl sm:rounded-r-none sm:border-r-0 sm:py-2.5 sm:pl-3 sm:pr-3.5 sm:hover:pr-4"
+          className="group fixed bottom-4 right-4 z-30 flex h-12 w-12 items-center justify-center rounded-full border border-foreground/25 bg-[var(--color-11)] p-0 text-[var(--color-01)] shadow-xl transition-colors hover:border-primary/60 sm:bottom-10 sm:right-0 sm:h-auto sm:w-auto sm:gap-2 sm:rounded-l-2xl sm:rounded-r-none sm:border-r-0 sm:py-2.5 sm:pl-3 sm:pr-3.5"
         >
           <span className="relative flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] shadow-sm sm:h-8 sm:w-8">
             <MessageCircle className="h-4 w-4" />
             {isAuthenticated && isConnected && (
               <span
                 title={t('chat.liveConnectedTitle')}
-                className="absolute -bottom-0.5 -right-0.5 flex h-2.5 w-2.5"
-              >
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-[var(--color-11)]" />
-              </span>
+                className="absolute -bottom-0.5 -right-0.5 inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-[var(--color-11)]"
+              />
             )}
           </span>
 
@@ -803,6 +1002,45 @@ export default function BlogChatRightDock() {
 
               {/* Scrollable results & conversations */}
               <div className="flex-1 overflow-y-auto p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                {directStartError && (
+                  <div
+                    role="alert"
+                    className="mb-2 flex items-start justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-2.5 py-2 text-[11px] text-rose-600 dark:text-rose-300"
+                  >
+                    <span className="min-w-0 flex-1 break-words">
+                      {directStartError}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setDirectStartError('')}
+                      aria-label={t('chat.dismissNoticeAria')}
+                      className="shrink-0 rounded-full p-0.5 hover:bg-rose-500/15"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                )}
+
+                {conversationsError && conversations.length > 0 && (
+                  <div
+                    role="alert"
+                    className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-2.5 py-2 text-[11px] text-rose-600 dark:text-rose-300"
+                  >
+                    <span className="min-w-0 flex-1 break-words">
+                      {conversationsError}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={conversationsLoading}
+                      onClick={() => void refreshConversations()}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>{t('common.retry')}</span>
+                    </button>
+                  </div>
+                )}
+
                 {/* User directory matches for starting new 1-on-1 DMs */}
                 {searchQuery.trim().length > 0 && (
                   <div className="mb-2 border-b border-foreground/15 pb-2">
@@ -857,6 +1095,22 @@ export default function BlogChatRightDock() {
                         </div>
                       </div>
                     ))}
+                  </div>
+                ) : conversationsError && conversations.length === 0 ? (
+                  <div role="alert" className="px-4 py-8 text-center">
+                    <AlertCircle className="mx-auto mb-2 h-8 w-8 text-rose-500/80" />
+                    <p className="text-xs font-semibold text-[var(--color-01)]">
+                      {conversationsError}
+                    </p>
+                    <button
+                      type="button"
+                      disabled={conversationsLoading}
+                      onClick={() => void refreshConversations()}
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[var(--color-02)] px-3.5 py-1.5 text-xs font-semibold text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 disabled:opacity-50"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>{t('common.retry')}</span>
+                    </button>
                   </div>
                 ) : filteredConversations.length === 0 ? (
                   <div className="px-4 py-10 text-center">
@@ -1059,21 +1313,58 @@ export default function BlogChatRightDock() {
                   </div>
                 ) : !activeConversation ? (
                   <div className="flex h-full flex-col items-center justify-center px-4 text-center">
-                    <MessageCircle className="mb-2 h-8 w-8 text-muted-foreground/50" />
-                    <p className="text-sm font-semibold text-[var(--color-01)]">
-                      {t('chat.conversationNotFound')}
-                    </p>
-                    <p className="mt-1 text-xs text-[var(--color-05)]">
-                      {t('chat.conversationNotFoundHint')}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setDockView('list')}
-                      className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3.5 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))]"
-                    >
-                      <ArrowLeft className="h-3.5 w-3.5" />
-                      <span>{t('chat.backToList')}</span>
-                    </button>
+                    {conversationsError ? (
+                      <>
+                        <AlertCircle className="mb-2 h-8 w-8 text-rose-500/80" />
+                        <p className="text-sm font-semibold text-[var(--color-01)]">
+                          {conversationsError}
+                        </p>
+                        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            disabled={conversationsLoading}
+                            onClick={() => {
+                              void refreshConversations();
+                              if (activeConversationId) {
+                                void loadMessages(activeConversationId, {
+                                  force: true,
+                                });
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-02)] px-3.5 py-1.5 text-xs font-semibold text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 disabled:opacity-50"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            <span>{t('common.retry')}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDockView('list')}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3.5 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))]"
+                          >
+                            <ArrowLeft className="h-3.5 w-3.5" />
+                            <span>{t('chat.backToList')}</span>
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <MessageCircle className="mb-2 h-8 w-8 text-muted-foreground/50" />
+                        <p className="text-sm font-semibold text-[var(--color-01)]">
+                          {t('chat.conversationNotFound')}
+                        </p>
+                        <p className="mt-1 text-xs text-[var(--color-05)]">
+                          {t('chat.conversationNotFoundHint')}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setDockView('list')}
+                          className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3.5 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))]"
+                        >
+                          <ArrowLeft className="h-3.5 w-3.5" />
+                          <span>{t('chat.backToList')}</span>
+                        </button>
+                      </>
+                    )}
                   </div>
                 ) : activeMessages.length === 0 ? (
                   <div className="flex h-full flex-col items-center justify-center px-4 text-center">
@@ -1179,68 +1470,19 @@ export default function BlogChatRightDock() {
                 )}
               </div>
 
-              {sendError && (
-                <div className="shrink-0 px-3 pb-1 text-[11px] text-rose-500">
-                  {sendError}
-                </div>
-              )}
-
-              {/* Composer */}
-              <div
-                className={`flex shrink-0 items-end gap-1.5 border-t border-foreground/15 bg-[var(--color-11)] px-2.5 pt-2 ${
-                  isKeyboardOverlay
-                    ? 'pb-2'
-                    : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'
-                }`}
-              >
-                <button
-                  type="button"
-                  disabled
-                  title={t('chat.attachmentsSoonTitle')}
-                  aria-label={t('chat.attachFileSoonAria')}
-                  className="hidden h-8 w-8 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-muted-foreground/50 opacity-60 sm:inline-flex"
-                >
-                  <Paperclip className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  disabled
-                  title={t('chat.attachmentsSoonTitle')}
-                  aria-label={t('chat.emojiSoonAria')}
-                  className="hidden h-8 w-8 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-muted-foreground/50 opacity-60 sm:inline-flex"
-                >
-                  <Smile className="h-4 w-4" />
-                </button>
-
-                <textarea
-                  ref={composerRef}
-                  rows={1}
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onFocus={handleComposerFocus}
-                  onKeyDown={handleComposerKeyDown}
-                  placeholder={t('chat.dockMessagePlaceholder')}
-                  className="max-h-24 min-h-[36px] flex-1 resize-none overflow-y-auto rounded-2xl border border-border bg-muted/60 px-3 py-1.5 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)] sm:min-h-[34px] sm:text-xs"
-                />
-
-                <button
-                  type="button"
-                  disabled={sending || !draft.trim() || !activeConversationId}
-                  onClick={() => void handleSendMessage()}
-                  aria-label={t('chat.sendMessageAria')}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:h-8 sm:w-8"
-                >
-                  {sending ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <SendHorizontal className="h-3.5 w-3.5" />
-                  )}
-                </button>
-              </div>
+              <DockChatComposer
+                conversationId={activeConversationId}
+                sendMessage={sendMessage}
+                onFocus={handleComposerFocus}
+                onBeforeSend={pinToBottomOnSend}
+                isKeyboardOverlay={isKeyboardOverlay}
+              />
             </div>
           )}
         </section>
       )}
     </div>
   );
-}
+});
+
+export default BlogChatRightDock;

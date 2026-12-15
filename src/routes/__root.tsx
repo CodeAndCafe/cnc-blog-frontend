@@ -33,6 +33,8 @@ const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('theme');v
 
 export const Route = createRootRoute({
   loader: () => getRootShellDataFn(),
+  staleTime: Infinity,
+  shouldReload: false,
   head: ({ loaderData }) => {
     const data = loaderData as IRootShellLoaderData | undefined;
     const locale = normalizeSeoLocale(data?.initialLang);

@@ -4,7 +4,7 @@ import {
   type TeamMemberKey,
   ABOUT_METADATA,
   TEAM_USERNAMES,
-} from '@/lib/about/team-data';
+} from '@/lib/about/meta';
 import {
   countPlainWords,
   detectContentLanguage,

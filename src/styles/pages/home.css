@@ -187,6 +187,8 @@
 
   .blog-page .blog-body .all-blog-post .all-content .post {
     @apply h-full w-full max-w-none flex-col;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 380px;
   }
 
   .blog-page .blog-body .all-blog-post .all-content .post .post-image {

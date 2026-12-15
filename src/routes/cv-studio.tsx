@@ -30,7 +30,7 @@ import {
   UserRound,
   Wand2,
 } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useCookies } from 'react-cookie';
 import { useTranslation } from 'react-i18next';
 import quillSnowCss from 'react-quill/dist/quill.snow.css?url';
@@ -167,6 +167,7 @@ function CvStudioPage() {
 
   const [user, setUser] = useState<IPublicUserSummary | null>(null);
   const [cv, setCv] = useState<ICvProfile | null>(null);
+  const deferredCv = useDeferredValue(cv);
   const [posts, setPosts] = useState<IPostItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -178,6 +179,7 @@ function CvStudioPage() {
   const [mobileViewMode, setMobileViewMode] = useState<'editor' | 'preview'>(
     'editor',
   );
+  const [isDesktopViewport, setIsDesktopViewport] = useState(true);
   const [previewPolarity, setPreviewPolarity] =
     useState<CvPreviewPolarity>('auto');
   const [presetCategoryTab, setPresetCategoryTab] =
@@ -201,6 +203,19 @@ function CvStudioPage() {
   } | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [origin, setOrigin] = useState('');
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const syncViewport = () => setIsDesktopViewport(mq.matches);
+    syncViewport();
+    mq.addEventListener?.('change', syncViewport);
+    return () => mq.removeEventListener?.('change', syncViewport);
+  }, []);
+
+  const shouldMountPreview = isDesktopViewport
+    ? viewMode !== 'editor'
+    : mobileViewMode === 'preview';
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -704,7 +719,7 @@ function CvStudioPage() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setMobileViewMode(mode.id)}
-                className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-all ${
+                className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
                   active
                     ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] shadow-sm'
                     : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
@@ -756,7 +771,7 @@ function CvStudioPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-xs font-semibold transition-all sm:min-h-[38px] sm:py-2 sm:text-sm ${
+                  className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-xs font-semibold transition-colors sm:min-h-[38px] sm:py-2 sm:text-sm ${
                     active
                       ? 'bg-[var(--surface-card)] text-[var(--brand-accent-ink)] shadow-sm'
                       : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
@@ -1075,7 +1090,7 @@ function CvStudioPage() {
                         key={item.type}
                         type="button"
                         onClick={() => handleAddBlock(item.type)}
-                        className="rounded-xl border border-[var(--border-subtle)] p-3 text-left transition-all hover:border-[var(--color-02)] hover:bg-[var(--surface-accent-soft)]"
+                        className="rounded-xl border border-[var(--border-subtle)] p-3 text-left transition-colors hover:border-[var(--color-02)] hover:bg-[var(--surface-accent-soft)]"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-sm font-semibold text-[var(--color-01)]">
@@ -1392,7 +1407,7 @@ function CvStudioPage() {
                         },
                       }))
                     }
-                    className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                    className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                       isSyncedTheme
                         ? 'bg-[var(--surface-card)] text-[var(--color-01)] shadow-sm'
                         : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
@@ -1424,7 +1439,7 @@ function CvStudioPage() {
                         },
                       }));
                     }}
-                    className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                    className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                       !isSyncedTheme
                         ? 'bg-[var(--surface-card)] text-[var(--color-01)] shadow-sm'
                         : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
@@ -1502,7 +1517,7 @@ function CvStudioPage() {
                             role="tab"
                             aria-selected={active}
                             onClick={() => setPresetCategoryTab(cat.id)}
-                            className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                            className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                               active
                                 ? 'bg-[var(--surface-card)] text-[var(--color-01)] shadow-sm'
                                 : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
@@ -1560,7 +1575,7 @@ function CvStudioPage() {
                                 },
                               }))
                             }
-                            className={`group relative flex flex-col gap-2 rounded-xl border p-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
+                            className={`group relative flex flex-col gap-2 rounded-xl border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
                               active
                                 ? 'border-[var(--color-02)] bg-[var(--surface-accent-soft)] shadow-sm'
                                 : 'border-[var(--border-subtle)] bg-[var(--surface-card)] hover:border-[var(--border-strong)]'
@@ -1644,7 +1659,7 @@ function CvStudioPage() {
                         },
                       }))
                     }
-                    className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                    className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                       effectiveAccentMode === 'preset'
                         ? 'bg-[var(--surface-card)] text-[var(--color-01)] shadow-sm'
                         : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
@@ -1675,7 +1690,7 @@ function CvStudioPage() {
                         },
                       }))
                     }
-                    className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                    className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                       effectiveAccentMode === 'custom'
                         ? 'bg-[var(--surface-card)] text-[var(--color-01)] shadow-sm'
                         : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
@@ -1704,7 +1719,7 @@ function CvStudioPage() {
                           }))
                         }
                         title={presetOpt.name}
-                        className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-all ${
+                        className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                           (cv.theme.accentColor || '').toLowerCase() ===
                           presetOpt.hex
                             ? 'border-[var(--color-02)] bg-[var(--surface-accent-soft)] text-[var(--color-01)] shadow-sm'
@@ -1790,7 +1805,7 @@ function CvStudioPage() {
                             theme: { ...prev.theme, visitorPolarity: value },
                           }))
                         }
-                        className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-all ${
+                        className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors ${
                           active
                             ? 'bg-[var(--surface-card)] text-[var(--color-01)] shadow-sm'
                             : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
@@ -1855,7 +1870,7 @@ function CvStudioPage() {
                           theme: { ...prev.theme, layout: opt.id },
                         }))
                       }
-                      className={`rounded-xl border p-3.5 text-left transition-all ${
+                      className={`rounded-xl border p-3.5 text-left transition-colors ${
                         opt.id === 'apple' ? 'sm:col-span-2' : ''
                       } ${
                         cv.theme.layout === opt.id
@@ -1980,111 +1995,113 @@ function CvStudioPage() {
           )}
         </section>
 
-        {/* Right Live Preview Pane */}
-        <section
-          className={`min-w-0 ${
-            mobileViewMode === 'editor' ? 'hidden' : 'block'
-          } ${
-            viewMode === 'editor'
-              ? 'lg:hidden'
-              : viewMode === 'preview'
-                ? 'lg:col-span-12 lg:block'
-                : 'lg:col-span-7 lg:block'
-          }`}
-        >
-          <div className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-media-placeholder)] px-3.5 py-2.5 text-xs text-[var(--color-05)] sm:px-4">
-              <div className="flex min-w-0 flex-1 items-center gap-2">
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-red-400/80" />
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-400/80" />
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400/80" />
-                <span className="ml-1 truncate font-medium text-[var(--color-01)]">
-                  {t('pages.cv.livePreviewLabel')} - {fullPublicUrl}
-                </span>
-              </div>
+        {/* Right Live Preview Pane (unmounted in editor-only view to avoid hidden-tree re-renders) */}
+        {shouldMountPreview && (
+          <section
+            className={`min-w-0 ${
+              mobileViewMode === 'editor' ? 'hidden' : 'block'
+            } ${
+              viewMode === 'editor'
+                ? 'lg:hidden'
+                : viewMode === 'preview'
+                  ? 'lg:col-span-12 lg:block'
+                  : 'lg:col-span-7 lg:block'
+            }`}
+          >
+            <div className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-media-placeholder)] px-3.5 py-2.5 text-xs text-[var(--color-05)] sm:px-4">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-red-400/80" />
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-400/80" />
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400/80" />
+                  <span className="ml-1 truncate font-medium text-[var(--color-01)]">
+                    {t('pages.cv.livePreviewLabel')} - {fullPublicUrl}
+                  </span>
+                </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                {/* Active CV Theme Badge */}
-                <span className="inline-flex max-w-[180px] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-01)]">
-                  <span
-                    aria-hidden="true"
-                    className="h-2 w-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: liveEffectiveSwatchAccent }}
-                  />
-                  <span className="truncate">{effectivePresetName}</span>
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Active CV Theme Badge */}
+                  <span className="inline-flex max-w-[180px] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-01)]">
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: liveEffectiveSwatchAccent }}
+                    />
+                    <span className="truncate">{effectivePresetName}</span>
+                  </span>
 
-                {/* Active Layout Badge */}
-                <span className="shrink-0 rounded-full bg-[var(--surface-accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand-accent-ink)]">
-                  {cv.theme.layout === 'apple'
-                    ? 'Apple Showcase'
-                    : cv.theme.layout}
-                </span>
+                  {/* Active Layout Badge */}
+                  <span className="shrink-0 rounded-full bg-[var(--surface-accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand-accent-ink)]">
+                    {cv.theme.layout === 'apple'
+                      ? 'Apple Showcase'
+                      : cv.theme.layout}
+                  </span>
 
-                {/* Preview Polarity Switcher: Auto | Light | Dark | Print */}
-                <div
-                  role="radiogroup"
-                  aria-label={t('pages.cv.previewThemeLabel')}
-                  className="inline-flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-0.5"
-                >
-                  {(
-                    [
-                      {
-                        value: 'auto' as const,
-                        label: t('pages.cv.polarityAuto'),
-                        Icon: Monitor,
-                      },
-                      {
-                        value: 'light' as const,
-                        label: t('pages.cv.polarityLight'),
-                        Icon: Sun,
-                      },
-                      {
-                        value: 'dark' as const,
-                        label: t('pages.cv.polarityDark'),
-                        Icon: Moon,
-                      },
-                      {
-                        value: 'print' as const,
-                        label: t('pages.cv.polarityPrint'),
-                        Icon: Printer,
-                      },
-                    ] as const
-                  ).map(({ value, label, Icon }) => {
-                    const active = previewPolarity === value;
-                    return (
-                      <button
-                        key={value}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        title={label}
-                        onClick={() => setPreviewPolarity(value)}
-                        className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
-                          active
-                            ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] shadow-sm'
-                            : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
-                        }`}
-                      >
-                        <Icon className="h-3 w-3 shrink-0" />
-                        <span className="hidden sm:inline">{label}</span>
-                      </button>
-                    );
-                  })}
+                  {/* Preview Polarity Switcher: Auto | Light | Dark | Print */}
+                  <div
+                    role="radiogroup"
+                    aria-label={t('pages.cv.previewThemeLabel')}
+                    className="inline-flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-0.5"
+                  >
+                    {(
+                      [
+                        {
+                          value: 'auto' as const,
+                          label: t('pages.cv.polarityAuto'),
+                          Icon: Monitor,
+                        },
+                        {
+                          value: 'light' as const,
+                          label: t('pages.cv.polarityLight'),
+                          Icon: Sun,
+                        },
+                        {
+                          value: 'dark' as const,
+                          label: t('pages.cv.polarityDark'),
+                          Icon: Moon,
+                        },
+                        {
+                          value: 'print' as const,
+                          label: t('pages.cv.polarityPrint'),
+                          Icon: Printer,
+                        },
+                      ] as const
+                    ).map(({ value, label, Icon }) => {
+                      const active = previewPolarity === value;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          title={label}
+                          onClick={() => setPreviewPolarity(value)}
+                          className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
+                            active
+                              ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] shadow-sm'
+                              : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
+                          }`}
+                        >
+                          <Icon className="h-3 w-3 shrink-0" />
+                          <span className="hidden sm:inline">{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
+              <div className="lg:max-h-[calc(100dvh-175px)] lg:overflow-y-auto">
+                <CvRenderer
+                  user={user}
+                  cv={deferredCv ?? cv}
+                  posts={posts}
+                  isPreview
+                  previewPolarity={previewPolarity}
+                />
+              </div>
             </div>
-            <div className="lg:max-h-[calc(100dvh-175px)] lg:overflow-y-auto">
-              <CvRenderer
-                user={user}
-                cv={cv}
-                posts={posts}
-                isPreview
-                previewPolarity={previewPolarity}
-              />
-            </div>
-          </div>
-        </section>
+          </section>
+        )}
       </div>
     </main>
   );

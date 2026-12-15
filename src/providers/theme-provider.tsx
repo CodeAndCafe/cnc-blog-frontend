@@ -2,6 +2,7 @@
 
 import React, {
   createContext,
+  startTransition,
   useCallback,
   useContext,
   useEffect,
@@ -123,12 +124,15 @@ function syncThemeColorMeta(
   const tags = document.querySelectorAll('meta[name="theme-color"]');
   tags.forEach((tag) => {
     const media = tag.getAttribute('media');
-    if (!media) {
-      tag.setAttribute('content', bg);
-    } else if (media.includes('dark')) {
-      tag.setAttribute('content', meta.swatches.canvasDark);
-    } else if (media.includes('light')) {
-      tag.setAttribute('content', meta.swatches.canvasLight);
+    const nextContent = !media
+      ? bg
+      : media.includes('dark')
+        ? meta.swatches.canvasDark
+        : media.includes('light')
+          ? meta.swatches.canvasLight
+          : null;
+    if (nextContent && tag.getAttribute('content') !== nextContent) {
+      tag.setAttribute('content', nextContent);
     }
   });
 }
@@ -143,12 +147,25 @@ function applyDocumentTheme(
     return;
   }
 
+  const root = document.documentElement;
+  const shouldBeDark = resolved === 'dark';
+  const alreadyMatchesDom =
+    root.classList.contains('dark') === shouldBeDark &&
+    root.getAttribute('data-theme-preset') === preset;
+
+  if (alreadyMatchesDom) {
+    if (root.style.colorScheme !== resolved) {
+      root.style.colorScheme = resolved;
+    }
+    syncThemeColorMeta(resolved, preset);
+    return;
+  }
+
   const restoreTransitions = disableTransitionOnChange
     ? disableTransitionsTemporarily()
     : null;
 
-  const root = document.documentElement;
-  if (resolved === 'dark') {
+  if (shouldBeDark) {
     root.classList.add('dark');
   } else {
     root.classList.remove('dark');
@@ -176,10 +193,12 @@ export function ThemeProvider({
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
-    setThemeState(readStoredTheme(storageKey, defaultTheme));
-    setPresetState(readStoredPreset(presetStorageKey, defaultPreset));
-    setSystemTheme(getSystemTheme());
+    startTransition(() => {
+      setMounted(true);
+      setThemeState(readStoredTheme(storageKey, defaultTheme));
+      setPresetState(readStoredPreset(presetStorageKey, defaultPreset));
+      setSystemTheme(getSystemTheme());
+    });
 
     if (!window.matchMedia) {
       return;
@@ -187,20 +206,26 @@ export function ThemeProvider({
 
     const mediaQuery = window.matchMedia(DARK_MEDIA_QUERY);
     const handleMediaChange = (event: MediaQueryListEvent) => {
-      setSystemTheme(event.matches ? 'dark' : 'light');
+      startTransition(() => {
+        setSystemTheme(event.matches ? 'dark' : 'light');
+      });
     };
 
     mediaQuery.addEventListener('change', handleMediaChange);
 
     const handleStorage = (event: StorageEvent) => {
       if (event.key === storageKey) {
-        setThemeState(
-          isValidTheme(event.newValue) ? event.newValue : defaultTheme,
-        );
+        startTransition(() => {
+          setThemeState(
+            isValidTheme(event.newValue) ? event.newValue : defaultTheme,
+          );
+        });
       } else if (event.key === presetStorageKey) {
-        setPresetState(
-          isValidThemePreset(event.newValue) ? event.newValue : defaultPreset,
-        );
+        startTransition(() => {
+          setPresetState(
+            isValidThemePreset(event.newValue) ? event.newValue : defaultPreset,
+          );
+        });
       }
     };
     window.addEventListener('storage', handleStorage);

@@ -342,6 +342,10 @@ export default function ForwardPostModal() {
               <img
                 src={previewImage}
                 alt={forwardModalPost.title || t('chat.articleFallback')}
+                width={96}
+                height={64}
+                loading="lazy"
+                decoding="async"
                 onError={() => setPreviewImgFailed(true)}
                 className="h-16 w-24 shrink-0 rounded-lg object-cover"
               />

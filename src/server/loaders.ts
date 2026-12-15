@@ -7,7 +7,7 @@ import {
   normalizeAboutLocale,
   sanitizeCvForAbout,
   TEAM_USERNAMES,
-} from '@/lib/about/team-data';
+} from '@/lib/about/meta';
 import {
   type IRuntimeConfig,
   getServerRuntimeConfig,
@@ -87,6 +87,30 @@ export const getHomeDataFn = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<IHomeLoaderData> => {
     const page = data.page;
     const initialLocale = normalizeSeoLocale(resolveLangFromCookies());
+    if (page === 1) {
+      const postsResult = await fetchPostsServer(1, 6);
+      const initialPosts = postsResult ? postsResult.posts : null;
+      const initialRecentPosts = postsResult
+        ? postsResult.posts.slice(0, 3)
+        : null;
+      const initialTotalPages = postsResult
+        ? Math.max(
+            1,
+            postsResult.totalPage ||
+              Math.ceil((postsResult.totalPosts || 0) / 6),
+          )
+        : 1;
+
+      return {
+        initialRecentPosts,
+        initialPosts,
+        initialPage: page,
+        initialTotalPages,
+        initialLocale,
+        siteUrl: getSiteUrl(),
+      };
+    }
+
     const [recentPosts, postsResult] = await Promise.all([
       fetchRecentPostsServer(3),
       fetchPostsServer(page, 6),
@@ -125,9 +149,9 @@ export const getAboutDataFn = createServerFn({ method: 'GET' }).handler(
     const initialLocale = normalizeAboutLocale(rawLocale);
 
     const [phuocRes, nguyenRes, hieuRes] = await Promise.allSettled([
-      fetchPublicCvServer(TEAM_USERNAMES.phuoc),
-      fetchPublicCvServer(TEAM_USERNAMES.nguyen),
-      fetchPublicCvServer(TEAM_USERNAMES.hieu),
+      fetchPublicCvServer(TEAM_USERNAMES.phuoc, { includePosts: false }),
+      fetchPublicCvServer(TEAM_USERNAMES.nguyen, { includePosts: false }),
+      fetchPublicCvServer(TEAM_USERNAMES.hieu, { includePosts: false }),
     ]);
 
     const initialTeam: IAboutTeamPayload = {

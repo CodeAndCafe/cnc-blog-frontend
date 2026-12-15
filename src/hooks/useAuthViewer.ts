@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { startTransition, useEffect, useMemo, useState } from 'react';
 import { useCookies } from 'react-cookie';
 import { useSelector } from 'react-redux';
 
@@ -24,7 +24,10 @@ export interface IAuthViewer {
  */
 export function useAuthViewer(): IAuthViewer {
   const [mounted, setMounted] = useState(false);
-  const reduxUser = useSelector((state: IUserState) => state.user);
+  const reduxUserIdRaw = useSelector((state: IUserState) => state.user?.userId);
+  const reduxUsernameRaw = useSelector(
+    (state: IUserState) => state.user?.username,
+  );
   const [cookies] = useCookies([
     'accessToken',
     'ssoToken',
@@ -33,7 +36,9 @@ export function useAuthViewer(): IAuthViewer {
   ]);
 
   useEffect(() => {
-    setMounted(true);
+    startTransition(() => {
+      setMounted(true);
+    });
   }, []);
 
   return useMemo<IAuthViewer>(() => {
@@ -72,8 +77,8 @@ export function useAuthViewer(): IAuthViewer {
         ? cookies.userId.trim()
         : null;
     const reduxUserId =
-      typeof reduxUser?.userId === 'string' && isValidUuid(reduxUser.userId)
-        ? reduxUser.userId.trim()
+      typeof reduxUserIdRaw === 'string' && isValidUuid(reduxUserIdRaw)
+        ? reduxUserIdRaw.trim()
         : null;
 
     const userId = jwtUser?.id || cookieUserId || reduxUserId || null;
@@ -81,7 +86,7 @@ export function useAuthViewer(): IAuthViewer {
     const cookieUsername =
       typeof cookies.username === 'string' ? cookies.username.trim() : '';
     const reduxUsername =
-      typeof reduxUser?.username === 'string' ? reduxUser.username.trim() : '';
+      typeof reduxUsernameRaw === 'string' ? reduxUsernameRaw.trim() : '';
     const username = jwtUser?.username || cookieUsername || reduxUsername || '';
 
     return {
@@ -97,7 +102,7 @@ export function useAuthViewer(): IAuthViewer {
     cookies.ssoToken,
     cookies.userId,
     cookies.username,
-    reduxUser?.userId,
-    reduxUser?.username,
+    reduxUserIdRaw,
+    reduxUsernameRaw,
   ]);
 }

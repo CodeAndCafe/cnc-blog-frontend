@@ -156,7 +156,7 @@ interface ScrollReveal3DProps {
   delayIndex?: number;
 }
 
-export function ScrollReveal3D({
+export const ScrollReveal3D = React.memo(function ScrollReveal3D({
   children,
   className,
   depth = 'medium',
@@ -183,7 +183,7 @@ export function ScrollReveal3D({
       </div>
     </div>
   );
-}
+});
 
 interface TiltCard3DProps {
   children: React.ReactNode;
@@ -191,12 +191,13 @@ interface TiltCard3DProps {
   maxTilt?: number;
 }
 
-export function TiltCard3D({
+export const TiltCard3D = React.memo(function TiltCard3D({
   children,
   className,
   maxTilt = 5,
 }: TiltCard3DProps) {
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const rectRef = useRef<DOMRect | null>(null);
   const reducedRef = useRef(false);
 
   useEffect(() => {
@@ -211,15 +212,44 @@ export function TiltCard3D({
       }
     };
     mq.addEventListener?.('change', onChange);
-    return () => mq.removeEventListener?.('change', onChange);
+
+    const invalidateRect = () => {
+      rectRef.current = null;
+    };
+    const resizeObs =
+      typeof ResizeObserver !== 'undefined' && cardRef.current
+        ? new ResizeObserver(invalidateRect)
+        : null;
+    if (cardRef.current) {
+      resizeObs?.observe(cardRef.current);
+    }
+    window.addEventListener('scroll', invalidateRect, { passive: true });
+    window.addEventListener('resize', invalidateRect, { passive: true });
+
+    return () => {
+      mq.removeEventListener?.('change', onChange);
+      resizeObs?.disconnect();
+      window.removeEventListener('scroll', invalidateRect);
+      window.removeEventListener('resize', invalidateRect);
+      rectRef.current = null;
+    };
   }, []);
+
+  const handlePointerEnter = () => {
+    if (reducedRef.current || !cardRef.current) return;
+    rectRef.current = cardRef.current.getBoundingClientRect();
+  };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== 'mouse' || reducedRef.current) return;
 
     const el = cardRef.current;
     if (!el) return;
-    const rect = el.getBoundingClientRect();
+    let rect = rectRef.current;
+    if (!rect) {
+      rect = el.getBoundingClientRect();
+      rectRef.current = rect;
+    }
     if (rect.width <= 0 || rect.height <= 0) return;
 
     const nx = (event.clientX - rect.left) / rect.width;
@@ -243,6 +273,7 @@ export function TiltCard3D({
   return (
     <div
       ref={cardRef}
+      onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       className={cn('about-tilt3d', className)}
@@ -250,4 +281,4 @@ export function TiltCard3D({
       {children}
     </div>
   );
-}
+});

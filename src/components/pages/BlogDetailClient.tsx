@@ -10,7 +10,15 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import {
+  lazy,
+  startTransition,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { estimateReadingMinutes } from '@/lib/seo/keywords';
@@ -20,11 +28,7 @@ import { useLocale } from '@/hooks/useLocale';
 
 import BaseTab from '@/components/base/BaseTab';
 import PostShareActions from '@/components/chat/PostShareActions';
-import PostCommentsSection from '@/components/comments/PostCommentsSection';
 import PostBlog from '@/components/post-blog';
-import DeletePostDialog, {
-  getDeletePostErrorMessage,
-} from '@/components/posts/DeletePostDialog';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import {
@@ -32,6 +36,7 @@ import {
   getPostDetailRequest,
   getPostsRequest,
 } from '@/requests/posts';
+import { getDeletePostErrorMessage } from '@/utils/delete-post-error';
 import { POST_LOCALE_META, resolveLocalizedPost } from '@/utils/post-i18n';
 import {
   canEditPost,
@@ -50,6 +55,20 @@ export interface BlogDetailClientProps {
   slugParam: string;
 }
 
+const PostCommentsSection = lazy(
+  () => import('@/components/comments/PostCommentsSection'),
+);
+const DeletePostDialog = lazy(
+  () => import('@/components/posts/DeletePostDialog'),
+);
+
+function hasCommentDeepLinkHash(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    window.location.hash.startsWith('#comment-')
+  );
+}
+
 function toIsoDate(date?: string): string | undefined {
   if (!date) return undefined;
   const parsed = dayjs(date);
@@ -61,7 +80,7 @@ function enhancePostHtml(html?: string | null): string {
   const demoted = html
     .replace(/<h1(\b[^>]*)>/gi, '<h2$1>')
     .replace(/<\/h1>/gi, '</h2>');
-  return demoted.replace(
+  const wrappedTables = demoted.replace(
     /(<div\s+class=["'][^"']*\bpost-table-wrap\b[^"']*["'][^>]*>[\s\S]*?<\/div>)|(<table\b[^>]*>[\s\S]*?<\/table>)/gi,
     (
       match,
@@ -70,6 +89,21 @@ function enhancePostHtml(html?: string | null): string {
     ) => {
       if (alreadyWrapped) return alreadyWrapped;
       return `<div class="post-table-wrap">${tableHtml ?? match}</div>`;
+    },
+  );
+  return wrappedTables.replace(
+    /<img\b([^>]*)>/gi,
+    (fullMatch, attrs: string) => {
+      const hasLoading = /\bloading\s*=/i.test(attrs);
+      const hasDecoding = /\bdecoding\s*=/i.test(attrs);
+      if (hasLoading && hasDecoding) {
+        return fullMatch;
+      }
+      const trimmed = attrs.trimEnd();
+      const selfClosing = trimmed.endsWith('/');
+      const coreAttrs = selfClosing ? trimmed.slice(0, -1).trimEnd() : trimmed;
+      const extras = `${hasLoading ? '' : ' loading="lazy"'}${hasDecoding ? '' : ' decoding="async"'}`;
+      return `<img${coreAttrs}${extras}${selfClosing ? ' />' : '>'}`;
     },
   );
 }
@@ -98,6 +132,8 @@ export default function BlogDetailClient({
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const [shouldLoadComments, setShouldLoadComments] = useState(false);
+  const commentsSentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (initialPost !== null) {
@@ -232,7 +268,51 @@ export default function BlogDetailClient({
     setDeleteDialogOpen(false);
     setDeleteError('');
     setIsDeleting(false);
+    setShouldLoadComments(hasCommentDeepLinkHash());
   }, [slugParam]);
+
+  useEffect(() => {
+    if (shouldLoadComments || typeof window === 'undefined') return;
+    if (hasCommentDeepLinkHash()) {
+      setShouldLoadComments(true);
+      return;
+    }
+
+    const onHashChange = () => {
+      if (hasCommentDeepLinkHash()) {
+        setShouldLoadComments(true);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+
+    const sentinel = commentsSentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') {
+      if (post) {
+        setShouldLoadComments(true);
+      }
+      return () => {
+        window.removeEventListener('hashchange', onHashChange);
+      };
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          startTransition(() => {
+            setShouldLoadComments(true);
+          });
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '400px 0px', threshold: 0 },
+    );
+    observer.observe(sentinel);
+
+    return () => {
+      window.removeEventListener('hashchange', onHashChange);
+      observer.disconnect();
+    };
+  }, [shouldLoadComments, post]);
 
   const handleConfirmDelete = async () => {
     if (isDeleting || !post || !editTargetRef) return;
@@ -501,6 +581,8 @@ export default function BlogDetailClient({
                   className="post-cover"
                   src={coverImageSrc}
                   alt={localized.title || t('pages.posts.cover_alt')}
+                  width={1200}
+                  height={675}
                   loading="eager"
                   decoding="async"
                   fetchPriority="high"
@@ -510,11 +592,33 @@ export default function BlogDetailClient({
                 className="post-content"
                 dangerouslySetInnerHTML={{ __html: processedContent }}
               />
-              <PostCommentsSection
-                postId={post.id || post._id || ''}
-                postSlug={post.slug || ''}
-                postAuthorId={post.user_id}
-              />
+              <div ref={commentsSentinelRef} className="min-h-[160px]">
+                {shouldLoadComments ? (
+                  <Suspense
+                    fallback={
+                      <div className="mt-8 space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5">
+                        <Skeleton className="h-6 w-40" />
+                        <Skeleton className="h-24 w-full rounded-xl" />
+                        <Skeleton className="h-16 w-full rounded-xl" />
+                      </div>
+                    }
+                  >
+                    <PostCommentsSection
+                      postId={post.id || post._id || ''}
+                      postSlug={post.slug || ''}
+                      postAuthorId={post.user_id}
+                    />
+                  </Suspense>
+                ) : (
+                  <div
+                    aria-hidden="true"
+                    className="mt-8 space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5"
+                  >
+                    <Skeleton className="h-6 w-40" />
+                    <Skeleton className="h-24 w-full rounded-xl" />
+                  </div>
+                )}
+              </div>
             </>
           )
         )}
@@ -542,20 +646,22 @@ export default function BlogDetailClient({
               ))}
         </div>
       </aside>
-      {canEdit && post && editTargetRef && (
-        <DeletePostDialog
-          open={deleteDialogOpen}
-          postTitle={localized?.title || post.title || ''}
-          deleting={isDeleting}
-          errorMessage={deleteError}
-          onCancel={() => {
-            if (!isDeleting) {
-              setDeleteDialogOpen(false);
-              setDeleteError('');
-            }
-          }}
-          onConfirm={() => void handleConfirmDelete()}
-        />
+      {canEdit && deleteDialogOpen && post && editTargetRef && (
+        <Suspense fallback={null}>
+          <DeletePostDialog
+            open={deleteDialogOpen}
+            postTitle={localized?.title || post.title || ''}
+            deleting={isDeleting}
+            errorMessage={deleteError}
+            onCancel={() => {
+              if (!isDeleting) {
+                setDeleteDialogOpen(false);
+                setDeleteError('');
+              }
+            }}
+            onConfirm={() => void handleConfirmDelete()}
+          />
+        </Suspense>
       )}
     </main>
   );

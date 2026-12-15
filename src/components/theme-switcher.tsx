@@ -2,6 +2,7 @@
 
 import { Check, Monitor, Moon, Palette, Sun, X } from 'lucide-react';
 import React, {
+  startTransition,
   useCallback,
   useEffect,
   useMemo,
@@ -163,7 +164,7 @@ function ThemePickerPanelContent({
                 role="radio"
                 aria-checked={active}
                 onClick={() => setTheme(value)}
-                className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
+                className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
                   active
                     ? 'bg-[var(--surface-card)] text-[var(--color-01)] shadow-sm'
                     : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
@@ -202,7 +203,7 @@ function ThemePickerPanelContent({
                 role="tab"
                 aria-selected={selected}
                 onClick={() => setActiveCategory(tab.id)}
-                className={`inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
+                className={`inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
                   selected
                     ? 'bg-[var(--surface-card)] text-[var(--color-01)] shadow-sm'
                     : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
@@ -255,7 +256,7 @@ function ThemePickerPanelContent({
                 role="radio"
                 aria-checked={active}
                 onClick={() => handleSelectPreset(item.id)}
-                className={`group relative flex flex-col gap-2 rounded-xl border p-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
+                className={`group relative flex flex-col gap-2 rounded-xl border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
                   active
                     ? 'border-[var(--color-02)] bg-[var(--surface-accent-soft)] shadow-sm'
                     : 'border-[var(--border-subtle)] bg-[var(--surface-card)] hover:border-[var(--border-strong)]'
@@ -307,7 +308,9 @@ export interface ThemeSwitcherProps {
   compact?: boolean;
 }
 
-export default function ThemeSwitcher({ compact = false }: ThemeSwitcherProps) {
+const ThemeSwitcher = React.memo(function ThemeSwitcher({
+  compact = false,
+}: ThemeSwitcherProps) {
   const { t } = useTranslation();
   const { preset, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
@@ -315,9 +318,12 @@ export default function ThemeSwitcher({ compact = false }: ThemeSwitcherProps) {
   const [coords, setCoords] = useState<PopoverCoords | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const rafIdRef = useRef<number | null>(null);
 
   useEffect(() => {
-    setMounted(true);
+    startTransition(() => {
+      setMounted(true);
+    });
   }, []);
 
   const activeMeta = useMemo(() => getThemePresetMeta(preset), [preset]);
@@ -336,30 +342,46 @@ export default function ThemeSwitcher({ compact = false }: ThemeSwitcherProps) {
     if (typeof window === 'undefined' || !triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
     const vw = window.innerWidth;
-    const width = Math.min(
-      POPOVER_MAX_WIDTH,
-      Math.max(260, vw - POPOVER_VIEWPORT_PADDING * 2),
+    const width = Math.round(
+      Math.min(
+        POPOVER_MAX_WIDTH,
+        Math.max(260, vw - POPOVER_VIEWPORT_PADDING * 2),
+      ),
     );
     const maxLeft = Math.max(
       POPOVER_VIEWPORT_PADDING,
       vw - POPOVER_VIEWPORT_PADDING - width,
     );
-    const left = Math.min(
-      Math.max(POPOVER_VIEWPORT_PADDING, rect.right - width),
-      maxLeft,
+    const left = Math.round(
+      Math.min(Math.max(POPOVER_VIEWPORT_PADDING, rect.right - width), maxLeft),
     );
-    const top = Math.max(
-      POPOVER_VIEWPORT_PADDING,
-      rect.bottom + POPOVER_OFFSET_Y,
+    const top = Math.round(
+      Math.max(POPOVER_VIEWPORT_PADDING, rect.bottom + POPOVER_OFFSET_Y),
     );
-    setCoords({ top, left, width });
+    setCoords((prev) =>
+      prev && prev.top === top && prev.left === left && prev.width === width
+        ? prev
+        : { top, left, width },
+    );
   }, []);
 
   useEffect(() => {
     if (!open) return;
+
+    const scheduleUpdateCoords = () => {
+      if (rafIdRef.current !== null) return;
+      rafIdRef.current = window.requestAnimationFrame(() => {
+        rafIdRef.current = null;
+        updateCoords();
+      });
+    };
+
     updateCoords();
-    window.addEventListener('resize', updateCoords);
-    window.addEventListener('scroll', updateCoords, true);
+    window.addEventListener('resize', scheduleUpdateCoords, { passive: true });
+    window.addEventListener('scroll', scheduleUpdateCoords, {
+      passive: true,
+      capture: true,
+    });
 
     const handlePointerDown = (event: MouseEvent) => {
       const target = event.target as Node | null;
@@ -382,8 +404,14 @@ export default function ThemeSwitcher({ compact = false }: ThemeSwitcherProps) {
     document.addEventListener('mousedown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
-      window.removeEventListener('resize', updateCoords);
-      window.removeEventListener('scroll', updateCoords, true);
+      if (rafIdRef.current !== null) {
+        window.cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+      window.removeEventListener('resize', scheduleUpdateCoords);
+      window.removeEventListener('scroll', scheduleUpdateCoords, {
+        capture: true,
+      });
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
@@ -473,4 +501,6 @@ export default function ThemeSwitcher({ compact = false }: ThemeSwitcherProps) {
         )}
     </>
   );
-}
+});
+
+export default ThemeSwitcher;

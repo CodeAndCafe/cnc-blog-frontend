@@ -22,6 +22,13 @@ const SIZE_CLASSES: Record<NonNullable<UserAvatarProps['size']>, string> = {
   lg: 'h-16 w-16 text-lg',
 };
 
+const SIZE_PX: Record<NonNullable<UserAvatarProps['size']>, number> = {
+  xs: 24,
+  sm: 32,
+  md: 40,
+  lg: 64,
+};
+
 export function ChatUserAvatar({
   user,
   fallbackName = 'Người dùng',
@@ -33,6 +40,7 @@ export function ChatUserAvatar({
   const displayName = user?.fullName || user?.username || fallbackName;
   const initials = getAvatarInitials(displayName);
   const sizeClass = SIZE_CLASSES[size];
+  const sizePx = SIZE_PX[size];
 
   useEffect(() => {
     setImgFailed(false);
@@ -43,6 +51,10 @@ export function ChatUserAvatar({
       <img
         src={resolvedUrl}
         alt={displayName}
+        width={sizePx}
+        height={sizePx}
+        loading="lazy"
+        decoding="async"
         onError={() => setImgFailed(true)}
         className={`shrink-0 rounded-full border border-foreground/20 object-cover ${sizeClass} ${className}`}
       />

@@ -6,6 +6,24 @@ const INTL_LOCALE_MAP: Record<string, string> = {
   ja: 'ja-JP',
 };
 
+const EDITORIAL_DATE_FORMATTER_CACHE = new Map<string, Intl.DateTimeFormat>();
+
+function getEditorialDateFormatter(
+  locale: 'vi' | 'en' | 'ja',
+): Intl.DateTimeFormat {
+  let formatter = EDITORIAL_DATE_FORMATTER_CACHE.get(locale);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(INTL_LOCALE_MAP[locale], {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+    EDITORIAL_DATE_FORMATTER_CACHE.set(locale, formatter);
+  }
+  return formatter;
+}
+
 function resolveBaseLocale(raw?: string | null): 'vi' | 'en' | 'ja' {
   const base = (raw || 'vi').trim().toLowerCase().split(/[-_]/)[0];
   if (base === 'en' || base === 'ja') return base;
@@ -21,12 +39,7 @@ export function formatEditorialDate(isoString?: string, lang = 'vi'): string {
   if (!parsed.isValid()) return '';
   const locale = resolveBaseLocale(lang);
   try {
-    return new Intl.DateTimeFormat(INTL_LOCALE_MAP[locale], {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    }).format(parsed.toDate());
+    return getEditorialDateFormatter(locale).format(parsed.toDate());
   } catch {
     return parsed.format('dddd, D MMM YYYY');
   }

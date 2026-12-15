@@ -54,10 +54,10 @@ interface SpringConfig {
 }
 
 const SPRING_PRESETS: Record<SpringPresetKey, SpringConfig> = {
-  tactile: { k: 220, c: 22, m: 1.0, tilt: 14, blur: 16, alpha: 0.78 },
-  snappy: { k: 420, c: 38, m: 0.6, tilt: 10, blur: 12, alpha: 0.86 },
-  elastic: { k: 180, c: 10, m: 1.0, tilt: 20, blur: 20, alpha: 0.68 },
-  crisp: { k: 300, c: 34, m: 1.0, tilt: 6, blur: 6, alpha: 0.92 },
+  tactile: { k: 220, c: 22, m: 1.0, tilt: 14, blur: 0, alpha: 0.92 },
+  snappy: { k: 420, c: 38, m: 0.6, tilt: 10, blur: 8, alpha: 0.88 },
+  elastic: { k: 180, c: 10, m: 1.0, tilt: 20, blur: 12, alpha: 0.78 },
+  crisp: { k: 300, c: 34, m: 1.0, tilt: 6, blur: 0, alpha: 0.94 },
 };
 
 const MASS_OPTIONS = [0.6, 1.0, 1.8] as const;
@@ -133,7 +133,7 @@ function contrastRatio(
  * Lab 1 Component: Phuoc Spring Physics, Optical Glass & Contrast Lab
  * ========================================================================== */
 
-function PhuocSpringGlassLab({
+const PhuocSpringGlassLab = React.memo(function PhuocSpringGlassLab({
   copy,
   isDarkTheme,
 }: {
@@ -153,6 +153,7 @@ function PhuocSpringGlassLab({
   const [pressCount, setPressCount] = useState<number>(0);
 
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const cardRectRef = useRef<DOMRect | null>(null);
   const paramsRef = useRef({ k, c, m, maxTilt });
   paramsRef.current = { k, c, m, maxTilt };
 
@@ -269,8 +270,39 @@ function PhuocSpringGlassLab({
     wakeSpringLoop();
   };
 
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+    const invalidate = () => {
+      cardRectRef.current = null;
+    };
+    const resizeObs =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(invalidate)
+        : null;
+    resizeObs?.observe(el);
+    window.addEventListener('scroll', invalidate, { passive: true });
+    window.addEventListener('resize', invalidate, { passive: true });
+    return () => {
+      resizeObs?.disconnect();
+      window.removeEventListener('scroll', invalidate);
+      window.removeEventListener('resize', invalidate);
+      cardRectRef.current = null;
+    };
+  }, []);
+
+  const handleCardPointerEnter = (
+    event: React.PointerEvent<HTMLDivElement>,
+  ) => {
+    cardRectRef.current = event.currentTarget.getBoundingClientRect();
+  };
+
   const handleCardPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
+    let rect = cardRectRef.current;
+    if (!rect) {
+      rect = event.currentTarget.getBoundingClientRect();
+      cardRectRef.current = rect;
+    }
     if (rect.width <= 0 || rect.height <= 0) return;
     const nx = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     const ny = ((event.clientY - rect.top) / rect.height) * 2 - 1;
@@ -514,9 +546,14 @@ function PhuocSpringGlassLab({
             className="about-lab-spring__card"
             style={{
               backgroundColor: cardSurfaceCss,
-              backdropFilter: `blur(${blurPx}px)`,
-              WebkitBackdropFilter: `blur(${blurPx}px)`,
+              ...(blurPx > 0
+                ? {
+                    backdropFilter: `blur(${blurPx}px)`,
+                    WebkitBackdropFilter: `blur(${blurPx}px)`,
+                  }
+                : {}),
             }}
+            onPointerEnter={handleCardPointerEnter}
             onPointerMove={handleCardPointerMove}
             onPointerLeave={handleCardPointerLeave}
           >
@@ -665,7 +702,7 @@ function PhuocSpringGlassLab({
       </div>
     </div>
   );
-}
+});
 
 /* ============================================================================
  * Lab 2 Component: Nguyen Rust/Tokio Async Pipeline & Concurrency Simulator
@@ -748,7 +785,7 @@ function percentileFromSorted(sorted: number[], p: number): number {
   return sorted[idx];
 }
 
-function NguyenTokioLab({
+const NguyenTokioLab = React.memo(function NguyenTokioLab({
   copy,
   isDarkTheme,
 }: {
@@ -1225,7 +1262,7 @@ function NguyenTokioLab({
       }
       drawPipeline();
 
-      if (now - lastUiSync >= 140 && !configRef.current.paused) {
+      if (now - lastUiSync >= 400 && !configRef.current.paused) {
         lastUiSync = now;
         syncUiState();
       }
@@ -1640,7 +1677,7 @@ function NguyenTokioLab({
       </div>
     </div>
   );
-}
+});
 
 /* ============================================================================
  * Lab 3 Component: Hieu Code & Cafe Live Stack Inspector & Health Probe
@@ -1721,13 +1758,15 @@ function renderSparklinePath(list: number[]): string {
     .join(' ');
 }
 
-function HieuLiveStackProbeLab({
+const HieuLiveStackProbeLab = React.memo(function HieuLiveStackProbeLab({
   copy,
   teamCv,
 }: {
   copy: IAboutCopy['labs']['hieu'];
   teamCv: IAboutTeamPayload;
 }) {
+  const probeRootRef = useRef<HTMLDivElement | null>(null);
+  const isVisibleRef = useRef<boolean>(true);
   const [webProbe, setWebProbe] = useState<EndpointProbeState>(INITIAL_PROBE);
   const [apiProbe, setApiProbe] = useState<EndpointProbeState>(INITIAL_PROBE);
   const [isProbing, setIsProbing] = useState(false);
@@ -1828,10 +1867,25 @@ function HieuLiveStackProbeLab({
   }, [probeEndpoint]);
 
   useEffect(() => {
+    const root = probeRootRef.current;
+    if (!root || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        isVisibleRef.current = Boolean(entries[0]?.isIntersecting);
+      },
+      { threshold: 0.02 },
+    );
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
     if (!autoPoll) return;
-    void runLivePing();
+    if (!document.hidden && isVisibleRef.current) {
+      void runLivePing();
+    }
     const timer = window.setInterval(() => {
-      if (!document.hidden) {
+      if (!document.hidden && isVisibleRef.current) {
         void runLivePing();
       }
     }, 5000);
@@ -1901,7 +1955,7 @@ function HieuLiveStackProbeLab({
           : 'is-idle';
 
   return (
-    <div className="about-lab-probe">
+    <div ref={probeRootRef} className="about-lab-probe">
       {/* Live Probe Toolbar */}
       <div className="about-lab-probe__toolbar">
         <button
@@ -2128,13 +2182,13 @@ function HieuLiveStackProbeLab({
       )}
     </div>
   );
-}
+});
 
 /* ============================================================================
  * Main Equal 3-Tab Engineering Playground Container
  * ========================================================================== */
 
-export default function TechLabs({
+const TechLabs = React.memo(function TechLabs({
   activeLab,
   onSelectLab,
   members,
@@ -2226,4 +2280,6 @@ export default function TechLabs({
       </div>
     </div>
   );
-}
+});
+
+export default TechLabs;

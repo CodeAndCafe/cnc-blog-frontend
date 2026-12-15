@@ -2,6 +2,7 @@
 
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowUpRight,
   Check,
@@ -13,6 +14,7 @@ import {
   PanelRight,
   Paperclip,
   Plus,
+  RotateCcw,
   Search,
   SendHorizontal,
   Smile,
@@ -20,7 +22,14 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -49,10 +58,220 @@ import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
 
 import type {
   IChatUserDirectory,
+  ISendChatMessageResponse,
   ISharedPostPreview,
 } from '@/types/model/chat';
 
 type MessengerFilter = 'all' | 'unread' | 'group';
+
+interface MessengerChatComposerProps {
+  conversationId: string | null;
+  sendMessage: (
+    conversationId: string,
+    content: string,
+    sharedPostRef?: string,
+  ) => Promise<ISendChatMessageResponse | null>;
+  onFocus: () => void;
+  onBeforeSend: () => void;
+  isKeyboardOverlay: boolean;
+  isDesktop: boolean;
+}
+
+const MessengerChatComposer = React.memo(function MessengerChatComposer({
+  conversationId,
+  sendMessage,
+  onFocus,
+  onBeforeSend,
+  isKeyboardOverlay,
+  isDesktop,
+}: MessengerChatComposerProps) {
+  const { t } = useTranslation();
+  const [draftsByConversation, setDraftsByConversation] = useState<
+    Record<string, string>
+  >({});
+  const [sendingByConversation, setSendingByConversation] = useState<
+    Record<string, boolean>
+  >({});
+  const [sendErrorByConversation, setSendErrorByConversation] = useState<
+    Record<string, string>
+  >({});
+
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const draftsRef = useRef<Record<string, string>>({});
+  draftsRef.current = draftsByConversation;
+  const sendingConversationsRef = useRef<Set<string>>(new Set());
+
+  const draft = conversationId
+    ? (draftsByConversation[conversationId] ?? '')
+    : '';
+  const isSending = conversationId
+    ? Boolean(sendingByConversation[conversationId])
+    : false;
+  const sendError = conversationId
+    ? (sendErrorByConversation[conversationId] ?? '')
+    : '';
+
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    if (!draft) {
+      el.style.height = '';
+      return;
+    }
+    const rafId = window.requestAnimationFrame(() => {
+      el.style.height = 'auto';
+      el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [draft, conversationId]);
+
+  const handleDraftChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    if (!conversationId) return;
+    const nextVal = e.target.value;
+    setDraftsByConversation((prev) => ({ ...prev, [conversationId]: nextVal }));
+  };
+
+  const handleSendMessage = useCallback(async () => {
+    const targetConvId = conversationId;
+    if (!targetConvId) return;
+    if (sendingConversationsRef.current.has(targetConvId)) return;
+
+    const content = (draftsRef.current[targetConvId] || '').trim();
+    if (!content) return;
+
+    sendingConversationsRef.current.add(targetConvId);
+    setSendingByConversation((prev) => ({ ...prev, [targetConvId]: true }));
+    setSendErrorByConversation((prev) => {
+      if (!prev[targetConvId]) return prev;
+      const next = { ...prev };
+      delete next[targetConvId];
+      return next;
+    });
+    setDraftsByConversation((prev) => {
+      if (!prev[targetConvId]) return prev;
+      const next = { ...prev };
+      delete next[targetConvId];
+      return next;
+    });
+    onBeforeSend();
+
+    try {
+      const res = await sendMessage(targetConvId, content);
+      if (!res || !res.message) {
+        setDraftsByConversation((prev) => ({
+          ...prev,
+          [targetConvId]: prev[targetConvId] ? prev[targetConvId] : content,
+        }));
+        setSendErrorByConversation((prev) => ({
+          ...prev,
+          [targetConvId]: t('chat.sendFailed'),
+        }));
+      }
+    } catch (error: unknown) {
+      setDraftsByConversation((prev) => ({
+        ...prev,
+        [targetConvId]: prev[targetConvId] ? prev[targetConvId] : content,
+      }));
+      setSendErrorByConversation((prev) => ({
+        ...prev,
+        [targetConvId]:
+          isApiError(error) && error.message.trim()
+            ? error.message
+            : t('chat.sendFailed'),
+      }));
+    } finally {
+      sendingConversationsRef.current.delete(targetConvId);
+      setSendingByConversation((prev) => {
+        if (!prev[targetConvId]) return prev;
+        const next = { ...prev };
+        delete next[targetConvId];
+        return next;
+      });
+    }
+  }, [conversationId, onBeforeSend, sendMessage, t]);
+
+  const handleComposerKeyDown = (
+    e: React.KeyboardEvent<HTMLTextAreaElement>,
+  ) => {
+    if (
+      e.nativeEvent.isComposing ||
+      (e.nativeEvent as KeyboardEvent).keyCode === 229
+    ) {
+      return;
+    }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      void handleSendMessage();
+    }
+  };
+
+  return (
+    <>
+      {sendError && (
+        <div className="shrink-0 px-3 pb-1 text-xs text-rose-500 sm:px-5">
+          {sendError}
+        </div>
+      )}
+
+      {/* Composer */}
+      <div
+        className={`flex shrink-0 items-end gap-2 border-t border-foreground/15 bg-[var(--color-11)] px-3 pt-2.5 sm:px-4 sm:pt-3 ${
+          isKeyboardOverlay
+            ? 'pb-2.5'
+            : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+        }`}
+      >
+        <button
+          type="button"
+          disabled
+          title={t('chat.attachmentsSoonTitle')}
+          aria-label={t('chat.attachFileSoonAria')}
+          className="hidden h-9 w-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-muted-foreground/50 opacity-60 sm:inline-flex"
+        >
+          <Paperclip className="h-[18px] w-[18px]" />
+        </button>
+        <button
+          type="button"
+          disabled
+          title={t('chat.attachmentsSoonTitle')}
+          aria-label={t('chat.emojiSoonAria')}
+          className="hidden h-9 w-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-muted-foreground/50 opacity-60 sm:inline-flex"
+        >
+          <Smile className="h-[18px] w-[18px]" />
+        </button>
+
+        <textarea
+          ref={composerRef}
+          rows={1}
+          value={draft}
+          onChange={handleDraftChange}
+          onFocus={onFocus}
+          onKeyDown={handleComposerKeyDown}
+          placeholder={
+            isDesktop
+              ? t('chat.messagePlaceholder')
+              : t('chat.dockMessagePlaceholder')
+          }
+          className="max-h-32 min-h-[40px] flex-1 resize-none overflow-y-auto rounded-2xl border border-border bg-muted/60 px-3.5 py-2 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)] sm:px-4 sm:py-2.5 sm:text-sm"
+        />
+
+        <button
+          type="button"
+          disabled={isSending || !draft.trim() || !conversationId}
+          onClick={() => void handleSendMessage()}
+          aria-label={t('chat.sendMessageAria')}
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {isSending ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <SendHorizontal className="h-4 w-4" />
+          )}
+        </button>
+      </div>
+    </>
+  );
+});
 
 export default function MessengerWorkspace() {
   const { t, i18n } = useTranslation();
@@ -74,6 +293,7 @@ export default function MessengerWorkspace() {
     currentUserId,
     conversations,
     conversationsLoading,
+    conversationsError,
     hasLoadedConversations,
     sessionVersion,
     totalUnread,
@@ -83,6 +303,7 @@ export default function MessengerWorkspace() {
     activeConversationId,
     activeConversation,
     setActiveConversationId,
+    refreshConversations,
     loadMessages,
     sendMessage,
     markRead,
@@ -121,17 +342,15 @@ export default function MessengerWorkspace() {
   const [showAddMembers, setShowAddMembers] = useState(false);
   const [memberFeedback, setMemberFeedback] = useState('');
 
-  // Composer state
-  const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
-  const [sendError, setSendError] = useState('');
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isDesktopRef = useRef(false);
   const conversationsRef = useRef(conversations);
+  const activeConversationIdRef = useRef(activeConversationId);
+  activeConversationIdRef.current = activeConversationId;
   const dismissingQueryRef = useRef<string | null>(null);
+  const autoRetriedErrorRef = useRef(false);
   const mobileViewport = useMobileVisualViewport(!isDesktop);
   const isKeyboardOverlay = Boolean(mobileViewport?.isKeyboardOverlay);
 
@@ -139,12 +358,37 @@ export default function MessengerWorkspace() {
     conversationsRef.current = conversations;
   }, [conversations]);
 
+  // Auto-retry loading conversations once when entering Messenger if a previous load failed
+  useEffect(() => {
+    if (!conversationsError) {
+      autoRetriedErrorRef.current = false;
+      return;
+    }
+    if (
+      mounted &&
+      isAuthenticated &&
+      !conversationsLoading &&
+      !autoRetriedErrorRef.current
+    ) {
+      autoRetriedErrorRef.current = true;
+      void refreshConversations();
+    }
+  }, [
+    mounted,
+    isAuthenticated,
+    conversationsError,
+    conversationsLoading,
+    refreshConversations,
+  ]);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const mq = window.matchMedia('(min-width: 768px)');
     const syncDesktop = () => {
       isDesktopRef.current = mq.matches;
-      setIsDesktop(mq.matches);
+      startTransition(() => {
+        setIsDesktop(mq.matches);
+      });
     };
     syncDesktop();
     if (typeof mq.addEventListener === 'function') {
@@ -155,18 +399,26 @@ export default function MessengerWorkspace() {
     return () => mq.removeListener(syncDesktop);
   }, []);
 
-  useEffect(() => {
-    const el = composerRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
-  }, [draft, activeConversationId]);
-
+  // Only tick 60s relative-time clock while the Messenger tab is visible
   useEffect(() => {
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       setNowMs(Date.now());
     }, 60_000);
-    return () => clearInterval(interval);
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        setNowMs(Date.now());
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
+    return () => {
+      clearInterval(interval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibility);
+      }
+    };
   }, []);
 
   // Return to conversation list on mobile when navigating back to /messenger (no ?c=)
@@ -176,7 +428,9 @@ export default function MessengerWorkspace() {
     }
   }, [queryConversationId, isDesktop]);
 
-  // Sync ?c=<conversationId> into activeConversationId and resolve gracefully
+  // Sync ?c=<conversationId> into activeConversationId and resolve gracefully.
+  // Intentionally omits activeConversationId from deps so clicking another conversation
+  // never snaps back to the old ?c= value while async navigate() settles.
   useEffect(() => {
     if (!mounted || !isAuthenticated) return;
 
@@ -194,7 +448,7 @@ export default function MessengerWorkspace() {
     setQueryNotice(null);
     setMobileShowThread(true);
 
-    if (activeConversationId !== queryConversationId) {
+    if (activeConversationIdRef.current !== queryConversationId) {
       setActiveConversationId(queryConversationId);
     }
 
@@ -252,7 +506,6 @@ export default function MessengerWorkspace() {
     isAuthenticated,
     queryConversationId,
     sessionVersion,
-    activeConversationId,
     loadMessages,
     setActiveConversationId,
     navigate,
@@ -291,7 +544,6 @@ export default function MessengerWorkspace() {
     setShowAddMembers(false);
     setMobileShowInfo(false);
     setMemberFeedback('');
-    setSendError('');
     if (feedbackTimerRef.current) {
       clearTimeout(feedbackTimerRef.current);
       feedbackTimerRef.current = null;
@@ -517,8 +769,12 @@ export default function MessengerWorkspace() {
           resetScroll: false,
         });
       }
-    } catch {
-      // Fail quietly
+    } catch (error: unknown) {
+      setQueryNotice(
+        isApiError(error) && error.message.trim()
+          ? error.message
+          : t('chat.loadConvError'),
+      );
     }
   };
 
@@ -582,34 +838,6 @@ export default function MessengerWorkspace() {
       setShowInfoPane(true);
     }
     setShowAddMembers(true);
-  };
-
-  const handleSendMessage = async () => {
-    if (!activeConversationId || sending) return;
-    const content = draft.trim();
-    if (!content) return;
-
-    setSending(true);
-    setSendError('');
-    setDraft('');
-    pinToBottomOnSend();
-    try {
-      await sendMessage(activeConversationId, content);
-    } catch (error: unknown) {
-      setDraft(content);
-      setSendError(isApiError(error) ? error.message : t('chat.sendFailed'));
-    } finally {
-      setSending(false);
-    }
-  };
-
-  const handleComposerKeyDown = (
-    e: React.KeyboardEvent<HTMLTextAreaElement>,
-  ) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      void handleSendMessage();
-    }
   };
 
   if (!mounted) {
@@ -824,6 +1052,10 @@ export default function MessengerWorkspace() {
                       <img
                         src={thumb}
                         alt={post.title}
+                        width={64}
+                        height={48}
+                        loading="lazy"
+                        decoding="async"
                         className="h-12 w-16 shrink-0 rounded-lg object-cover"
                       />
                     )}
@@ -939,6 +1171,26 @@ export default function MessengerWorkspace() {
             </button>
           ))}
         </div>
+
+        {conversationsError && conversations.length > 0 && (
+          <div
+            role="alert"
+            className="mx-3 mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-600 dark:text-rose-300"
+          >
+            <span className="min-w-0 flex-1 break-words">
+              {conversationsError}
+            </span>
+            <button
+              type="button"
+              disabled={conversationsLoading}
+              onClick={() => void refreshConversations()}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>{t('common.retry')}</span>
+            </button>
+          </div>
+        )}
 
         {queryNotice && (
           <div
@@ -1131,6 +1383,22 @@ export default function MessengerWorkspace() {
                 </div>
               ))}
             </div>
+          ) : conversationsError && conversations.length === 0 ? (
+            <div role="alert" className="px-4 py-10 text-center">
+              <AlertCircle className="mx-auto mb-2.5 h-9 w-9 text-rose-500/80" />
+              <p className="text-sm font-semibold text-[var(--color-01)]">
+                {conversationsError}
+              </p>
+              <button
+                type="button"
+                disabled={conversationsLoading}
+                onClick={() => void refreshConversations()}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[var(--color-02)] px-4 py-2 text-xs font-semibold text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 disabled:opacity-50"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>{t('common.retry')}</span>
+              </button>
+            </div>
           ) : filteredConversations.length === 0 ? (
             <div className="px-4 py-12 text-center">
               <MessageCircle className="mx-auto mb-2.5 h-9 w-9 text-muted-foreground/40" />
@@ -1265,36 +1533,67 @@ export default function MessengerWorkspace() {
           </>
         ) : !activeConversation ? (
           <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/15 text-[var(--color-02)]">
-              <MessageCircle className="h-8 w-8" />
-            </div>
-            <h2 className="text-lg font-bold text-[var(--color-01)]">
-              {t('chat.welcomeTitle')}
-            </h2>
-            <p className="mt-1.5 max-w-sm text-sm text-[var(--color-05)]">
-              {t('chat.welcomeDesc')}
-            </p>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={handleBackToList}
-                className="inline-flex items-center gap-1.5 rounded-full border border-foreground/25 bg-[var(--color-11)] px-4 py-2 text-xs font-semibold text-[var(--color-01)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)] min-[768px]:hidden"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                <span>{t('chat.conversationListBtn')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileShowThread(false);
-                  setShowCreateGroupPanel(true);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-02)] px-4 py-2 text-xs font-semibold text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90"
-              >
-                <Plus className="h-4 w-4" />
-                <span>{t('chat.createNewGroupBtn')}</span>
-              </button>
-            </div>
+            {conversationsError ? (
+              <>
+                <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-500">
+                  <AlertCircle className="h-8 w-8" />
+                </div>
+                <h2 className="text-lg font-bold text-[var(--color-01)]">
+                  {conversationsError}
+                </h2>
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={conversationsLoading}
+                    onClick={() => {
+                      void refreshConversations();
+                      if (activeConversationId) {
+                        void loadMessages(activeConversationId, {
+                          force: true,
+                        });
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-02)] px-5 py-2 text-xs font-semibold text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 disabled:opacity-50"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>{t('common.retry')}</span>
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/15 text-[var(--color-02)]">
+                  <MessageCircle className="h-8 w-8" />
+                </div>
+                <h2 className="text-lg font-bold text-[var(--color-01)]">
+                  {t('chat.welcomeTitle')}
+                </h2>
+                <p className="mt-1.5 max-w-sm text-sm text-[var(--color-05)]">
+                  {t('chat.welcomeDesc')}
+                </p>
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleBackToList}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-foreground/25 bg-[var(--color-11)] px-4 py-2 text-xs font-semibold text-[var(--color-01)] transition-colors hover:border-[var(--color-02)] hover:text-[var(--color-02)] min-[768px]:hidden"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    <span>{t('chat.conversationListBtn')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileShowThread(false);
+                      setShowCreateGroupPanel(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-02)] px-4 py-2 text-xs font-semibold text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>{t('chat.createNewGroupBtn')}</span>
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         ) : (
           <>
@@ -1530,68 +1829,14 @@ export default function MessengerWorkspace() {
               )}
             </div>
 
-            {sendError && (
-              <div className="shrink-0 px-3 pb-1 text-xs text-rose-500 sm:px-5">
-                {sendError}
-              </div>
-            )}
-
-            {/* Composer */}
-            <div
-              className={`flex shrink-0 items-end gap-2 border-t border-foreground/15 bg-[var(--color-11)] px-3 pt-2.5 sm:px-4 sm:pt-3 ${
-                isKeyboardOverlay
-                  ? 'pb-2.5'
-                  : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'
-              }`}
-            >
-              <button
-                type="button"
-                disabled
-                title={t('chat.attachmentsSoonTitle')}
-                aria-label={t('chat.attachFileSoonAria')}
-                className="hidden h-9 w-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-muted-foreground/50 opacity-60 sm:inline-flex"
-              >
-                <Paperclip className="h-[18px] w-[18px]" />
-              </button>
-              <button
-                type="button"
-                disabled
-                title={t('chat.attachmentsSoonTitle')}
-                aria-label={t('chat.emojiSoonAria')}
-                className="hidden h-9 w-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-muted-foreground/50 opacity-60 sm:inline-flex"
-              >
-                <Smile className="h-[18px] w-[18px]" />
-              </button>
-
-              <textarea
-                ref={composerRef}
-                rows={1}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onFocus={handleComposerFocus}
-                onKeyDown={handleComposerKeyDown}
-                placeholder={
-                  isDesktop
-                    ? t('chat.messagePlaceholder')
-                    : t('chat.dockMessagePlaceholder')
-                }
-                className="max-h-32 min-h-[40px] flex-1 resize-none overflow-y-auto rounded-2xl border border-border bg-muted/60 px-3.5 py-2 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)] sm:px-4 sm:py-2.5 sm:text-sm"
-              />
-
-              <button
-                type="button"
-                disabled={sending || !draft.trim()}
-                onClick={() => void handleSendMessage()}
-                aria-label={t('chat.sendMessageAria')}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {sending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <SendHorizontal className="h-4 w-4" />
-                )}
-              </button>
-            </div>
+            <MessengerChatComposer
+              conversationId={activeConversationId}
+              sendMessage={sendMessage}
+              onFocus={handleComposerFocus}
+              onBeforeSend={pinToBottomOnSend}
+              isKeyboardOverlay={isKeyboardOverlay}
+              isDesktop={isDesktop}
+            />
           </>
         )}
       </section>

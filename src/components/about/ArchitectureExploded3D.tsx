@@ -305,7 +305,7 @@ function rgbCss(c: [number, number, number], alpha = 1): string {
   return `rgba(${Math.round(c[0] * 255)}, ${Math.round(c[1] * 255)}, ${Math.round(c[2] * 255)}, ${alpha.toFixed(3)})`;
 }
 
-export default function ArchitectureExploded3D({
+const ArchitectureExploded3D = React.memo(function ArchitectureExploded3D({
   locale,
   layers,
   selectedLayerId,
@@ -315,6 +315,8 @@ export default function ArchitectureExploded3D({
 }: IArchitectureExploded3DProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const canvasRectRef = useRef<DOMRect | null>(null);
+  const lastCursorRef = useRef<string>('grab');
   const tagRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const [explodePct, setExplodePct] = useState<number>(58);
@@ -526,12 +528,28 @@ export default function ArchitectureExploded3D({
 
     const resize = () => {
       const rect = viewport.getBoundingClientRect();
+      canvasRectRef.current = canvas.getBoundingClientRect();
       width = Math.max(1, Math.floor(rect.width));
       height = Math.max(1, Math.floor(rect.height));
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
     };
+
+    const invalidateCanvasRect = () => {
+      canvasRectRef.current = null;
+    };
+
+    const lastTagState: Record<
+      string,
+      {
+        visible: boolean;
+        x: number;
+        y: number;
+        transform: string;
+        opacity: string;
+      }
+    > = {};
 
     const computePlateLayout = (dtSec: number, animate: boolean) => {
       const target = cameraTargetRef.current;
@@ -795,12 +813,24 @@ export default function ArchitectureExploded3D({
         }
       }
 
-      // Sync projected plate index tags directly on DOM refs (ZERO setState in rAF)
+      // Sync projected plate index tags directly on DOM refs (ZERO setState in rAF, quantized >=0.5px diff)
       const padX = Math.min(54, width * 0.14);
       for (let i = 0; i < count; i += 1) {
         const layer = currentLayers[i];
         const tagEl = tagRefs.current[layer.id];
         if (!tagEl) continue;
+
+        let prev = lastTagState[layer.id];
+        if (!prev) {
+          prev = {
+            visible: false,
+            x: Number.NaN,
+            y: Number.NaN,
+            transform: '',
+            opacity: '',
+          };
+          lastTagState[layer.id] = prev;
+        }
 
         const edgeWorld = transformPointMat4(plateModels[i], [
           PLATE_W * 0.56,
@@ -809,13 +839,36 @@ export default function ArchitectureExploded3D({
         ]);
         const sp = projectWorldToScreen(edgeWorld, viewProjMat, width, height);
         if (!sp.visible) {
-          tagEl.style.opacity = '0';
+          if (prev.visible || prev.opacity !== '0') {
+            tagEl.style.opacity = '0';
+            prev.opacity = '0';
+          }
+          prev.visible = false;
           continue;
         }
         const tx = Math.max(padX, Math.min(width - padX, sp.x));
         const ty = Math.max(48, Math.min(height - 32, sp.y));
-        tagEl.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) translate(-50%, -50%)`;
-        tagEl.style.opacity = '1';
+        if (
+          !prev.visible ||
+          Number.isNaN(prev.x) ||
+          Math.abs(tx - prev.x) >= 0.5 ||
+          Math.abs(ty - prev.y) >= 0.5
+        ) {
+          const qx = (Math.round(tx * 2) / 2).toFixed(1);
+          const qy = (Math.round(ty * 2) / 2).toFixed(1);
+          const nextTransform = `translate3d(${qx}px, ${qy}px, 0) translate(-50%, -50%)`;
+          if (prev.transform !== nextTransform) {
+            tagEl.style.transform = nextTransform;
+            prev.transform = nextTransform;
+          }
+          prev.x = tx;
+          prev.y = ty;
+        }
+        if (prev.opacity !== '1') {
+          tagEl.style.opacity = '1';
+          prev.opacity = '1';
+        }
+        prev.visible = true;
       }
     };
 
@@ -941,10 +994,13 @@ export default function ArchitectureExploded3D({
       else startLoop();
     };
     document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('scroll', invalidateCanvasRect, { passive: true });
+    window.addEventListener('resize', invalidateCanvasRect, { passive: true });
 
     return () => {
       renderOnceRef.current = null;
       pickRef.current = null;
+      canvasRectRef.current = null;
       stopLoop();
       canvas.removeEventListener('webglcontextlost', onContextLost);
       resizeObs?.disconnect();
@@ -952,6 +1008,8 @@ export default function ArchitectureExploded3D({
       themeObs.disconnect();
       motionMq.removeEventListener?.('change', onMotionChange);
       document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('scroll', invalidateCanvasRect);
+      window.removeEventListener('resize', invalidateCanvasRect);
       disposeGl();
     };
   }, [canvasBackend]);
@@ -969,9 +1027,17 @@ export default function ArchitectureExploded3D({
     renderOnceRef.current?.();
   }, []);
 
+  const handlePointerEnter = useCallback(
+    (event: React.PointerEvent<HTMLCanvasElement>) => {
+      canvasRectRef.current = event.currentTarget.getBoundingClientRect();
+    },
+    [],
+  );
+
   const handlePointerDown = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
       if (event.button !== 0 && event.pointerType === 'mouse') return;
+      canvasRectRef.current = event.currentTarget.getBoundingClientRect();
       const st = pointerRef.current;
       st.active = true;
       st.pointerId = event.pointerId;
@@ -1031,13 +1097,21 @@ export default function ArchitectureExploded3D({
       }
 
       if (event.pointerType === 'mouse' && pickRef.current) {
-        const rect = event.currentTarget.getBoundingClientRect();
+        let rect = canvasRectRef.current;
+        if (!rect) {
+          rect = event.currentTarget.getBoundingClientRect();
+          canvasRectRef.current = rect;
+        }
         const hit = pickRef.current(
           event.clientX - rect.left,
           event.clientY - rect.top,
         );
         hoveredIdRef.current = hit;
-        event.currentTarget.style.cursor = hit ? 'pointer' : 'grab';
+        const nextCursor = hit ? 'pointer' : 'grab';
+        if (lastCursorRef.current !== nextCursor) {
+          lastCursorRef.current = nextCursor;
+          event.currentTarget.style.cursor = nextCursor;
+        }
       }
     },
     [isDragging],
@@ -1061,7 +1135,9 @@ export default function ArchitectureExploded3D({
       setIsDragging(false);
 
       if (wasClick && pickRef.current) {
-        const rect = event.currentTarget.getBoundingClientRect();
+        const rect =
+          canvasRectRef.current ?? event.currentTarget.getBoundingClientRect();
+        canvasRectRef.current = rect;
         const hit = pickRef.current(
           event.clientX - rect.left,
           event.clientY - rect.top,
@@ -1077,7 +1153,10 @@ export default function ArchitectureExploded3D({
   const handlePointerLeave = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
       hoveredIdRef.current = null;
-      event.currentTarget.style.cursor = 'grab';
+      if (lastCursorRef.current !== 'grab') {
+        lastCursorRef.current = 'grab';
+        event.currentTarget.style.cursor = 'grab';
+      }
     },
     [],
   );
@@ -1109,6 +1188,7 @@ export default function ArchitectureExploded3D({
             className={cn('about-arch3d__canvas', isDragging && 'is-dragging')}
             role="img"
             aria-label={ui.canvasAria}
+            onPointerEnter={handlePointerEnter}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUpOrCancel}
@@ -1342,4 +1422,6 @@ export default function ArchitectureExploded3D({
       )}
     </div>
   );
-}
+});
+
+export default ArchitectureExploded3D;

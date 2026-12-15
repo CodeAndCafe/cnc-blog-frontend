@@ -1,7 +1,13 @@
 'use client';
 
 import { Check, Globe } from 'lucide-react';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  startTransition,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -43,7 +49,7 @@ export function LanguagePickerInline() {
               role="radio"
               aria-checked={active}
               onClick={() => changeLanguage(opt.code)}
-              className={`inline-flex min-h-[36px] items-center justify-center rounded-lg px-2 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
+              className={`inline-flex min-h-[36px] items-center justify-center rounded-lg px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
                 active
                   ? 'bg-[var(--surface-card)] text-[var(--color-01)] shadow-sm'
                   : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
@@ -58,7 +64,7 @@ export function LanguagePickerInline() {
   );
 }
 
-export default function LanguageSwitcher({
+const LanguageSwitcher = React.memo(function LanguageSwitcher({
   compact = false,
 }: LanguageSwitcherProps) {
   const { t } = useTranslation();
@@ -68,9 +74,12 @@ export default function LanguageSwitcher({
   const [coords, setCoords] = useState<PopoverCoords | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const rafIdRef = useRef<number | null>(null);
 
   useEffect(() => {
-    setMounted(true);
+    startTransition(() => {
+      setMounted(true);
+    });
   }, []);
 
   const activeOption =
@@ -85,22 +94,37 @@ export default function LanguageSwitcher({
       POPOVER_VIEWPORT_PADDING,
       vw - POPOVER_VIEWPORT_PADDING - POPOVER_WIDTH,
     );
-    const left = Math.min(
-      Math.max(POPOVER_VIEWPORT_PADDING, rect.right - POPOVER_WIDTH),
-      maxLeft,
+    const left = Math.round(
+      Math.min(
+        Math.max(POPOVER_VIEWPORT_PADDING, rect.right - POPOVER_WIDTH),
+        maxLeft,
+      ),
     );
-    const top = Math.max(
-      POPOVER_VIEWPORT_PADDING,
-      rect.bottom + POPOVER_OFFSET_Y,
+    const top = Math.round(
+      Math.max(POPOVER_VIEWPORT_PADDING, rect.bottom + POPOVER_OFFSET_Y),
     );
-    setCoords({ top, left });
+    setCoords((prev) =>
+      prev && prev.top === top && prev.left === left ? prev : { top, left },
+    );
   }, []);
 
   useEffect(() => {
     if (!open) return;
+
+    const scheduleUpdateCoords = () => {
+      if (rafIdRef.current !== null) return;
+      rafIdRef.current = window.requestAnimationFrame(() => {
+        rafIdRef.current = null;
+        updateCoords();
+      });
+    };
+
     updateCoords();
-    window.addEventListener('resize', updateCoords);
-    window.addEventListener('scroll', updateCoords, true);
+    window.addEventListener('resize', scheduleUpdateCoords, { passive: true });
+    window.addEventListener('scroll', scheduleUpdateCoords, {
+      passive: true,
+      capture: true,
+    });
 
     const handlePointerDown = (event: MouseEvent) => {
       const target = event.target as Node | null;
@@ -123,8 +147,14 @@ export default function LanguageSwitcher({
     document.addEventListener('mousedown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
-      window.removeEventListener('resize', updateCoords);
-      window.removeEventListener('scroll', updateCoords, true);
+      if (rafIdRef.current !== null) {
+        window.cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+      window.removeEventListener('resize', scheduleUpdateCoords);
+      window.removeEventListener('scroll', scheduleUpdateCoords, {
+        capture: true,
+      });
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
@@ -215,4 +245,6 @@ export default function LanguageSwitcher({
         )}
     </>
   );
-}
+});
+
+export default LanguageSwitcher;

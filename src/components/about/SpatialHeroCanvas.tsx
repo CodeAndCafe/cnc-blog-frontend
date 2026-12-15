@@ -108,7 +108,7 @@ const HERO_UI_COPY: Record<
 
 const RENDER_MODES: HeroRenderMode[] = ['solid', 'wireframe', 'points'];
 
-export default function SpatialHeroCanvas({
+const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
   locale,
   scrollProgressRef,
   selectedMember,
@@ -119,6 +119,8 @@ export default function SpatialHeroCanvas({
 }: ISpatialHeroCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const canvasRectRef = useRef<DOMRect | null>(null);
+  const lastCursorRef = useRef<string>('grab');
   const engineRef = useRef<IHeroEngine | null>(null);
   const renderOnceRef = useRef<(() => void) | null>(null);
 
@@ -218,7 +220,9 @@ export default function SpatialHeroCanvas({
     if (!container || !canvas) return;
 
     let currentDark = document.documentElement.classList.contains('dark');
-    setIsDark(currentDark);
+    if (currentDark) {
+      React.startTransition(() => setIsDark(true));
+    }
 
     let reducedMotion = window.matchMedia(
       '(prefers-reduced-motion: reduce)',
@@ -226,6 +230,7 @@ export default function SpatialHeroCanvas({
     let isVisible = true;
     let rafId = 0;
     let lastTs = performance.now();
+    let lastAnchorSyncTs = 0;
     let lastTelemetryTs = 0;
     let currentWidth = 1;
     let currentHeight = 1;
@@ -245,6 +250,76 @@ export default function SpatialHeroCanvas({
       return created;
     };
 
+    type AnchorDomCache = {
+      visible: boolean;
+      x: number;
+      y: number;
+      transform: string;
+      opacity: string;
+      zIndex: string;
+      pointerEvents: string;
+    };
+    const lastAnchors: Record<HeroNodeId, AnchorDomCache> = {
+      core: {
+        visible: false,
+        x: Number.NaN,
+        y: Number.NaN,
+        transform: '',
+        opacity: '',
+        zIndex: '',
+        pointerEvents: '',
+      },
+      phuoc: {
+        visible: false,
+        x: Number.NaN,
+        y: Number.NaN,
+        transform: '',
+        opacity: '',
+        zIndex: '',
+        pointerEvents: '',
+      },
+      nguyen: {
+        visible: false,
+        x: Number.NaN,
+        y: Number.NaN,
+        transform: '',
+        opacity: '',
+        zIndex: '',
+        pointerEvents: '',
+      },
+      hieu: {
+        visible: false,
+        x: Number.NaN,
+        y: Number.NaN,
+        transform: '',
+        opacity: '',
+        zIndex: '',
+        pointerEvents: '',
+      },
+    };
+
+    const lastTelemetry = {
+      renderer: '',
+      fps: '',
+      frameMs: '',
+      verts: '',
+      tris: '',
+      draws: '',
+      dpr: '',
+      angles: '',
+    };
+
+    const setTelemetryText = (
+      el: HTMLSpanElement | null,
+      key: keyof typeof lastTelemetry,
+      next: string,
+    ) => {
+      if (el && lastTelemetry[key] !== next) {
+        lastTelemetry[key] = next;
+        el.textContent = next;
+      }
+    };
+
     const syncAnchorsDom = (eng: IHeroEngine) => {
       const list = eng.getAnchors();
       const padX = Math.min(72, currentWidth * 0.16);
@@ -256,43 +331,87 @@ export default function SpatialHeroCanvas({
         const el = anchorElRefs.current[a.id];
         if (!el) continue;
 
+        const prev = lastAnchors[a.id];
         if (!a.visible) {
-          el.style.opacity = '0';
-          el.style.pointerEvents = 'none';
+          if (prev.visible || prev.opacity !== '0') {
+            el.style.opacity = '0';
+            prev.opacity = '0';
+          }
+          if (prev.pointerEvents !== 'none') {
+            el.style.pointerEvents = 'none';
+            prev.pointerEvents = 'none';
+          }
+          prev.visible = false;
           continue;
         }
 
         const cx = Math.max(padX, Math.min(currentWidth - padX, a.x));
         const cy = Math.max(padTop, Math.min(currentHeight - padBot, a.y));
         const depthOpacity = Math.max(0.76, Math.min(1, 1.15 - a.depth * 0.25));
+        const nextOpacity = depthOpacity.toFixed(2);
+        const nextZIndex = String(Math.round((1 - a.depth) * 10) + 2);
 
-        el.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) translate(-50%, -50%)`;
-        el.style.opacity = depthOpacity.toFixed(2);
-        el.style.zIndex = String(Math.round((1 - a.depth) * 10) + 2);
-        el.style.pointerEvents = 'auto';
+        if (
+          !prev.visible ||
+          Number.isNaN(prev.x) ||
+          Math.abs(cx - prev.x) >= 0.5 ||
+          Math.abs(cy - prev.y) >= 0.5
+        ) {
+          const qx = (Math.round(cx * 2) / 2).toFixed(1);
+          const qy = (Math.round(cy * 2) / 2).toFixed(1);
+          const nextTransform = `translate3d(${qx}px, ${qy}px, 0) translate(-50%, -50%)`;
+          if (prev.transform !== nextTransform) {
+            el.style.transform = nextTransform;
+            prev.transform = nextTransform;
+          }
+          prev.x = cx;
+          prev.y = cy;
+        }
+
+        if (prev.opacity !== nextOpacity) {
+          el.style.opacity = nextOpacity;
+          prev.opacity = nextOpacity;
+        }
+        if (prev.zIndex !== nextZIndex) {
+          el.style.zIndex = nextZIndex;
+          prev.zIndex = nextZIndex;
+        }
+        if (prev.pointerEvents !== 'auto') {
+          el.style.pointerEvents = 'auto';
+          prev.pointerEvents = 'auto';
+        }
+        prev.visible = true;
       }
     };
 
     const syncTelemetryDom = (eng: IHeroEngine) => {
       const t = eng.getTelemetry();
       const r = telemetryRefs.current;
-      if (r.renderer) r.renderer.textContent = t.rendererLabel;
-      if (r.fps) r.fps.textContent = String(t.fps);
-      if (r.frameMs) r.frameMs.textContent = `${t.frameMs.toFixed(1)}ms`;
-      if (r.verts) r.verts.textContent = t.verts.toLocaleString('en-US');
-      if (r.tris) r.tris.textContent = t.tris.toLocaleString('en-US');
-      if (r.draws) r.draws.textContent = String(t.drawCalls);
-      if (r.dpr) r.dpr.textContent = `${t.dpr}x`;
-      if (r.angles)
-        r.angles.textContent = `${t.azimuthDeg}°/${t.elevationDeg}°`;
+      setTelemetryText(r.renderer, 'renderer', t.rendererLabel);
+      setTelemetryText(r.fps, 'fps', String(t.fps));
+      setTelemetryText(r.frameMs, 'frameMs', `${t.frameMs.toFixed(1)}ms`);
+      setTelemetryText(r.verts, 'verts', t.verts.toLocaleString('en-US'));
+      setTelemetryText(r.tris, 'tris', t.tris.toLocaleString('en-US'));
+      setTelemetryText(r.draws, 'draws', String(t.drawCalls));
+      setTelemetryText(r.dpr, 'dpr', `${t.dpr}x`);
+      setTelemetryText(
+        r.angles,
+        'angles',
+        `${t.azimuthDeg}°/${t.elevationDeg}°`,
+      );
     };
 
     const resizeCanvas = () => {
       const rect = container.getBoundingClientRect();
+      canvasRectRef.current = canvas.getBoundingClientRect();
       currentWidth = Math.max(1, Math.floor(rect.width));
       currentHeight = Math.max(1, Math.floor(rect.height));
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       engineRef.current?.resize(currentWidth, currentHeight, dpr);
+    };
+
+    const invalidateCanvasRect = () => {
+      canvasRectRef.current = null;
     };
 
     const drawStaticFrame = () => {
@@ -322,7 +441,11 @@ export default function SpatialHeroCanvas({
 
       eng.setScrollProgress(scrollProgressRef.current);
       eng.renderFrame(dt, !reducedMotion);
-      syncAnchorsDom(eng);
+
+      if (pointerStateRef.current.active || now - lastAnchorSyncTs >= 33) {
+        lastAnchorSyncTs = now;
+        syncAnchorsDom(eng);
+      }
 
       if (telemetryDirtyRef.current || now - lastTelemetryTs >= 250) {
         telemetryDirtyRef.current = false;
@@ -428,9 +551,12 @@ export default function SpatialHeroCanvas({
       else startLoop();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('scroll', invalidateCanvasRect, { passive: true });
+    window.addEventListener('resize', invalidateCanvasRect, { passive: true });
 
     return () => {
       renderOnceRef.current = null;
+      canvasRectRef.current = null;
       stopLoop();
       canvas.removeEventListener('webglcontextlost', onContextLost);
       resizeObs?.disconnect();
@@ -438,14 +564,24 @@ export default function SpatialHeroCanvas({
       themeObs.disconnect();
       motionMq.removeEventListener?.('change', onMotionChange);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('scroll', invalidateCanvasRect);
+      window.removeEventListener('resize', invalidateCanvasRect);
       engineRef.current?.dispose();
       engineRef.current = null;
     };
   }, [scrollProgressRef, canvasBackend]);
 
+  const handlePointerEnter = useCallback(
+    (event: React.PointerEvent<HTMLCanvasElement>) => {
+      canvasRectRef.current = event.currentTarget.getBoundingClientRect();
+    },
+    [],
+  );
+
   const handlePointerDown = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
       if (event.button !== 0 && event.pointerType === 'mouse') return;
+      canvasRectRef.current = event.currentTarget.getBoundingClientRect();
       const st = pointerStateRef.current;
       st.active = true;
       st.pointerId = event.pointerId;
@@ -507,13 +643,21 @@ export default function SpatialHeroCanvas({
 
       // Hover ray-picking on mouse
       if (event.pointerType === 'mouse') {
-        const rect = event.currentTarget.getBoundingClientRect();
+        let rect = canvasRectRef.current;
+        if (!rect) {
+          rect = event.currentTarget.getBoundingClientRect();
+          canvasRectRef.current = rect;
+        }
         const hit = eng.pickAt(
           event.clientX - rect.left,
           event.clientY - rect.top,
         );
         eng.setHoveredNode(hit);
-        event.currentTarget.style.cursor = hit ? 'pointer' : 'grab';
+        const nextCursor = hit ? 'pointer' : 'grab';
+        if (lastCursorRef.current !== nextCursor) {
+          lastCursorRef.current = nextCursor;
+          event.currentTarget.style.cursor = nextCursor;
+        }
       }
     },
     [isDragging],
@@ -537,7 +681,9 @@ export default function SpatialHeroCanvas({
       setIsDragging(false);
 
       if (wasClick && engineRef.current) {
-        const rect = event.currentTarget.getBoundingClientRect();
+        const rect =
+          canvasRectRef.current ?? event.currentTarget.getBoundingClientRect();
+        canvasRectRef.current = rect;
         const hit = engineRef.current.pickAt(
           event.clientX - rect.left,
           event.clientY - rect.top,
@@ -555,7 +701,10 @@ export default function SpatialHeroCanvas({
   const handlePointerLeave = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
       engineRef.current?.setHoveredNode(null);
-      event.currentTarget.style.cursor = 'grab';
+      if (lastCursorRef.current !== 'grab') {
+        lastCursorRef.current = 'grab';
+        event.currentTarget.style.cursor = 'grab';
+      }
     },
     [],
   );
@@ -578,6 +727,7 @@ export default function SpatialHeroCanvas({
         className={cn('about-hero3d__canvas', isDragging && 'is-dragging')}
         role="img"
         aria-label={ui.canvasAria}
+        onPointerEnter={handlePointerEnter}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUpOrCancel}
@@ -817,4 +967,6 @@ export default function SpatialHeroCanvas({
       </div>
     </div>
   );
-}
+});
+
+export default SpatialHeroCanvas;

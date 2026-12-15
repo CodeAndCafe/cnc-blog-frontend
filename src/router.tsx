@@ -6,6 +6,11 @@ export function getRouter() {
   return createRouter({
     routeTree,
     defaultPreload: 'intent',
+    defaultPreloadDelay: 150,
+    defaultStaleTime: 30_000,
+    defaultPreloadStaleTime: 60_000,
+    defaultGcTime: 5 * 60_000,
+    defaultPendingMs: 200,
     scrollRestoration: true,
   });
 }

@@ -4,7 +4,7 @@ import { useLocation } from '@tanstack/react-router';
 import React, { lazy, Suspense, useMemo } from 'react';
 
 import { LIST_NO_HEADER } from '@/constants/layout';
-import { useChat } from '@/providers/ChatProvider';
+import { useChatMeta } from '@/providers/ChatProvider';
 import Footer from '@/templates/Footer';
 import Header from '@/templates/Header';
 
@@ -21,7 +21,7 @@ export default function MainLayout({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
   const pathname = useLocation({ select: (location) => location.pathname });
-  const { mounted, isAuthenticated, forwardModalPost } = useChat();
+  const { mounted, isAuthenticated, forwardModalPost } = useChatMeta();
 
   const showLayout = useMemo(
     () => !LIST_NO_HEADER.includes(pathname),

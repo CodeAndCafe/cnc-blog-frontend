@@ -21,6 +21,7 @@ import {
 import React, {
   Suspense,
   useCallback,
+  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -35,9 +36,7 @@ import { useLocale } from '@/hooks/useLocale';
 
 import BaseDialog from '@/components/base/BaseDialog';
 import NewBaseDialog from '@/components/base/NewBaseDialog';
-import DeletePostDialog, {
-  getDeletePostErrorMessage,
-} from '@/components/posts/DeletePostDialog';
+import DeletePostDialog from '@/components/posts/DeletePostDialog';
 import MyPostsDrawer from '@/components/posts/MyPostsDrawer';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -55,6 +54,7 @@ import {
   updatePostRequest,
 } from '@/requests/posts';
 import { clearAuthCookies } from '@/utils/auth';
+import { getDeletePostErrorMessage } from '@/utils/delete-post-error';
 import { isApiError } from '@/utils/error';
 import {
   hasMeaningfulHtmlContent,
@@ -91,6 +91,73 @@ interface LocaleDraft {
   description: string;
   content: string;
 }
+
+const PostEditorLivePreview = React.memo(function PostEditorLivePreview({
+  draft,
+  lang,
+}: {
+  draft: LocaleDraft;
+  lang: PostLocale;
+}) {
+  const { t } = useTranslation();
+
+  const hasBody = useMemo(
+    () => hasMeaningfulHtmlContent(draft.content),
+    [draft.content],
+  );
+  const hasPreview =
+    draft.title.trim().length > 0 ||
+    draft.description.trim().length > 0 ||
+    hasBody;
+
+  if (!hasPreview) {
+    return (
+      <div className="ql-editor preview-body preview-empty w-full">
+        <div className="preview-empty-card">
+          <Eye className="preview-empty-icon" aria-hidden="true" />
+          <p className="preview-empty-title">
+            {t('pages.newPost.previewEmptyTitle')}
+          </p>
+          <p className="preview-empty-hint">
+            {t('pages.newPost.previewEmptyHint')}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="preview-article-wrap">
+      {(draft.title.trim() || draft.description.trim()) && (
+        <header className="preview-article-header">
+          <span className="preview-locale-chip">
+            {t('pages.newPost.previewMetaBadge', {
+              lang: `${POST_LOCALE_META[lang].shortLabel} · ${POST_LOCALE_META[lang].nativeLabel}`,
+            })}
+          </span>
+          {draft.title.trim() && (
+            <h2 className="preview-article-title">{draft.title}</h2>
+          )}
+          {draft.description.trim() && (
+            <p className="preview-article-desc">{draft.description}</p>
+          )}
+        </header>
+      )}
+      {hasBody ? (
+        <div
+          className="ql-editor preview-body w-full"
+          dangerouslySetInnerHTML={{ __html: draft.content }}
+        />
+      ) : (
+        <div className="ql-editor preview-body preview-empty preview-empty--compact w-full">
+          <p className="preview-empty-hint">
+            {t('pages.newPost.previewEmptyHint')}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+});
 
 type LocaleDraftsMap = Record<PostLocale, LocaleDraft>;
 
@@ -585,6 +652,8 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
   );
 
   const activeDraft = drafts[activeLang];
+  const deferredActiveDraft = useDeferredValue(activeDraft);
+  const deferredActiveLang = useDeferredValue(activeLang);
   const activeDraftStatus = draftStatuses[activeLang];
   const defaultDraft = drafts[defaultLocale];
 
@@ -643,32 +712,35 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
     }
 
     let cancelled = false;
-    getCategoriesRequest(trimmed)
-      .then((response) => {
-        if (cancelled) return;
-        const list = Array.isArray(response) ? response : [];
-        if (sharedMeta.categoryList.length > 0) {
-          const existing = new Set(
-            sharedMeta.categoryList.map((c) => c.toLowerCase()),
-          );
-          setCategorymenu(
-            list.filter(
-              (item: string) =>
-                typeof item === 'string' && !existing.has(item.toLowerCase()),
-            ),
-          );
-        } else {
-          setCategorymenu(list);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setCategorymenu([]);
-        }
-      });
+    const timer = window.setTimeout(() => {
+      getCategoriesRequest(trimmed)
+        .then((response) => {
+          if (cancelled) return;
+          const list = Array.isArray(response) ? response : [];
+          if (sharedMeta.categoryList.length > 0) {
+            const existing = new Set(
+              sharedMeta.categoryList.map((c) => c.toLowerCase()),
+            );
+            setCategorymenu(
+              list.filter(
+                (item: string) =>
+                  typeof item === 'string' && !existing.has(item.toLowerCase()),
+              ),
+            );
+          } else {
+            setCategorymenu(list);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setCategorymenu([]);
+          }
+        });
+    }, 250);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, [category, sharedMeta.categoryList]);
 
@@ -1221,11 +1293,6 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
       ? `edit-${loadedPost.id || loadedPost.slug || blogId}`
       : 'create-post';
 
-  const activeHasPreview =
-    activeDraft.title.trim().length > 0 ||
-    activeDraft.description.trim().length > 0 ||
-    activeHasBody;
-
   const showCopyLayoutBtn =
     activeLang !== defaultLocale && !activeHasBody && defaultHasBody;
   const showSetDefaultBtn =
@@ -1761,54 +1828,10 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
                   </span>
                 </div>
               </div>
-              {activeHasPreview ? (
-                <div className="preview-article-wrap">
-                  {(activeDraft.title.trim() ||
-                    activeDraft.description.trim()) && (
-                    <header className="preview-article-header">
-                      <span className="preview-locale-chip">
-                        {t('pages.newPost.previewMetaBadge', {
-                          lang: `${POST_LOCALE_META[activeLang].shortLabel} · ${POST_LOCALE_META[activeLang].nativeLabel}`,
-                        })}
-                      </span>
-                      {activeDraft.title.trim() && (
-                        <h2 className="preview-article-title">
-                          {activeDraft.title}
-                        </h2>
-                      )}
-                      {activeDraft.description.trim() && (
-                        <p className="preview-article-desc">
-                          {activeDraft.description}
-                        </p>
-                      )}
-                    </header>
-                  )}
-                  {activeHasBody ? (
-                    <div
-                      className="ql-editor preview-body w-full"
-                      dangerouslySetInnerHTML={{ __html: activeDraft.content }}
-                    />
-                  ) : (
-                    <div className="ql-editor preview-body preview-empty preview-empty--compact w-full">
-                      <p className="preview-empty-hint">
-                        {t('pages.newPost.previewEmptyHint')}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="ql-editor preview-body preview-empty w-full">
-                  <div className="preview-empty-card">
-                    <Eye className="preview-empty-icon" aria-hidden="true" />
-                    <p className="preview-empty-title">
-                      {t('pages.newPost.previewEmptyTitle')}
-                    </p>
-                    <p className="preview-empty-hint">
-                      {t('pages.newPost.previewEmptyHint')}
-                    </p>
-                  </div>
-                </div>
-              )}
+              <PostEditorLivePreview
+                draft={deferredActiveDraft}
+                lang={deferredActiveLang}
+              />
             </div>
           </div>
         </div>

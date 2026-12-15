@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { type AboutLocale, ABOUT_METADATA } from '@/lib/about/team-data';
+import { type AboutLocale, ABOUT_METADATA } from '@/lib/about/meta';
 import { buildSeoHead } from '@/lib/seo/head';
 import { buildAboutPageJsonLd, buildBreadcrumbJsonLd } from '@/lib/seo/jsonld';
 import { DEFAULT_SITE_URL, SITE_NAME } from '@/lib/seo/site';

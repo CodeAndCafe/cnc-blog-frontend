@@ -1,7 +1,7 @@
 'use client';
 
 import { Check, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import PostBlog from '@/components/post-blog';
@@ -136,6 +136,10 @@ export default function HomeClient({
       setIsRecentLoading(false);
       return;
     }
+    if (initialPage === 1 && initialPosts === null) {
+      // Derived from the page 1 list request below to avoid duplicate client fetches
+      return;
+    }
 
     let cancelled = false;
     setIsRecentLoading(true);
@@ -159,7 +163,7 @@ export default function HomeClient({
     return () => {
       cancelled = true;
     };
-  }, [initialRecentPosts]);
+  }, [initialRecentPosts, initialPosts, initialPage]);
 
   useEffect(() => {
     if (initialPosts !== null) {
@@ -168,11 +172,19 @@ export default function HomeClient({
     }
 
     let cancelled = false;
+    const deriveRecent = initialPage === 1 && initialRecentPosts === null;
     setIsListLoading(true);
+    if (deriveRecent) {
+      setIsRecentLoading(true);
+    }
     getPostsRequest(initialPage, 6)
       .then((response) => {
         if (!cancelled) {
-          setFallbackListPost(response?.posts || []);
+          const nextPosts = response?.posts || [];
+          setFallbackListPost(nextPosts);
+          if (deriveRecent) {
+            setFallbackRecentPosts(nextPosts.slice(0, 3));
+          }
           const computedPages = Math.max(
             1,
             response?.totalPage || Math.ceil((response?.totalPosts || 0) / 6),
@@ -183,18 +195,24 @@ export default function HomeClient({
       .catch(() => {
         if (!cancelled) {
           setFallbackListPost([]);
+          if (deriveRecent) {
+            setFallbackRecentPosts([]);
+          }
         }
       })
       .finally(() => {
         if (!cancelled) {
           setIsListLoading(false);
+          if (deriveRecent) {
+            setIsRecentLoading(false);
+          }
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [initialPosts, initialPage]);
+  }, [initialPosts, initialPage, initialRecentPosts]);
 
   const recentPosts = initialRecentPosts ?? fallbackRecentPosts;
   const listPost = initialPosts ?? fallbackListPost;
@@ -205,9 +223,9 @@ export default function HomeClient({
       : Math.max(1, fallbackTotalPages);
 
   const recentCountClass = `recent-count-${Math.min(recentPosts?.length || 0, 3)}`;
-  const paginationEntries = buildPaginationEntries(
-    activeCurrentPage,
-    totalPage,
+  const paginationEntries = useMemo(
+    () => buildPaginationEntries(activeCurrentPage, totalPage),
+    [activeCurrentPage, totalPage],
   );
 
   return (

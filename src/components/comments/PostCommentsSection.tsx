@@ -488,12 +488,23 @@ export default function PostCommentsSection({
     setMounted(true);
   }, []);
 
-  // Periodic clock tick to keep relative timestamps fresh
+  // Periodic clock tick to keep relative timestamps fresh (paused while tab is hidden)
   useEffect(() => {
     const interval = setInterval(() => {
-      setNowMs(Date.now());
+      if (!document.hidden) {
+        setNowMs(Date.now());
+      }
     }, 60_000);
-    return () => clearInterval(interval);
+    const onVisibilityChange = () => {
+      if (!document.hidden) {
+        setNowMs(Date.now());
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, []);
 
   const isAuthenticated =
@@ -1046,7 +1057,7 @@ export default function PostCommentsSection({
         key={comment.id}
         id={`comment-${comment.id}`}
         data-comment-id={comment.id}
-        className={`group/comment flex items-start gap-2.5 rounded-2xl p-1.5 transition-all duration-300 ${
+        className={`group/comment flex items-start gap-2.5 rounded-2xl p-1.5 transition-colors duration-300 ${
           isHighlighted
             ? 'bg-primary/[0.08] ring-2 ring-[var(--color-02)] ring-offset-2 ring-offset-[var(--color-11)]'
             : ''
@@ -1268,10 +1279,10 @@ export default function PostCommentsSection({
           {/* Live SSE indicator */}
           {sseStatus === 'connected' ? (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-              </span>
+              <span
+                className="inline-flex h-2 w-2 rounded-full bg-emerald-500"
+                aria-hidden="true"
+              />
               <span>{t('comments.live')}</span>
             </span>
           ) : (

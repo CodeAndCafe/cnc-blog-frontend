@@ -159,6 +159,7 @@
 
   .blog-detail .recent-post .recent-content .post {
     @apply w-full flex-col gap-[14px] p-[14px];
+    contain: layout style;
   }
 
   .blog-detail .recent-post .recent-content .post .post-image {

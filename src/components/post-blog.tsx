@@ -3,7 +3,7 @@
 import { Link } from '@tanstack/react-router';
 import dayjs from 'dayjs';
 import { ArrowUpRight, Pencil } from 'lucide-react';
-import { useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDispatch } from 'react-redux';
 
@@ -38,7 +38,7 @@ function toIsoDate(date?: string): string | undefined {
   return parsed.isValid() ? parsed.toISOString() : undefined;
 }
 
-export default function PostBlog({
+const PostBlog = React.memo(function PostBlog({
   postItems,
   customClass = '',
   onClick,
@@ -109,6 +109,8 @@ export default function PostBlog({
           className="post-image"
           src={coverImageSrc}
           alt={displayTitle || t('pages.posts.cover_alt')}
+          width={800}
+          height={450}
           loading={priority ? 'eager' : 'lazy'}
           decoding="async"
           fetchPriority={priority ? 'high' : undefined}
@@ -197,4 +199,6 @@ export default function PostBlog({
       </div>
     </article>
   );
-}
+});
+
+export default PostBlog;

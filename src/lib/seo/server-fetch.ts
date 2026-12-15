@@ -11,6 +11,93 @@ import type {
 const DEFAULT_FETCH_TIMEOUT_MS = 5000;
 const FALLBACK_CV_SCAN_PAGE_SIZE = 100;
 const FALLBACK_CV_SCAN_MAX_PAGES = 10;
+const PUBLIC_GET_CACHE_TTL_MS = 15_000;
+const PUBLIC_GET_CACHE_MAX_ENTRIES = 80;
+
+interface ICacheEntry {
+  expiresAt: number;
+  result: IFetchJsonResult<unknown>;
+}
+
+const publicGetCache = new Map<string, ICacheEntry>();
+const inflightPublicGetRequests = new Map<
+  string,
+  Promise<IFetchJsonResult<unknown>>
+>();
+
+function readPublicGetCache<T>(key: string): IFetchJsonResult<T> | null {
+  const entry = publicGetCache.get(key);
+  if (!entry) {
+    return null;
+  }
+
+  if (Date.now() >= entry.expiresAt) {
+    publicGetCache.delete(key);
+    return null;
+  }
+
+  // Refresh LRU order
+  publicGetCache.delete(key);
+  publicGetCache.set(key, entry);
+  return entry.result as IFetchJsonResult<T>;
+}
+
+function writePublicGetCache<T>(key: string, result: IFetchJsonResult<T>) {
+  if (!result.ok || result.data === null) {
+    return;
+  }
+
+  if (publicGetCache.has(key)) {
+    publicGetCache.delete(key);
+  } else if (publicGetCache.size >= PUBLIC_GET_CACHE_MAX_ENTRIES) {
+    const now = Date.now();
+    publicGetCache.forEach((entry, entryKey) => {
+      if (now >= entry.expiresAt) {
+        publicGetCache.delete(entryKey);
+      }
+    });
+    while (publicGetCache.size >= PUBLIC_GET_CACHE_MAX_ENTRIES) {
+      const oldestKey = publicGetCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      publicGetCache.delete(oldestKey);
+    }
+  }
+
+  publicGetCache.set(key, {
+    expiresAt: Date.now() + PUBLIC_GET_CACHE_TTL_MS,
+    result,
+  });
+}
+
+async function fetchPublicJsonCached<T>(
+  url: string,
+  timeoutMs = DEFAULT_FETCH_TIMEOUT_MS,
+): Promise<IFetchJsonResult<T>> {
+  const cached = readPublicGetCache<T>(url);
+  if (cached) {
+    return cached;
+  }
+
+  const inflight = inflightPublicGetRequests.get(url);
+  if (inflight) {
+    return (await inflight) as IFetchJsonResult<T>;
+  }
+
+  const promise = fetchJsonWithTimeout<T>(url, timeoutMs)
+    .then((result) => {
+      writePublicGetCache(url, result);
+      return result;
+    })
+    .finally(() => {
+      inflightPublicGetRequests.delete(url);
+    });
+
+  inflightPublicGetRequests.set(
+    url,
+    promise as Promise<IFetchJsonResult<unknown>>,
+  );
+  return promise;
+}
 
 export type IPublicCvResponse = ICvEnvelopeResponse;
 export type { ICvEnvelopeResponse };
@@ -106,7 +193,7 @@ async function fetchPostsServerInternal(
     pageSize: String(pageSize),
   });
 
-  const result = await fetchJsonWithTimeout<IRawPostsResponse>(
+  const result = await fetchPublicJsonCached<IRawPostsResponse>(
     `${apiUrl}/api/posts?${params.toString()}`,
   );
 
@@ -185,7 +272,7 @@ export async function fetchPostBySlugServer(
     return { status: 0, data: null };
   }
 
-  const result = await fetchJsonWithTimeout<IPostItemDetail>(
+  const result = await fetchPublicJsonCached<IPostItemDetail>(
     `${apiUrl}/api/posts/${encodeURIComponent(normalized)}`,
   );
 
@@ -207,12 +294,17 @@ export async function fetchPostBySlugServer(
   };
 }
 
+export interface IFetchPublicCvOptions {
+  includePosts?: boolean;
+}
+
 /**
  * Fetch a public CV envelope by username on the server.
  * Short-circuits reserved usernames with HTTP 404 and preserves upstream HTTP status codes.
  */
 export async function fetchPublicCvServer(
   username: string,
+  options?: IFetchPublicCvOptions,
 ): Promise<{ status: number; data: ICvEnvelopeResponse | null }> {
   const normalized = (username || '').trim();
   if (!normalized || isReservedUsername(normalized)) {
@@ -224,8 +316,9 @@ export async function fetchPublicCvServer(
     return { status: 0, data: null };
   }
 
-  const result = await fetchJsonWithTimeout<ICvEnvelopeResponse>(
-    `${apiUrl}/api/cv/${encodeURIComponent(normalized)}`,
+  const query = options?.includePosts === false ? '?includePosts=false' : '';
+  const result = await fetchPublicJsonCached<ICvEnvelopeResponse>(
+    `${apiUrl}/api/cv/${encodeURIComponent(normalized)}${query}`,
   );
 
   if (
@@ -260,7 +353,7 @@ export async function fetchPublicCvIndexServer(): Promise<
     return [];
   }
 
-  const indexResult = await fetchJsonWithTimeout<IRawCvIndexResponse>(
+  const indexResult = await fetchPublicJsonCached<IRawCvIndexResponse>(
     `${apiUrl}/api/cv`,
   );
 

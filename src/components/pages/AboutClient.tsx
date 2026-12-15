@@ -13,6 +13,9 @@ import {
   UserCircle2,
 } from 'lucide-react';
 import React, {
+  lazy,
+  startTransition,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -25,7 +28,9 @@ import { useSelector } from 'react-redux';
 
 import {
   type AboutLocale,
+  type IAboutCopy,
   type IAboutTeamPayload,
+  type ITeamMemberProfile,
   type StackLayerId,
   type TeamMemberKey,
   getAboutCopy,
@@ -33,15 +38,20 @@ import {
 } from '@/lib/about/team-data';
 import { cn } from '@/lib/utils';
 
-import ArchitectureExploded3D from '@/components/about/ArchitectureExploded3D';
-import OutsourceBriefBuilder from '@/components/about/OutsourceBriefBuilder';
 import { ScrollReveal3D } from '@/components/about/ScrollStage3D';
 import SpatialHeroCanvas from '@/components/about/SpatialHeroCanvas';
-import TechLabs from '@/components/about/TechLabs';
 
 import { isValidUuid } from '@/utils/auth';
 
 import type { IUserState } from '@/types/store';
+
+const TechLabs = lazy(() => import('@/components/about/TechLabs'));
+const ArchitectureExploded3D = lazy(
+  () => import('@/components/about/ArchitectureExploded3D'),
+);
+const OutsourceBriefBuilder = lazy(
+  () => import('@/components/about/OutsourceBriefBuilder'),
+);
 
 interface AboutClientProps {
   initialLocale: AboutLocale;
@@ -64,7 +74,7 @@ function getMemberInitials(fullName: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-function MemberAvatar({
+const MemberAvatar = React.memo(function MemberAvatar({
   src,
   initials,
 }: {
@@ -83,6 +93,8 @@ function MemberAvatar({
         <img
           src={src}
           alt=""
+          width={52}
+          height={52}
           loading="lazy"
           decoding="async"
           onError={() => setFailed(true)}
@@ -93,7 +105,317 @@ function MemberAvatar({
       )}
     </div>
   );
+});
+
+const DeferredSection = React.memo(function DeferredSection({
+  eager,
+  minHeight,
+  children,
+}: {
+  eager?: boolean;
+  minHeight: number;
+  children: React.ReactNode;
+}) {
+  const anchorRef = useRef<HTMLDivElement | null>(null);
+  const [isNearViewport, setIsNearViewport] = useState(false);
+  const shouldRender = Boolean(eager || isNearViewport);
+
+  useEffect(() => {
+    if (shouldRender) return;
+    const el = anchorRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setIsNearViewport(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          startTransition(() => {
+            setIsNearViewport(true);
+          });
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '0px', threshold: 0.01 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [shouldRender]);
+
+  const fallback = (
+    <div
+      aria-hidden="true"
+      className="bg-[var(--about-surface-elevated)]/60 w-full rounded-2xl border border-[var(--about-hairline)]"
+      style={{ minHeight }}
+    />
+  );
+
+  return (
+    <div ref={anchorRef}>
+      {shouldRender ? (
+        <Suspense fallback={fallback}>{children}</Suspense>
+      ) : (
+        fallback
+      )}
+    </div>
+  );
+});
+
+interface AboutGlassDockProps {
+  dockWrapRef: React.MutableRefObject<HTMLDivElement | null>;
+  progressBarRef: React.MutableRefObject<HTMLDivElement | null>;
+  navItems: ReadonlyArray<{ id: SectionId; label: string }>;
+  navAriaLabel: string;
+  onScrollToSection: (id: SectionId) => void;
+  setActiveSectionRef: React.MutableRefObject<((id: SectionId) => void) | null>;
+  isAuthenticated: boolean;
+  resolvedUsername?: string;
+  memberLinks: IAboutCopy['nav']['memberLinks'];
 }
+
+const AboutGlassDock = React.memo(function AboutGlassDock({
+  dockWrapRef,
+  progressBarRef,
+  navItems,
+  navAriaLabel,
+  onScrollToSection,
+  setActiveSectionRef,
+  isAuthenticated,
+  resolvedUsername,
+  memberLinks,
+}: AboutGlassDockProps) {
+  const [activeSection, setActiveSection] = useState<SectionId>('stage');
+
+  useEffect(() => {
+    setActiveSectionRef.current = setActiveSection;
+    return () => {
+      setActiveSectionRef.current = null;
+    };
+  }, [setActiveSectionRef]);
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+
+    const elements = SECTION_IDS.map((id) =>
+      document.getElementById(id),
+    ).filter((el): el is HTMLElement => Boolean(el));
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        let bestId: SectionId | null = null;
+        let bestRatio = 0;
+        for (const entry of entries) {
+          if (entry.isIntersecting && entry.intersectionRatio > bestRatio) {
+            bestRatio = entry.intersectionRatio;
+            bestId = entry.target.id as SectionId;
+          }
+        }
+        if (bestId) {
+          setActiveSection((prev) => (prev === bestId ? prev : bestId));
+        }
+      },
+      {
+        rootMargin: '-22% 0px -48% 0px',
+        threshold: [0.1, 0.35, 0.6],
+      },
+    );
+
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={dockWrapRef}
+      className="about-glass-dock-wrap"
+      data-visible="false"
+    >
+      <div className="about-glass-dock">
+        <div
+          ref={progressBarRef}
+          aria-hidden="true"
+          className="about-glass-dock__progress"
+        />
+
+        <nav className="about-glass-dock__nav" aria-label={navAriaLabel}>
+          {navItems.map((item) => {
+            const active = activeSection === item.id;
+            return (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                aria-current={active ? 'location' : undefined}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onScrollToSection(item.id);
+                }}
+                className={cn(
+                  'about-glass-dock__link',
+                  active && 'about-glass-dock__link--active',
+                )}
+              >
+                {item.label}
+              </a>
+            );
+          })}
+        </nav>
+
+        {isAuthenticated && (
+          <div className="about-glass-dock__tools">
+            {resolvedUsername ? (
+              <Link
+                to="/$username"
+                params={{ username: resolvedUsername }}
+                className="about-glass-dock__member-link"
+              >
+                <UserCircle2 className="h-4 w-4" aria-hidden="true" />
+                <span>{memberLinks.myCv}</span>
+              </Link>
+            ) : (
+              <Link to="/cv-studio" className="about-glass-dock__member-link">
+                <UserCircle2 className="h-4 w-4" aria-hidden="true" />
+                <span>{memberLinks.cvStudio}</span>
+              </Link>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
+
+const AboutTeamGrid = React.memo(function AboutTeamGrid({
+  members,
+  initialTeam,
+  selectedHeroMember,
+  teamCopy,
+  onJumpToLab,
+}: {
+  members: ITeamMemberProfile[];
+  initialTeam: IAboutTeamPayload;
+  selectedHeroMember: TeamMemberKey | null;
+  teamCopy: IAboutCopy['team'];
+  onJumpToLab: (key: TeamMemberKey) => void;
+}) {
+  return (
+    <div className="about-team-grid">
+      {members.map((member, index) => {
+        const liveCv = initialTeam[member.key];
+        const isHighlighted = selectedHeroMember === member.key;
+        const skills =
+          liveCv?.skills && liveCv.skills.length >= 3
+            ? liveCv.skills.slice(0, 6)
+            : member.skills.slice(0, 6);
+
+        return (
+          <ScrollReveal3D key={member.key} depth="subtle" delayIndex={index}>
+            <article
+              className={cn(
+                'about-member-card',
+                isHighlighted && 'is-highlighted',
+              )}
+              style={
+                {
+                  '--member-accent': MEMBER_ACCENT_VAR[member.key],
+                } as React.CSSProperties
+              }
+            >
+              <div className="about-member-card__head">
+                <MemberAvatar
+                  src={liveCv?.avatarUrl ?? null}
+                  initials={getMemberInitials(member.fullName)}
+                />
+                <div className="about-member-card__identity">
+                  <h3 className="about-member-card__name">{member.fullName}</h3>
+                  <span className="about-member-card__handle">
+                    @{member.username}
+                  </span>
+                </div>
+              </div>
+
+              <span className="about-member-card__role-badge">
+                {member.roleBadge}
+              </span>
+
+              <p className="about-member-card__summary">{member.summary}</p>
+              <p className="about-member-card__focus">
+                {member.codeAndCafeFocus}
+              </p>
+
+              <div className="about-member-card__skills">
+                {skills.map((skill) => (
+                  <span key={skill} className="about-member-card__skill">
+                    {skill}
+                  </span>
+                ))}
+              </div>
+
+              <div className="about-member-card__footer">
+                <Link
+                  to="/$username"
+                  params={{ username: member.username }}
+                  className="about-btn about-btn--primary"
+                >
+                  <span>{teamCopy.openCvLabel}</span>
+                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={() => onJumpToLab(member.key)}
+                  className="about-btn about-btn--secondary"
+                >
+                  <FlaskConical className="h-4 w-4" aria-hidden="true" />
+                  <span>{teamCopy.openLabLabel}</span>
+                </button>
+
+                {liveCv?.githubUrl && (
+                  <a
+                    href={liveCv.githubUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${member.fullName} ${teamCopy.githubLabel}`}
+                    title={teamCopy.githubLabel}
+                    className="about-member-card__social"
+                  >
+                    <Github className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                )}
+
+                {liveCv?.linkedinUrl && (
+                  <a
+                    href={liveCv.linkedinUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${member.fullName} ${teamCopy.linkedinLabel}`}
+                    title={teamCopy.linkedinLabel}
+                    className="about-member-card__social"
+                  >
+                    <Linkedin className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                )}
+
+                {liveCv?.websiteUrl && (
+                  <a
+                    href={liveCv.websiteUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${member.fullName} ${teamCopy.websiteLabel}`}
+                    title={teamCopy.websiteLabel}
+                    className="about-member-card__social"
+                  >
+                    <Globe className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                )}
+              </div>
+            </article>
+          </ScrollReveal3D>
+        );
+      })}
+    </div>
+  );
+});
 
 export default function AboutClient({
   initialLocale,
@@ -115,19 +437,27 @@ export default function AboutClient({
       i18n.resolvedLanguage || i18n.language || initialLocale,
     ),
   );
-  const [activeSection, setActiveSection] = useState<SectionId>('stage');
   const [selectedHeroMember, setSelectedHeroMember] =
     useState<TeamMemberKey | null>(null);
   const [activeLab, setActiveLab] = useState<TeamMemberKey>('phuoc');
   const [selectedLayerId, setSelectedLayerId] =
     useState<StackLayerId>('clients');
+  const [eagerSections, setEagerSections] = useState<{
+    labs: boolean;
+    architecture: boolean;
+    team: boolean;
+  }>({ labs: false, architecture: false, team: false });
 
+  const dockWrapRef = useRef<HTMLDivElement | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const stageSectionRef = useRef<HTMLElement | null>(null);
   const heroScrollProgressRef = useRef<number>(0);
+  const setActiveSectionRef = useRef<((id: SectionId) => void) | null>(null);
 
   useEffect(() => {
-    setMounted(true);
+    startTransition(() => {
+      setMounted(true);
+    });
   }, []);
 
   useEffect(() => {
@@ -142,26 +472,40 @@ export default function AboutClient({
     };
   }, [i18n]);
 
-  // Passive scroll progress bar + hero 3D scroll waypoint ref (zero React setState)
+  // Passive scroll progress bar + hero 3D scroll waypoint ref (zero React setState, reads batched before writes)
   useEffect(() => {
     let rafId = 0;
+    let lastProgressTransform = '';
+    let lastDockVisible = '';
 
     const syncScroll = () => {
       rafId = 0;
       const docEl = document.documentElement;
-      const maxScroll = Math.max(1, docEl.scrollHeight - window.innerHeight);
-      const pageProgress = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+      const scrollHeight = docEl.scrollHeight;
+      const innerHeight = window.innerHeight;
+      const scrollY = window.scrollY;
+      const stageEl = stageSectionRef.current;
+      const stageRect = stageEl ? stageEl.getBoundingClientRect() : null;
 
-      if (progressBarRef.current) {
-        progressBarRef.current.style.transform = `scaleX(${pageProgress.toFixed(4)})`;
+      const maxScroll = Math.max(1, scrollHeight - innerHeight);
+      const pageProgress = Math.min(1, Math.max(0, scrollY / maxScroll));
+
+      if (stageRect) {
+        const travel = Math.max(240, stageRect.height * 0.85);
+        const raw = Math.min(1, Math.max(0, -stageRect.top / travel));
+        heroScrollProgressRef.current = raw;
       }
 
-      const stageEl = stageSectionRef.current;
-      if (stageEl) {
-        const rect = stageEl.getBoundingClientRect();
-        const travel = Math.max(240, rect.height * 0.85);
-        const raw = Math.min(1, Math.max(0, -rect.top / travel));
-        heroScrollProgressRef.current = raw;
+      const nextDockVisible = scrollY > 120 ? 'true' : 'false';
+      if (dockWrapRef.current && lastDockVisible !== nextDockVisible) {
+        lastDockVisible = nextDockVisible;
+        dockWrapRef.current.dataset.visible = nextDockVisible;
+      }
+
+      const nextTransform = `scaleX(${pageProgress.toFixed(4)})`;
+      if (progressBarRef.current && lastProgressTransform !== nextTransform) {
+        lastProgressTransform = nextTransform;
+        progressBarRef.current.style.transform = nextTransform;
       }
     };
 
@@ -181,40 +525,12 @@ export default function AboutClient({
     };
   }, []);
 
-  // Track active section for floating glass dock
-  useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return;
-
-    const elements = SECTION_IDS.map((id) =>
-      document.getElementById(id),
-    ).filter((el): el is HTMLElement => Boolean(el));
-    if (elements.length === 0) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        let bestId: SectionId | null = null;
-        let bestRatio = 0;
-        for (const entry of entries) {
-          if (entry.isIntersecting && entry.intersectionRatio > bestRatio) {
-            bestRatio = entry.intersectionRatio;
-            bestId = entry.target.id as SectionId;
-          }
-        }
-        if (bestId) {
-          setActiveSection(bestId);
-        }
-      },
-      {
-        rootMargin: '-22% 0px -48% 0px',
-        threshold: [0.1, 0.35, 0.6],
-      },
-    );
-
-    elements.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
-  }, []);
-
   const scrollToSection = useCallback((id: SectionId) => {
+    if (id !== 'stage') {
+      startTransition(() => {
+        setEagerSections((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+      });
+    }
     const target = document.getElementById(id);
     if (!target) return;
     const reduced = window.matchMedia(
@@ -224,8 +540,12 @@ export default function AboutClient({
       behavior: reduced ? 'auto' : 'smooth',
       block: 'start',
     });
-    setActiveSection(id);
+    setActiveSectionRef.current?.(id);
   }, []);
+
+  const handleJumpToLabsSection = useCallback(() => {
+    scrollToSection('labs');
+  }, [scrollToSection]);
 
   const handleJumpToLab = useCallback(
     (key: TeamMemberKey) => {
@@ -257,12 +577,20 @@ export default function AboutClient({
       : undefined;
   const isAuthenticated = hasAuthSession;
 
-  const navItems: ReadonlyArray<{ id: SectionId; label: string }> = [
-    { id: 'stage', label: copy.nav.items.stage },
-    { id: 'labs', label: copy.nav.items.labs },
-    { id: 'architecture', label: copy.nav.items.architecture },
-    { id: 'team', label: copy.nav.items.team },
-  ];
+  const navItems = useMemo<ReadonlyArray<{ id: SectionId; label: string }>>(
+    () => [
+      { id: 'stage', label: copy.nav.items.stage },
+      { id: 'labs', label: copy.nav.items.labs },
+      { id: 'architecture', label: copy.nav.items.architecture },
+      { id: 'team', label: copy.nav.items.team },
+    ],
+    [
+      copy.nav.items.architecture,
+      copy.nav.items.labs,
+      copy.nav.items.stage,
+      copy.nav.items.team,
+    ],
+  );
 
   return (
     <main
@@ -271,62 +599,18 @@ export default function AboutClient({
         isAuthenticated && 'about-canvas--authenticated',
       )}
     >
-      {/* Floating Liquid Glass Section Dock */}
-      <div className="about-glass-dock-wrap">
-        <div className="about-glass-dock">
-          <div
-            ref={progressBarRef}
-            aria-hidden="true"
-            className="about-glass-dock__progress"
-          />
-
-          <nav
-            className="about-glass-dock__nav"
-            aria-label={copy.nav.ariaLabel}
-          >
-            {navItems.map((item) => {
-              const active = activeSection === item.id;
-              return (
-                <a
-                  key={item.id}
-                  href={`#${item.id}`}
-                  aria-current={active ? 'location' : undefined}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    scrollToSection(item.id);
-                  }}
-                  className={cn(
-                    'about-glass-dock__link',
-                    active && 'about-glass-dock__link--active',
-                  )}
-                >
-                  {item.label}
-                </a>
-              );
-            })}
-          </nav>
-
-          {isAuthenticated && (
-            <div className="about-glass-dock__tools">
-              {resolvedUsername ? (
-                <Link
-                  to="/$username"
-                  params={{ username: resolvedUsername }}
-                  className="about-glass-dock__member-link"
-                >
-                  <UserCircle2 className="h-4 w-4" aria-hidden="true" />
-                  <span>{copy.nav.memberLinks.myCv}</span>
-                </Link>
-              ) : (
-                <Link to="/cv-studio" className="about-glass-dock__member-link">
-                  <UserCircle2 className="h-4 w-4" aria-hidden="true" />
-                  <span>{copy.nav.memberLinks.cvStudio}</span>
-                </Link>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
+      {/* Compact Floating Bottom Section Dock (appears smoothly on scroll, never covers top header or 3D canvas) */}
+      <AboutGlassDock
+        dockWrapRef={dockWrapRef}
+        progressBarRef={progressBarRef}
+        navItems={navItems}
+        navAriaLabel={copy.nav.ariaLabel}
+        onScrollToSection={scrollToSection}
+        setActiveSectionRef={setActiveSectionRef}
+        isAuthenticated={isAuthenticated}
+        resolvedUsername={resolvedUsername}
+        memberLinks={copy.nav.memberLinks}
+      />
 
       {/* Section 1: Compact Intro + Commanding WebGL2 3D Stage */}
       <section
@@ -352,7 +636,7 @@ export default function AboutClient({
             <div className="about-hero-intro__actions">
               <button
                 type="button"
-                onClick={() => scrollToSection('labs')}
+                onClick={handleJumpToLabsSection}
                 className="about-btn about-btn--primary"
               >
                 <FlaskConical className="h-4 w-4" aria-hidden="true" />
@@ -395,14 +679,16 @@ export default function AboutClient({
             </div>
           </ScrollReveal3D>
 
-          <TechLabs
-            locale={locale}
-            activeLab={activeLab}
-            onSelectLab={setActiveLab}
-            members={copy.team.members}
-            teamCv={initialTeam}
-            copy={copy.labs}
-          />
+          <DeferredSection eager={eagerSections.labs} minHeight={520}>
+            <TechLabs
+              locale={locale}
+              activeLab={activeLab}
+              onSelectLab={setActiveLab}
+              members={copy.team.members}
+              teamCv={initialTeam}
+              copy={copy.labs}
+            />
+          </DeferredSection>
         </div>
       </section>
 
@@ -422,14 +708,16 @@ export default function AboutClient({
             </div>
           </ScrollReveal3D>
 
-          <ArchitectureExploded3D
-            locale={locale}
-            layers={copy.architecture.layers}
-            selectedLayerId={selectedLayerId}
-            onSelectLayer={setSelectedLayerId}
-            members={copy.team.members}
-            copy={copy.architecture}
-          />
+          <DeferredSection eager={eagerSections.architecture} minHeight={520}>
+            <ArchitectureExploded3D
+              locale={locale}
+              layers={copy.architecture.layers}
+              selectedLayerId={selectedLayerId}
+              onSelectLayer={setSelectedLayerId}
+              members={copy.team.members}
+              copy={copy.architecture}
+            />
+          </DeferredSection>
         </div>
       </section>
 
@@ -447,136 +735,22 @@ export default function AboutClient({
             </div>
           </ScrollReveal3D>
 
-          <div className="about-team-grid">
-            {copy.team.members.map((member, index) => {
-              const liveCv = initialTeam[member.key];
-              const isHighlighted = selectedHeroMember === member.key;
-              const skills =
-                liveCv?.skills && liveCv.skills.length >= 3
-                  ? liveCv.skills.slice(0, 6)
-                  : member.skills.slice(0, 6);
-
-              return (
-                <ScrollReveal3D
-                  key={member.key}
-                  depth="subtle"
-                  delayIndex={index}
-                >
-                  <article
-                    className={cn(
-                      'about-member-card',
-                      isHighlighted && 'is-highlighted',
-                    )}
-                    style={
-                      {
-                        '--member-accent': MEMBER_ACCENT_VAR[member.key],
-                      } as React.CSSProperties
-                    }
-                  >
-                    <div className="about-member-card__head">
-                      <MemberAvatar
-                        src={liveCv?.avatarUrl ?? null}
-                        initials={getMemberInitials(member.fullName)}
-                      />
-                      <div className="about-member-card__identity">
-                        <h3 className="about-member-card__name">
-                          {member.fullName}
-                        </h3>
-                        <span className="about-member-card__handle">
-                          @{member.username}
-                        </span>
-                      </div>
-                    </div>
-
-                    <span className="about-member-card__role-badge">
-                      {member.roleBadge}
-                    </span>
-
-                    <p className="about-member-card__summary">
-                      {member.summary}
-                    </p>
-                    <p className="about-member-card__focus">
-                      {member.codeAndCafeFocus}
-                    </p>
-
-                    <div className="about-member-card__skills">
-                      {skills.map((skill) => (
-                        <span key={skill} className="about-member-card__skill">
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="about-member-card__footer">
-                      <Link
-                        to="/$username"
-                        params={{ username: member.username }}
-                        className="about-btn about-btn--primary"
-                      >
-                        <span>{copy.team.openCvLabel}</span>
-                        <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                      </Link>
-
-                      <button
-                        type="button"
-                        onClick={() => handleJumpToLab(member.key)}
-                        className="about-btn about-btn--secondary"
-                      >
-                        <FlaskConical className="h-4 w-4" aria-hidden="true" />
-                        <span>{copy.team.openLabLabel}</span>
-                      </button>
-
-                      {liveCv?.githubUrl && (
-                        <a
-                          href={liveCv.githubUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`${member.fullName} ${copy.team.githubLabel}`}
-                          title={copy.team.githubLabel}
-                          className="about-member-card__social"
-                        >
-                          <Github className="h-4 w-4" aria-hidden="true" />
-                        </a>
-                      )}
-
-                      {liveCv?.linkedinUrl && (
-                        <a
-                          href={liveCv.linkedinUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`${member.fullName} ${copy.team.linkedinLabel}`}
-                          title={copy.team.linkedinLabel}
-                          className="about-member-card__social"
-                        >
-                          <Linkedin className="h-4 w-4" aria-hidden="true" />
-                        </a>
-                      )}
-
-                      {liveCv?.websiteUrl && (
-                        <a
-                          href={liveCv.websiteUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`${member.fullName} ${copy.team.websiteLabel}`}
-                          title={copy.team.websiteLabel}
-                          className="about-member-card__social"
-                        >
-                          <Globe className="h-4 w-4" aria-hidden="true" />
-                        </a>
-                      )}
-                    </div>
-                  </article>
-                </ScrollReveal3D>
-              );
-            })}
-          </div>
+          <AboutTeamGrid
+            members={copy.team.members}
+            initialTeam={initialTeam}
+            selectedHeroMember={selectedHeroMember}
+            teamCopy={copy.team}
+            onJumpToLab={handleJumpToLab}
+          />
 
           <ScrollReveal3D depth="subtle">
-            <OutsourceBriefBuilder
-              locale={locale}
-              members={copy.team.members}
-              isAuthenticated={isAuthenticated}
-            />
+            <DeferredSection eager={eagerSections.team} minHeight={360}>
+              <OutsourceBriefBuilder
+                locale={locale}
+                members={copy.team.members}
+                isAuthenticated={isAuthenticated}
+              />
+            </DeferredSection>
           </ScrollReveal3D>
 
           {isAuthenticated && resolvedUserId && (

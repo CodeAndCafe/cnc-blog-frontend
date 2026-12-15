@@ -990,7 +990,7 @@ function CvBlockBody({
                           </div>
                           <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--cv-hairline-strong)]">
                             <div
-                              className="h-full rounded-full transition-all duration-300"
+                              className="h-full rounded-full transition-colors duration-300"
                               style={{
                                 width: `${pct}%`,
                                 backgroundColor: 'var(--cv-accent-ink)',
@@ -1325,7 +1325,7 @@ function CvBlockBody({
   }
 }
 
-export default function CvRenderer({
+const CvRenderer = React.memo(function CvRenderer({
   user,
   cv,
   posts = [],
@@ -2070,4 +2070,6 @@ export default function CvRenderer({
       </div>
     </div>
   );
-}
+});
+
+export default CvRenderer;

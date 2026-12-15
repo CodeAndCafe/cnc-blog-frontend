@@ -12,7 +12,7 @@ import {
   UserCircle2,
   X,
 } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { startTransition, useEffect, useState } from 'react';
 import { useCookies } from 'react-cookie';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -31,7 +31,8 @@ import { Button } from '@/components/ui/button';
 
 import { login, logout, setUsername } from '@/store/auth.store';
 
-import { useChat } from '@/providers/ChatProvider';
+import * as httpCode from '@/constants/enum/httpStatus';
+import { useChatMeta } from '@/providers/ChatProvider';
 import { useTheme } from '@/providers/theme-provider';
 import { getProfileRequest } from '@/requests/auth/loginRequest';
 import { logoutRequest } from '@/requests/auth/logoutRequest';
@@ -51,12 +52,25 @@ interface HeaderNavItem {
   path: HeaderNavPath;
 }
 
-export default function Header() {
+function isUnauthorizedError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const candidate = error as {
+    status?: unknown;
+    statusCode?: unknown;
+    response?: { status?: unknown };
+  };
+  const raw =
+    candidate.status ?? candidate.statusCode ?? candidate.response?.status;
+  const statusNum = typeof raw === 'number' ? raw : Number(raw);
+  return statusNum === httpCode.UNAUTHENTICATED;
+}
+
+const Header = React.memo(function Header() {
   const { t } = useTranslation();
   const dispatch = useDispatch();
   const pathName = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
-  const { totalUnread: chatUnreadCount } = useChat();
+  const { totalUnread: chatUnreadCount } = useChatMeta();
   const { setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [cookies, setCookie, removeCookie] = useCookies([
@@ -69,7 +83,7 @@ export default function Header() {
     'username',
   ]);
   const [showMenu, setShowMenu] = useState(false);
-  const [activeLink, setActiveLink] = useState(pathName);
+  const [isDesktop, setIsDesktop] = useState(true);
 
   const rawToken = cookies.accessToken || cookies.ssoToken;
   const authToken =
@@ -109,15 +123,15 @@ export default function Header() {
   ];
 
   const isMessengerActive =
-    activeLink === '/messenger' || activeLink.startsWith('/messenger/');
+    pathName === '/messenger' || pathName.startsWith('/messenger/');
   const chatBadgeText = formatUnreadBadge(chatUnreadCount);
 
   const isNavItemActive = (itemPath: string) =>
     itemPath === '/interviews'
-      ? activeLink === '/interviews' || activeLink.startsWith('/interviews/')
+      ? pathName === '/interviews' || pathName.startsWith('/interviews/')
       : itemPath === '/messenger'
         ? isMessengerActive
-        : activeLink === itemPath;
+        : pathName === itemPath;
 
   const onToggleThemeMode = () => {
     setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
@@ -155,7 +169,28 @@ export default function Header() {
   };
 
   useEffect(() => {
-    setMounted(true);
+    if (typeof window === 'undefined' || !window.matchMedia) {
+      startTransition(() => {
+        setMounted(true);
+      });
+      return;
+    }
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const syncViewport = () => {
+      startTransition(() => {
+        setIsDesktop(mq.matches);
+      });
+    };
+    startTransition(() => {
+      setMounted(true);
+      setIsDesktop(mq.matches);
+    });
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', syncViewport);
+      return () => mq.removeEventListener('change', syncViewport);
+    }
+    mq.addListener(syncViewport);
+    return () => mq.removeListener(syncViewport);
   }, []);
 
   useEffect(() => {
@@ -203,21 +238,31 @@ export default function Header() {
     }
 
     if (!cookies.username || !hasValidUserId) {
-      getProfileRequest(token)
+      let cancelled = false;
+      getProfileRequest()
         .then((profile) => {
+          if (cancelled) return;
           const cookieOpts = { path: '/', maxAge: 30 * 24 * 60 * 60 };
-          if (profile?.id && isValidUuid(profile.id)) {
-            setCookie('userId', profile.id, cookieOpts);
-            dispatch(login(profile.id));
-          }
-          if (profile?.username) {
-            setCookie('username', profile.username, cookieOpts);
-            dispatch(setUsername(profile.username));
-          }
+          startTransition(() => {
+            if (profile?.id && isValidUuid(profile.id)) {
+              setCookie('userId', profile.id, cookieOpts);
+              dispatch(login(profile.id));
+            }
+            if (profile?.username) {
+              setCookie('username', profile.username, cookieOpts);
+              dispatch(setUsername(profile.username));
+            }
+          });
         })
-        .catch(() => {
-          clearStaleSession();
+        .catch((error: unknown) => {
+          if (cancelled) return;
+          if (isUnauthorizedError(error)) {
+            clearStaleSession();
+          }
         });
+      return () => {
+        cancelled = true;
+      };
     }
   }, [
     mounted,
@@ -231,16 +276,15 @@ export default function Header() {
   ]);
 
   useEffect(() => {
-    setActiveLink(pathName);
     setShowMenu(false);
   }, [pathName]);
 
   const isProfileActive =
-    Boolean(currentUsername) && activeLink === `/${currentUsername}`;
+    Boolean(currentUsername) && pathName === `/${currentUsername}`;
 
   return (
     <>
-      <header className="cv-no-print sticky top-0 z-40 w-full shrink-0 border-b border-[var(--border-subtle)] bg-[var(--surface-glass)] backdrop-blur-xl">
+      <header className="cv-no-print sticky top-0 z-40 w-full shrink-0 border-b border-[var(--border-subtle)] bg-[var(--surface-glass)] backdrop-blur-md">
         <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 xl:px-12">
           {/* Left: Brand */}
           <Link
@@ -305,7 +349,7 @@ export default function Header() {
                       </span>
                     )}
                   </Link>
-                  <NotificationBell compact />
+                  {isDesktop && <NotificationBell compact />}
                   <span
                     aria-hidden="true"
                     className="mx-0.5 h-4 w-px bg-[var(--border-subtle)]"
@@ -427,7 +471,7 @@ export default function Header() {
                     </span>
                   )}
                 </Link>
-                <NotificationBell />
+                {!isDesktop && <NotificationBell />}
               </>
             )}
 
@@ -565,4 +609,6 @@ export default function Header() {
         )}
     </>
   );
-}
+});
+
+export default Header;

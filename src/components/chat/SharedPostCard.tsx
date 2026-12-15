@@ -38,7 +38,7 @@ export default function SharedPostCard({
       to="/blogs/$blogId"
       params={{ blogId }}
       onClick={(e) => e.stopPropagation()}
-      className={`group block overflow-hidden rounded-xl border text-left transition-all ${
+      className={`group block overflow-hidden rounded-xl border text-left transition-colors ${
         isOwnMessage
           ? 'border-white/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-sm hover:border-[var(--color-02)]'
           : 'border-foreground/20 bg-[var(--color-11)] text-[var(--color-01)] shadow-sm hover:border-[var(--color-02)]'
@@ -58,6 +58,10 @@ export default function SharedPostCard({
           <img
             src={resolvedImage}
             alt={post.title || t('chat.sharedPostBadge')}
+            width={compact ? 260 : 320}
+            height={compact ? 112 : 144}
+            loading="lazy"
+            decoding="async"
             onError={() => setImgFailed(true)}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           />

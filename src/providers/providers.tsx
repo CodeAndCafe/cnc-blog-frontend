@@ -1,12 +1,16 @@
 'use client';
 
-import { useEffect } from 'react';
+import { startTransition, useEffect } from 'react';
+import { CookiesProvider } from 'react-cookie';
 import { Provider } from 'react-redux';
+
+import { getBrowserCookies } from '@/lib/axios';
 
 import { persistor, store } from '@/store/auth.store';
 
 import { ChatProvider } from '@/providers/ChatProvider';
 import { I18nProviders } from '@/providers/i18n-provider';
+import { NotificationProvider } from '@/providers/NotificationProvider';
 import { ThemeProvider } from '@/providers/theme-provider';
 
 export function AppProviders({
@@ -19,22 +23,28 @@ export function AppProviders({
   useEffect(() => {
     const state = persistor.getState();
     if (!state.bootstrapped && state.registry.length === 0) {
-      persistor.persist();
+      startTransition(() => {
+        persistor.persist();
+      });
     }
   }, []);
 
   return (
-    <ThemeProvider
-      attribute="class"
-      defaultTheme="system"
-      enableSystem
-      disableTransitionOnChange
-    >
-      <Provider store={store}>
-        <I18nProviders initialLang={initialLang}>
-          <ChatProvider>{children}</ChatProvider>
-        </I18nProviders>
-      </Provider>
-    </ThemeProvider>
+    <CookiesProvider cookies={getBrowserCookies()}>
+      <ThemeProvider
+        attribute="class"
+        defaultTheme="system"
+        enableSystem
+        disableTransitionOnChange
+      >
+        <Provider store={store}>
+          <I18nProviders initialLang={initialLang}>
+            <NotificationProvider>
+              <ChatProvider>{children}</ChatProvider>
+            </NotificationProvider>
+          </I18nProviders>
+        </Provider>
+      </ThemeProvider>
+    </CookiesProvider>
   );
 }
