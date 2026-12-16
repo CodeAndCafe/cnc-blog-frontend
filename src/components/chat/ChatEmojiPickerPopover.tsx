@@ -90,6 +90,8 @@ export default function ChatEmojiPickerPopover({
   const [recentStickerKeys, setRecentStickerKeys] = useState<string[]>([]);
   const [activeCategory, setActiveCategory] =
     useState<EmojiCategoryId>('smileys');
+  const [activeStickerPackId, setActiveStickerPackId] =
+    useState<string>('capybara');
   const [query, setQuery] = useState('');
 
   const supportsStickers = mode === 'composer' && Boolean(onSelectSticker);
@@ -157,6 +159,14 @@ export default function ChatEmojiPickerPopover({
   const searchedStickers = useMemo(
     () => (trimmedQuery ? searchStickers(stickerPacks, trimmedQuery) : []),
     [stickerPacks, trimmedQuery],
+  );
+
+  const visibleStickerPack = useMemo(
+    () =>
+      stickerPacks.find((pack) => pack.id === activeStickerPackId) ??
+      stickerPacks[0] ??
+      null,
+    [stickerPacks, activeStickerPackId],
   );
 
   const isStickerCoolingDown = stickerCooldownRemainingMs > 0;
@@ -387,6 +397,47 @@ export default function ChatEmojiPickerPopover({
                 </div>
               )}
 
+              {/* Sticker pack selector bar */}
+              {!trimmedQuery && stickerPacks.length > 1 && (
+                <div
+                  role="tablist"
+                  aria-label={t('chat.pickerTabSticker')}
+                  className="flex items-center gap-1 overflow-x-auto border-b border-foreground/15 px-2 py-1.5"
+                >
+                  {stickerPacks.map((pack) => {
+                    const active = visibleStickerPack?.id === pack.id;
+                    return (
+                      <button
+                        key={`pack-tab-${pack.id}`}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setActiveStickerPackId(pack.id)}
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+                          active
+                            ? 'bg-primary/15 text-[var(--color-02)]'
+                            : 'text-[var(--color-05)] hover:bg-foreground/10 hover:text-[var(--color-01)]'
+                        }`}
+                      >
+                        {pack.iconUrl && (
+                          <img
+                            src={pack.iconUrl}
+                            alt=""
+                            aria-hidden="true"
+                            width={18}
+                            height={18}
+                            loading="eager"
+                            decoding="async"
+                            className="h-[18px] w-[18px] shrink-0 object-contain"
+                          />
+                        )}
+                        <span className="whitespace-nowrap">{pack.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               {/* Sticker grid body */}
               <div className="max-h-64 space-y-2.5 overflow-y-auto px-2 py-2">
                 {trimmedQuery ? (
@@ -479,15 +530,15 @@ export default function ChatEmojiPickerPopover({
                       </div>
                     )}
 
-                    {/* Sticker packs */}
-                    {stickerPacks.map((pack) => (
-                      <div key={pack.id} className="space-y-1.5">
+                    {/* Active sticker pack */}
+                    {visibleStickerPack && (
+                      <div key={visibleStickerPack.id} className="space-y-1.5">
                         <div className="flex items-center justify-between px-0.5">
                           <div className="flex items-center gap-1.5">
-                            {pack.iconUrl && (
+                            {visibleStickerPack.iconUrl && (
                               <img
-                                src={pack.iconUrl}
-                                alt={pack.name}
+                                src={visibleStickerPack.iconUrl}
+                                alt={visibleStickerPack.name}
                                 width={16}
                                 height={16}
                                 loading="lazy"
@@ -496,22 +547,22 @@ export default function ChatEmojiPickerPopover({
                               />
                             )}
                             <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-05)]">
-                              {pack.name}
+                              {visibleStickerPack.name}
                             </span>
                           </div>
                           <span className="text-[10px] tabular-nums text-[var(--color-05)]">
-                            {pack.stickers.length}
+                            {visibleStickerPack.stickers.length}
                           </span>
                         </div>
                         <div className="grid grid-cols-4 gap-1.5">
-                          {pack.stickers.map((sticker) => {
+                          {visibleStickerPack.stickers.map((sticker) => {
                             const label = getLocalizedStickerLabel(
                               sticker,
                               activeLang,
                             );
                             return (
                               <button
-                                key={`${pack.id}:${sticker.id}`}
+                                key={`${visibleStickerPack.id}:${sticker.id}`}
                                 type="button"
                                 disabled={isStickerDisabled}
                                 title={label}
@@ -534,7 +585,7 @@ export default function ChatEmojiPickerPopover({
                           })}
                         </div>
                       </div>
-                    ))}
+                    )}
                   </>
                 )}
               </div>
