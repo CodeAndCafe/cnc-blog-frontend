@@ -66,6 +66,8 @@ import {
   formatUnreadBadge,
   getConversationDisplayTitle,
   getConversationSubtitle,
+  resolveMessageSenderDisplayName,
+  resolveMessageSenderOriginalIdentity,
 } from '@/components/chat/chatHelpers';
 import ChatMessageAttachments, {
   AuthenticatedImageTile,
@@ -79,6 +81,8 @@ import {
 } from '@/components/chat/ChatMessageReactions';
 import ChatStickerMessage from '@/components/chat/ChatStickerMessage';
 import GroupAddMembersPicker from '@/components/chat/GroupAddMembersPicker';
+import GroupAvatarControl from '@/components/chat/GroupAvatarControl';
+import GroupMemberList from '@/components/chat/GroupMemberList';
 import SharedPostCard from '@/components/chat/SharedPostCard';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -1178,6 +1182,7 @@ export default function MessengerWorkspace() {
       const preview = (conv.lastMessagePreview || '').toLowerCase();
       const memberMatch = (conv.members || []).some(
         (m) =>
+          (m.nickname || '').toLowerCase().includes(q) ||
           (m.fullName || '').toLowerCase().includes(q) ||
           (m.username || '').toLowerCase().includes(q),
       );
@@ -1439,27 +1444,39 @@ export default function MessengerWorkspace() {
       <>
         {/* Profile / Group Summary */}
         <div className="flex flex-col items-center border-b border-foreground/15 pb-5 text-center">
-          <ChatConversationAvatar
-            conversation={activeConversation}
-            size="lg"
-            showOnlineDot={activeConversation.kind === 'direct' && isConnected}
-          />
-          <h3 className="mt-3 text-base font-bold text-[var(--color-01)]">
-            {getConversationDisplayTitle(activeConversation, t)}
-          </h3>
-          <p className="mt-0.5 text-xs text-[var(--color-05)]">
-            {getConversationSubtitle(activeConversation, t)}
-          </p>
+          {activeConversation.kind === 'group' ? (
+            <GroupAvatarControl
+              conversation={activeConversation}
+              size="lg"
+              onFeedback={showTempMemberFeedback}
+            />
+          ) : (
+            <>
+              <ChatConversationAvatar
+                conversation={activeConversation}
+                size="lg"
+                showOnlineDot={isConnected}
+              />
+              <h3 className="mt-3 text-base font-bold text-[var(--color-01)]">
+                {getConversationDisplayTitle(activeConversation, t)}
+              </h3>
+              <p className="mt-0.5 text-xs text-[var(--color-05)]">
+                {getConversationSubtitle(activeConversation, t)}
+              </p>
 
-          {activeConversation.kind === 'direct' && peerUsername && (
-            <Link
-              to="/$username"
-              params={{ username: peerUsername }}
-              className="mt-3.5 inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-4 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))]"
-            >
-              <span>{t('chat.viewCvUser', { username: peerUsername })}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
+              {peerUsername && (
+                <Link
+                  to="/$username"
+                  params={{ username: peerUsername }}
+                  className="mt-3.5 inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-4 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))]"
+                >
+                  <span>
+                    {t('chat.viewCvUser', { username: peerUsername })}
+                  </span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              )}
+            </>
           )}
         </div>
 
@@ -1528,34 +1545,11 @@ export default function MessengerWorkspace() {
               </div>
             )}
 
-            {/* Members list */}
-            <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
-              {(activeConversation.members || []).map((member) => (
-                <Link
-                  key={member.id}
-                  to="/$username"
-                  params={{ username: member.username }}
-                  className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-foreground/[0.08]"
-                >
-                  <ChatUserAvatar user={member} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-semibold text-[var(--color-01)]">
-                      {member.fullName || member.username}
-                    </p>
-                    <p className="truncate text-[11px] text-[var(--color-05)]">
-                      @{member.username}
-                    </p>
-                  </div>
-                  {member.role && member.role !== 'member' && (
-                    <span className="shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--color-02)]">
-                      {member.role === 'owner' || member.role === 'admin'
-                        ? t('chat.adminBadge')
-                        : member.role}
-                    </span>
-                  )}
-                </Link>
-              ))}
-            </div>
+            {/* Members list with inline nickname editor */}
+            <GroupMemberList
+              conversation={activeConversation}
+              onFeedback={showTempMemberFeedback}
+            />
           </div>
         )}
 
@@ -2413,10 +2407,24 @@ export default function MessengerWorkspace() {
                     (Boolean(currentUserId) &&
                       msg.sender?.id === currentUserId) ||
                     isOptimistic;
-                  const senderName =
-                    msg.sender?.fullName ||
-                    msg.sender?.username ||
-                    t('chat.memberFallback');
+                  const senderName = resolveMessageSenderDisplayName(
+                    msg,
+                    activeConversation,
+                    t('chat.memberFallback'),
+                  );
+                  const senderOriginal = resolveMessageSenderOriginalIdentity(
+                    msg,
+                    activeConversation,
+                  );
+                  const senderTooltip =
+                    activeConversation.kind === 'group' &&
+                    senderOriginal &&
+                    senderOriginal !== senderName
+                      ? t('chat.nicknameOriginalTooltip', {
+                          nickname: senderName,
+                          realName: senderOriginal,
+                        })
+                      : undefined;
                   const hasText = Boolean(msg.content?.trim());
                   const hasSticker = Boolean(msg.sticker?.url);
                   const hasAttachments =
@@ -2433,7 +2441,10 @@ export default function MessengerWorkspace() {
                       } ${hasReactions ? 'mb-1.5' : ''}`}
                     >
                       {!isOwn && activeConversation.kind === 'group' && (
-                        <span className="pl-[46px] text-[11px] font-medium text-[var(--color-05)]">
+                        <span
+                          title={senderTooltip}
+                          className="pl-[46px] text-[11px] font-medium text-[var(--color-05)]"
+                        >
                           {senderName}
                         </span>
                       )}
@@ -2444,11 +2455,14 @@ export default function MessengerWorkspace() {
                         }`}
                       >
                         {!isOwn && (
-                          <ChatUserAvatar
-                            user={msg.sender}
-                            size="sm"
-                            className="mt-1"
-                          />
+                          <span title={senderTooltip} className="inline-flex shrink-0">
+                            <ChatUserAvatar
+                              user={{ ...msg.sender, nickname: senderName }}
+                              fallbackName={senderName}
+                              size="sm"
+                              className="mt-1"
+                            />
+                          </span>
                         )}
 
                         <div

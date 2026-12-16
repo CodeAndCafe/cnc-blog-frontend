@@ -6,6 +6,7 @@ import {
 import type {
   IChatConversation,
   IChatMessage,
+  IChatParticipant,
   IChatPostShareTarget,
 } from '@/types/model/chat';
 
@@ -38,9 +39,150 @@ export function upsertConversations(
   for (const conv of incoming) {
     if (!conv?.id) continue;
     const prev = map.get(conv.id);
-    map.set(conv.id, prev ? { ...prev, ...conv } : conv);
+    map.set(
+      conv.id,
+      prev
+        ? {
+            ...prev,
+            ...conv,
+            avatarUrl: conv.avatarUrl ?? null,
+          }
+        : {
+            ...conv,
+            avatarUrl: conv.avatarUrl ?? null,
+          },
+    );
   }
   return sortConversations(Array.from(map.values()));
+}
+
+export function getMemberNickname(
+  member?: { nickname?: string | null } | null,
+): string {
+  return (member?.nickname || '').trim();
+}
+
+export function getMemberRealName(
+  member?: { fullName?: string | null; username?: string | null } | null,
+  fallback = '',
+): string {
+  return (
+    (member?.fullName || '').trim() ||
+    (member?.username || '').trim() ||
+    fallback
+  );
+}
+
+export function getMemberDisplayName(
+  member?: {
+    nickname?: string | null;
+    fullName?: string | null;
+    username?: string | null;
+  } | null,
+  fallback = '',
+): string {
+  return (
+    getMemberNickname(member) ||
+    getMemberRealName(member, fallback) ||
+    fallback
+  );
+}
+
+export function getGroupMemberSecondaryLabel(
+  member: Pick<IChatParticipant, 'nickname' | 'fullName' | 'username'>,
+): string {
+  const nickname = getMemberNickname(member);
+  const fullName = (member.fullName || '').trim();
+  const handle = member.username ? `@${member.username}` : '';
+  if (nickname && fullName && fullName !== nickname) {
+    return handle ? `${fullName} · ${handle}` : fullName;
+  }
+  return handle || fullName;
+}
+
+export function resolveMessageSenderDisplayName(
+  msg: Pick<IChatMessage, 'sender'>,
+  conversation?: Pick<IChatConversation, 'kind' | 'members'> | null,
+  fallback = '',
+): string {
+  const sender = msg.sender;
+  if (conversation?.kind === 'group') {
+    const member = sender?.id
+      ? (conversation.members || []).find((m) => m.id === sender.id)
+      : undefined;
+    if (member) {
+      const liveNickname = getMemberNickname(member);
+      if (liveNickname) return liveNickname;
+      return (
+        (member.fullName || '').trim() ||
+        (sender?.fullName || '').trim() ||
+        (member.username || '').trim() ||
+        (sender?.username || '').trim() ||
+        fallback
+      );
+    }
+    return getMemberDisplayName(sender, fallback);
+  }
+  return getMemberRealName(sender, fallback);
+}
+
+export function resolveMessageSenderOriginalIdentity(
+  msg: Pick<IChatMessage, 'sender'>,
+  conversation?: Pick<IChatConversation, 'kind' | 'members'> | null,
+): string {
+  const sender = msg.sender;
+  const member =
+    conversation?.kind === 'group' && sender?.id
+      ? (conversation.members || []).find((m) => m.id === sender.id)
+      : undefined;
+  const fullName = (member?.fullName || sender?.fullName || '').trim();
+  const username = (member?.username || sender?.username || '').trim();
+  if (fullName && username) {
+    return `${fullName} (@${username})`;
+  }
+  if (fullName) return fullName;
+  if (username) return `@${username}`;
+  return '';
+}
+
+export function syncConversationMessagesNicknames(
+  messages: IChatMessage[],
+  conversation: Pick<IChatConversation, 'kind' | 'members'>,
+): IChatMessage[] {
+  if (
+    conversation.kind !== 'group' ||
+    !messages.length ||
+    !Array.isArray(conversation.members)
+  ) {
+    return messages;
+  }
+  const nicknameByMemberId = new Map<string, string | null>();
+  for (const member of conversation.members) {
+    if (!member?.id) continue;
+    const trimmed = getMemberNickname(member);
+    nicknameByMemberId.set(member.id, trimmed || null);
+  }
+  let changed = false;
+  const nextMessages = messages.map((msg) => {
+    const senderId = msg.sender?.id;
+    if (!senderId || !nicknameByMemberId.has(senderId)) {
+      return msg;
+    }
+    const nextNickname = nicknameByMemberId.get(senderId) ?? null;
+    const currentNickname = getMemberNickname(msg.sender) || null;
+    if (currentNickname === nextNickname) {
+      return msg;
+    }
+    changed = true;
+    return {
+      ...msg,
+      sender: {
+        ...msg.sender,
+        nickname: nextNickname,
+      },
+    };
+  });
+  return changed ? nextMessages : messages;
 }
 
 export function mergeMessagesDeduped(

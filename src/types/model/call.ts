@@ -32,6 +32,7 @@ export interface IChatCallParticipant {
   username: string;
   fullName: string;
   avatarUrl: string;
+  nickname?: string | null;
   state: CallParticipantState;
   joinedAt?: string;
   leftAt?: string;
@@ -42,6 +43,7 @@ export interface IChatCall {
   conversationId: string;
   conversationKind: ChatConversationKind;
   conversationTitle: string;
+  conversationAvatarUrl?: string | null;
   roomName: string;
   callType: CallType;
   status: CallStatus;

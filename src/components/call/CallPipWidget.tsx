@@ -4,9 +4,13 @@ import { Maximize2, Mic, MicOff, Phone, PhoneOff, Video } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ChatUserAvatar } from '@/components/chat/ChatAvatar';
+import {
+  ChatConversationAvatar,
+  ChatUserAvatar,
+} from '@/components/chat/ChatAvatar';
 
 import { useCallActions, useCallSession } from '@/providers/CallProvider';
+import { useChatStore } from '@/providers/ChatProvider';
 
 function formatShortDuration(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -19,6 +23,7 @@ const CallPipWidget = React.memo(function CallPipWidget() {
   const { t } = useTranslation();
   const { activeSession } = useCallSession();
   const { toggleMic, setMinimized, leaveCall } = useCallActions();
+  const { conversations } = useChatStore();
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -81,6 +86,11 @@ const CallPipWidget = React.memo(function CallPipWidget() {
   }
 
   const { call, phase, micEnabled, connectedAtMs } = activeSession;
+  const conversation = conversations.find((c) => c.id === call.conversationId);
+  const groupAvatarUrl =
+    call.conversationKind === 'group'
+      ? (conversation?.avatarUrl ?? call.conversationAvatarUrl ?? null)
+      : null;
   const timerBaseMs = call.answeredAt
     ? new Date(call.answeredAt).getTime()
     : connectedAtMs;
@@ -134,21 +144,37 @@ const CallPipWidget = React.memo(function CallPipWidget() {
         ) : (
           <div className="flex items-center gap-3 px-3.5 pb-2 pt-3.5">
             <div className="relative shrink-0">
-              <ChatUserAvatar
-                user={{
-                  fullName:
-                    primaryRemote?.displayName || call.conversationTitle,
-                  username: primaryRemote?.username || '',
-                  avatarUrl: primaryRemote?.avatarUrl || '',
-                }}
-                fallbackName={call.conversationTitle}
-                size="md"
-                className={
-                  primaryRemote?.isSpeaking
-                    ? 'ring-2 ring-[var(--color-02)]'
-                    : ''
-                }
-              />
+              {call.conversationKind === 'group' && groupAvatarUrl ? (
+                <ChatConversationAvatar
+                  conversation={{
+                    kind: 'group',
+                    title: call.conversationTitle,
+                    avatarUrl: groupAvatarUrl,
+                  }}
+                  size="md"
+                  className={
+                    primaryRemote?.isSpeaking
+                      ? 'ring-2 ring-[var(--color-02)]'
+                      : ''
+                  }
+                />
+              ) : (
+                <ChatUserAvatar
+                  user={{
+                    fullName:
+                      primaryRemote?.displayName || call.conversationTitle,
+                    username: primaryRemote?.username || '',
+                    avatarUrl: primaryRemote?.avatarUrl || '',
+                  }}
+                  fallbackName={call.conversationTitle}
+                  size="md"
+                  className={
+                    primaryRemote?.isSpeaking
+                      ? 'ring-2 ring-[var(--color-02)]'
+                      : ''
+                  }
+                />
+              )}
               <span className="absolute -bottom-0.5 -right-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-white ring-2 ring-[var(--surface-card)]">
                 {call.callType === 'video' ? (
                   <Video className="h-2.5 w-2.5" />

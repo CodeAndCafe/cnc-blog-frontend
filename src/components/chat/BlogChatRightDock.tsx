@@ -1,6 +1,6 @@
 'use client';
 
-import { Link, useLocation, useNavigate } from '@tanstack/react-router';
+import { useLocation, useNavigate } from '@tanstack/react-router';
 import {
   AlertCircle,
   ArrowLeft,
@@ -62,6 +62,8 @@ import {
   formatUnreadBadge,
   getConversationDisplayTitle,
   getConversationSubtitle,
+  resolveMessageSenderDisplayName,
+  resolveMessageSenderOriginalIdentity,
 } from '@/components/chat/chatHelpers';
 import ChatMessageAttachments from '@/components/chat/ChatMessageAttachments';
 import {
@@ -70,6 +72,8 @@ import {
 } from '@/components/chat/ChatMessageReactions';
 import ChatStickerMessage from '@/components/chat/ChatStickerMessage';
 import GroupAddMembersPicker from '@/components/chat/GroupAddMembersPicker';
+import GroupAvatarControl from '@/components/chat/GroupAvatarControl';
+import GroupMemberList from '@/components/chat/GroupMemberList';
 import SharedPostCard from '@/components/chat/SharedPostCard';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -768,8 +772,9 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
   const [creatingGroup, setCreatingGroup] = useState(false);
   const [groupError, setGroupError] = useState('');
 
-  // Group members & "+ Thêm thành viên" panel inside active group thread
+  // Group info (avatar + member nicknames + "+ Thêm thành viên") panel inside active group thread
   const [showGroupMembers, setShowGroupMembers] = useState(false);
+  const [showDockAddMembers, setShowDockAddMembers] = useState(false);
   const [memberFeedback, setMemberFeedback] = useState('');
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [activeReactionMsgId, setActiveReactionMsgId] = useState<string | null>(
@@ -909,6 +914,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
   // Reset group members panel & feedback when switching thread or leaving thread view
   useEffect(() => {
     setShowGroupMembers(false);
+    setShowDockAddMembers(false);
     setMemberFeedback('');
     setActiveReactionMsgId(null);
     setIsDraggingFiles(false);
@@ -999,6 +1005,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
       const preview = (conv.lastMessagePreview || '').toLowerCase();
       const memberMatch = (conv.members || []).some(
         (m) =>
+          (m.nickname || '').toLowerCase().includes(q) ||
           (m.fullName || '').toLowerCase().includes(q) ||
           (m.username || '').toLowerCase().includes(q),
       );
@@ -1233,33 +1240,44 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                   <ArrowLeft className="h-4 w-4" />
                 </button>
                 {activeConversation ? (
-                  <>
-                    <ChatConversationAvatar
-                      conversation={activeConversation}
-                      size="sm"
-                      showOnlineDot={
-                        activeConversation.kind === 'direct' && isConnected
-                      }
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold leading-tight text-[var(--color-01)]">
-                        {getConversationDisplayTitle(activeConversation, t)}
-                      </p>
-                      {activeConversation.kind === 'group' ? (
-                        <button
-                          type="button"
-                          onClick={() => setShowGroupMembers((prev) => !prev)}
-                          className="block max-w-full truncate text-left text-[11px] text-[var(--color-05)] transition-colors hover:text-[var(--color-02)]"
-                        >
-                          {getConversationSubtitle(activeConversation, t)}
-                        </button>
-                      ) : (
+                  activeConversation.kind === 'group' ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowGroupMembers((prev) => !prev)}
+                      title={t('chat.groupInfoAndMembersTitle')}
+                      aria-expanded={showGroupMembers}
+                      className="flex min-w-0 flex-1 items-center gap-2 rounded-lg text-left transition-opacity hover:opacity-90"
+                    >
+                      <ChatConversationAvatar
+                        conversation={activeConversation}
+                        size="sm"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-bold leading-tight text-[var(--color-01)]">
+                          {getConversationDisplayTitle(activeConversation, t)}
+                        </p>
                         <p className="truncate text-[11px] text-[var(--color-05)]">
                           {getConversationSubtitle(activeConversation, t)}
                         </p>
-                      )}
-                    </div>
-                  </>
+                      </div>
+                    </button>
+                  ) : (
+                    <>
+                      <ChatConversationAvatar
+                        conversation={activeConversation}
+                        size="sm"
+                        showOnlineDot={isConnected}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-bold leading-tight text-[var(--color-01)]">
+                          {getConversationDisplayTitle(activeConversation, t)}
+                        </p>
+                        <p className="truncate text-[11px] text-[var(--color-05)]">
+                          {getConversationSubtitle(activeConversation, t)}
+                        </p>
+                      </div>
+                    </>
+                  )
                 ) : (
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold leading-tight text-[var(--color-01)]">
@@ -1325,9 +1343,15 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                 activeConversation?.kind === 'group' && (
                   <button
                     type="button"
-                    onClick={() => setShowGroupMembers((prev) => !prev)}
-                    title={t('chat.addMembersAndListTitle')}
-                    aria-label={t('chat.addMembersToGroupAria')}
+                    onClick={() => {
+                      setShowGroupMembers((prev) => {
+                        const next = !prev;
+                        if (!next) setShowDockAddMembers(false);
+                        return next;
+                      });
+                    }}
+                    title={t('chat.groupInfoAndMembersTitle')}
+                    aria-label={t('chat.groupInfoAndMembersTitle')}
                     aria-expanded={showGroupMembers}
                     className={`inline-flex items-center justify-center rounded-full p-1.5 transition-colors ${
                       showGroupMembers
@@ -1335,7 +1359,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                         : 'text-[var(--color-02)] hover:bg-primary/10'
                     }`}
                   >
-                    <UserPlus className="h-4 w-4" />
+                    <Users className="h-4 w-4" />
                   </button>
                 )}
               <button
@@ -1778,24 +1802,20 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                 </div>
               )}
 
-              {/* Inline Group Members & "+ Thêm thành viên" Panel */}
+              {/* Inline Group Info (Avatar + Member Nicknames + "+ Thêm thành viên") Panel */}
               {activeConversation?.kind === 'group' && showGroupMembers && (
-                <div className="max-h-[55%] shrink-0 space-y-2.5 overflow-y-auto border-b border-foreground/15 bg-[var(--color-11)] px-3 py-2.5">
+                <div className="max-h-[70%] shrink-0 space-y-2.5 overflow-y-auto border-b border-foreground/15 bg-[var(--color-11)] px-3 py-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--color-01)]">
                       <Users className="h-3.5 w-3.5 text-[var(--color-02)]" />
-                      <span>
-                        {t('chat.groupMembersHeading', {
-                          count:
-                            activeConversation.memberCount ||
-                            activeConversation.members?.length ||
-                            0,
-                        })}
-                      </span>
+                      <span>{t('chat.groupInfoHeading')}</span>
                     </span>
                     <button
                       type="button"
-                      onClick={() => setShowGroupMembers(false)}
+                      onClick={() => {
+                        setShowGroupMembers(false);
+                        setShowDockAddMembers(false);
+                      }}
                       aria-label={t('chat.closeMembersAria')}
                       className="rounded-full p-1 text-[var(--color-05)] hover:bg-foreground/10 hover:text-[var(--color-01)]"
                     >
@@ -1803,51 +1823,60 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                     </button>
                   </div>
 
-                  <GroupAddMembersPicker
+                  <GroupAvatarControl
                     conversation={activeConversation}
-                    currentUserId={currentUserId}
+                    size="md"
                     compact
-                    autoFocus
-                    onAdded={(_updated, addedCount) => {
-                      showTempMemberFeedback(
-                        t('chat.addedMembersFeedback', { count: addedCount }),
-                      );
-                    }}
-                    onCancel={() => setShowGroupMembers(false)}
+                    onFeedback={showTempMemberFeedback}
                   />
 
-                  <div className="space-y-1">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-05)]">
-                      {t('chat.currentMembersList')}
-                    </p>
-                    <div className="max-h-28 space-y-1 overflow-y-auto pr-1">
-                      {(activeConversation.members || []).map((member) => (
-                        <Link
-                          key={member.id}
-                          to="/$username"
-                          params={{ username: member.username }}
-                          className="flex items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-foreground/[0.08]"
-                        >
-                          <ChatUserAvatar user={member} size="xs" />
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-[11px] font-semibold text-[var(--color-01)]">
-                              {member.fullName || member.username}
-                            </p>
-                            <p className="truncate text-[10px] text-[var(--color-05)]">
-                              @{member.username}
-                            </p>
-                          </div>
-                          {member.role && member.role !== 'member' && (
-                            <span className="shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 text-[9px] font-semibold text-[var(--color-02)]">
-                              {member.role === 'owner' ||
-                              member.role === 'admin'
-                                ? t('chat.adminBadge')
-                                : member.role}
-                            </span>
-                          )}
-                        </Link>
-                      ))}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-05)]">
+                        {t('chat.groupMembersHeading', {
+                          count:
+                            activeConversation.memberCount ||
+                            activeConversation.members?.length ||
+                            0,
+                        })}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setShowDockAddMembers((prev) => !prev)}
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                          showDockAddMembers
+                            ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
+                            : 'bg-primary/10 text-[var(--color-02)] hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))]'
+                        }`}
+                      >
+                        <UserPlus className="h-2.5 w-2.5" />
+                        <span>{t('chat.addMembers')}</span>
+                      </button>
                     </div>
+
+                    {showDockAddMembers && (
+                      <GroupAddMembersPicker
+                        conversation={activeConversation}
+                        currentUserId={currentUserId}
+                        compact
+                        autoFocus
+                        onAdded={(_updated, addedCount) => {
+                          setShowDockAddMembers(false);
+                          showTempMemberFeedback(
+                            t('chat.addedMembersFeedback', {
+                              count: addedCount,
+                            }),
+                          );
+                        }}
+                        onCancel={() => setShowDockAddMembers(false)}
+                      />
+                    )}
+
+                    <GroupMemberList
+                      conversation={activeConversation}
+                      compact
+                      onFeedback={showTempMemberFeedback}
+                    />
                   </div>
                 </div>
               )}
@@ -1939,7 +1968,10 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                     {activeConversation.kind === 'group' && (
                       <button
                         type="button"
-                        onClick={() => setShowGroupMembers(true)}
+                        onClick={() => {
+                          setShowGroupMembers(true);
+                          setShowDockAddMembers(true);
+                        }}
                         className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))]"
                       >
                         <UserPlus className="h-3.5 w-3.5" />
@@ -1954,10 +1986,24 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                       (Boolean(currentUserId) &&
                         msg.sender?.id === currentUserId) ||
                       isOptimistic;
-                    const senderName =
-                      msg.sender?.fullName ||
-                      msg.sender?.username ||
-                      t('chat.memberFallback');
+                    const senderName = resolveMessageSenderDisplayName(
+                      msg,
+                      activeConversation,
+                      t('chat.memberFallback'),
+                    );
+                    const senderOriginal = resolveMessageSenderOriginalIdentity(
+                      msg,
+                      activeConversation,
+                    );
+                    const senderTooltip =
+                      activeConversation.kind === 'group' &&
+                      senderOriginal &&
+                      senderOriginal !== senderName
+                        ? t('chat.nicknameOriginalTooltip', {
+                            nickname: senderName,
+                            realName: senderOriginal,
+                          })
+                        : undefined;
                     const hasText = Boolean(msg.content?.trim());
                     const hasSticker = Boolean(msg.sticker?.url);
                     const hasAttachments =
@@ -1974,7 +2020,10 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                         } ${hasReactions ? 'mb-1.5' : ''}`}
                       >
                         {!isOwn && activeConversation.kind === 'group' && (
-                          <span className="pl-9 text-[10px] font-medium text-[var(--color-05)]">
+                          <span
+                            title={senderTooltip}
+                            className="pl-9 text-[10px] font-medium text-[var(--color-05)]"
+                          >
                             {senderName}
                           </span>
                         )}
@@ -1985,11 +2034,14 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                           }`}
                         >
                           {!isOwn && (
-                            <ChatUserAvatar
-                              user={msg.sender}
-                              size="xs"
-                              className="mt-1.5"
-                            />
+                            <span title={senderTooltip} className="inline-flex shrink-0">
+                              <ChatUserAvatar
+                                user={{ ...msg.sender, nickname: senderName }}
+                                fallbackName={senderName}
+                                size="xs"
+                                className="mt-1.5"
+                              />
+                            </span>
                           )}
                           <div
                             onClick={(e) => {

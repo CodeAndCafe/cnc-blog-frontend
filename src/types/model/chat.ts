@@ -7,6 +7,7 @@ export interface IChatUserDirectory {
   username: string;
   fullName: string;
   avatarUrl: string;
+  nickname?: string | null;
 }
 
 export interface IChatParticipant {
@@ -15,6 +16,7 @@ export interface IChatParticipant {
   fullName: string;
   avatarUrl: string;
   role: string;
+  nickname?: string | null;
 }
 
 export interface ISharedPostPreview {
@@ -92,6 +94,7 @@ export interface IChatConversation {
   id: string;
   kind: ChatConversationKind;
   title: string;
+  avatarUrl?: string | null;
   peerUser?: IChatUserDirectory;
   members: IChatParticipant[];
   memberCount: number;

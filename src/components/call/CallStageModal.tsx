@@ -28,9 +28,14 @@ import ParticipantTile, {
   type VideoDimensions,
   type VideoFitMode,
 } from '@/components/call/ParticipantTile';
-import { ChatUserAvatar } from '@/components/chat/ChatAvatar';
+import {
+  ChatConversationAvatar,
+  ChatUserAvatar,
+} from '@/components/chat/ChatAvatar';
+import { getMemberNickname } from '@/components/chat/chatHelpers';
 
 import { useCallActions, useCallSession } from '@/providers/CallProvider';
+import { useChatStore } from '@/providers/ChatProvider';
 
 import type { CallDeviceKind } from '@/types/model/call';
 
@@ -55,6 +60,7 @@ function getGroupGridClass(count: number): string {
 const CallStageModal = React.memo(function CallStageModal() {
   const { t } = useTranslation();
   const { activeSession } = useCallSession();
+  const { conversations } = useChatStore();
   const {
     leaveCall,
     endCallForAll,
@@ -196,6 +202,20 @@ const CallStageModal = React.memo(function CallStageModal() {
   const localParticipant = participants.find((p) => p.isLocal) || null;
   const hasAnyCameraVideo = participants.some((p) => Boolean(p.videoTrack));
   const isDirect = call.conversationKind === 'direct';
+  const conversation = conversations.find((c) => c.id === call.conversationId);
+  const groupAvatarUrl = !isDirect
+    ? (conversation?.avatarUrl ?? call.conversationAvatarUrl ?? null)
+    : null;
+  const resolveParticipantDisplayName = (
+    identity: string,
+    fallbackDisplayName: string,
+  ): string => {
+    if (isDirect || !conversation?.members?.length) {
+      return fallbackDisplayName;
+    }
+    const member = conversation.members.find((m) => m.id === identity);
+    return getMemberNickname(member) || fallbackDisplayName;
+  };
   const showEndForAll = !isDirect && canEndCallForAll(call);
   const totalConnectedCount = Math.max(
     participants.length,
@@ -289,13 +309,33 @@ const CallStageModal = React.memo(function CallStageModal() {
       {/* Top Header */}
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--surface-glass)] px-3 py-2.5 backdrop-blur-md sm:px-5 sm:py-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[var(--color-02)]">
-            {call.callType === 'video' ? (
-              <Video className="h-4 w-4" />
-            ) : (
-              <Phone className="h-4 w-4" />
-            )}
-          </span>
+          {!isDirect && groupAvatarUrl ? (
+            <div className="relative shrink-0">
+              <ChatConversationAvatar
+                conversation={{
+                  kind: 'group',
+                  title: call.conversationTitle,
+                  avatarUrl: groupAvatarUrl,
+                }}
+                size="sm"
+              />
+              <span className="absolute -bottom-0.5 -right-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] ring-2 ring-[var(--surface-page)]">
+                {call.callType === 'video' ? (
+                  <Video className="h-2.5 w-2.5" />
+                ) : (
+                  <Phone className="h-2.5 w-2.5" />
+                )}
+              </span>
+            </div>
+          ) : (
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[var(--color-02)]">
+              {call.callType === 'video' ? (
+                <Video className="h-4 w-4" />
+              ) : (
+                <Phone className="h-4 w-4" />
+              )}
+            </span>
+          )}
           <div className="min-w-0">
             <h2 className="truncate text-sm font-bold leading-tight text-[var(--color-01)] sm:text-base">
               {call.conversationTitle || t('chat.conversationFallback')}
@@ -412,16 +452,29 @@ const CallStageModal = React.memo(function CallStageModal() {
           <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
             <div className="relative">
               <span className="absolute -inset-2 animate-ping rounded-full bg-primary/20" />
-              <ChatUserAvatar
-                user={{
-                  fullName: peerForWaiting?.fullName || call.conversationTitle,
-                  username: peerForWaiting?.username || '',
-                  avatarUrl: peerForWaiting?.avatarUrl || '',
-                }}
-                fallbackName={call.conversationTitle}
-                size="lg"
-                className="relative"
-              />
+              {!isDirect && groupAvatarUrl ? (
+                <ChatConversationAvatar
+                  conversation={{
+                    kind: 'group',
+                    title: call.conversationTitle,
+                    avatarUrl: groupAvatarUrl,
+                  }}
+                  size="lg"
+                  className="relative"
+                />
+              ) : (
+                <ChatUserAvatar
+                  user={{
+                    fullName:
+                      peerForWaiting?.fullName || call.conversationTitle,
+                    username: peerForWaiting?.username || '',
+                    avatarUrl: peerForWaiting?.avatarUrl || '',
+                  }}
+                  fallbackName={call.conversationTitle}
+                  size="lg"
+                  className="relative"
+                />
+              )}
             </div>
             <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-01)]">
               <Loader2 className="h-4 w-4 animate-spin text-[var(--color-02)]" />
@@ -433,7 +486,10 @@ const CallStageModal = React.memo(function CallStageModal() {
           <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
             <div className="min-h-0 flex-1">
               <ParticipantTile
-                displayName={screenShareTile.displayName}
+                displayName={resolveParticipantDisplayName(
+                  screenShareTile.identity,
+                  screenShareTile.displayName,
+                )}
                 username={screenShareTile.username}
                 avatarUrl={screenShareTile.avatarUrl}
                 isLocal={screenShareTile.isLocal}
@@ -449,7 +505,10 @@ const CallStageModal = React.memo(function CallStageModal() {
                   className="h-28 w-44 shrink-0 lg:h-36 lg:w-full"
                 >
                   <ParticipantTile
-                    displayName={p.displayName}
+                    displayName={resolveParticipantDisplayName(
+                      p.identity,
+                      p.displayName,
+                    )}
                     username={p.username}
                     avatarUrl={p.avatarUrl}
                     isLocal={p.isLocal}
@@ -541,7 +600,10 @@ const CallStageModal = React.memo(function CallStageModal() {
               {participants.map((p) => (
                 <ParticipantTile
                   key={p.sid}
-                  displayName={p.displayName}
+                  displayName={resolveParticipantDisplayName(
+                    p.identity,
+                    p.displayName,
+                  )}
                   username={p.username}
                   avatarUrl={p.avatarUrl}
                   isLocal={p.isLocal}

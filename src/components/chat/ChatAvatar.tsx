@@ -37,7 +37,11 @@ export function ChatUserAvatar({
 }: UserAvatarProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const resolvedUrl = resolveMediaUrl(user?.avatarUrl);
-  const displayName = user?.fullName || user?.username || fallbackName;
+  const displayName =
+    (user?.nickname || '').trim() ||
+    user?.fullName ||
+    user?.username ||
+    fallbackName;
   const initials = getAvatarInitials(displayName);
   const sizeClass = SIZE_CLASSES[size];
   const sizePx = SIZE_PX[size];
@@ -72,17 +76,33 @@ export function ChatUserAvatar({
 }
 
 interface ConversationAvatarProps {
-  conversation: IChatConversation;
+  conversation: Pick<
+    IChatConversation,
+    'kind' | 'title' | 'avatarUrl' | 'peerUser'
+  >;
   size?: 'xs' | 'sm' | 'md' | 'lg';
   showOnlineDot?: boolean;
+  className?: string;
 }
 
 export function ChatConversationAvatar({
   conversation,
   size = 'md',
   showOnlineDot = false,
+  className = '',
 }: ConversationAvatarProps) {
+  const [groupImgFailed, setGroupImgFailed] = useState(false);
+  const resolvedGroupAvatarUrl =
+    conversation.kind === 'group'
+      ? resolveMediaUrl(conversation.avatarUrl)
+      : '';
+
+  useEffect(() => {
+    setGroupImgFailed(false);
+  }, [resolvedGroupAvatarUrl]);
+
   const sizeClass = SIZE_CLASSES[size];
+  const sizePx = SIZE_PX[size];
   const iconSize =
     size === 'xs'
       ? 'h-3 w-3'
@@ -93,11 +113,28 @@ export function ChatConversationAvatar({
           : 'h-4 w-4';
 
   if (conversation.kind === 'group') {
+    if (resolvedGroupAvatarUrl && !groupImgFailed) {
+      return (
+        <div className="relative inline-flex shrink-0">
+          <img
+            src={resolvedGroupAvatarUrl}
+            alt={conversation.title || 'Nhóm chat'}
+            width={sizePx}
+            height={sizePx}
+            loading="lazy"
+            decoding="async"
+            onError={() => setGroupImgFailed(true)}
+            className={`shrink-0 rounded-full border border-primary/30 object-cover ${sizeClass} ${className}`}
+          />
+        </div>
+      );
+    }
+
     return (
       <div className="relative inline-flex shrink-0">
         <span
           aria-hidden="true"
-          className={`inline-flex shrink-0 items-center justify-center rounded-full border border-primary/30 bg-gradient-to-br from-primary/20 to-primary/10 text-[var(--color-02)] ${sizeClass}`}
+          className={`inline-flex shrink-0 items-center justify-center rounded-full border border-primary/30 bg-gradient-to-br from-primary/20 to-primary/10 text-[var(--color-02)] ${sizeClass} ${className}`}
         >
           <Users className={iconSize} />
         </span>
@@ -111,6 +148,7 @@ export function ChatConversationAvatar({
         user={conversation.peerUser}
         fallbackName={conversation.title || 'Tin nhắn'}
         size={size}
+        className={className}
       />
       {showOnlineDot && (
         <span

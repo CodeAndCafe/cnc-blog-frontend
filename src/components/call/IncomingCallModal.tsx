@@ -4,14 +4,20 @@ import { Phone, PhoneOff, Users, Video } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ChatUserAvatar } from '@/components/chat/ChatAvatar';
+import {
+  ChatConversationAvatar,
+  ChatUserAvatar,
+} from '@/components/chat/ChatAvatar';
+import { getMemberDisplayName } from '@/components/chat/chatHelpers';
 
 import { useCallActions, useCallDirectory } from '@/providers/CallProvider';
+import { useChatStore } from '@/providers/ChatProvider';
 
 const IncomingCallModal = React.memo(function IncomingCallModal() {
   const { t } = useTranslation();
   const { incomingCall, isBusyStarting } = useCallDirectory();
   const { acceptIncomingCall, declineIncomingCall } = useCallActions();
+  const { conversations } = useChatStore();
 
   if (!incomingCall) {
     return null;
@@ -19,12 +25,28 @@ const IncomingCallModal = React.memo(function IncomingCallModal() {
 
   const isVideo = incomingCall.callType === 'video';
   const isGroup = incomingCall.conversationKind === 'group';
+  const conversation = conversations.find(
+    (c) => c.id === incomingCall.conversationId,
+  );
+  const groupAvatarUrl =
+    conversation?.avatarUrl ?? incomingCall.conversationAvatarUrl ?? null;
+  const initiatorMember = isGroup
+    ? (conversation?.members || []).find(
+        (m) => m.id === incomingCall.initiator.id,
+      )
+    : undefined;
   const callerName =
+    (isGroup && initiatorMember
+      ? getMemberDisplayName(initiatorMember, '')
+      : '') ||
+    incomingCall.initiator.nickname?.trim() ||
     incomingCall.initiator.fullName ||
     incomingCall.initiator.username ||
     t('chat.memberFallback');
   const title = isGroup
-    ? incomingCall.conversationTitle || t('chat.groupChatFallback')
+    ? conversation?.title ||
+      incomingCall.conversationTitle ||
+      t('chat.groupChatFallback')
     : callerName;
 
   return (
@@ -39,12 +61,24 @@ const IncomingCallModal = React.memo(function IncomingCallModal() {
         <div className="flex items-center gap-3.5">
           <div className="relative shrink-0">
             <span className="absolute -inset-1 animate-ping rounded-full bg-emerald-500/30" />
-            <ChatUserAvatar
-              user={incomingCall.initiator}
-              fallbackName={callerName}
-              size="lg"
-              className="relative ring-2 ring-emerald-500"
-            />
+            {isGroup && groupAvatarUrl ? (
+              <ChatConversationAvatar
+                conversation={{
+                  kind: 'group',
+                  title,
+                  avatarUrl: groupAvatarUrl,
+                }}
+                size="lg"
+                className="relative ring-2 ring-emerald-500"
+              />
+            ) : (
+              <ChatUserAvatar
+                user={incomingCall.initiator}
+                fallbackName={callerName}
+                size="lg"
+                className="relative ring-2 ring-emerald-500"
+              />
+            )}
             <span className="absolute -bottom-0.5 -right-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] ring-2 ring-[var(--surface-card)]">
               {isVideo ? (
                 <Video className="h-3.5 w-3.5" />

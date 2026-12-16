@@ -29,6 +29,7 @@ import {
   getPostShareRef,
   mergeMessagesDeduped,
   sortConversations,
+  syncConversationMessagesNicknames,
   upsertConversations,
 } from '@/components/chat/chatHelpers';
 
@@ -40,10 +41,14 @@ import {
   getChatConversationsRequest,
   getChatMessagesRequest,
   getChatStreamUrl,
+  GROUP_NICKNAME_MAX_LENGTH,
   markChatConversationReadRequest,
+  removeGroupAvatarRequest,
   sendChatMessageRequest,
   toggleChatMessageReactionRequest,
+  updateGroupMemberNicknameRequest,
   uploadChatAttachmentsRequest,
+  uploadGroupAvatarRequest,
 } from '@/requests/chat';
 import { isValidUuid } from '@/utils/auth';
 import { isApiError } from '@/utils/error';
@@ -288,6 +293,18 @@ export interface IChatActionsContextValue {
     conversationId: string,
     memberIds: string[],
   ) => Promise<IChatConversation | null>;
+  uploadGroupAvatar: (
+    conversationId: string,
+    file: File,
+  ) => Promise<IChatConversation | null>;
+  removeGroupAvatar: (
+    conversationId: string,
+  ) => Promise<IChatConversation | null>;
+  updateMemberNickname: (
+    conversationId: string,
+    memberId: string,
+    nickname: string | null,
+  ) => Promise<IChatConversation | null>;
   openDock: (conversationId?: string) => void;
   closeDock: () => void;
   openForwardModal: (
@@ -457,6 +474,36 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       conversationsRef.current = next;
       setConversations(next);
       return next;
+    },
+    [],
+  );
+
+  const syncLoadedMessagesNicknames = useCallback(
+    (updatedConversations: IChatConversation[]) => {
+      const groupUpdates = updatedConversations.filter(
+        (conv) =>
+          conv?.id && conv.kind === 'group' && Array.isArray(conv.members),
+      );
+      if (groupUpdates.length === 0) return;
+
+      setMessagesByConversation((prev) => {
+        let nextMap: Record<string, IChatMessage[]> | null = null;
+        for (const conv of groupUpdates) {
+          const existingList = prev[conv.id];
+          if (!existingList || existingList.length === 0) continue;
+          const syncedList = syncConversationMessagesNicknames(
+            existingList,
+            conv,
+          );
+          if (syncedList !== existingList) {
+            if (!nextMap) {
+              nextMap = { ...prev };
+            }
+            nextMap[conv.id] = syncedList;
+          }
+        }
+        return nextMap || prev;
+      });
     },
     [],
   );
@@ -653,6 +700,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
               ? res.totalUnread
               : merged.reduce((sum, item) => sum + (item.unreadCount || 0), 0),
           );
+          syncLoadedMessagesNicknames(fetched);
         });
       } catch (error: unknown) {
         if (
@@ -687,7 +735,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
     inFlightRefreshRef.current = requestPromise;
     return requestPromise;
-  }, [updateConversations]);
+  }, [syncLoadedMessagesNicknames, updateConversations]);
 
   const loadMessages = useCallback(
     async (
@@ -761,12 +809,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                 pair.msg,
               );
             }
+            const mergedList = mergeMessagesDeduped(nextList, incomingMessages);
             return {
               ...prev,
-              [conversationId]: mergeMessagesDeduped(
-                nextList,
-                incomingMessages,
-              ),
+              [conversationId]: res?.conversation
+                ? syncConversationMessagesNicknames(
+                    mergedList,
+                    res.conversation,
+                  )
+                : mergedList,
             };
           });
           const resolvedConversation =
@@ -1053,11 +1104,11 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         }
 
         if (payload.conversation) {
+          const updatedConv = payload.conversation as IChatConversation;
           updateConversations((prev) =>
-            upsertConversations(prev, [
-              payload.conversation as IChatConversation,
-            ]),
+            upsertConversations(prev, [updatedConv]),
           );
+          syncLoadedMessagesNicknames([updatedConv]);
         }
 
         switch (payload.kind) {
@@ -1295,6 +1346,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     refreshConversations,
     loadMessages,
     updateConversations,
+    syncLoadedMessagesNicknames,
     claimOptimisticStickerForIncoming,
   ]);
 
@@ -1401,6 +1453,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           username: selfMember?.username || currentUsernameRef.current || '',
           fullName: selfMember?.fullName || currentUsernameRef.current || '',
           avatarUrl: selfMember?.avatarUrl || '',
+          nickname: selfMember?.nickname ?? null,
         };
 
         const optimisticMessage: IChatMessage = {
@@ -1796,10 +1849,91 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       const conv = res?.conversation;
       if (conv?.id) {
         updateConversations((prev) => upsertConversations(prev, [conv]));
+        syncLoadedMessagesNicknames([conv]);
+      }
+      return conv || null;
+    },
+    [syncLoadedMessagesNicknames, updateConversations],
+  );
+
+  const uploadGroupAvatar = useCallback(
+    async (
+      conversationId: string,
+      file: File,
+    ): Promise<IChatConversation | null> => {
+      if (!tokenRef.current || !conversationId || !file) {
+        return null;
+      }
+
+      const epoch = sessionEpochRef.current;
+      const res = await uploadGroupAvatarRequest(conversationId, file);
+      if (sessionEpochRef.current !== epoch) {
+        return null;
+      }
+      const conv = res?.conversation;
+      if (conv?.id) {
+        updateConversations((prev) => upsertConversations(prev, [conv]));
       }
       return conv || null;
     },
     [updateConversations],
+  );
+
+  const removeGroupAvatar = useCallback(
+    async (conversationId: string): Promise<IChatConversation | null> => {
+      if (!tokenRef.current || !conversationId) {
+        return null;
+      }
+
+      const epoch = sessionEpochRef.current;
+      const res = await removeGroupAvatarRequest(conversationId);
+      if (sessionEpochRef.current !== epoch) {
+        return null;
+      }
+      const conv = res?.conversation;
+      if (conv?.id) {
+        updateConversations((prev) =>
+          upsertConversations(prev, [{ ...conv, avatarUrl: conv.avatarUrl ?? null }]),
+        );
+      }
+      return conv || null;
+    },
+    [updateConversations],
+  );
+
+  const updateMemberNickname = useCallback(
+    async (
+      conversationId: string,
+      memberId: string,
+      nickname: string | null,
+    ): Promise<IChatConversation | null> => {
+      if (!tokenRef.current || !conversationId || !memberId) {
+        return null;
+      }
+
+      const trimmed = typeof nickname === 'string' ? nickname.trim() : '';
+      const normalized =
+        trimmed.length > 0
+          ? trimmed.slice(0, GROUP_NICKNAME_MAX_LENGTH)
+          : null;
+
+      const epoch = sessionEpochRef.current;
+      const res = await updateGroupMemberNicknameRequest(
+        conversationId,
+        memberId,
+        normalized,
+      );
+      if (sessionEpochRef.current !== epoch) {
+        return null;
+      }
+      const conv = res?.conversation;
+      if (conv?.id) {
+        updateConversations((prev) => upsertConversations(prev, [conv]));
+        syncLoadedMessagesNicknames([conv]);
+      }
+      return conv || null;
+    },
+    [syncLoadedMessagesNicknames, updateConversations],
   );
 
   const openDock = useCallback(
@@ -2014,6 +2148,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       openDirectChat,
       createGroup,
       addGroupMembers,
+      uploadGroupAvatar,
+      removeGroupAvatar,
+      updateMemberNickname,
       openDock,
       closeDock,
       openForwardModal,
@@ -2037,6 +2174,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       openDirectChat,
       createGroup,
       addGroupMembers,
+      uploadGroupAvatar,
+      removeGroupAvatar,
+      updateMemberNickname,
       openDock,
       closeDock,
       openForwardModal,

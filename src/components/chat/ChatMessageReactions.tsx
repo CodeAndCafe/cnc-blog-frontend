@@ -131,7 +131,11 @@ export function ChatMessageReactionPills({
     }
     const foundMember = (members || []).find((m) => m.id === userId);
     if (foundMember) {
-      return foundMember.fullName || `@${foundMember.username}`;
+      return (
+        (foundMember.nickname || '').trim() ||
+        foundMember.fullName ||
+        `@${foundMember.username}`
+      );
     }
     if (peerUser && peerUser.id === userId) {
       return peerUser.fullName || `@${peerUser.username}`;

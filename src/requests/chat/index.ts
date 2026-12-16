@@ -18,6 +18,33 @@ import type {
   IUploadChatAttachmentsResponse,
 } from '@/types/model/chat';
 
+export const GROUP_AVATAR_ALLOWED_MIMES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+]);
+
+export const GROUP_AVATAR_ALLOWED_EXTENSIONS = new Set([
+  'jpg',
+  'jpeg',
+  'png',
+  'webp',
+  'gif',
+]);
+
+export const GROUP_AVATAR_MAX_BYTES = 5 * 1024 * 1024;
+export const GROUP_NICKNAME_MAX_LENGTH = 64;
+
+export function isAllowedGroupAvatarFile(file: File): boolean {
+  const mime = normalizeAttachmentMime(file.type);
+  if (mime) {
+    return GROUP_AVATAR_ALLOWED_MIMES.has(mime);
+  }
+  const ext = (file.name || '').split('.').pop()?.trim().toLowerCase() || '';
+  return Boolean(ext && GROUP_AVATAR_ALLOWED_EXTENSIONS.has(ext));
+}
+
 export const SAFE_INLINE_IMAGE_MIMES = new Set([
   'image/jpeg',
   'image/png',
@@ -163,6 +190,47 @@ export const addChatGroupMembersRequest = (
     .post<IChatConversationResponse>(
       `${API_URL.CHAT}/conversations/${encodeURIComponent(conversationId)}/members`,
       { memberIds },
+    )
+    .then((res) => res.data);
+};
+
+export const uploadGroupAvatarRequest = (
+  conversationId: string,
+  file: File,
+) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  return axios
+    .post<IChatConversationResponse>(
+      `${API_URL.CHAT}/conversations/${encodeURIComponent(conversationId)}/avatar`,
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+        timeout: 60_000,
+      },
+    )
+    .then((res) => res.data);
+};
+
+export const removeGroupAvatarRequest = (conversationId: string) => {
+  return axios
+    .delete<IChatConversationResponse>(
+      `${API_URL.CHAT}/conversations/${encodeURIComponent(conversationId)}/avatar`,
+    )
+    .then((res) => res.data);
+};
+
+export const updateGroupMemberNicknameRequest = (
+  conversationId: string,
+  memberId: string,
+  nickname: string | null,
+) => {
+  return axios
+    .patch<IChatConversationResponse>(
+      `${API_URL.CHAT}/conversations/${encodeURIComponent(conversationId)}/members/${encodeURIComponent(memberId)}/nickname`,
+      { nickname },
     )
     .then((res) => res.data);
 };
