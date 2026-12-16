@@ -22,6 +22,7 @@ const CallPipWidget = React.memo(function CallPipWidget() {
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [isPortraitPreview, setIsPortraitPreview] = useState(false);
 
   const isPipVisible = Boolean(activeSession && activeSession.minimized);
 
@@ -51,11 +52,27 @@ const CallPipWidget = React.memo(function CallPipWidget() {
 
   useEffect(() => {
     const el = videoRef.current;
-    if (!el || !previewTrack || !isPipVisible) return;
+    if (!el || !previewTrack || !isPipVisible) {
+      setIsPortraitPreview(false);
+      return;
+    }
 
+    const syncOrientation = () => {
+      if (el.videoWidth > 0 && el.videoHeight > 0) {
+        setIsPortraitPreview(el.videoHeight > el.videoWidth);
+      }
+    };
+
+    el.addEventListener('loadedmetadata', syncOrientation);
+    el.addEventListener('resize', syncOrientation);
     previewTrack.attach(el);
+    syncOrientation();
+
     return () => {
+      el.removeEventListener('loadedmetadata', syncOrientation);
+      el.removeEventListener('resize', syncOrientation);
       previewTrack.detach(el);
+      setIsPortraitPreview(false);
     };
   }, [previewTrack, isPipVisible]);
 
@@ -91,14 +108,22 @@ const CallPipWidget = React.memo(function CallPipWidget() {
         className="group relative block w-full text-left"
       >
         {previewTrack ? (
-          <div className="relative h-36 w-full overflow-hidden bg-[var(--surface-elevated)]">
+          <div
+            className={`relative h-36 w-full overflow-hidden ${
+              isPortraitPreview && !isScreenPreview
+                ? 'bg-[#0b0d14]'
+                : 'bg-[var(--surface-elevated)]'
+            }`}
+          >
             <video
               ref={videoRef}
               autoPlay
               playsInline
               muted
               className={`h-full w-full ${
-                isScreenPreview ? 'object-contain' : 'object-cover'
+                isScreenPreview || isPortraitPreview
+                  ? 'object-contain'
+                  : 'object-cover'
               }`}
             />
             <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-glass-popover)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-01)] backdrop-blur-md">

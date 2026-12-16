@@ -9,6 +9,7 @@ import {
   FileText,
   FileVideo,
   Loader2,
+  Play,
   RotateCcw,
   X,
 } from 'lucide-react';
@@ -17,17 +18,18 @@ import { useTranslation } from 'react-i18next';
 
 import type { ChatTranslateFn } from '@/components/chat/chatHelpers';
 
-export const MAX_CHAT_ATTACHMENTS = 5;
-export const MAX_CHAT_ATTACHMENT_FILE_BYTES = 25 * 1024 * 1024; // 25 MB
-export const MAX_CHAT_ATTACHMENTS_TOTAL_BYTES = 50 * 1024 * 1024; // 50 MB
+import {
+  isSafeInlineImageMime,
+  isSafeInlineVideoMime,
+} from '@/requests/chat';
 
-const PREVIEWABLE_IMAGE_MIMES = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/gif',
-  'image/webp',
-  'image/avif',
-]);
+export const MAX_CHAT_ATTACHMENTS = 5;
+export const MAX_CHAT_ATTACHMENT_FILE_MB = 50;
+export const MAX_CHAT_ATTACHMENT_FILE_BYTES =
+  MAX_CHAT_ATTACHMENT_FILE_MB * 1024 * 1024; // 50 MB
+export const MAX_CHAT_ATTACHMENTS_TOTAL_MB = 100;
+export const MAX_CHAT_ATTACHMENTS_TOTAL_BYTES =
+  MAX_CHAT_ATTACHMENTS_TOTAL_MB * 1024 * 1024; // 100 MB
 
 export type PendingAttachmentStatus = 'pending' | 'uploading' | 'error';
 
@@ -36,11 +38,16 @@ export interface IPendingChatAttachment {
   file: File;
   previewUrl?: string;
   isImage: boolean;
+  isVideo?: boolean;
   status: PendingAttachmentStatus;
 }
 
 export function isPreviewableImageFile(file: File): boolean {
-  return PREVIEWABLE_IMAGE_MIMES.has((file.type || '').toLowerCase());
+  return isSafeInlineImageMime(file.type);
+}
+
+export function isPreviewableVideoFile(file: File): boolean {
+  return isSafeInlineVideoMime(file.type);
 }
 
 export function formatAttachmentSize(bytes: number): string {
@@ -77,9 +84,21 @@ export function getFileMimeIcon(
     mime.includes('typescript') ||
     mime.includes('xml') ||
     mime.startsWith('text/') ||
-    ['ts', 'tsx', 'js', 'jsx', 'rs', 'py', 'go', 'md', 'json', 'yaml', 'yml', 'css', 'html'].includes(
-      ext,
-    )
+    [
+      'ts',
+      'tsx',
+      'js',
+      'jsx',
+      'rs',
+      'py',
+      'go',
+      'md',
+      'json',
+      'yaml',
+      'yml',
+      'css',
+      'html',
+    ].includes(ext)
   ) {
     return FileCode;
   }
@@ -104,7 +123,7 @@ export function validateIncomingChatFiles(
     if (file.size > MAX_CHAT_ATTACHMENT_FILE_BYTES) {
       error = t('chat.attachmentMaxFileSizeError', {
         name: file.name,
-        maxMb: 25,
+        maxMb: MAX_CHAT_ATTACHMENT_FILE_MB,
       });
       continue;
     }
@@ -115,7 +134,9 @@ export function validateIncomingChatFiles(
       continue;
     }
     if (runningBytes + file.size > MAX_CHAT_ATTACHMENTS_TOTAL_BYTES) {
-      error = t('chat.attachmentMaxTotalSizeError', { maxMb: 50 });
+      error = t('chat.attachmentMaxTotalSizeError', {
+        maxMb: MAX_CHAT_ATTACHMENTS_TOTAL_MB,
+      });
       continue;
     }
     accepted.push(file);
@@ -186,6 +207,27 @@ export default function ChatAttachmentComposerStrip({
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-white" />
                     </div>
                   )}
+                </div>
+              ) : item.isVideo && item.previewUrl ? (
+                <div
+                  className={`relative shrink-0 overflow-hidden rounded-lg bg-black/85 ${
+                    compact ? 'h-9 w-9' : 'h-11 w-11'
+                  }`}
+                >
+                  <video
+                    src={`${item.previewUrl}#t=0.1`}
+                    muted
+                    playsInline
+                    preload="metadata"
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/35">
+                    {isItemUploading ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-white" />
+                    ) : (
+                      <Play className="ml-0.5 h-3.5 w-3.5 fill-current text-white" />
+                    )}
+                  </div>
                 </div>
               ) : (
                 <div

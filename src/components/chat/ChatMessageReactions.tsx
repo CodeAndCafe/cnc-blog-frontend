@@ -53,7 +53,7 @@ export function ChatMessageReactionBar({
       role="toolbar"
       aria-label={t('chat.quickReactionsAria')}
       onClick={(e) => e.stopPropagation()}
-      className={`absolute z-20 flex items-center gap-0.5 rounded-full border border-foreground/20 bg-[var(--color-11)] px-1 py-0.5 shadow-md transition-opacity duration-150 ${verticalPosition} ${
+      className={`absolute z-20 flex items-center gap-0.5 rounded-full border border-foreground/20 bg-[var(--surface-card)] px-1 py-0.5 shadow-md transition-opacity duration-150 ${verticalPosition} ${
         isOwnMessage ? 'right-0' : 'left-0'
       } ${
         visible
@@ -107,6 +107,7 @@ export interface ChatMessageReactionPillsProps {
   members?: IChatParticipant[];
   peerUser?: IChatUserDirectory;
   compact?: boolean;
+  overlap?: boolean;
   onToggleReaction: (emoji: string) => void;
 }
 
@@ -117,6 +118,7 @@ export function ChatMessageReactionPills({
   members,
   peerUser,
   compact = false,
+  overlap = true,
   onToggleReaction,
 }: ChatMessageReactionPillsProps) {
   const { t } = useTranslation();
@@ -140,9 +142,9 @@ export function ChatMessageReactionPills({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className={`flex flex-wrap items-center gap-1 ${
-        isOwnMessage ? 'justify-end' : 'justify-start'
-      }`}
+      className={`relative z-10 flex flex-wrap items-center gap-1 ${
+        overlap ? (compact ? '-mt-2.5' : '-mt-3') : ''
+      } ${isOwnMessage ? 'justify-end pr-2' : 'justify-start pl-2'}`}
     >
       {reactions.map((reaction) => {
         const names = (reaction.userIds || []).map(resolveUserName);
@@ -169,12 +171,14 @@ export function ChatMessageReactionPills({
             title={tooltip}
             aria-label={tooltip}
             aria-pressed={reaction.reactedByMe}
-            className={`inline-flex items-center gap-1 rounded-full border font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] ${
-              compact ? 'px-1.5 py-0.5 text-[11px]' : 'px-2 py-0.5 text-xs'
+            className={`inline-flex items-center gap-1 rounded-full border font-medium leading-none shadow-sm ring-2 ring-[var(--color-11)] transition-transform duration-150 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] ${
+              compact
+                ? 'px-1.5 py-0.5 text-[11px] leading-none'
+                : 'px-1.5 py-0.5 text-[12px] leading-none'
             } ${
               reaction.reactedByMe
-                ? 'border-[var(--color-02)] bg-primary/15 text-[var(--color-02)]'
-                : 'border-foreground/15 bg-[var(--color-11)] text-[var(--color-01)] hover:border-foreground/30 hover:bg-muted/80'
+                ? 'border-[var(--color-02)] bg-[var(--surface-card)] bg-[linear-gradient(hsl(var(--primary)/0.16),hsl(var(--primary)/0.16))] text-[var(--color-02)]'
+                : 'border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--color-01)] hover:border-[var(--color-02)]/60'
             }`}
           >
             <span className="leading-none">{reaction.emoji}</span>

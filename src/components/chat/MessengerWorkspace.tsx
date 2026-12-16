@@ -39,6 +39,11 @@ import React, {
 import { useTranslation } from 'react-i18next';
 
 import {
+  extractStickerRateLimit,
+  STICKER_COOLDOWN_MS,
+  useStickerCooldown,
+} from '@/lib/chat-stickers';
+import {
   useChatKeyboardScroll,
   useMobileVisualViewport,
 } from '@/hooks/useChatKeyboardScroll';
@@ -47,6 +52,7 @@ import ActiveCallBanner from '@/components/call/ActiveCallBanner';
 import ChatAttachmentComposerStrip, {
   type IPendingChatAttachment,
   isPreviewableImageFile,
+  isPreviewableVideoFile,
   validateIncomingChatFiles,
 } from '@/components/chat/ChatAttachmentComposerStrip';
 import {
@@ -55,32 +61,40 @@ import {
 } from '@/components/chat/ChatAvatar';
 import ChatEmojiPickerPopover from '@/components/chat/ChatEmojiPickerPopover';
 import {
+  formatConversationLastMessagePreview,
   formatUnreadBadge,
   getConversationDisplayTitle,
   getConversationSubtitle,
 } from '@/components/chat/chatHelpers';
 import ChatMessageAttachments, {
   AuthenticatedImageTile,
-  ChatAttachmentLightbox,
   ChatFileCard,
+  ChatMediaViewerModal,
+  ChatVideoPreviewTile,
 } from '@/components/chat/ChatMessageAttachments';
 import {
   ChatMessageReactionBar,
   ChatMessageReactionPills,
 } from '@/components/chat/ChatMessageReactions';
+import ChatStickerMessage from '@/components/chat/ChatStickerMessage';
 import GroupAddMembersPicker from '@/components/chat/GroupAddMembersPicker';
 import SharedPostCard from '@/components/chat/SharedPostCard';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import { useCallActions, useCallDirectory } from '@/providers/CallProvider';
 import { useChat } from '@/providers/ChatProvider';
-import { searchChatUsersRequest } from '@/requests/chat';
+import {
+  isChatMediaAttachment,
+  isChatVideoAttachment,
+  searchChatUsersRequest,
+} from '@/requests/chat';
 import { isApiError } from '@/utils/error';
 import { formatFullTimestamp, formatRelativeTime } from '@/utils/realtimeUi';
 import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
 
 import type {
   IChatAttachment,
+  IChatSticker,
   IChatUserDirectory,
   ISendChatMessageResponse,
   ISharedPostPreview,
@@ -117,6 +131,11 @@ interface MessengerChatComposerProps {
     content: string,
     sharedPostRef?: string,
   ) => Promise<ISendChatMessageResponse | null>;
+  sendStickerMessage: (
+    conversationId: string,
+    stickerPackId: string,
+    stickerId: string,
+  ) => Promise<ISendChatMessageResponse | null>;
   sendAttachmentsMessage: (
     conversationId: string,
     files: File[],
@@ -137,6 +156,7 @@ const MessengerChatComposer = React.memo(
       {
         conversationId,
         sendMessage,
+        sendStickerMessage,
         sendAttachmentsMessage,
         onFocus,
         onBeforeSend,
@@ -169,6 +189,14 @@ const MessengerChatComposer = React.memo(
       );
       pendingFilesRef.current = pendingFilesByConversation;
       const sendingConversationsRef = useRef<Set<string>>(new Set());
+      const sendingStickerRef = useRef<boolean>(false);
+      const [isSendingSticker, setIsSendingSticker] = useState(false);
+      const {
+        cooldownRemainingMs,
+        cooldownTotalMs,
+        isCoolingDown,
+        startCooldown,
+      } = useStickerCooldown();
       const objectUrlsRef = useRef<Set<string>>(new Set());
       const localIdSeqRef = useRef<number>(0);
 
@@ -244,8 +272,9 @@ const MessengerChatComposer = React.memo(
           const nextItems: IPendingChatAttachment[] = accepted.map((file) => {
             localIdSeqRef.current += 1;
             const isImage = isPreviewableImageFile(file);
+            const isVideo = isPreviewableVideoFile(file);
             let previewUrl: string | undefined;
-            if (isImage && typeof URL !== 'undefined') {
+            if ((isImage || isVideo) && typeof URL !== 'undefined') {
               previewUrl = URL.createObjectURL(file);
               objectUrlsRef.current.add(previewUrl);
             }
@@ -254,6 +283,7 @@ const MessengerChatComposer = React.memo(
               file,
               previewUrl,
               isImage,
+              isVideo,
               status: 'pending',
             };
           });
@@ -350,6 +380,45 @@ const MessengerChatComposer = React.memo(
           }
         },
         [conversationId],
+      );
+
+      const handleSelectSticker = useCallback(
+        async (sticker: IChatSticker) => {
+          const targetConvId = conversationId;
+          if (!targetConvId || isCoolingDown || sendingStickerRef.current) {
+            return;
+          }
+
+          sendingStickerRef.current = true;
+          setIsSendingSticker(true);
+          startCooldown(STICKER_COOLDOWN_MS);
+          onBeforeSend();
+
+          try {
+            await sendStickerMessage(
+              targetConvId,
+              sticker.packId,
+              sticker.id,
+            );
+          } catch (error: unknown) {
+            const rateLimit = extractStickerRateLimit(error);
+            if (rateLimit.isRateLimited && rateLimit.retryAfterMs > 0) {
+              startCooldown(
+                Math.max(STICKER_COOLDOWN_MS, rateLimit.retryAfterMs),
+              );
+            }
+          } finally {
+            sendingStickerRef.current = false;
+            setIsSendingSticker(false);
+          }
+        },
+        [
+          conversationId,
+          isCoolingDown,
+          onBeforeSend,
+          sendStickerMessage,
+          startCooldown,
+        ],
       );
 
       const handleComposerPaste = useCallback(
@@ -617,6 +686,11 @@ const MessengerChatComposer = React.memo(
               align="start"
               disabled={!conversationId || isSending}
               onSelectEmoji={handleInsertEmoji}
+              onSelectSticker={(sticker) => void handleSelectSticker(sticker)}
+              stickerCooldownRemainingMs={cooldownRemainingMs}
+              stickerCooldownTotalMs={cooldownTotalMs}
+              isSendingSticker={isSendingSticker}
+              closeOnStickerSelect={!isDesktop}
               trigger={
                 <button
                   type="button"
@@ -704,6 +778,7 @@ export default function MessengerWorkspace() {
     refreshConversations,
     loadMessages,
     sendMessage,
+    sendStickerMessage,
     sendAttachmentsMessage,
     toggleMessageReaction,
     markRead,
@@ -1135,7 +1210,7 @@ export default function MessengerWorkspace() {
       for (const att of attachments) {
         if (!att?.id || seenIds.has(att.id)) continue;
         seenIds.add(att.id);
-        if (att.kind === 'image') {
+        if (isChatMediaAttachment(att)) {
           media.push(att);
         } else {
           files.push(att);
@@ -1257,15 +1332,15 @@ export default function MessengerWorkspace() {
   };
 
   useEffect(() => {
-    if (!mobileShowInfo) return;
+    if (!mobileShowInfo || infoLightboxIndex !== null) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
         setMobileShowInfo(false);
       }
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [mobileShowInfo]);
+  }, [mobileShowInfo, infoLightboxIndex]);
 
   const handleThreadDragEnter = (e: React.DragEvent<HTMLElement>) => {
     if (!activeConversation) return;
@@ -1510,14 +1585,26 @@ export default function MessengerWorkspace() {
             </p>
           ) : (
             <div className="grid max-h-60 grid-cols-3 gap-1.5 overflow-y-auto pr-0.5">
-              {sharedMediaInThread.map((img, idx) => (
-                <AuthenticatedImageTile
-                  key={img.id}
-                  attachment={img}
-                  onClick={() => setInfoLightboxIndex(idx)}
-                  className="aspect-square w-full"
-                />
-              ))}
+              {sharedMediaInThread.map((mediaItem, idx) =>
+                isChatVideoAttachment(mediaItem) ? (
+                  <ChatVideoPreviewTile
+                    key={mediaItem.id}
+                    attachment={mediaItem}
+                    onClick={() => setInfoLightboxIndex(idx)}
+                    thumbnail
+                    roundedClassName="rounded-xl"
+                    className="aspect-square w-full"
+                  />
+                ) : (
+                  <AuthenticatedImageTile
+                    key={mediaItem.id}
+                    attachment={mediaItem}
+                    onClick={() => setInfoLightboxIndex(idx)}
+                    roundedClassName="rounded-xl"
+                    className="aspect-square w-full"
+                  />
+                ),
+              )}
             </div>
           )}
         </div>
@@ -1998,8 +2085,11 @@ export default function MessengerWorkspace() {
                               : 'text-[var(--color-05)]'
                           }`}
                         >
-                          {conv.lastMessagePreview ||
-                            t('chat.startConversationPreview')}
+                          {formatConversationLastMessagePreview(
+                            conv.lastMessagePreview,
+                            t,
+                            activeLang,
+                          )}
                         </p>
                         {hasUnread && (
                           <span className="inline-flex min-h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] px-1.5 text-[10px] font-bold leading-none text-[hsl(var(--primary-foreground))]">
@@ -2141,19 +2231,19 @@ export default function MessengerWorkspace() {
           <>
             {/* Thread Header */}
             <header className="flex shrink-0 items-center justify-between gap-2 border-b border-foreground/15 px-2.5 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
-              <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
                 <button
                   type="button"
                   onClick={handleBackToList}
                   aria-label={t('chat.backToListAria')}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)] min-[768px]:hidden"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)] min-[768px]:hidden"
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </button>
 
                 <ChatConversationAvatar
                   conversation={activeConversation}
-                  size="md"
+                  size={isDesktop ? 'md' : 'sm'}
                   showOnlineDot={
                     activeConversation.kind === 'direct' && isConnected
                   }
@@ -2201,28 +2291,37 @@ export default function MessengerWorkspace() {
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={isBusyStarting}
-                  onClick={() => void startCall(activeConversation.id, 'audio')}
-                  title={t('call.startAudioCall')}
-                  aria-label={t('call.startAudioCall')}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-foreground/25 text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:bg-primary/10 hover:text-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:w-9"
-                >
-                  <Phone className="h-4 w-4" />
-                </button>
-
-                <button
-                  type="button"
-                  disabled={isBusyStarting}
-                  onClick={() => void startCall(activeConversation.id, 'video')}
-                  title={t('call.startVideoCall')}
-                  aria-label={t('call.startVideoCall')}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-foreground/25 text-[var(--color-05)] transition-colors hover:border-[var(--color-02)] hover:bg-primary/10 hover:text-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:w-9"
-                >
-                  <Video className="h-4 w-4" />
-                </button>
+              <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+                <div className="inline-flex items-center rounded-full border border-foreground/20 bg-[var(--surface-card)]/80 p-0.5">
+                  <button
+                    type="button"
+                    disabled={isBusyStarting}
+                    onClick={() =>
+                      void startCall(activeConversation.id, 'audio')
+                    }
+                    title={t('call.startAudioCall')}
+                    aria-label={t('call.startAudioCall')}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-primary/10 hover:text-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Phone className="h-4 w-4" />
+                  </button>
+                  <span
+                    aria-hidden="true"
+                    className="h-4 w-px bg-foreground/15"
+                  />
+                  <button
+                    type="button"
+                    disabled={isBusyStarting}
+                    onClick={() =>
+                      void startCall(activeConversation.id, 'video')
+                    }
+                    title={t('call.startVideoCall')}
+                    aria-label={t('call.startVideoCall')}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-primary/10 hover:text-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Video className="h-4 w-4" />
+                  </button>
+                </div>
 
                 {activeConversation.kind === 'group' && (
                   <button
@@ -2230,16 +2329,14 @@ export default function MessengerWorkspace() {
                     onClick={handleOpenAddMembers}
                     title={t('chat.addMembersToGroupAria')}
                     aria-label={t('chat.addMembersToGroupAria')}
-                    className={`inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-full border p-0 text-xs font-semibold transition-colors sm:h-auto sm:w-auto sm:px-3 sm:py-1.5 ${
+                    className={`hidden items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors sm:inline-flex ${
                       showAddMembers
                         ? 'border-[var(--color-02)] bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                         : 'border-primary/35 bg-primary/10 text-[var(--color-02)] hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))]'
                     }`}
                   >
-                    <UserPlus className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-                    <span className="hidden sm:inline">
-                      {t('chat.addMembers')}
-                    </span>
+                    <UserPlus className="h-3.5 w-3.5" />
+                    <span>{t('chat.addMembers')}</span>
                   </button>
                 )}
 
@@ -2266,7 +2363,7 @@ export default function MessengerWorkspace() {
                   onClick={() => setMobileShowInfo((prev) => !prev)}
                   title={t('chat.infoMembersTitle')}
                   aria-label={t('chat.openInfoAria')}
-                  className={`inline-flex h-10 w-10 items-center justify-center rounded-full border transition-colors sm:h-9 sm:w-9 lg:hidden ${
+                  className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors lg:hidden ${
                     mobileShowInfo
                       ? 'border-[var(--color-02)] bg-primary/15 text-[var(--color-02)]'
                       : 'border-foreground/25 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-02)]'
@@ -2326,6 +2423,8 @@ export default function MessengerWorkspace() {
                     msg.sender?.fullName ||
                     msg.sender?.username ||
                     t('chat.memberFallback');
+                  const hasText = Boolean(msg.content?.trim());
+                  const hasSticker = Boolean(msg.sticker?.url);
                   const hasAttachments =
                     Array.isArray(msg.attachments) &&
                     msg.attachments.length > 0;
@@ -2337,7 +2436,7 @@ export default function MessengerWorkspace() {
                       key={msg.id}
                       className={`flex flex-col gap-1 ${
                         isOwn ? 'items-end' : 'items-start'
-                      }`}
+                      } ${hasReactions ? 'mb-1.5' : ''}`}
                     >
                       {!isOwn && activeConversation.kind === 'group' && (
                         <span className="pl-[46px] text-[11px] font-medium text-[var(--color-05)]">
@@ -2371,7 +2470,7 @@ export default function MessengerWorkspace() {
                               prev === msg.id ? null : msg.id,
                             );
                           }}
-                          className={`group/msg relative flex min-w-0 max-w-[85%] flex-col gap-1 sm:max-w-[75%] ${
+                          className={`group/msg relative flex min-w-0 max-w-[85%] flex-col sm:max-w-[75%] ${
                             isOwn ? 'items-end' : 'items-start'
                           }`}
                         >
@@ -2393,31 +2492,41 @@ export default function MessengerWorkspace() {
                             }
                           />
 
-                          {msg.content && (
-                            <div
-                              className={`max-w-full whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed [overflow-wrap:anywhere] sm:px-4 ${
-                                isOwn
-                                  ? 'rounded-tr-md bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
-                                  : 'rounded-tl-md bg-muted text-[var(--color-01)]'
-                              }`}
-                            >
-                              {msg.content}
-                            </div>
-                          )}
+                          <div
+                            className={`flex max-w-full flex-col gap-1 ${
+                              isOwn ? 'items-end' : 'items-start'
+                            }`}
+                          >
+                            {hasSticker && msg.sticker && (
+                              <ChatStickerMessage sticker={msg.sticker} />
+                            )}
 
-                          {hasAttachments && msg.attachments && (
-                            <ChatMessageAttachments
-                              attachments={msg.attachments}
-                              isOwnMessage={isOwn}
-                            />
-                          )}
+                            {hasText && (
+                              <div
+                                className={`max-w-full whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed [overflow-wrap:anywhere] sm:px-4 ${
+                                  isOwn
+                                    ? 'rounded-tr-md bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
+                                    : 'rounded-tl-md bg-muted text-[var(--color-01)]'
+                                }`}
+                              >
+                                {msg.content}
+                              </div>
+                            )}
 
-                          {msg.sharedPost && (
-                            <SharedPostCard
-                              post={msg.sharedPost}
-                              isOwnMessage={isOwn}
-                            />
-                          )}
+                            {hasAttachments && msg.attachments && (
+                              <ChatMessageAttachments
+                                attachments={msg.attachments}
+                                isOwnMessage={isOwn}
+                              />
+                            )}
+
+                            {msg.sharedPost && (
+                              <SharedPostCard
+                                post={msg.sharedPost}
+                                isOwnMessage={isOwn}
+                              />
+                            )}
+                          </div>
 
                           {hasReactions && (
                             <ChatMessageReactionPills
@@ -2442,7 +2551,7 @@ export default function MessengerWorkspace() {
                               msg.createdAt,
                               activeLang,
                             )}
-                            className="px-1 text-[11px] text-[var(--color-05)]"
+                            className="mt-1 px-1 text-[11px] text-[var(--color-05)]"
                           >
                             {formatRelativeTime(
                               msg.createdAt,
@@ -2462,6 +2571,7 @@ export default function MessengerWorkspace() {
               ref={composerHandleRef}
               conversationId={activeConversationId}
               sendMessage={sendMessage}
+              sendStickerMessage={sendStickerMessage}
               sendAttachmentsMessage={sendAttachmentsMessage}
               onFocus={handleComposerFocus}
               onBeforeSend={pinToBottomOnSend}
@@ -2510,8 +2620,8 @@ export default function MessengerWorkspace() {
         </div>
       )}
       {sharedMediaInThread.length > 0 && (
-        <ChatAttachmentLightbox
-          images={sharedMediaInThread}
+        <ChatMediaViewerModal
+          items={sharedMediaInThread}
           activeIndex={infoLightboxIndex}
           onChangeIndex={setInfoLightboxIndex}
         />

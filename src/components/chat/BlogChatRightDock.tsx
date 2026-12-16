@@ -35,6 +35,11 @@ import React, {
 import { useTranslation } from 'react-i18next';
 
 import {
+  extractStickerRateLimit,
+  STICKER_COOLDOWN_MS,
+  useStickerCooldown,
+} from '@/lib/chat-stickers';
+import {
   useChatKeyboardScroll,
   useMobileVisualViewport,
 } from '@/hooks/useChatKeyboardScroll';
@@ -43,6 +48,7 @@ import ActiveCallBanner from '@/components/call/ActiveCallBanner';
 import ChatAttachmentComposerStrip, {
   type IPendingChatAttachment,
   isPreviewableImageFile,
+  isPreviewableVideoFile,
   validateIncomingChatFiles,
 } from '@/components/chat/ChatAttachmentComposerStrip';
 import {
@@ -51,6 +57,7 @@ import {
 } from '@/components/chat/ChatAvatar';
 import ChatEmojiPickerPopover from '@/components/chat/ChatEmojiPickerPopover';
 import {
+  formatConversationLastMessagePreview,
   formatUnreadBadge,
   getConversationDisplayTitle,
   getConversationSubtitle,
@@ -60,6 +67,7 @@ import {
   ChatMessageReactionBar,
   ChatMessageReactionPills,
 } from '@/components/chat/ChatMessageReactions';
+import ChatStickerMessage from '@/components/chat/ChatStickerMessage';
 import GroupAddMembersPicker from '@/components/chat/GroupAddMembersPicker';
 import SharedPostCard from '@/components/chat/SharedPostCard';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -71,6 +79,7 @@ import { isApiError } from '@/utils/error';
 import { formatFullTimestamp, formatRelativeTime } from '@/utils/realtimeUi';
 
 import type {
+  IChatSticker,
   IChatUserDirectory,
   ISendChatMessageResponse,
   IUploadChatAttachmentsResponse,
@@ -106,6 +115,11 @@ interface DockChatComposerProps {
     content: string,
     sharedPostRef?: string,
   ) => Promise<ISendChatMessageResponse | null>;
+  sendStickerMessage: (
+    conversationId: string,
+    stickerPackId: string,
+    stickerId: string,
+  ) => Promise<ISendChatMessageResponse | null>;
   sendAttachmentsMessage: (
     conversationId: string,
     files: File[],
@@ -117,6 +131,7 @@ interface DockChatComposerProps {
   onFocus: () => void;
   onBeforeSend: () => void;
   isKeyboardOverlay: boolean;
+  isMobileDock: boolean;
 }
 
 const DockChatComposer = React.memo(
@@ -125,10 +140,12 @@ const DockChatComposer = React.memo(
       {
         conversationId,
         sendMessage,
+        sendStickerMessage,
         sendAttachmentsMessage,
         onFocus,
         onBeforeSend,
         isKeyboardOverlay,
+        isMobileDock,
       },
       ref,
     ) {
@@ -156,6 +173,14 @@ const DockChatComposer = React.memo(
       );
       pendingFilesRef.current = pendingFilesByConversation;
       const sendingConversationsRef = useRef<Set<string>>(new Set());
+      const sendingStickerRef = useRef<boolean>(false);
+      const [isSendingSticker, setIsSendingSticker] = useState(false);
+      const {
+        cooldownRemainingMs,
+        cooldownTotalMs,
+        isCoolingDown,
+        startCooldown,
+      } = useStickerCooldown();
       const objectUrlsRef = useRef<Set<string>>(new Set());
       const localIdSeqRef = useRef<number>(0);
 
@@ -231,8 +256,9 @@ const DockChatComposer = React.memo(
           const nextItems: IPendingChatAttachment[] = accepted.map((file) => {
             localIdSeqRef.current += 1;
             const isImage = isPreviewableImageFile(file);
+            const isVideo = isPreviewableVideoFile(file);
             let previewUrl: string | undefined;
-            if (isImage && typeof URL !== 'undefined') {
+            if ((isImage || isVideo) && typeof URL !== 'undefined') {
               previewUrl = URL.createObjectURL(file);
               objectUrlsRef.current.add(previewUrl);
             }
@@ -241,6 +267,7 @@ const DockChatComposer = React.memo(
               file,
               previewUrl,
               isImage,
+              isVideo,
               status: 'pending',
             };
           });
@@ -337,6 +364,45 @@ const DockChatComposer = React.memo(
           }
         },
         [conversationId],
+      );
+
+      const handleSelectSticker = useCallback(
+        async (sticker: IChatSticker) => {
+          const targetConvId = conversationId;
+          if (!targetConvId || isCoolingDown || sendingStickerRef.current) {
+            return;
+          }
+
+          sendingStickerRef.current = true;
+          setIsSendingSticker(true);
+          startCooldown(STICKER_COOLDOWN_MS);
+          onBeforeSend();
+
+          try {
+            await sendStickerMessage(
+              targetConvId,
+              sticker.packId,
+              sticker.id,
+            );
+          } catch (error: unknown) {
+            const rateLimit = extractStickerRateLimit(error);
+            if (rateLimit.isRateLimited && rateLimit.retryAfterMs > 0) {
+              startCooldown(
+                Math.max(STICKER_COOLDOWN_MS, rateLimit.retryAfterMs),
+              );
+            }
+          } finally {
+            sendingStickerRef.current = false;
+            setIsSendingSticker(false);
+          }
+        },
+        [
+          conversationId,
+          isCoolingDown,
+          onBeforeSend,
+          sendStickerMessage,
+          startCooldown,
+        ],
       );
 
       const handleComposerPaste = useCallback(
@@ -605,6 +671,11 @@ const DockChatComposer = React.memo(
               align="start"
               disabled={!conversationId || isSending}
               onSelectEmoji={handleInsertEmoji}
+              onSelectSticker={(sticker) => void handleSelectSticker(sticker)}
+              stickerCooldownRemainingMs={cooldownRemainingMs}
+              stickerCooldownTotalMs={cooldownTotalMs}
+              isSendingSticker={isSendingSticker}
+              closeOnStickerSelect={isMobileDock}
               trigger={
                 <button
                   type="button"
@@ -680,6 +751,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
     refreshConversations,
     loadMessages,
     sendMessage,
+    sendStickerMessage,
     sendAttachmentsMessage,
     toggleMessageReaction,
     markRead,
@@ -1650,8 +1722,11 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                                     : 'text-[var(--color-05)]'
                                 }`}
                               >
-                                {conv.lastMessagePreview ||
-                                  t('chat.startConversationPreview')}
+                                {formatConversationLastMessagePreview(
+                                  conv.lastMessagePreview,
+                                  t,
+                                  activeLang,
+                                )}
                               </p>
                               {hasUnread && (
                                 <span className="inline-flex min-h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] px-1 text-[10px] font-bold leading-none text-[hsl(var(--primary-foreground))]">
@@ -1892,6 +1967,8 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                       msg.sender?.fullName ||
                       msg.sender?.username ||
                       t('chat.memberFallback');
+                    const hasText = Boolean(msg.content?.trim());
+                    const hasSticker = Boolean(msg.sticker?.url);
                     const hasAttachments =
                       Array.isArray(msg.attachments) &&
                       msg.attachments.length > 0;
@@ -1903,7 +1980,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                         key={msg.id}
                         className={`flex flex-col gap-1 ${
                           isOwn ? 'items-end' : 'items-start'
-                        }`}
+                        } ${hasReactions ? 'mb-1.5' : ''}`}
                       >
                         {!isOwn && activeConversation.kind === 'group' && (
                           <span className="pl-9 text-[10px] font-medium text-[var(--color-05)]">
@@ -1936,7 +2013,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                                 prev === msg.id ? null : msg.id,
                               );
                             }}
-                            className={`group/msg relative flex min-w-0 max-w-[85%] flex-col gap-1 sm:max-w-[80%] ${
+                            className={`group/msg relative flex min-w-0 max-w-[85%] flex-col sm:max-w-[80%] ${
                               isOwn ? 'items-end' : 'items-start'
                             }`}
                           >
@@ -1959,33 +2036,46 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                               }
                             />
 
-                            {msg.content && (
-                              <div
-                                className={`max-w-full whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[13px] leading-relaxed [overflow-wrap:anywhere] ${
-                                  isOwn
-                                    ? 'rounded-tr-md bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
-                                    : 'rounded-tl-md bg-muted text-[var(--color-01)]'
-                                }`}
-                              >
-                                {msg.content}
-                              </div>
-                            )}
+                            <div
+                              className={`flex max-w-full flex-col gap-1 ${
+                                isOwn ? 'items-end' : 'items-start'
+                              }`}
+                            >
+                              {hasSticker && msg.sticker && (
+                                <ChatStickerMessage
+                                  sticker={msg.sticker}
+                                  compact
+                                />
+                              )}
 
-                            {hasAttachments && msg.attachments && (
-                              <ChatMessageAttachments
-                                attachments={msg.attachments}
-                                isOwnMessage={isOwn}
-                                compact
-                              />
-                            )}
+                              {hasText && (
+                                <div
+                                  className={`max-w-full whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[13px] leading-relaxed [overflow-wrap:anywhere] ${
+                                    isOwn
+                                      ? 'rounded-tr-md bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
+                                      : 'rounded-tl-md bg-muted text-[var(--color-01)]'
+                                  }`}
+                                >
+                                  {msg.content}
+                                </div>
+                              )}
 
-                            {msg.sharedPost && (
-                              <SharedPostCard
-                                post={msg.sharedPost}
-                                isOwnMessage={isOwn}
-                                compact
-                              />
-                            )}
+                              {hasAttachments && msg.attachments && (
+                                <ChatMessageAttachments
+                                  attachments={msg.attachments}
+                                  isOwnMessage={isOwn}
+                                  compact
+                                />
+                              )}
+
+                              {msg.sharedPost && (
+                                <SharedPostCard
+                                  post={msg.sharedPost}
+                                  isOwnMessage={isOwn}
+                                  compact
+                                />
+                              )}
+                            </div>
 
                             {hasReactions && (
                               <ChatMessageReactionPills
@@ -2011,7 +2101,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                                 msg.createdAt,
                                 activeLang,
                               )}
-                              className="px-1 text-[10px] text-[var(--color-05)]"
+                              className="mt-1 px-1 text-[10px] text-[var(--color-05)]"
                             >
                               {formatRelativeTime(
                                 msg.createdAt,
@@ -2031,10 +2121,12 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                 ref={dockComposerRef}
                 conversationId={activeConversationId}
                 sendMessage={sendMessage}
+                sendStickerMessage={sendStickerMessage}
                 sendAttachmentsMessage={sendAttachmentsMessage}
                 onFocus={handleComposerFocus}
                 onBeforeSend={pinToBottomOnSend}
                 isKeyboardOverlay={isKeyboardOverlay}
+                isMobileDock={isMobileDock}
               />
             </div>
           )}

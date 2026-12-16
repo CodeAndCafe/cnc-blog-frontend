@@ -39,10 +39,8 @@ class CallRingtoneController {
 
     const startCadence = () => {
       if (!this.isPlaying) return;
+      if (this.cycleTimer !== null) return;
       this.playDoubleRingPulse();
-      if (this.cycleTimer !== null) {
-        clearInterval(this.cycleTimer);
-      }
       this.cycleTimer = setInterval(() => {
         if (!this.isPlaying) return;
         this.playDoubleRingPulse();
@@ -50,20 +48,54 @@ class CallRingtoneController {
     };
 
     if (this.ctx.state === 'suspended') {
+      // Attach unlock listener immediately because Chromium's AudioContext.resume()
+      // can stay pending (without rejecting) before a user gesture.
+      this.attachUnlockListener(startCadence);
       this.ctx
         .resume()
         .then(() => {
-          if (this.isPlaying) {
+          if (this.isPlaying && this.ctx?.state === 'running') {
             this.removeUnlockListener();
             startCadence();
           }
         })
         .catch(() => {
-          // Browser blocked autoplay before user gesture; wait silently for interaction.
-          this.attachUnlockListener(startCadence);
+          // Browser blocked autoplay before user gesture; unlock listener will retry.
         });
     } else {
       startCadence();
+    }
+  }
+
+  /**
+   * Opportunistically unlocks Web Audio during a user gesture (e.g. clicking
+   * Start Call, Answer, or Toggle Mic) without emitting any audible sound.
+   */
+  public warmAudio(): void {
+    if (typeof window === 'undefined') return;
+    const AudioCtx = getAudioContextCtor();
+    if (!AudioCtx) return;
+
+    try {
+      if (!this.ctx || this.ctx.state === 'closed') {
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === 'suspended') {
+        void this.ctx
+          .resume()
+          .then(() => {
+            if (!this.isPlaying && this.ctx && this.ctx.state === 'running') {
+              void this.ctx.suspend().catch(() => {
+                // Ignore suspend errors
+              });
+            }
+          })
+          .catch(() => {
+            // Ignore autoplay restriction errors
+          });
+      }
+    } catch {
+      // Ignore Web Audio errors on restricted devices
     }
   }
 

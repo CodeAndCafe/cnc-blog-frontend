@@ -1,12 +1,14 @@
-import axios from '@/lib/axios';
+import axios, { getBrowserCookies } from '@/lib/axios';
 import { getRuntimeApiUrl } from '@/lib/runtime-config';
 
 import { API_URL } from '@/constants/api-config';
 
 import type {
+  IChatAttachment,
   IChatConversationResponse,
   IChatConversationsResponse,
   IChatMessagesResponse,
+  IChatStickersCatalogResponse,
   IChatUsersResponse,
   IForwardPostPayload,
   IForwardPostResponse,
@@ -15,6 +17,109 @@ import type {
   IToggleChatReactionResponse,
   IUploadChatAttachmentsResponse,
 } from '@/types/model/chat';
+
+export const SAFE_INLINE_IMAGE_MIMES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+]);
+
+export const SAFE_INLINE_VIDEO_MIMES = new Set([
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+  'video/ogg',
+  'video/x-m4v',
+]);
+
+export function normalizeAttachmentMime(mimeType?: string | null): string {
+  return (mimeType || '').split(';')[0].trim().toLowerCase();
+}
+
+export function isSafeInlineImageMime(mimeType?: string | null): boolean {
+  return SAFE_INLINE_IMAGE_MIMES.has(normalizeAttachmentMime(mimeType));
+}
+
+export function isSafeInlineVideoMime(mimeType?: string | null): boolean {
+  return SAFE_INLINE_VIDEO_MIMES.has(normalizeAttachmentMime(mimeType));
+}
+
+export function isChatVideoAttachment(
+  attachment: Pick<IChatAttachment, 'kind' | 'mimeType'>,
+): boolean {
+  return (
+    attachment.kind === 'video' || isSafeInlineVideoMime(attachment.mimeType)
+  );
+}
+
+export function isChatImageAttachment(
+  attachment: Pick<IChatAttachment, 'kind' | 'mimeType'>,
+): boolean {
+  const mime = normalizeAttachmentMime(attachment.mimeType);
+  if (mime === 'image/svg+xml') return false;
+  if (isChatVideoAttachment(attachment)) return false;
+  return attachment.kind === 'image' || isSafeInlineImageMime(mime);
+}
+
+export function isChatMediaAttachment(
+  attachment: Pick<IChatAttachment, 'kind' | 'mimeType'>,
+): boolean {
+  return (
+    isChatImageAttachment(attachment) || isChatVideoAttachment(attachment)
+  );
+}
+
+export function getChatAuthToken(): string {
+  const cookies = getBrowserCookies();
+  if (!cookies) return '';
+  const raw = cookies.get('accessToken') || cookies.get('ssoToken');
+  if (typeof raw === 'string') return raw.trim();
+  return raw ? String(raw).trim() : '';
+}
+
+/**
+ * Builds an authenticated `?inline=1&token=<jwt>` URL for streaming chat media
+ * (e.g. `<video>` Range requests) without buffering large files into a JS Blob.
+ */
+export function getChatAttachmentInlineUrl(
+  downloadUrl: string,
+  token?: string | null,
+): string {
+  const trimmed = (downloadUrl || '').trim();
+  if (!trimmed) return '';
+  if (/^(?:blob:|data:)/i.test(trimmed)) {
+    return trimmed;
+  }
+
+  const hashIdx = trimmed.indexOf('#');
+  const withoutHash = hashIdx >= 0 ? trimmed.slice(0, hashIdx) : trimmed;
+  const hashSuffix = hashIdx >= 0 ? trimmed.slice(hashIdx) : '';
+
+  const resolvedBase = /^https?:\/\//i.test(withoutHash)
+    ? withoutHash
+    : `${getRuntimeApiUrl()}${withoutHash.startsWith('/') ? '' : '/'}${withoutHash}`;
+
+  const queryIdx = resolvedBase.indexOf('?');
+  const pathPart =
+    queryIdx >= 0 ? resolvedBase.slice(0, queryIdx) : resolvedBase;
+  const params = new URLSearchParams(
+    queryIdx >= 0 ? resolvedBase.slice(queryIdx + 1) : '',
+  );
+
+  if (!params.has('inline')) {
+    params.set('inline', '1');
+  }
+
+  const resolvedToken = (token ?? getChatAuthToken()).trim();
+  if (resolvedToken && !params.has('token')) {
+    params.set('token', resolvedToken);
+  }
+
+  const qs = params.toString();
+  return `${pathPart}${qs ? `?${qs}` : ''}${hashSuffix}`;
+}
 
 export const searchChatUsersRequest = (q = '', limit = 20) => {
   return axios
@@ -73,9 +178,20 @@ export const getChatMessagesRequest = (conversationId: string, limit = 50) => {
     .then((res) => res.data);
 };
 
+export const getChatStickersRequest = () => {
+  return axios
+    .get<IChatStickersCatalogResponse>(`${API_URL.CHAT}/stickers`)
+    .then((res) => res.data);
+};
+
 export const sendChatMessageRequest = (
   conversationId: string,
-  payload: { content?: string; sharedPostRef?: string },
+  payload: {
+    content?: string;
+    sharedPostRef?: string;
+    stickerPackId?: string;
+    stickerId?: string;
+  },
 ) => {
   return axios
     .post<ISendChatMessageResponse>(
@@ -110,7 +226,7 @@ export const uploadChatAttachmentsRequest = (
         headers: {
           'Content-Type': 'multipart/form-data',
         },
-        timeout: 120_000,
+        timeout: 300_000,
         onUploadProgress: opts?.onUploadProgress
           ? (event) => {
               const total = event.total || 0;
@@ -141,7 +257,7 @@ export const fetchChatAttachmentBlob = (
   return axios
     .get<Blob>(downloadUrl, {
       responseType: 'blob',
-      timeout: 120_000,
+      timeout: 300_000,
       params,
       signal: opts?.signal,
     })

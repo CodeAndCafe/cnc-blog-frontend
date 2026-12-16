@@ -6,6 +6,8 @@ import type {
   RemoteAudioTrack,
   Room,
   Track,
+  VideoCaptureOptions,
+  VideoResolution,
 } from 'livekit-client';
 import React, {
   createContext,
@@ -102,6 +104,44 @@ function extractApiError(error: unknown): ExtractedApiError {
 
 function isLiveCallStatus(status?: string): boolean {
   return status === 'ringing' || status === 'active';
+}
+
+function isTerminalCameraError(error: unknown, lk: LiveKitModule): boolean {
+  if (
+    typeof window !== 'undefined' &&
+    !window.isSecureContext &&
+    !navigator.mediaDevices
+  ) {
+    return true;
+  }
+
+  const errObj =
+    error && typeof error === 'object'
+      ? (error as { name?: string; message?: string })
+      : null;
+  const errName = errObj?.name || '';
+  const errMsg = (errObj?.message || '').toLowerCase();
+  const failure = lk.MediaDeviceFailure.getFailure(error as Error);
+
+  if (
+    failure === lk.MediaDeviceFailure.PermissionDenied ||
+    errName === 'NotAllowedError' ||
+    errName === 'PermissionDeniedError' ||
+    errName === 'SecurityError' ||
+    errMsg.includes('permission')
+  ) {
+    return true;
+  }
+
+  if (
+    failure === lk.MediaDeviceFailure.NotFound ||
+    errName === 'NotFoundError' ||
+    errName === 'DevicesNotFoundError'
+  ) {
+    return true;
+  }
+
+  return false;
 }
 
 function parseParticipantMetadata(
@@ -386,6 +426,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const activeSpeakersRef = useRef<string[]>([]);
   const connectAttemptRef = useRef(0);
   const intentionalDisconnectRef = useRef(false);
+  const cameraFallbackInFlightRef = useRef(false);
   const leavingCallIdsRef = useRef<Set<string>>(new Set());
   const dismissedIncomingIdsRef = useRef<Set<string>>(new Set());
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -556,6 +597,51 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       };
     });
   }, []);
+
+  // Cascading camera resolution fallback: try 1080p -> 720p -> browser default {}
+  // so webcams that reject 1080p still open cleanly instead of failing video.
+  const enableCameraWithFallback = useCallback(
+    async (room: Room, lk: LiveKitModule) => {
+      const activeDeviceId = room.getActiveDevice('videoinput');
+      const deviceOpt: Pick<VideoCaptureOptions, 'deviceId'> =
+        activeDeviceId && activeDeviceId !== 'default'
+          ? { deviceId: activeDeviceId }
+          : {};
+
+      // Passing `resolution: {} as VideoResolution` prevents LiveKit's
+      // mergeDefaultOptions from re-applying videoCaptureDefaults.resolution (h1080)
+      // while flattening zero resolution constraints in constraintsForOptions.
+      const tiers: VideoCaptureOptions[] = [
+        { ...deviceOpt, resolution: lk.VideoPresets.h1080.resolution },
+        { ...deviceOpt, resolution: lk.VideoPresets.h720.resolution },
+        { resolution: {} as VideoResolution },
+      ];
+
+      let lastError: unknown = null;
+      cameraFallbackInFlightRef.current = true;
+      try {
+        for (let i = 0; i < tiers.length; i += 1) {
+          if (roomRef.current !== room) return;
+          try {
+            await room.localParticipant.setCameraEnabled(true, tiers[i]);
+            return;
+          } catch (err) {
+            lastError = err;
+            if (isTerminalCameraError(err, lk) || i === tiers.length - 1) {
+              throw err;
+            }
+          }
+        }
+      } finally {
+        cameraFallbackInFlightRef.current = false;
+      }
+
+      if (lastError) {
+        throw lastError;
+      }
+    },
+    [],
+  );
 
   const refreshDevices = useCallback(async () => {
     if (typeof window === 'undefined') return;
@@ -742,13 +828,38 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       }
 
       const room = new lk.Room({
-        adaptiveStream: true,
+        adaptiveStream: {
+          pixelDensity: 'screen',
+        },
         dynacast: true,
         videoCaptureDefaults: {
-          resolution: lk.VideoPresets.h720.resolution,
+          resolution: lk.VideoPresets.h1080.resolution,
+        },
+        audioCaptureDefaults: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
         },
         publishDefaults: {
           simulcast: true,
+          videoEncoding: {
+            maxBitrate: 3_000_000,
+            maxFramerate: 30,
+          },
+          videoSimulcastLayers: [
+            lk.VideoPresets.h180,
+            lk.VideoPresets.h360,
+            lk.VideoPresets.h720,
+          ],
+          screenShareEncoding: {
+            maxBitrate: 4_000_000,
+            maxFramerate: 30,
+          },
+          degradationPreference: 'balanced',
+          dtx: true,
+          red: true,
+          videoCodec: 'h264',
+          backupCodec: true,
         },
       });
       roomRef.current = room;
@@ -779,9 +890,11 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         if (roomRef.current !== room) return;
         void refreshDevices();
       });
-      room.on(lk.RoomEvent.MediaDevicesError, (err) => {
+      room.on(lk.RoomEvent.MediaDevicesError, (err, kind) => {
         if (roomRef.current !== room) return;
-        const msg = classifyMediaErrorMessage(err, 'mic', lk);
+        if (kind === 'videoinput' && cameraFallbackInFlightRef.current) return;
+        const mediaKind = kind === 'videoinput' ? 'cam' : 'mic';
+        const msg = classifyMediaErrorMessage(err, mediaKind, lk);
         if (msg) {
           setActiveSession((prev) =>
             prev && prev.call.id === call.id
@@ -810,15 +923,24 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       });
       let hasConnected = false;
 
-      room.on(lk.RoomEvent.Disconnected, () => {
+      room.on(lk.RoomEvent.Disconnected, (reason) => {
         if (!hasConnected) return;
         if (roomRef.current !== room) return;
         roomRef.current = null;
         activeSpeakersRef.current = [];
         if (intentionalDisconnectRef.current) return;
 
+        connectAttemptRef.current += 1;
         const currentCallId = activeSessionRef.current?.call.id;
         setActiveSession(null);
+
+        if (reason === lk.DisconnectReason.DUPLICATE_IDENTITY) {
+          // Same user joined from another device (e.g. mobile): close locally
+          // without calling leaveCallRequest so we do not terminate their other session.
+          showCallNotice(tRef.current('call.disconnectedDuplicateNotice'));
+          return;
+        }
+
         if (currentCallId && !leavingCallIdsRef.current.has(currentCallId)) {
           leavingCallIdsRef.current.add(currentCallId);
           void leaveCallRequest(currentCallId)
@@ -833,7 +955,12 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       });
 
       try {
-        await room.connect(tokenRes.livekitUrl, tokenRes.token);
+        await room.connect(tokenRes.livekitUrl, tokenRes.token, {
+          autoSubscribe: true,
+          maxRetries: 4,
+          peerConnectionTimeout: 20_000,
+          websocketTimeout: 15_000,
+        });
         hasConnected = true;
       } catch (connectErr) {
         if (connectAttemptRef.current !== attemptId) {
@@ -909,29 +1036,64 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      // Publish local tracks with graceful permission-denial fallback
+      // Immediately unlock remote audio playback and show connected call UI
+      // so peers are visible/audible right away while local mic/cam warm up.
+      void room
+        .startAudio()
+        .then(() => {
+          if (roomRef.current === room) syncRoomToState();
+        })
+        .catch(() => {});
+
+      const initialSnapshot = buildRoomSnapshot(
+        room,
+        lk,
+        call,
+        activeSpeakersRef.current,
+        tRef.current('chat.memberFallback'),
+      );
+
+      setActiveSession((prev) => {
+        if (!prev || prev.call.id !== call.id) return prev;
+        return {
+          ...prev,
+          ...initialSnapshot,
+          phase: 'connected',
+          connectedAtMs: prev.connectedAtMs ?? Date.now(),
+          audioPlaybackBlocked: !room.canPlaybackAudio,
+        };
+      });
+
+      // Publish local mic and camera in parallel with graceful fallback
+      const mediaTasks: Array<Promise<unknown>> = [
+        room.localParticipant.setMicrophoneEnabled(true),
+      ];
+      if (initialVideo) {
+        mediaTasks.push(enableCameraWithFallback(room, lk));
+      }
+
+      const mediaResults = await Promise.allSettled(mediaTasks);
+
+      if (connectAttemptRef.current !== attemptId || roomRef.current !== room) {
+        return;
+      }
+
       let micFailed = false;
       let camFailed = false;
       let micWarning: string | null = null;
       let camWarning: string | null = null;
 
-      try {
-        await room.localParticipant.setMicrophoneEnabled(true);
-      } catch (err) {
+      const micResult = mediaResults[0];
+      if (micResult && micResult.status === 'rejected') {
         micFailed = true;
-        micWarning = classifyMediaErrorMessage(err, 'mic', lk);
+        micWarning = classifyMediaErrorMessage(micResult.reason, 'mic', lk);
       }
 
-      if (initialVideo && connectAttemptRef.current === attemptId) {
-        try {
-          await room.localParticipant.setCameraEnabled(true);
-        } catch (err) {
-          camFailed = true;
-          camWarning = classifyMediaErrorMessage(err, 'cam', lk);
-        }
+      const camResult = initialVideo ? mediaResults[1] : undefined;
+      if (camResult && camResult.status === 'rejected') {
+        camFailed = true;
+        camWarning = classifyMediaErrorMessage(camResult.reason, 'cam', lk);
       }
-
-      if (connectAttemptRef.current !== attemptId) return;
 
       const combinedWarning =
         micFailed && camFailed
@@ -951,7 +1113,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         return {
           ...prev,
           ...snapshot,
-          phase: 'connected',
+          phase: prev.phase === 'reconnecting' ? prev.phase : 'connected',
           connectedAtMs: prev.connectedAtMs ?? Date.now(),
           warningMessage: combinedWarning,
           audioPlaybackBlocked: !room.canPlaybackAudio,
@@ -962,6 +1124,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     },
     [
       classifyMediaErrorMessage,
+      enableCameraWithFallback,
       refreshDevices,
       showCallNotice,
       syncRoomToState,
@@ -1008,6 +1171,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const startCall = useCallback(
     async (conversationId: string, callType: CallType) => {
       if (!isAuthenticatedRef.current || !conversationId) return;
+      callRingtone.warmAudio();
 
       const current = activeSessionRef.current;
       if (
@@ -1015,6 +1179,15 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         current.phase !== 'error' &&
         current.call.conversationId === conversationId
       ) {
+        if (roomRef.current && !roomRef.current.canPlaybackAudio) {
+          const activeRoom = roomRef.current;
+          void activeRoom
+            .startAudio()
+            .then(() => {
+              if (roomRef.current === activeRoom) syncRoomToState();
+            })
+            .catch(() => {});
+        }
         setActiveSession((prev) =>
           prev ? { ...prev, minimized: false } : prev,
         );
@@ -1055,15 +1228,26 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       formatApiErrorMessage,
       leaveCallInternal,
       showCallNotice,
+      syncRoomToState,
     ],
   );
 
   const joinCall = useCallback(
     async (call: IChatCall, opts?: { initialVideo?: boolean }) => {
       if (!isAuthenticatedRef.current || !call?.id) return;
+      callRingtone.warmAudio();
 
       const current = activeSessionRef.current;
       if (current && current.phase !== 'error' && current.call.id === call.id) {
+        if (roomRef.current && !roomRef.current.canPlaybackAudio) {
+          const activeRoom = roomRef.current;
+          void activeRoom
+            .startAudio()
+            .then(() => {
+              if (roomRef.current === activeRoom) syncRoomToState();
+            })
+            .catch(() => {});
+        }
         setActiveSession((prev) =>
           prev ? { ...prev, minimized: false } : prev,
         );
@@ -1111,6 +1295,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       formatApiErrorMessage,
       leaveCallInternal,
       showCallNotice,
+      syncRoomToState,
     ],
   );
 
@@ -1119,6 +1304,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       const target = incomingCallRef.current;
       if (!target) return;
       callRingtone.stop();
+      callRingtone.warmAudio();
       setIncomingCall(null);
       await joinCall(target, { initialVideo: mode === 'video' });
     },
@@ -1179,6 +1365,15 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     const room = roomRef.current;
     const lk = livekitModRef.current;
     if (!room) return;
+    callRingtone.warmAudio();
+    if (!room.canPlaybackAudio) {
+      void room
+        .startAudio()
+        .then(() => {
+          if (roomRef.current === room) syncRoomToState();
+        })
+        .catch(() => {});
+    }
     const nextEnabled = !room.localParticipant.isMicrophoneEnabled;
     try {
       await room.localParticipant.setMicrophoneEnabled(nextEnabled);
@@ -1205,7 +1400,11 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     if (!room) return;
     const nextEnabled = !room.localParticipant.isCameraEnabled;
     try {
-      await room.localParticipant.setCameraEnabled(nextEnabled);
+      if (nextEnabled && lk) {
+        await enableCameraWithFallback(room, lk);
+      } else {
+        await room.localParticipant.setCameraEnabled(nextEnabled);
+      }
       setActiveSession((prev) =>
         prev ? { ...prev, warningMessage: null } : prev,
       );
@@ -1221,7 +1420,12 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         );
       }
     }
-  }, [classifyMediaErrorMessage, refreshDevices, syncRoomToState]);
+  }, [
+    classifyMediaErrorMessage,
+    enableCameraWithFallback,
+    refreshDevices,
+    syncRoomToState,
+  ]);
 
   const toggleScreenShare = useCallback(async () => {
     const room = roomRef.current;
@@ -1444,6 +1648,76 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       callRingtone.stop();
     };
   }, [incomingCall]);
+
+  // Show desktop Notification for incoming calls arriving while the tab is hidden
+  const incomingCallId = incomingCall?.id ?? null;
+
+  useEffect(() => {
+    if (
+      !incomingCallId ||
+      typeof window === 'undefined' ||
+      typeof document === 'undefined' ||
+      typeof Notification === 'undefined'
+    ) {
+      return;
+    }
+
+    if (!document.hidden || Notification.permission !== 'granted') {
+      return;
+    }
+
+    const call = incomingCallRef.current;
+    if (!call || call.id !== incomingCallId) return;
+
+    const isVideo = call.callType === 'video';
+    const isGroup = call.conversationKind === 'group';
+    const callerName =
+      call.initiator.fullName ||
+      call.initiator.username ||
+      tRef.current('chat.memberFallback');
+    const title = isGroup
+      ? call.conversationTitle || tRef.current('chat.groupChatFallback')
+      : callerName;
+    const callLabel = isVideo
+      ? tRef.current('call.incomingVideoLabel')
+      : tRef.current('call.incomingAudioLabel');
+    const body = isGroup
+      ? `${callLabel} (${tRef.current('call.incomingGroupBy', { name: callerName })})`
+      : callLabel;
+
+    let notification: Notification | null = null;
+    try {
+      notification = new Notification(title, {
+        body,
+        tag: `call-${call.id}`,
+        requireInteraction: true,
+        ...(call.initiator.avatarUrl ? { icon: call.initiator.avatarUrl } : {}),
+      });
+      notification.onclick = () => {
+        window.focus();
+        notification?.close();
+      };
+    } catch {
+      // Some mobile browsers disallow direct Notification construction without a SW
+      return;
+    }
+
+    const handleVisible = () => {
+      if (!document.hidden) {
+        notification?.close();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisible);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisible);
+      try {
+        notification?.close();
+      } catch {
+        // Ignore close errors
+      }
+    };
+  }, [incomingCallId]);
 
   // 45s client-side incoming ring timeout matching backend reaper
   useEffect(() => {

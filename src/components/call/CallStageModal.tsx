@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Check,
   Loader2,
+  Maximize2,
   Mic,
   MicOff,
   Minimize2,
@@ -12,6 +13,7 @@ import {
   Phone,
   PhoneOff,
   RotateCcw,
+  Scan,
   Settings2,
   Users,
   Video,
@@ -22,7 +24,10 @@ import {
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import ParticipantTile from '@/components/call/ParticipantTile';
+import ParticipantTile, {
+  type VideoDimensions,
+  type VideoFitMode,
+} from '@/components/call/ParticipantTile';
 import { ChatUserAvatar } from '@/components/chat/ChatAvatar';
 
 import { useCallActions, useCallSession } from '@/providers/CallProvider';
@@ -68,9 +73,22 @@ const CallStageModal = React.memo(function CallStageModal() {
 
   const [showDevicesMenu, setShowDevicesMenu] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [stageFitMode, setStageFitMode] = useState<VideoFitMode>('auto');
+  const [fitSyncKey, setFitSyncKey] = useState(0);
+  const [localVideoDims, setLocalVideoDims] = useState<VideoDimensions | null>(
+    null,
+  );
   const deviceMenuRef = useRef<HTMLDivElement | null>(null);
 
   const isVisible = Boolean(activeSession && !activeSession.minimized);
+  const activeCallId = activeSession?.call.id ?? null;
+
+  // Reset stage framing preference when switching calls
+  useEffect(() => {
+    setStageFitMode('auto');
+    setFitSyncKey((prev) => prev + 1);
+    setLocalVideoDims(null);
+  }, [activeCallId]);
 
   // Live call duration tick
   useEffect(() => {
@@ -137,6 +155,24 @@ const CallStageModal = React.memo(function CallStageModal() {
     return typeof navigator.mediaDevices?.getDisplayMedia === 'function';
   }, []);
 
+  const localPipSizeClass = useMemo(() => {
+    if (
+      !localVideoDims ||
+      localVideoDims.width <= 0 ||
+      localVideoDims.height <= 0
+    ) {
+      return 'aspect-video w-36 sm:w-44 md:w-52';
+    }
+    const ratio = localVideoDims.width / localVideoDims.height;
+    if (ratio < 0.85) {
+      return 'aspect-[9/16] w-24 sm:w-28';
+    }
+    if (ratio <= 1.18) {
+      return 'aspect-square w-28 sm:w-36';
+    }
+    return 'aspect-video w-36 sm:w-44 md:w-52';
+  }, [localVideoDims]);
+
   if (!activeSession || activeSession.minimized) {
     return null;
   }
@@ -158,12 +194,18 @@ const CallStageModal = React.memo(function CallStageModal() {
 
   const remoteParticipants = participants.filter((p) => !p.isLocal);
   const localParticipant = participants.find((p) => p.isLocal) || null;
+  const hasAnyCameraVideo = participants.some((p) => Boolean(p.videoTrack));
   const isDirect = call.conversationKind === 'direct';
   const showEndForAll = !isDirect && canEndCallForAll(call);
   const totalConnectedCount = Math.max(
     participants.length,
     call.activeParticipantCount || 1,
   );
+
+  const handleToggleStageFitMode = () => {
+    setStageFitMode((prev) => (prev === 'fill' ? 'fit' : 'fill'));
+    setFitSyncKey((prev) => prev + 1);
+  };
 
   const timerBaseMs = call.answeredAt
     ? new Date(call.answeredAt).getTime()
@@ -415,6 +457,9 @@ const CallStageModal = React.memo(function CallStageModal() {
                     micEnabled={p.micEnabled}
                     videoTrack={p.videoTrack}
                     connectionQuality={p.connectionQuality}
+                    fitMode={stageFitMode}
+                    fitSyncKey={fitSyncKey}
+                    allowFitToggle={false}
                     compact
                   />
                 </div>
@@ -434,6 +479,8 @@ const CallStageModal = React.memo(function CallStageModal() {
                 micEnabled={remoteParticipants[0].micEnabled}
                 videoTrack={remoteParticipants[0].videoTrack}
                 connectionQuality={remoteParticipants[0].connectionQuality}
+                fitMode={stageFitMode}
+                fitSyncKey={fitSyncKey}
                 className="h-full w-full"
               />
             ) : (
@@ -462,7 +509,9 @@ const CallStageModal = React.memo(function CallStageModal() {
             )}
 
             {localParticipant && (
-              <div className="absolute bottom-3 right-3 h-28 w-40 shadow-[var(--shadow-popover)] sm:bottom-4 sm:right-4 sm:h-36 sm:w-52">
+              <div
+                className={`absolute bottom-3 right-3 z-10 shadow-[var(--shadow-popover)] transition-[width] duration-200 sm:bottom-4 sm:right-4 ${localPipSizeClass}`}
+              >
                 <ParticipantTile
                   displayName={localParticipant.displayName}
                   username={localParticipant.username}
@@ -472,6 +521,9 @@ const CallStageModal = React.memo(function CallStageModal() {
                   micEnabled={localParticipant.micEnabled}
                   videoTrack={localParticipant.videoTrack}
                   connectionQuality={localParticipant.connectionQuality}
+                  fitMode="fit"
+                  allowFitToggle={false}
+                  onVideoDimensionsChange={setLocalVideoDims}
                   compact
                   className="border-[var(--border-strong)]"
                 />
@@ -497,6 +549,8 @@ const CallStageModal = React.memo(function CallStageModal() {
                   micEnabled={p.micEnabled}
                   videoTrack={p.videoTrack}
                   connectionQuality={p.connectionQuality}
+                  fitMode={stageFitMode}
+                  fitSyncKey={fitSyncKey}
                 />
               ))}
             </div>
@@ -576,6 +630,36 @@ const CallStageModal = React.memo(function CallStageModal() {
                   <MonitorOff className="h-5 w-5" />
                 ) : (
                   <Monitor className="h-5 w-5" />
+                )}
+              </button>
+            )}
+
+            {/* Fit / Fill Framing Toggle */}
+            {hasAnyCameraVideo && !screenShareTile && (
+              <button
+                type="button"
+                onClick={handleToggleStageFitMode}
+                title={
+                  stageFitMode === 'fill'
+                    ? t('call.fitFrameBtn')
+                    : t('call.fillFrameBtn')
+                }
+                aria-label={
+                  stageFitMode === 'fill'
+                    ? t('call.fitFrameBtn')
+                    : t('call.fillFrameBtn')
+                }
+                aria-pressed={stageFitMode === 'fill'}
+                className={`inline-flex h-11 w-11 items-center justify-center rounded-full border transition-colors sm:h-12 sm:w-12 ${
+                  stageFitMode === 'fill'
+                    ? 'border-[var(--color-02)] bg-primary/15 text-[var(--color-02)]'
+                    : 'border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--color-01)] hover:border-[var(--color-02)] hover:text-[var(--color-02)]'
+                }`}
+              >
+                {stageFitMode === 'fill' ? (
+                  <Scan className="h-5 w-5" />
+                ) : (
+                  <Maximize2 className="h-5 w-5" />
                 )}
               </button>
             )}

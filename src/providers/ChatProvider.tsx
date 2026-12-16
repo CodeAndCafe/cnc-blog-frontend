@@ -14,6 +14,11 @@ import React, {
 import { useCookies } from 'react-cookie';
 import { useTranslation } from 'react-i18next';
 
+import {
+  extractStickerRateLimit,
+  getLocalizedStickerLabel,
+  recordRecentSticker,
+} from '@/lib/chat-stickers';
 import { clearChatAttachmentBlobCache } from '@/hooks/useChatAttachmentBlobUrl';
 
 import {
@@ -66,6 +71,8 @@ export interface ILoadMessagesResult {
 
 const SSE_INITIAL_BACKOFF_MS = 2_000;
 const SSE_MAX_BACKOFF_MS = 30_000;
+const SSE_HIDDEN_MAX_BACKOFF_MS = 60_000;
+const SSE_RESYNC_THROTTLE_MS = 2_000;
 
 function classifyLoadMessagesError(error: unknown): LoadMessagesStatus {
   if (!error || typeof error !== 'object') {
@@ -185,6 +192,7 @@ export interface IChatMetaContextValue {
 export interface IChatActionsContextValue {
   setActiveConversationId: (conversationId: string | null) => void;
   setDockView: (view: ChatDockView) => void;
+  showChatNotice: (message: string) => void;
   clearChatNotice: () => void;
   refreshConversations: () => Promise<void>;
   loadMessages: (
@@ -195,6 +203,11 @@ export interface IChatActionsContextValue {
     conversationId: string,
     content: string,
     sharedPostRef?: string,
+  ) => Promise<ISendChatMessageResponse | null>;
+  sendStickerMessage: (
+    conversationId: string,
+    stickerPackId: string,
+    stickerId: string,
   ) => Promise<ISendChatMessageResponse | null>;
   sendAttachmentsMessage: (
     conversationId: string,
@@ -274,9 +287,11 @@ const ChatMetaContext = createContext<IChatMetaContextValue | null>(null);
 const ChatStoreContext = createContext<IChatStoreContextValue | null>(null);
 
 export function ChatProvider({ children }: { children: React.ReactNode }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const tRef = useRef(t);
   tRef.current = t;
+  const activeLangRef = useRef(i18n.resolvedLanguage || i18n.language || 'vi');
+  activeLangRef.current = i18n.resolvedLanguage || i18n.language || 'vi';
 
   const navigate = useNavigate();
   const navigateRef = useRef(navigate);
@@ -768,8 +783,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   ]);
 
   // Single app-wide SSE connection to /api/chat/stream?token=...
-  // Handles EventSource.CLOSED exponential backoff reconnect (2s -> 4s -> 8s -> max 30s),
-  // resync events, visibilitychange background pause, and pagehide/beforeunload cleanup.
+  // Stays alive in background tabs so incoming calls and call-ended events arrive
+  // reliably while the user is working in another tab/window. Uses gentler backoff
+  // if dropped while hidden, immediately recovers + resyncs on foreground/online,
+  // and closes only on pagehide/beforeunload/unmount.
   useEffect(() => {
     if (
       !token ||
@@ -784,7 +801,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let retryAttempt = 0;
     let hasConnectedOnce = false;
-    let pausedByHidden = false;
+    let lastResyncAt = 0;
 
     const clearReconnectTimer = () => {
       if (reconnectTimer !== null) {
@@ -793,7 +810,12 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    const resyncState = () => {
+    const resyncState = (opts?: { force?: boolean }) => {
+      const now = Date.now();
+      if (!opts?.force && now - lastResyncAt < SSE_RESYNC_THROTTLE_MS) {
+        return;
+      }
+      lastResyncAt = now;
       void refreshConversations();
       const activeId = activeConversationIdRef.current;
       if (activeId) {
@@ -832,7 +854,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
     const handleResync = () => {
       if (disposed) return;
-      resyncState();
+      resyncState({ force: true });
     };
 
     const handleChatEvent = (event: MessageEvent<string>) => {
@@ -908,13 +930,20 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                   const attachmentCount = incomingMsg.attachments?.length || 0;
                   const preview =
                     incomingMsg.content?.trim() ||
-                    (incomingMsg.sharedPost
-                      ? tRef.current('chat.sharedPostPreview', {
-                          title: incomingMsg.sharedPost.title,
+                    (incomingMsg.sticker
+                      ? tRef.current('chat.stickerPreviewWithLabel', {
+                          label: getLocalizedStickerLabel(
+                            incomingMsg.sticker,
+                            activeLangRef.current,
+                          ),
                         })
-                      : attachmentCount > 0
-                        ? firstAttachment?.fileName || ''
-                        : '');
+                      : incomingMsg.sharedPost
+                        ? tRef.current('chat.sharedPostPreview', {
+                            title: incomingMsg.sharedPost.title,
+                          })
+                        : attachmentCount > 0
+                          ? firstAttachment?.fileName || ''
+                          : '');
                   updateConversations((prev) =>
                     sortConversations(
                       prev.map((c) =>
@@ -999,15 +1028,19 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     };
 
     const scheduleReconnect = () => {
-      if (disposed || document.hidden || reconnectTimer !== null) return;
-      const delayMs = Math.min(
-        SSE_INITIAL_BACKOFF_MS * 2 ** retryAttempt,
-        SSE_MAX_BACKOFF_MS,
-      );
-      retryAttempt = Math.min(retryAttempt + 1, 5);
+      if (disposed || reconnectTimer !== null) return;
+      const isHidden = document.hidden;
+      const baseBackoffMs = isHidden
+        ? SSE_INITIAL_BACKOFF_MS * 2
+        : SSE_INITIAL_BACKOFF_MS;
+      const maxBackoffMs = isHidden
+        ? SSE_HIDDEN_MAX_BACKOFF_MS
+        : SSE_MAX_BACKOFF_MS;
+      const delayMs = Math.min(baseBackoffMs * 2 ** retryAttempt, maxBackoffMs);
+      retryAttempt = Math.min(retryAttempt + 1, 6);
       reconnectTimer = setTimeout(() => {
         reconnectTimer = null;
-        if (!disposed && !document.hidden) {
+        if (!disposed) {
           connect();
         }
       }, delayMs);
@@ -1022,7 +1055,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     };
 
     const connect = () => {
-      if (disposed || document.hidden) return;
+      if (disposed) return;
       clearReconnectTimer();
       closeCurrentStream();
       const activeToken = tokenRef.current || token;
@@ -1035,21 +1068,23 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       nextEs.onerror = handleError;
     };
 
-    const handleVisibilityChange = () => {
+    const recoverAndResync = () => {
       if (disposed) return;
-      if (document.hidden) {
-        pausedByHidden = true;
-        clearReconnectTimer();
-        closeCurrentStream();
-      } else if (
-        pausedByHidden ||
-        !es ||
-        es.readyState === EventSource.CLOSED
-      ) {
-        pausedByHidden = false;
+      if (!es || es.readyState === EventSource.CLOSED) {
         retryAttempt = 0;
+        clearReconnectTimer();
         connect();
       }
+      resyncState();
+    };
+
+    const handleVisibilityChange = () => {
+      if (disposed || document.hidden) return;
+      recoverAndResync();
+    };
+
+    const handleOnline = () => {
+      recoverAndResync();
     };
 
     const handlePageUnload = () => {
@@ -1058,24 +1093,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     };
 
     const handlePageShow = (event: PageTransitionEvent) => {
-      if (
-        !disposed &&
-        event.persisted &&
-        !document.hidden &&
-        (!es || es.readyState === EventSource.CLOSED)
-      ) {
-        retryAttempt = 0;
-        connect();
+      if (!disposed && event.persisted) {
+        recoverAndResync();
       }
     };
 
-    if (!document.hidden) {
-      connect();
-    } else {
-      pausedByHidden = true;
-    }
+    connect();
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('online', handleOnline);
     window.addEventListener('pagehide', handlePageUnload);
     window.addEventListener('beforeunload', handlePageUnload);
     window.addEventListener('pageshow', handlePageShow);
@@ -1085,6 +1111,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       clearReconnectTimer();
       closeCurrentStream();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('online', handleOnline);
       window.removeEventListener('pagehide', handlePageUnload);
       window.removeEventListener('beforeunload', handlePageUnload);
       window.removeEventListener('pageshow', handlePageShow);
@@ -1123,6 +1150,65 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       return res;
     },
     [updateConversations],
+  );
+
+  const sendStickerMessage = useCallback(
+    async (
+      conversationId: string,
+      stickerPackId: string,
+      stickerId: string,
+    ): Promise<ISendChatMessageResponse | null> => {
+      if (
+        !tokenRef.current ||
+        !conversationId ||
+        !stickerPackId.trim() ||
+        !stickerId.trim()
+      ) {
+        return null;
+      }
+
+      try {
+        const res = await sendChatMessageRequest(conversationId, {
+          stickerPackId: stickerPackId.trim(),
+          stickerId: stickerId.trim(),
+        });
+
+        recordRecentSticker(stickerPackId, stickerId);
+
+        if (res?.conversation) {
+          updateConversations((prev) =>
+            upsertConversations(prev, [res.conversation]),
+          );
+        }
+        if (res?.message) {
+          setMessagesByConversation((prev) => ({
+            ...prev,
+            [conversationId]: mergeMessagesDeduped(
+              prev[conversationId] || [],
+              [res.message],
+            ),
+          }));
+        }
+
+        return res;
+      } catch (error: unknown) {
+        const rateLimit = extractStickerRateLimit(error);
+        if (rateLimit.isRateLimited) {
+          const seconds = Math.max(1, Math.ceil(rateLimit.retryAfterMs / 1000));
+          showNotice(
+            tRef.current('chat.stickerRateLimitedToast', { seconds }),
+          );
+        } else {
+          const msg =
+            isApiError(error) && error.message.trim()
+              ? error.message.trim()
+              : tRef.current('chat.stickerSendFailed');
+          showNotice(msg);
+        }
+        throw error;
+      }
+    },
+    [showNotice, updateConversations],
   );
 
   const sendAttachmentsMessage = useCallback(
@@ -1557,10 +1643,12 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     () => ({
       setActiveConversationId,
       setDockView,
+      showChatNotice: showNotice,
       clearChatNotice,
       refreshConversations,
       loadMessages,
       sendMessage,
+      sendStickerMessage,
       sendAttachmentsMessage,
       toggleMessageReaction,
       markRead,
@@ -1578,10 +1666,12 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       setActiveConversationId,
+      showNotice,
       clearChatNotice,
       refreshConversations,
       loadMessages,
       sendMessage,
+      sendStickerMessage,
       sendAttachmentsMessage,
       toggleMessageReaction,
       markRead,

@@ -1,8 +1,13 @@
 'use client';
 
 import { startTransition, useCallback, useEffect, useState } from 'react';
+import { useCookies } from 'react-cookie';
 
-import { fetchChatAttachmentBlob } from '@/requests/chat';
+import {
+  fetchChatAttachmentBlob,
+  getChatAttachmentInlineUrl,
+  getChatAuthToken,
+} from '@/requests/chat';
 
 import type { IChatAttachment } from '@/types/model/chat';
 
@@ -191,6 +196,24 @@ export function useChatAttachmentBlobUrl(
 }
 
 /**
+ * Resolves an authenticated inline streaming URL (`?inline=1&token=...`) reactively
+ * from auth cookies so `<video>` streams directly via HTTP Range `206` without JS Blob buffering.
+ */
+export function useChatAttachmentInlineUrl(
+  downloadUrl: string | null | undefined,
+  enabled = true,
+): string {
+  const [cookies] = useCookies(['accessToken', 'ssoToken']);
+  if (!enabled || !downloadUrl) return '';
+  const cookieToken = cookies.accessToken || cookies.ssoToken;
+  const token =
+    typeof cookieToken === 'string' && cookieToken.trim()
+      ? cookieToken.trim()
+      : getChatAuthToken();
+  return getChatAttachmentInlineUrl(downloadUrl, token);
+}
+
+/**
  * Downloads any private chat attachment using authenticated `axios` (`responseType: 'blob'`)
  * and triggers a browser file download via a temporary `<a download>` anchor.
  */
@@ -214,3 +237,5 @@ export async function downloadChatAttachmentFile(
     }, 1_000);
   }
 }
+
+export const downloadChatAttachment = downloadChatAttachmentFile;

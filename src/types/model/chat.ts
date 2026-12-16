@@ -28,7 +28,7 @@ export interface ISharedPostPreview {
   authorFullName: string;
 }
 
-export type ChatAttachmentKind = 'image' | 'video' | 'audio' | 'file';
+export type ChatAttachmentKind = 'image' | 'video' | 'file';
 
 export interface IChatAttachment {
   id: string;
@@ -46,11 +46,40 @@ export interface IChatReactionSummary {
   reactedByMe: boolean;
 }
 
+export interface IChatStickerLabel {
+  vi: string;
+  en: string;
+  ja: string;
+}
+
+export interface IChatSticker {
+  id: string;
+  packId: string;
+  url: string;
+  label: IChatStickerLabel;
+  keywords?: string[];
+  width: number;
+  height: number;
+}
+
+export interface IChatStickerPack {
+  id: string;
+  name: string;
+  iconUrl: string;
+  stickers: IChatSticker[];
+}
+
+export interface IChatStickersCatalogResponse {
+  packs: IChatStickerPack[];
+}
+
 export interface IChatMessage {
   id: string;
   conversationId: string;
   sender: IChatUserDirectory;
   content: string;
+  messageType?: string;
+  sticker?: IChatSticker | null;
   sharedPost?: ISharedPostPreview;
   attachments?: IChatAttachment[];
   reactions?: IChatReactionSummary[];

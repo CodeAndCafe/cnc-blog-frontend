@@ -25,7 +25,9 @@ const RemoteAudioTrackPlayer = React.memo(function RemoteAudioTrackPlayer({
   useEffect(() => {
     const el = audioRef.current;
     if (!el) return;
+    el.setAttribute('playsinline', '');
     track.attach(el);
+    void el.play().catch(() => {});
     return () => {
       track.detach(el);
     };
