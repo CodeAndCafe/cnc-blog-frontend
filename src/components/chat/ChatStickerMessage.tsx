@@ -11,11 +11,13 @@ import type { IChatSticker } from '@/types/model/chat';
 export interface ChatStickerMessageProps {
   sticker: IChatSticker;
   compact?: boolean;
+  isOptimistic?: boolean;
 }
 
 export default function ChatStickerMessage({
   sticker,
   compact = false,
+  isOptimistic = false,
 }: ChatStickerMessageProps) {
   const { i18n } = useTranslation();
   const activeLang = i18n.resolvedLanguage || i18n.language || 'vi';
@@ -44,14 +46,18 @@ export default function ChatStickerMessage({
   }
 
   return (
-    <div className={`relative select-none ${sizeClass}`}>
+    <div
+      className={`relative select-none transition-opacity duration-150 ${sizeClass} ${
+        isOptimistic ? 'opacity-80' : 'opacity-100'
+      }`}
+    >
       <img
         src={sticker.url}
         alt={label}
         title={label}
         width={dimensionPx}
         height={dimensionPx}
-        loading="lazy"
+        loading={isOptimistic ? 'eager' : 'lazy'}
         decoding="async"
         draggable={false}
         onError={() => setImgFailed(true)}

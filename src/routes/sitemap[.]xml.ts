@@ -111,6 +111,11 @@ export const Route = createFileRoute('/sitemap.xml')({
             changeFrequency: 'monthly',
             priority: 0.7,
           },
+          {
+            url: `${siteUrl}/app`,
+            changeFrequency: 'weekly',
+            priority: 0.85,
+          },
         ];
 
         for (const post of posts) {

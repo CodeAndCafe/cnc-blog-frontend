@@ -4,7 +4,12 @@ import { getChatStickersRequest } from '@/requests/chat';
 
 import type { IChatSticker, IChatStickerPack } from '@/types/model/chat';
 
-export const STICKER_COOLDOWN_MS = 1500;
+export const STICKER_COOLDOWN_MS = 400;
+export const OPTIMISTIC_STICKER_ID_PREFIX = 'opt-sticker-';
+
+export function isOptimisticStickerMessageId(id?: string | null): boolean {
+  return typeof id === 'string' && id.startsWith(OPTIMISTIC_STICKER_ID_PREFIX);
+}
 
 const STICKER_CDN_BASE = 'https://s3.codeandcafe.com/cnc-blog/stickers/capybara';
 const RECENT_STICKERS_STORAGE_KEY = 'cnc_chat_recent_stickers_v1';
@@ -320,6 +325,27 @@ export function searchStickers(
   });
 }
 
+export function findStickerById(
+  packId: string,
+  stickerId: string,
+): IChatSticker | null {
+  const normalizedPack = packId.trim();
+  const normalizedId = stickerId.trim();
+  if (!normalizedPack || !normalizedId) return null;
+  const source = cachedStickerPacks ?? FALLBACK_STICKER_PACKS;
+  for (const pack of source) {
+    for (const sticker of pack.stickers) {
+      if (
+        (sticker.packId || pack.id) === normalizedPack &&
+        sticker.id === normalizedId
+      ) {
+        return sticker;
+      }
+    }
+  }
+  return null;
+}
+
 export function findStickerByViLabel(viLabel: string): IChatSticker | null {
   const trimmed = viLabel.trim().toLowerCase();
   if (!trimmed) return null;
@@ -414,6 +440,11 @@ export function useStickerCooldown() {
     }
   }, []);
 
+  const isCoolingDownNow = useCallback(
+    () => expiresAtRef.current > Date.now(),
+    [],
+  );
+
   const isActive = remainingMs > 0;
 
   useEffect(() => {
@@ -436,6 +467,7 @@ export function useStickerCooldown() {
     cooldownRemainingMs: remainingMs,
     cooldownTotalMs: totalMs,
     isCoolingDown: remainingMs > 0,
+    isCoolingDownNow,
     startCooldown,
   };
 }

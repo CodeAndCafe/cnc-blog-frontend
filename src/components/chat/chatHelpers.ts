@@ -56,7 +56,13 @@ export function mergeMessagesDeduped(
   }
   for (const msg of incoming) {
     if (msg?.id) {
-      map.set(msg.id, msg);
+      const prev = map.get(msg.id);
+      map.set(
+        msg.id,
+        prev?.clientKey && !msg.clientKey
+          ? { ...msg, clientKey: prev.clientKey }
+          : msg,
+      );
     }
   }
   return Array.from(map.values()).sort((a, b) => {

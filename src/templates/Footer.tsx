@@ -47,6 +47,13 @@ export default function Footer() {
           >
             {t('footer.about')}
           </Link>
+          <Link
+            to="/app"
+            className="inline-flex min-h-[44px] items-center px-2 transition-colors hover:text-[var(--color-01)]"
+            suppressHydrationWarning
+          >
+            {t('footer.mobileApp')}
+          </Link>
         </nav>
       </div>
     </footer>

@@ -9,6 +9,10 @@ import {
   TEAM_USERNAMES,
 } from '@/lib/about/meta';
 import {
+  type IMobileAppRelease,
+  fetchLatestMobileReleaseServer,
+} from '@/lib/mobile-app/release';
+import {
   type IRuntimeConfig,
   getServerRuntimeConfig,
 } from '@/lib/runtime-config';
@@ -271,3 +275,22 @@ export const getPublicCvDataFn = createServerFn({
       siteUrl,
     };
   });
+
+export interface IMobileAppLoaderData {
+  initialLocale: SeoLocale;
+  siteUrl: string;
+  release: IMobileAppRelease;
+}
+
+export const getMobileAppDataFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<IMobileAppLoaderData> => {
+    const initialLocale = normalizeSeoLocale(resolveLangFromCookies());
+    const release = await fetchLatestMobileReleaseServer();
+
+    return {
+      initialLocale,
+      siteUrl: getSiteUrl(),
+      release,
+    };
+  },
+);

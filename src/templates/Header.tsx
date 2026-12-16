@@ -42,6 +42,7 @@ import { isApiError } from '@/utils/error';
 type HeaderNavPath =
   | '/'
   | '/about'
+  | '/app'
   | '/new-post'
   | '/cv-studio'
   | '/interviews'
@@ -100,6 +101,7 @@ const Header = React.memo(function Header() {
 
   const menuList: HeaderNavItem[] = [
     { name: t('header.about'), path: '/about' },
+    { name: t('header.mobileApp'), path: '/app' },
     ...(isAuthenticated
       ? [
           { name: t('header.newsletter'), path: '/new-post' as const },
@@ -112,6 +114,7 @@ const Header = React.memo(function Header() {
   const menuMobileList: HeaderNavItem[] = [
     { name: t('header.home'), path: '/' },
     { name: t('header.about'), path: '/about' },
+    { name: t('header.mobileApp'), path: '/app' },
     ...(isAuthenticated
       ? [
           { name: t('header.newsletter'), path: '/new-post' as const },

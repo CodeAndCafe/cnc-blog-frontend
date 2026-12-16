@@ -75,6 +75,8 @@ export interface IChatStickersCatalogResponse {
 
 export interface IChatMessage {
   id: string;
+  /** Client-only stable React key preserved when reconciling optimistic messages. */
+  clientKey?: string;
   conversationId: string;
   sender: IChatUserDirectory;
   content: string;

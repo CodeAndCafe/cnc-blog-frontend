@@ -36,6 +36,7 @@ import { useTranslation } from 'react-i18next';
 
 import {
   extractStickerRateLimit,
+  isOptimisticStickerMessageId,
   STICKER_COOLDOWN_MS,
   useStickerCooldown,
 } from '@/lib/chat-stickers';
@@ -117,8 +118,8 @@ interface DockChatComposerProps {
   ) => Promise<ISendChatMessageResponse | null>;
   sendStickerMessage: (
     conversationId: string,
-    stickerPackId: string,
-    stickerId: string,
+    stickerOrPackId: IChatSticker | string,
+    stickerId?: string,
   ) => Promise<ISendChatMessageResponse | null>;
   sendAttachmentsMessage: (
     conversationId: string,
@@ -131,7 +132,6 @@ interface DockChatComposerProps {
   onFocus: () => void;
   onBeforeSend: () => void;
   isKeyboardOverlay: boolean;
-  isMobileDock: boolean;
 }
 
 const DockChatComposer = React.memo(
@@ -145,7 +145,6 @@ const DockChatComposer = React.memo(
         onFocus,
         onBeforeSend,
         isKeyboardOverlay,
-        isMobileDock,
       },
       ref,
     ) {
@@ -173,12 +172,10 @@ const DockChatComposer = React.memo(
       );
       pendingFilesRef.current = pendingFilesByConversation;
       const sendingConversationsRef = useRef<Set<string>>(new Set());
-      const sendingStickerRef = useRef<boolean>(false);
-      const [isSendingSticker, setIsSendingSticker] = useState(false);
       const {
         cooldownRemainingMs,
         cooldownTotalMs,
-        isCoolingDown,
+        isCoolingDownNow,
         startCooldown,
       } = useStickerCooldown();
       const objectUrlsRef = useRef<Set<string>>(new Set());
@@ -369,21 +366,15 @@ const DockChatComposer = React.memo(
       const handleSelectSticker = useCallback(
         async (sticker: IChatSticker) => {
           const targetConvId = conversationId;
-          if (!targetConvId || isCoolingDown || sendingStickerRef.current) {
+          if (!targetConvId || isCoolingDownNow()) {
             return;
           }
 
-          sendingStickerRef.current = true;
-          setIsSendingSticker(true);
           startCooldown(STICKER_COOLDOWN_MS);
           onBeforeSend();
 
           try {
-            await sendStickerMessage(
-              targetConvId,
-              sticker.packId,
-              sticker.id,
-            );
+            await sendStickerMessage(targetConvId, sticker);
           } catch (error: unknown) {
             const rateLimit = extractStickerRateLimit(error);
             if (rateLimit.isRateLimited && rateLimit.retryAfterMs > 0) {
@@ -391,14 +382,11 @@ const DockChatComposer = React.memo(
                 Math.max(STICKER_COOLDOWN_MS, rateLimit.retryAfterMs),
               );
             }
-          } finally {
-            sendingStickerRef.current = false;
-            setIsSendingSticker(false);
           }
         },
         [
           conversationId,
-          isCoolingDown,
+          isCoolingDownNow,
           onBeforeSend,
           sendStickerMessage,
           startCooldown,
@@ -674,8 +662,7 @@ const DockChatComposer = React.memo(
               onSelectSticker={(sticker) => void handleSelectSticker(sticker)}
               stickerCooldownRemainingMs={cooldownRemainingMs}
               stickerCooldownTotalMs={cooldownTotalMs}
-              isSendingSticker={isSendingSticker}
-              closeOnStickerSelect={isMobileDock}
+              closeOnStickerSelect={true}
               trigger={
                 <button
                   type="button"
@@ -983,7 +970,8 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
       ? activeMessages[activeMessages.length - 1]
       : null;
   const isLastMessageOwn = Boolean(
-    currentUserId && lastActiveMessage?.sender?.id === currentUserId,
+    (currentUserId && lastActiveMessage?.sender?.id === currentUserId) ||
+      isOptimisticStickerMessageId(lastActiveMessage?.id),
   );
 
   const {
@@ -995,7 +983,8 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
     conversationId: activeConversationId,
     isVisible: dockOpen && dockView === 'thread' && Boolean(activeConversation),
     messageCount: activeMessages.length,
-    lastMessageId: lastActiveMessage?.id ?? null,
+    lastMessageId:
+      lastActiveMessage?.clientKey || lastActiveMessage?.id || null,
     isLastMessageOwn,
   });
 
@@ -1960,9 +1949,11 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                   </div>
                 ) : (
                   activeMessages.map((msg, msgIndex) => {
+                    const isOptimistic = isOptimisticStickerMessageId(msg.id);
                     const isOwn =
-                      Boolean(currentUserId) &&
-                      msg.sender?.id === currentUserId;
+                      (Boolean(currentUserId) &&
+                        msg.sender?.id === currentUserId) ||
+                      isOptimistic;
                     const senderName =
                       msg.sender?.fullName ||
                       msg.sender?.username ||
@@ -1977,7 +1968,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
 
                     return (
                       <div
-                        key={msg.id}
+                        key={msg.clientKey || msg.id}
                         className={`flex flex-col gap-1 ${
                           isOwn ? 'items-end' : 'items-start'
                         } ${hasReactions ? 'mb-1.5' : ''}`}
@@ -2002,6 +1993,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                           )}
                           <div
                             onClick={(e) => {
+                              if (isOptimistic) return;
                               if (isInteractiveMessageTarget(e.target)) return;
                               const selection =
                                 typeof window !== 'undefined'
@@ -2017,24 +2009,26 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                               isOwn ? 'items-end' : 'items-start'
                             }`}
                           >
-                            <ChatMessageReactionBar
-                              isOwnMessage={isOwn}
-                              compact
-                              isFirstMessage={msgIndex === 0}
-                              forceOpen={activeReactionMsgId === msg.id}
-                              onSelectEmoji={(emoji) =>
-                                void toggleMessageReaction(
-                                  activeConversation.id,
-                                  msg.id,
-                                  emoji,
-                                )
-                              }
-                              onCloseForceOpen={() =>
-                                setActiveReactionMsgId((prev) =>
-                                  prev === msg.id ? null : prev,
-                                )
-                              }
-                            />
+                            {!isOptimistic && (
+                              <ChatMessageReactionBar
+                                isOwnMessage={isOwn}
+                                compact
+                                isFirstMessage={msgIndex === 0}
+                                forceOpen={activeReactionMsgId === msg.id}
+                                onSelectEmoji={(emoji) =>
+                                  void toggleMessageReaction(
+                                    activeConversation.id,
+                                    msg.id,
+                                    emoji,
+                                  )
+                                }
+                                onCloseForceOpen={() =>
+                                  setActiveReactionMsgId((prev) =>
+                                    prev === msg.id ? null : prev,
+                                  )
+                                }
+                              />
+                            )}
 
                             <div
                               className={`flex max-w-full flex-col gap-1 ${
@@ -2045,6 +2039,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                                 <ChatStickerMessage
                                   sticker={msg.sticker}
                                   compact
+                                  isOptimistic={isOptimistic}
                                 />
                               )}
 
@@ -2126,7 +2121,6 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                 onFocus={handleComposerFocus}
                 onBeforeSend={pinToBottomOnSend}
                 isKeyboardOverlay={isKeyboardOverlay}
-                isMobileDock={isMobileDock}
               />
             </div>
           )}

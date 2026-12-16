@@ -73,7 +73,7 @@ export default function ChatEmojiPickerPopover({
   stickerCooldownRemainingMs = 0,
   stickerCooldownTotalMs = STICKER_COOLDOWN_MS,
   isSendingSticker = false,
-  closeOnStickerSelect = false,
+  closeOnStickerSelect = true,
   trigger,
   open: controlledOpen,
   onOpenChange,
@@ -184,10 +184,10 @@ export default function ChatEmojiPickerPopover({
     if (!onSelectSticker || isStickerDisabled) return;
     const updatedKeys = recordRecentSticker(sticker.packId, sticker.id);
     setRecentStickerKeys(updatedKeys);
-    onSelectSticker(sticker);
     if (closeOnStickerSelect) {
       setOpen(false);
     }
+    onSelectSticker(sticker);
   };
 
   const handleSwitchTab = (tab: ChatPickerTab) => {
