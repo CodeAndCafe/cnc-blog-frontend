@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ChatUserAvatar } from '@/components/chat/ChatAvatar';
+import { resolveUserPresence } from '@/components/chat/chatHelpers';
 
 import { useChat } from '@/providers/ChatProvider';
 import { searchChatUsersRequest } from '@/requests/chat';
@@ -32,7 +33,7 @@ export default function GroupAddMembersPicker({
   onCancel,
 }: GroupAddMembersPickerProps) {
   const { t } = useTranslation();
-  const { addGroupMembers } = useChat();
+  const { addGroupMembers, presenceByUserId } = useChat();
 
   const [query, setQuery] = useState('');
   const [candidates, setCandidates] = useState<IChatUserDirectory[]>([]);
@@ -252,7 +253,13 @@ export default function GroupAddMembersPicker({
                   checked ? 'bg-primary/15' : 'hover:bg-foreground/10'
                 }`}
               >
-                <ChatUserAvatar user={user} size="xs" />
+                <ChatUserAvatar
+                  user={user}
+                  size="xs"
+                  showOnlineDot={Boolean(
+                    resolveUserPresence(user, presenceByUserId)?.isOnline,
+                  )}
+                />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-[var(--color-01)]">
                     {user.fullName || user.username}

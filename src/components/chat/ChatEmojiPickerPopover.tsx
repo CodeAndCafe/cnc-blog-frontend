@@ -224,7 +224,9 @@ export default function ChatEmojiPickerPopover({
               e.preventDefault();
             }
           }}
-          className="z-50 w-[min(324px,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-foreground/20 bg-[var(--color-11)] text-[var(--color-01)] shadow-[var(--shadow-popover)] outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
+          className={`${
+            mode === 'reaction' ? 'z-[85]' : 'z-50'
+          } w-[min(324px,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-foreground/20 bg-[var(--color-11)] text-[var(--color-01)] shadow-[var(--shadow-popover)] outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95`}
         >
           {/* Segmented Emoji / Sticker header (composer mode) */}
           {supportsStickers && (

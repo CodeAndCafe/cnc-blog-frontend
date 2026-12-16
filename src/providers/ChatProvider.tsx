@@ -28,6 +28,7 @@ import {
   getPostAuthorId,
   getPostShareRef,
   mergeMessagesDeduped,
+  normalizePresenceClients,
   sortConversations,
   syncConversationMessagesNicknames,
   upsertConversations,
@@ -40,11 +41,14 @@ import {
   forwardPostToChatRequest,
   getChatConversationsRequest,
   getChatMessagesRequest,
+  getChatPresenceRequest,
   getChatStreamUrl,
   GROUP_NICKNAME_MAX_LENGTH,
   markChatConversationReadRequest,
   removeGroupAvatarRequest,
   sendChatMessageRequest,
+  sendChatPresenceHeartbeatKeepalive,
+  sendChatPresenceHeartbeatRequest,
   toggleChatMessageReactionRequest,
   updateGroupMemberNicknameRequest,
   uploadChatAttachmentsRequest,
@@ -57,6 +61,7 @@ import type {
   IChatConversation,
   IChatMessage,
   IChatPostShareTarget,
+  IChatPresenceStatus,
   IChatReactionSummary,
   IChatSticker,
   IChatStreamConnectedEvent,
@@ -83,6 +88,156 @@ const SSE_INITIAL_BACKOFF_MS = 2_000;
 const SSE_MAX_BACKOFF_MS = 30_000;
 const SSE_HIDDEN_MAX_BACKOFF_MS = 60_000;
 const SSE_RESYNC_THROTTLE_MS = 2_000;
+const PRESENCE_HEARTBEAT_INTERVAL_MS = 20_000;
+
+function createPresenceSessionId(): string {
+  if (
+    typeof crypto !== 'undefined' &&
+    typeof crypto.randomUUID === 'function'
+  ) {
+    return `web-${crypto.randomUUID()}`;
+  }
+  return `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+function arePresenceClientsEqual(
+  a?: readonly string[],
+  b?: readonly string[],
+): boolean {
+  const listA = a || [];
+  const listB = b || [];
+  if (listA.length !== listB.length) return false;
+  for (let i = 0; i < listA.length; i += 1) {
+    if (listA[i] !== listB[i]) return false;
+  }
+  return true;
+}
+
+function isSamePresenceStatus(
+  a: IChatPresenceStatus | undefined,
+  b: IChatPresenceStatus,
+): boolean {
+  if (!a) return false;
+  return (
+    a.isOnline === b.isOnline &&
+    (a.lastSeenAt ?? null) === (b.lastSeenAt ?? null) &&
+    arePresenceClientsEqual(a.onlineClients, b.onlineClients)
+  );
+}
+
+function normalizePresenceStatus(raw: unknown): IChatPresenceStatus | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const candidate = raw as Record<string, unknown>;
+  const source =
+    candidate.presence && typeof candidate.presence === 'object'
+      ? (candidate.presence as Record<string, unknown>)
+      : candidate;
+  const userId = typeof source.userId === 'string' ? source.userId.trim() : '';
+  if (!userId || typeof source.isOnline !== 'boolean') return null;
+  return {
+    userId,
+    isOnline: source.isOnline,
+    onlineClients: normalizePresenceClients(source.onlineClients),
+    lastSeenAt: typeof source.lastSeenAt === 'string' ? source.lastSeenAt : null,
+  };
+}
+
+function extractPresenceFromConversations(
+  list: IChatConversation[],
+): Record<string, IChatPresenceStatus> {
+  const map: Record<string, IChatPresenceStatus> = {};
+  for (const conv of list) {
+    if (conv?.peerUser?.id && typeof conv.peerUser.isOnline === 'boolean') {
+      map[conv.peerUser.id] = {
+        userId: conv.peerUser.id,
+        isOnline: conv.peerUser.isOnline,
+        onlineClients: normalizePresenceClients(conv.peerUser.onlineClients),
+        lastSeenAt:
+          typeof conv.peerUser.lastSeenAt === 'string'
+            ? conv.peerUser.lastSeenAt
+            : null,
+      };
+    }
+    if (Array.isArray(conv?.members)) {
+      for (const member of conv.members) {
+        if (member?.id && typeof member.isOnline === 'boolean') {
+          map[member.id] = {
+            userId: member.id,
+            isOnline: member.isOnline,
+            onlineClients: normalizePresenceClients(member.onlineClients),
+            lastSeenAt:
+              typeof member.lastSeenAt === 'string' ? member.lastSeenAt : null,
+          };
+        }
+      }
+    }
+  }
+  return map;
+}
+
+function mergePresenceIntoConversations(
+  list: IChatConversation[],
+  updates: Record<string, IChatPresenceStatus>,
+): IChatConversation[] {
+  if (!list.length || Object.keys(updates).length === 0) return list;
+  let anyChanged = false;
+  const nextList = list.map((conv) => {
+    let convChanged = false;
+    let nextPeer = conv.peerUser;
+    if (nextPeer?.id && updates[nextPeer.id]) {
+      const p = updates[nextPeer.id];
+      if (
+        Boolean(nextPeer.isOnline) !== p.isOnline ||
+        (nextPeer.lastSeenAt ?? null) !== p.lastSeenAt ||
+        !arePresenceClientsEqual(nextPeer.onlineClients, p.onlineClients)
+      ) {
+        nextPeer = {
+          ...nextPeer,
+          isOnline: p.isOnline,
+          onlineClients: p.onlineClients,
+          lastSeenAt: p.lastSeenAt,
+        };
+        convChanged = true;
+      }
+    }
+
+    let nextMembers = conv.members;
+    if (Array.isArray(conv.members) && conv.members.length > 0) {
+      let membersChanged = false;
+      const mappedMembers = conv.members.map((member) => {
+        if (!member?.id || !updates[member.id]) return member;
+        const p = updates[member.id];
+        if (
+          Boolean(member.isOnline) === p.isOnline &&
+          (member.lastSeenAt ?? null) === p.lastSeenAt &&
+          arePresenceClientsEqual(member.onlineClients, p.onlineClients)
+        ) {
+          return member;
+        }
+        membersChanged = true;
+        return {
+          ...member,
+          isOnline: p.isOnline,
+          onlineClients: p.onlineClients,
+          lastSeenAt: p.lastSeenAt,
+        };
+      });
+      if (membersChanged) {
+        nextMembers = mappedMembers;
+        convChanged = true;
+      }
+    }
+
+    if (!convChanged) return conv;
+    anyChanged = true;
+    return {
+      ...conv,
+      peerUser: nextPeer,
+      members: nextMembers,
+    };
+  });
+  return anyChanged ? nextList : list;
+}
 
 interface PendingOptimisticSticker {
   optimisticId: string;
@@ -336,6 +491,7 @@ export interface IChatStoreContextValue {
   sessionVersion: number;
   totalUnread: number;
   isConnected: boolean;
+  presenceByUserId: Record<string, IChatPresenceStatus>;
   messagesByConversation: Record<string, IChatMessage[]>;
   loadingMessagesByConversation: Record<string, boolean>;
   activeConversationId: string | null;
@@ -388,6 +544,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const [sessionVersion, setSessionVersion] = useState(0);
   const [totalUnread, setTotalUnread] = useState(0);
   const [isConnected, setIsConnected] = useState(false);
+  const [presenceByUserId, setPresenceByUserId] = useState<
+    Record<string, IChatPresenceStatus>
+  >({});
   const [messagesByConversation, setMessagesByConversation] = useState<
     Record<string, IChatMessage[]>
   >({});
@@ -425,6 +584,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const currentUserIdRef = useRef<string>('');
   const currentUsernameRef = useRef<string>('');
   const tokenRef = useRef<string>('');
+  const lastAuthTokenRef = useRef<string>('');
+  const presenceSessionIdRef = useRef<string>('');
   const optimisticStickerSeqRef = useRef<number>(0);
   const lastOptimisticTimestampRef = useRef<number>(0);
   const pendingOptimisticStickersRef = useRef<
@@ -478,6 +639,79 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  const getPresenceSessionId = useCallback((): string => {
+    if (!presenceSessionIdRef.current) {
+      presenceSessionIdRef.current = createPresenceSessionId();
+    }
+    return presenceSessionIdRef.current;
+  }, []);
+
+  const mergePresenceMap = useCallback(
+    (updates: Record<string, IChatPresenceStatus>) => {
+      const entries = Object.entries(updates);
+      if (entries.length === 0) return;
+      setPresenceByUserId((prev) => {
+        let next: Record<string, IChatPresenceStatus> | null = null;
+        for (const [uid, status] of entries) {
+          if (!isSamePresenceStatus(prev[uid], status)) {
+            if (!next) next = { ...prev };
+            next[uid] = status;
+          }
+        }
+        return next || prev;
+      });
+    },
+    [],
+  );
+
+  const applyPresenceUpdates = useCallback(
+    (updates: Record<string, IChatPresenceStatus>) => {
+      if (Object.keys(updates).length === 0) return;
+      mergePresenceMap(updates);
+      updateConversations((prev) =>
+        mergePresenceIntoConversations(prev, updates),
+      );
+    },
+    [mergePresenceMap, updateConversations],
+  );
+
+  const seedPresenceFromConversations = useCallback(
+    (list: IChatConversation[]) => {
+      const extracted = extractPresenceFromConversations(list);
+      if (Object.keys(extracted).length > 0) {
+        mergePresenceMap(extracted);
+      }
+    },
+    [mergePresenceMap],
+  );
+
+  const fetchPresenceSnapshot = useCallback(async () => {
+    if (!tokenRef.current) return;
+    const epoch = sessionEpochRef.current;
+    try {
+      const res = await getChatPresenceRequest();
+      if (sessionEpochRef.current !== epoch) return;
+      const rawMap = res?.presence;
+      if (!rawMap || typeof rawMap !== 'object') return;
+      const normalized: Record<string, IChatPresenceStatus> = {};
+      for (const [key, value] of Object.entries(rawMap)) {
+        const status = normalizePresenceStatus(
+          value && typeof value === 'object'
+            ? { ...value, userId: value.userId || key }
+            : null,
+        );
+        if (status) {
+          normalized[status.userId] = status;
+        }
+      }
+      if (Object.keys(normalized).length > 0) {
+        applyPresenceUpdates(normalized);
+      }
+    } catch {
+      // Keep UI responsive if presence snapshot endpoint is unavailable
+    }
+  }, [applyPresenceUpdates]);
+
   const syncLoadedMessagesNicknames = useCallback(
     (updatedConversations: IChatConversation[]) => {
       const groupUpdates = updatedConversations.filter(
@@ -527,6 +761,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const isAuthenticated = Boolean(token);
 
   tokenRef.current = token;
+  if (token) {
+    lastAuthTokenRef.current = token;
+  }
   currentUserIdRef.current = currentUserId;
   currentUsernameRef.current = currentUsername;
 
@@ -701,6 +938,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
               : merged.reduce((sum, item) => sum + (item.unreadCount || 0), 0),
           );
           syncLoadedMessagesNicknames(fetched);
+          seedPresenceFromConversations(fetched);
         });
       } catch (error: unknown) {
         if (
@@ -735,7 +973,11 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
     inFlightRefreshRef.current = requestPromise;
     return requestPromise;
-  }, [syncLoadedMessagesNicknames, updateConversations]);
+  }, [
+    seedPresenceFromConversations,
+    syncLoadedMessagesNicknames,
+    updateConversations,
+  ]);
 
   const loadMessages = useCallback(
     async (
@@ -783,6 +1025,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
             updateConversations((prev) =>
               upsertConversations(prev, [res.conversation]),
             );
+            seedPresenceFromConversations([res.conversation]);
           }
           const incomingMessages = Array.isArray(res?.messages)
             ? res.messages
@@ -857,7 +1100,11 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       inFlightMessagesRef.current.set(conversationId, requestPromise);
       return requestPromise;
     },
-    [claimOptimisticStickerForIncoming, updateConversations],
+    [
+      claimOptimisticStickerForIncoming,
+      seedPresenceFromConversations,
+      updateConversations,
+    ],
   );
 
   const markRead = useCallback(
@@ -964,6 +1211,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         setHasLoadedConversations(false);
         setTotalUnread(0);
         setIsConnected(false);
+        setPresenceByUserId({});
         setMessagesByConversation({});
         setLoadingMessagesByConversation({});
         setActiveConversationId(null);
@@ -1031,6 +1279,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       }
       lastResyncAt = now;
       void refreshConversations();
+      void fetchPresenceSnapshot();
       const activeId = activeConversationIdRef.current;
       if (activeId) {
         void loadMessages(activeId, { force: true });
@@ -1071,11 +1320,32 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       resyncState({ force: true });
     };
 
+    const handlePresenceEvent = (event: MessageEvent<string>) => {
+      if (disposed) return;
+      try {
+        const raw = JSON.parse(event.data) as unknown;
+        const status = normalizePresenceStatus(raw);
+        if (!status) return;
+        applyPresenceUpdates({ [status.userId]: status });
+      } catch {
+        // Ignore malformed presence_updated SSE frames
+      }
+    };
+
     const handleChatEvent = (event: MessageEvent<string>) => {
       if (disposed) return;
       try {
         const payload = JSON.parse(event.data) as IChatStreamEvent;
         if (!payload || !payload.kind) return;
+
+        // Presence updates patch ONLY presenceByUserId & participant presence fields
+        if (payload.kind === 'presence_updated') {
+          const status = normalizePresenceStatus(payload);
+          if (status) {
+            applyPresenceUpdates({ [status.userId]: status });
+          }
+          return;
+        }
 
         // Reaction updates patch ONLY message.reactions in place: never touch
         // totalUnread, conversation unreadCount/lastMessageAt, or auto-scroll counters.
@@ -1109,6 +1379,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
             upsertConversations(prev, [updatedConv]),
           );
           syncLoadedMessagesNicknames([updatedConv]);
+          seedPresenceFromConversations([updatedConv]);
         }
 
         switch (payload.kind) {
@@ -1242,6 +1513,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       if (es) {
         es.removeEventListener('connected', handleConnected as EventListener);
         es.removeEventListener('chat', handleChatEvent as EventListener);
+        es.removeEventListener(
+          'presence_updated',
+          handlePresenceEvent as EventListener,
+        );
         es.removeEventListener('resync', handleResync as EventListener);
         es.onerror = null;
         es.close();
@@ -1285,10 +1560,19 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       closeCurrentStream();
       const activeToken = tokenRef.current || token;
       if (!activeToken) return;
-      const nextEs = new EventSource(getChatStreamUrl(activeToken));
+      const sessionId = getPresenceSessionId();
+      const presenceMode =
+        document.visibilityState === 'visible' ? 'active' : 'background';
+      const nextEs = new EventSource(
+        getChatStreamUrl(activeToken, { sessionId, presence: presenceMode }),
+      );
       es = nextEs;
       nextEs.addEventListener('connected', handleConnected as EventListener);
       nextEs.addEventListener('chat', handleChatEvent as EventListener);
+      nextEs.addEventListener(
+        'presence_updated',
+        handlePresenceEvent as EventListener,
+      );
       nextEs.addEventListener('resync', handleResync as EventListener);
       nextEs.onerror = handleError;
     };
@@ -1344,10 +1628,138 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   }, [
     token,
     refreshConversations,
+    fetchPresenceSnapshot,
     loadMessages,
     updateConversations,
     syncLoadedMessagesNicknames,
+    seedPresenceFromConversations,
+    applyPresenceUpdates,
     claimOptimisticStickerForIncoming,
+    getPresenceSessionId,
+  ]);
+
+  // Foreground-only web presence heartbeat lifecycle (20s refresh when visible;
+  // immediate keepalive active:false on tab hidden, pagehide, beforeunload, logout).
+  useEffect(() => {
+    if (
+      !mounted ||
+      !isAuthenticated ||
+      typeof window === 'undefined' ||
+      typeof document === 'undefined'
+    ) {
+      return;
+    }
+
+    let disposed = false;
+    let reportedActive = false;
+    let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+    const sessionId = getPresenceSessionId();
+
+    const stopHeartbeatTimer = () => {
+      if (heartbeatTimer !== null) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
+    };
+
+    const sendActiveHeartbeat = async () => {
+      if (disposed || document.visibilityState !== 'visible') return;
+      if (!tokenRef.current) return;
+      reportedActive = true;
+      try {
+        const res = await sendChatPresenceHeartbeatRequest({
+          sessionId,
+          client: 'web',
+          active: true,
+        });
+        if (disposed) return;
+        const status = normalizePresenceStatus(res);
+        if (status) {
+          applyPresenceUpdates({ [status.userId]: status });
+        }
+      } catch {
+        // Ignore transient network errors; next heartbeat tick will retry
+      }
+    };
+
+    const startHeartbeatTimer = () => {
+      stopHeartbeatTimer();
+      heartbeatTimer = setInterval(() => {
+        if (!disposed && document.visibilityState === 'visible') {
+          void sendActiveHeartbeat();
+        }
+      }, PRESENCE_HEARTBEAT_INTERVAL_MS);
+    };
+
+    const sendOfflineKeepalive = () => {
+      if (!reportedActive) return;
+      reportedActive = false;
+      const offlineToken = tokenRef.current || lastAuthTokenRef.current;
+      sendChatPresenceHeartbeatKeepalive(
+        { sessionId, client: 'web', active: false },
+        offlineToken,
+      );
+    };
+
+    const handleVisibilityChange = () => {
+      if (disposed) return;
+      if (document.visibilityState === 'visible') {
+        void sendActiveHeartbeat();
+        startHeartbeatTimer();
+      } else {
+        stopHeartbeatTimer();
+        sendOfflineKeepalive();
+      }
+    };
+
+    const handlePageHide = () => {
+      stopHeartbeatTimer();
+      sendOfflineKeepalive();
+    };
+
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (disposed) return;
+      if (event.persisted && document.visibilityState === 'visible') {
+        void sendActiveHeartbeat();
+        startHeartbeatTimer();
+      }
+    };
+
+    const handleOnline = () => {
+      if (!disposed && document.visibilityState === 'visible') {
+        void sendActiveHeartbeat();
+      }
+    };
+
+    void fetchPresenceSnapshot();
+    if (document.visibilityState === 'visible') {
+      void sendActiveHeartbeat();
+      startHeartbeatTimer();
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('beforeunload', handlePageHide);
+    window.addEventListener('pageshow', handlePageShow);
+    window.addEventListener('online', handleOnline);
+
+    return () => {
+      disposed = true;
+      stopHeartbeatTimer();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('beforeunload', handlePageHide);
+      window.removeEventListener('pageshow', handlePageShow);
+      window.removeEventListener('online', handleOnline);
+      sendOfflineKeepalive();
+    };
+  }, [
+    mounted,
+    isAuthenticated,
+    currentUserId,
+    getPresenceSessionId,
+    applyPresenceUpdates,
+    fetchPresenceSnapshot,
   ]);
 
   const sendMessage = useCallback(
@@ -1771,6 +2183,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       if (!conv?.id) return null;
 
       updateConversations((prev) => upsertConversations(prev, [conv]));
+      seedPresenceFromConversations([conv]);
       setActiveConversationId(conv.id);
       void loadMessages(conv.id);
       if (conv.unreadCount > 0) {
@@ -1787,6 +2200,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     [
       redirectToLogin,
       updateConversations,
+      seedPresenceFromConversations,
       setActiveConversationId,
       loadMessages,
       markRead,
@@ -1815,6 +2229,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       if (!conv?.id) return null;
 
       updateConversations((prev) => upsertConversations(prev, [conv]));
+      seedPresenceFromConversations([conv]);
 
       if (opts?.select !== false) {
         setActiveConversationId(conv.id);
@@ -1830,6 +2245,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     [
       redirectToLogin,
       updateConversations,
+      seedPresenceFromConversations,
       setActiveConversationId,
       loadMessages,
       isOnMessengerPage,
@@ -1850,10 +2266,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       if (conv?.id) {
         updateConversations((prev) => upsertConversations(prev, [conv]));
         syncLoadedMessagesNicknames([conv]);
+        seedPresenceFromConversations([conv]);
       }
       return conv || null;
     },
-    [syncLoadedMessagesNicknames, updateConversations],
+    [
+      seedPresenceFromConversations,
+      syncLoadedMessagesNicknames,
+      updateConversations,
+    ],
   );
 
   const uploadGroupAvatar = useCallback(
@@ -1930,10 +2351,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       if (conv?.id) {
         updateConversations((prev) => upsertConversations(prev, [conv]));
         syncLoadedMessagesNicknames([conv]);
+        seedPresenceFromConversations([conv]);
       }
       return conv || null;
     },
-    [syncLoadedMessagesNicknames, updateConversations],
+    [
+      seedPresenceFromConversations,
+      syncLoadedMessagesNicknames,
+      updateConversations,
+    ],
   );
 
   const openDock = useCallback(
@@ -2211,6 +2637,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       sessionVersion,
       totalUnread,
       isConnected,
+      presenceByUserId,
       messagesByConversation,
       loadingMessagesByConversation,
       activeConversationId,
@@ -2234,6 +2661,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       sessionVersion,
       totalUnread,
       isConnected,
+      presenceByUserId,
       messagesByConversation,
       loadingMessagesByConversation,
       activeConversationId,

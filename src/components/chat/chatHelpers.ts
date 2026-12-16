@@ -4,10 +4,13 @@ import {
 } from '@/lib/chat-stickers';
 
 import type {
+  ChatPresenceClient,
   IChatConversation,
   IChatMessage,
   IChatParticipant,
   IChatPostShareTarget,
+  IChatPresenceStatus,
+  IChatUserDirectory,
 } from '@/types/model/chat';
 
 export function getConversationTimestampMs(conv: IChatConversation): number {
@@ -315,4 +318,136 @@ export function formatConversationLastMessagePreview(
   }
 
   return trimmed;
+}
+
+export function normalizePresenceClients(
+  raw?: unknown,
+): ChatPresenceClient[] {
+  if (!Array.isArray(raw)) return [];
+  const unique = new Set<ChatPresenceClient>();
+  for (const item of raw) {
+    if (item === 'web' || item === 'mobile') {
+      unique.add(item);
+    }
+  }
+  return Array.from(unique);
+}
+
+export function resolveUserPresence(
+  user?: Partial<IChatUserDirectory> | null,
+  presenceByUserId?: Record<string, IChatPresenceStatus>,
+): IChatPresenceStatus | null {
+  const userId = (user?.id || '').trim();
+  if (!userId) return null;
+  const live = presenceByUserId?.[userId];
+  if (live) {
+    return live;
+  }
+  if (
+    typeof user?.isOnline === 'boolean' ||
+    user?.lastSeenAt !== undefined ||
+    Array.isArray(user?.onlineClients)
+  ) {
+    return {
+      userId,
+      isOnline: Boolean(user?.isOnline),
+      onlineClients: normalizePresenceClients(user?.onlineClients),
+      lastSeenAt: typeof user?.lastSeenAt === 'string' ? user.lastSeenAt : null,
+    };
+  }
+  return null;
+}
+
+export function countGroupOnlineMembers(
+  conversation?: Pick<IChatConversation, 'members'> | null,
+  presenceByUserId?: Record<string, IChatPresenceStatus>,
+): number {
+  const members = conversation?.members;
+  if (!Array.isArray(members) || members.length === 0) return 0;
+  let count = 0;
+  for (const member of members) {
+    const status = resolveUserPresence(member, presenceByUserId);
+    if (status?.isOnline) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export function formatLastSeenStatus(
+  lastSeenAt: string | null | undefined,
+  t: ChatTranslateFn,
+  nowMs = Date.now(),
+): string {
+  if (!lastSeenAt) return '';
+  const parsedMs = new Date(lastSeenAt).getTime();
+  if (Number.isNaN(parsedMs)) return '';
+
+  const diffSeconds = Math.max(0, Math.floor((nowMs - parsedMs) / 1000));
+  if (diffSeconds < 60) {
+    return t('chat.presenceActiveJustNow');
+  }
+
+  const diffMinutes = Math.floor(diffSeconds / 60);
+  if (diffMinutes < 60) {
+    return t('chat.presenceActiveMinutesAgo', { count: diffMinutes });
+  }
+
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) {
+    return t('chat.presenceActiveHoursAgo', { count: diffHours });
+  }
+
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 7) {
+    return t('chat.presenceActiveDaysAgo', { count: diffDays });
+  }
+
+  const diffWeeks = Math.floor(diffDays / 7);
+  if (diffWeeks < 5) {
+    return t('chat.presenceActiveWeeksAgo', { count: diffWeeks });
+  }
+
+  return t('chat.presenceOffline');
+}
+
+export function formatDirectPresenceLabel(
+  presence: IChatPresenceStatus | null,
+  t: ChatTranslateFn,
+  nowMs = Date.now(),
+): string {
+  if (!presence) return '';
+  if (presence.isOnline) {
+    const clients = normalizePresenceClients(presence.onlineClients);
+    if (clients.includes('mobile') && !clients.includes('web')) {
+      return t('chat.presenceOnlineApp');
+    }
+    if (clients.includes('web') && !clients.includes('mobile')) {
+      return t('chat.presenceOnlineWeb');
+    }
+    return t('chat.presenceOnline');
+  }
+  if (presence.lastSeenAt) {
+    return formatLastSeenStatus(presence.lastSeenAt, t, nowMs);
+  }
+  return '';
+}
+
+export function getGroupPresenceSubtitle(
+  conv: Pick<IChatConversation, 'memberCount' | 'members'>,
+  presenceByUserId: Record<string, IChatPresenceStatus> | undefined,
+  t: ChatTranslateFn,
+): { text: string; onlineCount: number } {
+  const count = conv.memberCount || conv.members?.length || 0;
+  const onlineCount = countGroupOnlineMembers(conv, presenceByUserId);
+  if (onlineCount >= 1) {
+    return {
+      text: t('chat.membersWithOnlineCount', { count, onlineCount }),
+      onlineCount,
+    };
+  }
+  return {
+    text: t('chat.membersCount', { count }),
+    onlineCount: 0,
+  };
 }

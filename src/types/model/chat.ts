@@ -2,12 +2,42 @@ import type { IChatCall } from '@/types/model/call';
 
 export type ChatConversationKind = 'direct' | 'group';
 
+export type ChatPresenceClient = 'web' | 'mobile';
+
+export interface IChatPresenceStatus {
+  userId: string;
+  isOnline: boolean;
+  onlineClients: ChatPresenceClient[];
+  lastSeenAt: string | null;
+}
+
+export interface IChatPresenceHeartbeatPayload {
+  sessionId: string;
+  client: ChatPresenceClient;
+  active: boolean;
+}
+
+export interface IChatPresenceHeartbeatResponse {
+  ok: boolean;
+  userId: string;
+  isOnline: boolean;
+  onlineClients: ChatPresenceClient[];
+  lastSeenAt: string | null;
+}
+
+export interface IChatPresenceMapResponse {
+  presence: Record<string, IChatPresenceStatus>;
+}
+
 export interface IChatUserDirectory {
   id: string;
   username: string;
   fullName: string;
   avatarUrl: string;
   nickname?: string | null;
+  isOnline?: boolean;
+  lastSeenAt?: string | null;
+  onlineClients?: ChatPresenceClient[];
 }
 
 export interface IChatParticipant {
@@ -17,7 +47,13 @@ export interface IChatParticipant {
   avatarUrl: string;
   role: string;
   nickname?: string | null;
+  isOnline?: boolean;
+  lastSeenAt?: string | null;
+  onlineClients?: ChatPresenceClient[];
 }
+
+export type IChatUserSummary = IChatUserDirectory;
+export type IChatMember = IChatParticipant;
 
 export interface ISharedPostPreview {
   id: string;
@@ -169,6 +205,7 @@ export type ChatStreamEventKind =
   | 'conversation_created'
   | 'conversation_updated'
   | 'conversation_read'
+  | 'presence_updated'
   | 'call_started'
   | 'call_updated'
   | 'call_ended';
@@ -179,7 +216,7 @@ export interface IChatStreamConnectedEvent {
 
 export interface IChatStreamEvent {
   kind: ChatStreamEventKind;
-  totalUnread: number;
+  totalUnread?: number;
   conversation?: IChatConversation;
   message?: IChatMessage;
   call?: IChatCall;
@@ -191,6 +228,11 @@ export interface IChatStreamEvent {
   emoji?: string;
   reacted?: boolean;
   reactions?: IChatReactionSummary[];
+  userId?: string;
+  isOnline?: boolean;
+  onlineClients?: ChatPresenceClient[];
+  lastSeenAt?: string | null;
+  presence?: IChatPresenceStatus;
 }
 
 export interface IChatPostAuthorPreview {

@@ -11,9 +11,10 @@ import {
   getMemberDisplayName,
   getMemberNickname,
   getMemberRealName,
+  resolveUserPresence,
 } from '@/components/chat/chatHelpers';
 
-import { useChatActions } from '@/providers/ChatProvider';
+import { useChatActions, useChatStore } from '@/providers/ChatProvider';
 import { GROUP_NICKNAME_MAX_LENGTH } from '@/requests/chat';
 import { isApiError } from '@/utils/error';
 
@@ -32,6 +33,7 @@ export default function GroupMemberList({
 }: GroupMemberListProps) {
   const { t } = useTranslation();
   const { updateMemberNickname } = useChatActions();
+  const { presenceByUserId } = useChatStore();
 
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [draftNickname, setDraftNickname] = useState('');
@@ -169,6 +171,8 @@ export default function GroupMemberList({
           t('chat.memberFallback'),
         );
         const secondaryLabel = getGroupMemberSecondaryLabel(member);
+        const memberPresence = resolveUserPresence(member, presenceByUserId);
+        const isMemberOnline = Boolean(memberPresence?.isOnline);
         const isEditing = editingMemberId === member.id;
         const isSaving = savingMemberId === member.id;
 
@@ -182,7 +186,11 @@ export default function GroupMemberList({
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-1.5">
-                  <ChatUserAvatar user={member} size="xs" />
+                  <ChatUserAvatar
+                    user={member}
+                    size="xs"
+                    showOnlineDot={isMemberOnline}
+                  />
                   <span className="truncate text-[11px] font-semibold text-[var(--color-01)]">
                     {realName}
                   </span>
@@ -276,15 +284,26 @@ export default function GroupMemberList({
                 compact ? 'gap-2' : 'gap-2.5'
               }`}
             >
-              <ChatUserAvatar user={member} size={compact ? 'xs' : 'sm'} />
+              <ChatUserAvatar
+                user={member}
+                size={compact ? 'xs' : 'sm'}
+                showOnlineDot={isMemberOnline}
+              />
               <div className="min-w-0 flex-1">
-                <p
-                  className={`truncate font-semibold text-[var(--color-01)] ${
-                    compact ? 'text-[11px]' : 'text-xs'
-                  }`}
-                >
-                  {primaryName}
-                </p>
+                <div className="flex items-center gap-1.5">
+                  <p
+                    className={`truncate font-semibold text-[var(--color-01)] ${
+                      compact ? 'text-[11px]' : 'text-xs'
+                    }`}
+                  >
+                    {primaryName}
+                  </p>
+                  {isMemberOnline && (
+                    <span className="shrink-0 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                      {t('chat.presenceOnline')}
+                    </span>
+                  )}
+                </div>
                 {secondaryLabel && (
                   <p
                     className={`truncate text-[var(--color-05)] ${

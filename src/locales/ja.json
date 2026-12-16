@@ -421,7 +421,19 @@
     "nicknameSavedFeedback": "メンバーのニックネームを更新しました",
     "nicknameClearedFeedback": "メンバーのニックネームをリセットしました",
     "nicknameSaveError": "ニックネームを更新できませんでした。もう一度お試しください。",
-    "nicknameOriginalTooltip": "{{nickname}}（{{realName}}）"
+    "nicknameOriginalTooltip": "{{nickname}}（{{realName}}）",
+    "reactTriggerAria": "メッセージにリアクション",
+    "dismissReactionsAria": "リアクションバーを閉じる",
+    "presenceOnline": "オンライン",
+    "presenceOnlineApp": "オンライン · アプリ",
+    "presenceOnlineWeb": "オンライン · Web",
+    "presenceOffline": "オフライン",
+    "presenceActiveJustNow": "たった今オンライン",
+    "presenceActiveMinutesAgo": "{{count}}分前にオンライン",
+    "presenceActiveHoursAgo": "{{count}}時間前にオンライン",
+    "presenceActiveDaysAgo": "{{count}}日前にオンライン",
+    "presenceActiveWeeksAgo": "{{count}}週間前にオンライン",
+    "membersWithOnlineCount": "{{count}}人のメンバー · {{onlineCount}}人がオンライン"
   },
   "pages": {
     "posts": {

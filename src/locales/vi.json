@@ -421,7 +421,19 @@
     "nicknameSavedFeedback": "Đã cập nhật biệt danh thành viên",
     "nicknameClearedFeedback": "Đã xóa biệt danh thành viên",
     "nicknameSaveError": "Không thể cập nhật biệt danh. Bạn thử lại nhé.",
-    "nicknameOriginalTooltip": "{{nickname}} ({{realName}})"
+    "nicknameOriginalTooltip": "{{nickname}} ({{realName}})",
+    "reactTriggerAria": "Thả biểu cảm cho tin nhắn",
+    "dismissReactionsAria": "Đóng thanh biểu cảm",
+    "presenceOnline": "Đang hoạt động",
+    "presenceOnlineApp": "Đang hoạt động · App",
+    "presenceOnlineWeb": "Đang hoạt động · Web",
+    "presenceOffline": "Ngoại tuyến",
+    "presenceActiveJustNow": "Hoạt động vừa xong",
+    "presenceActiveMinutesAgo": "Hoạt động {{count}} phút trước",
+    "presenceActiveHoursAgo": "Hoạt động {{count}} giờ trước",
+    "presenceActiveDaysAgo": "Hoạt động {{count}} ngày trước",
+    "presenceActiveWeeksAgo": "Hoạt động {{count}} tuần trước",
+    "membersWithOnlineCount": "{{count}} thành viên · {{onlineCount}} đang hoạt động"
   },
   "pages": {
     "posts": {

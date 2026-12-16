@@ -59,16 +59,22 @@ import {
 import ChatEmojiPickerPopover from '@/components/chat/ChatEmojiPickerPopover';
 import {
   formatConversationLastMessagePreview,
+  formatDirectPresenceLabel,
   formatUnreadBadge,
   getConversationDisplayTitle,
   getConversationSubtitle,
+  getGroupPresenceSubtitle,
   resolveMessageSenderDisplayName,
   resolveMessageSenderOriginalIdentity,
+  resolveUserPresence,
 } from '@/components/chat/chatHelpers';
 import ChatMessageAttachments from '@/components/chat/ChatMessageAttachments';
 import {
   ChatMessageReactionBar,
   ChatMessageReactionPills,
+  ChatMessageReactionScrim,
+  ChatMessageReactionTriggerButton,
+  useMessageReactionLongPress,
 } from '@/components/chat/ChatMessageReactions';
 import ChatStickerMessage from '@/components/chat/ChatStickerMessage';
 import GroupAddMembersPicker from '@/components/chat/GroupAddMembersPicker';
@@ -98,15 +104,6 @@ function normalizeClipboardFile(file: File, index: number): File {
   return new File([file], `pasted-image-${Date.now()}-${index}.${ext}`, {
     type: file.type || 'image/png',
   });
-}
-
-function isInteractiveMessageTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  return Boolean(
-    target.closest(
-      'a, button, input, textarea, [role="button"], [role="dialog"]',
-    ),
-  );
 }
 
 interface DockChatComposerHandle {
@@ -729,6 +726,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
     conversationsError,
     totalUnread,
     isConnected,
+    presenceByUserId,
     messagesByConversation,
     loadingMessagesByConversation,
     activeConversationId,
@@ -777,13 +775,20 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
   const [showDockAddMembers, setShowDockAddMembers] = useState(false);
   const [memberFeedback, setMemberFeedback] = useState('');
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
-  const [activeReactionMsgId, setActiveReactionMsgId] = useState<string | null>(
-    null,
-  );
+  const {
+    activeReactionMsgId,
+    openReactionForMessage,
+    closeReactionBar,
+    cancelLongPress,
+    registerBubbleRef,
+    getAnchorEl,
+    getMessageGestureProps,
+  } = useMessageReactionLongPress(`${activeConversationId ?? ''}:${dockView}`);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [isMobileDock, setIsMobileDock] = useState(false);
 
+  const dockSectionRef = useRef<HTMLElement | null>(null);
   const dockComposerRef = useRef<DockChatComposerHandle | null>(null);
   const dragDepthRef = useRef<number>(0);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -916,7 +921,6 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
     setShowGroupMembers(false);
     setShowDockAddMembers(false);
     setMemberFeedback('');
-    setActiveReactionMsgId(null);
     setIsDraggingFiles(false);
     dragDepthRef.current = 0;
     if (feedbackTimerRef.current) {
@@ -1133,6 +1137,29 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
 
   const unreadBadge = formatUnreadBadge(totalUnread);
   const recentPreviewConversations = conversations.slice(0, 2);
+  const activePeerPresence =
+    activeConversation?.kind === 'direct'
+      ? resolveUserPresence(activeConversation.peerUser, presenceByUserId)
+      : null;
+  const activePeerIsOnline = Boolean(activePeerPresence?.isOnline);
+  const activeDirectPresenceLabel = formatDirectPresenceLabel(
+    activePeerPresence,
+    t,
+    nowMs,
+  );
+  const activeGroupPresence =
+    activeConversation?.kind === 'group'
+      ? getGroupPresenceSubtitle(activeConversation, presenceByUserId, t)
+      : null;
+  const activeReactionMsg = activeReactionMsgId
+    ? activeMessages.find((m) => m.id === activeReactionMsgId) || null
+    : null;
+  const activeReactionMsgIsOwn = Boolean(
+    activeReactionMsg &&
+      ((Boolean(currentUserId) &&
+        activeReactionMsg.sender?.id === currentUserId) ||
+        isOptimisticStickerMessageId(activeReactionMsg.id)),
+  );
 
   return (
     <div className="cv-no-print print:hidden">
@@ -1213,6 +1240,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
       {/* EXPANDED FLOATING CHAT BOX (bottom sheet on mobile, right dock on >= sm) */}
       {dockOpen && isAuthenticated && (
         <section
+          ref={dockSectionRef}
           aria-label={t('chat.chatBoxAria')}
           style={
             mobileViewport?.isKeyboardOverlay
@@ -1256,8 +1284,27 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                         <p className="truncate text-sm font-bold leading-tight text-[var(--color-01)]">
                           {getConversationDisplayTitle(activeConversation, t)}
                         </p>
-                        <p className="truncate text-[11px] text-[var(--color-05)]">
-                          {getConversationSubtitle(activeConversation, t)}
+                        <p
+                          data-chat-presence-status={
+                            activeGroupPresence &&
+                            activeGroupPresence.onlineCount >= 1
+                              ? 'online'
+                              : 'offline'
+                          }
+                          className="flex items-center gap-1 truncate text-[11px] text-[var(--color-05)]"
+                        >
+                          {activeGroupPresence &&
+                            activeGroupPresence.onlineCount >= 1 && (
+                              <span
+                                aria-hidden="true"
+                                className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
+                              />
+                            )}
+                          <span className="truncate">
+                            {activeGroupPresence
+                              ? activeGroupPresence.text
+                              : getConversationSubtitle(activeConversation, t)}
+                          </span>
                         </p>
                       </div>
                     </button>
@@ -1266,14 +1313,32 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                       <ChatConversationAvatar
                         conversation={activeConversation}
                         size="sm"
-                        showOnlineDot={isConnected}
+                        showOnlineDot={activePeerIsOnline}
                       />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-bold leading-tight text-[var(--color-01)]">
                           {getConversationDisplayTitle(activeConversation, t)}
                         </p>
-                        <p className="truncate text-[11px] text-[var(--color-05)]">
-                          {getConversationSubtitle(activeConversation, t)}
+                        <p
+                          data-chat-presence-status={
+                            activePeerIsOnline ? 'online' : 'offline'
+                          }
+                          className={`flex items-center gap-1 truncate text-[11px] ${
+                            activePeerIsOnline
+                              ? 'font-medium text-emerald-600 dark:text-emerald-400'
+                              : 'text-[var(--color-05)]'
+                          }`}
+                        >
+                          {activePeerIsOnline && (
+                            <span
+                              aria-hidden="true"
+                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
+                            />
+                          )}
+                          <span className="truncate">
+                            {activeDirectPresenceLabel ||
+                              getConversationSubtitle(activeConversation, t)}
+                          </span>
                         </p>
                       </div>
                     </>
@@ -1499,7 +1564,14 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                                 : 'hover:bg-foreground/10'
                             }`}
                           >
-                            <ChatUserAvatar user={user} size="xs" />
+                            <ChatUserAvatar
+                              user={user}
+                              size="xs"
+                              showOnlineDot={Boolean(
+                                resolveUserPresence(user, presenceByUserId)
+                                  ?.isOnline,
+                              )}
+                            />
                             <div className="min-w-0 flex-1">
                               <p className="truncate font-medium text-[var(--color-01)]">
                                 {user.fullName || user.username}
@@ -1609,27 +1681,44 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                       </p>
                     ) : (
                       <div className="space-y-0.5">
-                        {userSearchResults.map((user) => (
-                          <button
-                            key={user.id}
-                            type="button"
-                            onClick={() => handleStartDirectFromSearch(user.id)}
-                            className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-foreground/10"
-                          >
-                            <ChatUserAvatar user={user} size="sm" />
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-xs font-semibold text-[var(--color-01)]">
-                                {user.fullName || user.username}
-                              </p>
-                              <p className="truncate text-[11px] text-[var(--color-05)]">
-                                @{user.username}
-                              </p>
-                            </div>
-                            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-[var(--color-02)]">
-                              {t('chat.dmShortBtn')}
-                            </span>
-                          </button>
-                        ))}
+                        {userSearchResults.map((user) => {
+                          const isUserOnline = Boolean(
+                            resolveUserPresence(user, presenceByUserId)
+                              ?.isOnline,
+                          );
+                          return (
+                            <button
+                              key={user.id}
+                              type="button"
+                              onClick={() =>
+                                handleStartDirectFromSearch(user.id)
+                              }
+                              className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-foreground/10"
+                            >
+                              <ChatUserAvatar
+                                user={user}
+                                size="sm"
+                                showOnlineDot={isUserOnline}
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-xs font-semibold text-[var(--color-01)]">
+                                  {user.fullName || user.username}
+                                </p>
+                                <p className="truncate text-[11px] text-[var(--color-05)]">
+                                  <span>@{user.username}</span>
+                                  {isUserOnline && (
+                                    <span className="ml-1 font-medium text-emerald-600 dark:text-emerald-400">
+                                      · {t('chat.presenceOnline')}
+                                    </span>
+                                  )}
+                                </p>
+                              </div>
+                              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-[var(--color-02)]">
+                                {t('chat.dmShortBtn')}
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -1681,6 +1770,12 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                   <div className="space-y-0.5">
                     {filteredConversations.map((conv) => {
                       const hasUnread = (conv.unreadCount || 0) > 0;
+                      const peerIsOnline =
+                        conv.kind === 'direct' &&
+                        Boolean(
+                          resolveUserPresence(conv.peerUser, presenceByUserId)
+                            ?.isOnline,
+                        );
                       return (
                         <button
                           key={conv.id}
@@ -1693,6 +1788,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                           <ChatConversationAvatar
                             conversation={conv}
                             size="md"
+                            showOnlineDot={peerIsOnline}
                           />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-2">
@@ -1884,9 +1980,9 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
               {/* Message Feed */}
               <div
                 ref={messagesContainerRef}
-                onScroll={handleMessagesScroll}
-                onClick={() => {
-                  if (activeReactionMsgId) setActiveReactionMsgId(null);
+                onScroll={() => {
+                  cancelLongPress();
+                  handleMessagesScroll();
                 }}
                 data-chat-messages-scroll="dock"
                 className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-3 py-4"
@@ -1958,6 +2054,10 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                     <ChatConversationAvatar
                       conversation={activeConversation}
                       size="lg"
+                      showOnlineDot={
+                        activeConversation.kind === 'direct' &&
+                        activePeerIsOnline
+                      }
                     />
                     <p className="mt-2.5 text-sm font-semibold text-[var(--color-01)]">
                       {getConversationDisplayTitle(activeConversation, t)}
@@ -1980,12 +2080,14 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                     )}
                   </div>
                 ) : (
-                  activeMessages.map((msg, msgIndex) => {
+                  activeMessages.map((msg) => {
                     const isOptimistic = isOptimisticStickerMessageId(msg.id);
                     const isOwn =
                       (Boolean(currentUserId) &&
                         msg.sender?.id === currentUserId) ||
                       isOptimistic;
+                    const isReactionSelected =
+                      !isOptimistic && activeReactionMsgId === msg.id;
                     const senderName = resolveMessageSenderDisplayName(
                       msg,
                       activeConversation,
@@ -2017,7 +2119,9 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                         key={msg.clientKey || msg.id}
                         className={`flex flex-col gap-1 ${
                           isOwn ? 'items-end' : 'items-start'
-                        } ${hasReactions ? 'mb-1.5' : ''}`}
+                        } ${hasReactions ? 'mb-1.5' : ''} ${
+                          isReactionSelected ? 'relative z-[60]' : ''
+                        }`}
                       >
                         {!isOwn && activeConversation.kind === 'group' && (
                           <span
@@ -2044,82 +2148,77 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                             </span>
                           )}
                           <div
-                            onClick={(e) => {
-                              if (isOptimistic) return;
-                              if (isInteractiveMessageTarget(e.target)) return;
-                              const selection =
-                                typeof window !== 'undefined'
-                                  ? window.getSelection()?.toString()
-                                  : '';
-                              if (selection) return;
-                              e.stopPropagation();
-                              setActiveReactionMsgId((prev) =>
-                                prev === msg.id ? null : msg.id,
-                              );
-                            }}
                             className={`group/msg relative flex min-w-0 max-w-[85%] flex-col sm:max-w-[80%] ${
                               isOwn ? 'items-end' : 'items-start'
                             }`}
                           >
-                            {!isOptimistic && (
-                              <ChatMessageReactionBar
-                                isOwnMessage={isOwn}
-                                compact
-                                isFirstMessage={msgIndex === 0}
-                                forceOpen={activeReactionMsgId === msg.id}
-                                onSelectEmoji={(emoji) =>
-                                  void toggleMessageReaction(
-                                    activeConversation.id,
-                                    msg.id,
-                                    emoji,
-                                  )
-                                }
-                                onCloseForceOpen={() =>
-                                  setActiveReactionMsgId((prev) =>
-                                    prev === msg.id ? null : prev,
-                                  )
-                                }
-                              />
-                            )}
-
                             <div
-                              className={`flex max-w-full flex-col gap-1 ${
-                                isOwn ? 'items-end' : 'items-start'
+                              className={`flex max-w-full items-center gap-1 ${
+                                isOwn ? 'flex-row-reverse' : 'flex-row'
                               }`}
                             >
-                              {hasSticker && msg.sticker && (
-                                <ChatStickerMessage
-                                  sticker={msg.sticker}
-                                  compact
-                                  isOptimistic={isOptimistic}
-                                />
-                              )}
+                              <div
+                                ref={(el) => registerBubbleRef(msg.id, el)}
+                                data-message-id={msg.id}
+                                data-message-selected={
+                                  isReactionSelected ? 'true' : undefined
+                                }
+                                {...getMessageGestureProps(
+                                  msg.id,
+                                  isOptimistic,
+                                )}
+                                className={`flex max-w-full flex-col gap-1 transition-all duration-150 [-webkit-touch-callout:none] [touch-action:pan-y] ${
+                                  isOwn ? 'items-end' : 'items-start'
+                                } ${
+                                  isReactionSelected
+                                    ? 'scale-[1.015] rounded-2xl shadow-[0_12px_28px_-6px_hsl(var(--primary)/0.4)] ring-2 ring-[var(--color-02)]/75'
+                                    : ''
+                                }`}
+                              >
+                                {hasSticker && msg.sticker && (
+                                  <ChatStickerMessage
+                                    sticker={msg.sticker}
+                                    compact
+                                    isOptimistic={isOptimistic}
+                                  />
+                                )}
 
-                              {hasText && (
-                                <div
-                                  className={`max-w-full whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[13px] leading-relaxed [overflow-wrap:anywhere] ${
-                                    isOwn
-                                      ? 'rounded-tr-md bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
-                                      : 'rounded-tl-md bg-muted text-[var(--color-01)]'
-                                  }`}
-                                >
-                                  {msg.content}
-                                </div>
-                              )}
+                                {hasText && (
+                                  <div
+                                    className={`max-w-full whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[13px] leading-relaxed [overflow-wrap:anywhere] ${
+                                      isOwn
+                                        ? 'rounded-tr-md bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
+                                        : 'rounded-tl-md bg-muted text-[var(--color-01)]'
+                                    }`}
+                                  >
+                                    {msg.content}
+                                  </div>
+                                )}
 
-                              {hasAttachments && msg.attachments && (
-                                <ChatMessageAttachments
-                                  attachments={msg.attachments}
-                                  isOwnMessage={isOwn}
-                                  compact
-                                />
-                              )}
+                                {hasAttachments && msg.attachments && (
+                                  <ChatMessageAttachments
+                                    attachments={msg.attachments}
+                                    isOwnMessage={isOwn}
+                                    compact
+                                  />
+                                )}
 
-                              {msg.sharedPost && (
-                                <SharedPostCard
-                                  post={msg.sharedPost}
-                                  isOwnMessage={isOwn}
+                                {msg.sharedPost && (
+                                  <SharedPostCard
+                                    post={msg.sharedPost}
+                                    isOwnMessage={isOwn}
+                                    compact
+                                  />
+                                )}
+                              </div>
+
+                              {!isOptimistic && !isReactionSelected && (
+                                <ChatMessageReactionTriggerButton
                                   compact
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openReactionForMessage(msg.id);
+                                  }}
                                 />
                               )}
                             </div>
@@ -2176,6 +2275,29 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
               />
             </div>
           )}
+
+          <ChatMessageReactionScrim
+            open={dockView === 'thread' && Boolean(activeReactionMsg)}
+            contained
+            onDismiss={closeReactionBar}
+          />
+          <ChatMessageReactionBar
+            open={dockView === 'thread' && Boolean(activeReactionMsg)}
+            anchorEl={getAnchorEl(activeReactionMsgId)}
+            boundaryEl={dockSectionRef.current}
+            isOwnMessage={activeReactionMsgIsOwn}
+            compact
+            reactions={activeReactionMsg?.reactions}
+            onSelectEmoji={(emoji) => {
+              if (!activeConversation || !activeReactionMsg) return;
+              void toggleMessageReaction(
+                activeConversation.id,
+                activeReactionMsg.id,
+                emoji,
+              );
+            }}
+            onDismiss={closeReactionBar}
+          />
         </section>
       )}
     </div>

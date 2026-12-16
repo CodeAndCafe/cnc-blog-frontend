@@ -26,6 +26,7 @@ import {
   getConversationSubtitle,
   getPostAuthorDisplay,
   getPostShareRef,
+  resolveUserPresence,
 } from '@/components/chat/chatHelpers';
 
 import { useChat } from '@/providers/ChatProvider';
@@ -43,6 +44,7 @@ export default function ForwardPostModal() {
     mounted,
     currentUserId,
     conversations,
+    presenceByUserId,
     forwardModalPost,
     forwardModalHint,
     closeForwardModal,
@@ -485,7 +487,14 @@ export default function ForwardPostModal() {
                                   : 'hover:bg-foreground/10'
                               }`}
                             >
-                              <ChatUserAvatar user={user} size="xs" />
+                              <ChatUserAvatar
+                                user={user}
+                                size="xs"
+                                showOnlineDot={Boolean(
+                                  resolveUserPresence(user, presenceByUserId)
+                                    ?.isOnline,
+                                )}
+                              />
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-xs font-medium text-[var(--color-01)]">
                                   {user.fullName || user.username}
@@ -561,7 +570,14 @@ export default function ForwardPostModal() {
                             : 'border-foreground/15 hover:bg-foreground/[0.06]'
                         }`}
                       >
-                        <ChatConversationAvatar conversation={conv} size="sm" />
+                        <ChatConversationAvatar
+                          conversation={conv}
+                          size="sm"
+                          showOnlineDot={Boolean(
+                            resolveUserPresence(conv.peerUser, presenceByUserId)
+                              ?.isOnline,
+                          )}
+                        />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-[var(--color-01)]">
                             {getConversationDisplayTitle(conv, t)}
@@ -608,7 +624,14 @@ export default function ForwardPostModal() {
                             : 'border-foreground/15 hover:bg-foreground/[0.06]'
                         }`}
                       >
-                        <ChatConversationAvatar conversation={conv} size="sm" />
+                        <ChatConversationAvatar
+                          conversation={conv}
+                          size="sm"
+                          showOnlineDot={Boolean(
+                            resolveUserPresence(conv.peerUser, presenceByUserId)
+                              ?.isOnline,
+                          )}
+                        />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-[var(--color-01)]">
                             {getConversationDisplayTitle(conv, t)}
@@ -661,7 +684,14 @@ export default function ForwardPostModal() {
                             : 'border-foreground/15 hover:bg-foreground/[0.06]'
                         }`}
                       >
-                        <ChatUserAvatar user={user} size="sm" />
+                        <ChatUserAvatar
+                          user={user}
+                          size="sm"
+                          showOnlineDot={Boolean(
+                            resolveUserPresence(user, presenceByUserId)
+                              ?.isOnline,
+                          )}
+                        />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-[var(--color-01)]">
                             {user.fullName || user.username}

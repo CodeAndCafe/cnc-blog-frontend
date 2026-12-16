@@ -421,7 +421,19 @@
     "nicknameSavedFeedback": "Member nickname updated",
     "nicknameClearedFeedback": "Member nickname cleared",
     "nicknameSaveError": "Could not update nickname. Please try again.",
-    "nicknameOriginalTooltip": "{{nickname}} ({{realName}})"
+    "nicknameOriginalTooltip": "{{nickname}} ({{realName}})",
+    "reactTriggerAria": "React to message",
+    "dismissReactionsAria": "Dismiss reaction bar",
+    "presenceOnline": "Active now",
+    "presenceOnlineApp": "Active now · App",
+    "presenceOnlineWeb": "Active now · Web",
+    "presenceOffline": "Offline",
+    "presenceActiveJustNow": "Active just now",
+    "presenceActiveMinutesAgo": "Active {{count}}m ago",
+    "presenceActiveHoursAgo": "Active {{count}}h ago",
+    "presenceActiveDaysAgo": "Active {{count}}d ago",
+    "presenceActiveWeeksAgo": "Active {{count}}w ago",
+    "membersWithOnlineCount": "{{count}} members · {{onlineCount}} active"
   },
   "pages": {
     "posts": {

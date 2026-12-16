@@ -8,6 +8,9 @@ import type {
   IChatConversationResponse,
   IChatConversationsResponse,
   IChatMessagesResponse,
+  IChatPresenceHeartbeatPayload,
+  IChatPresenceHeartbeatResponse,
+  IChatPresenceMapResponse,
   IChatStickersCatalogResponse,
   IChatUsersResponse,
   IForwardPostPayload,
@@ -358,6 +361,73 @@ export const markChatConversationReadRequest = (conversationId: string) => {
     .then((res) => res.data);
 };
 
-export const getChatStreamUrl = (token: string): string => {
-  return `${getRuntimeApiUrl()}${API_URL.CHAT}/stream?token=${encodeURIComponent(token)}`;
+export const sendChatPresenceHeartbeatRequest = (
+  payload: IChatPresenceHeartbeatPayload,
+) => {
+  return axios
+    .post<IChatPresenceHeartbeatResponse>(
+      `${API_URL.CHAT}/presence/heartbeat`,
+      payload,
+    )
+    .then((res) => res.data);
+};
+
+/**
+ * Fire-and-forget presence heartbeat using `fetch(..., { keepalive: true })`
+ * so `visibilitychange` (hidden), `pagehide`, `beforeunload`, and logout
+ * reliably flip the session offline even as the tab closes.
+ */
+export const sendChatPresenceHeartbeatKeepalive = (
+  payload: IChatPresenceHeartbeatPayload,
+  token?: string | null,
+): void => {
+  if (typeof window === 'undefined' || typeof fetch !== 'function') return;
+  const resolvedToken = (token ?? getChatAuthToken()).trim();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (resolvedToken) {
+    headers.Authorization = `Bearer ${resolvedToken}`;
+  }
+  const url = `${getRuntimeApiUrl()}${API_URL.CHAT}/presence/heartbeat`;
+  try {
+    void fetch(url, {
+      method: 'POST',
+      keepalive: true,
+      credentials: 'include',
+      headers,
+      body: JSON.stringify(payload),
+    }).catch(() => undefined);
+  } catch {
+    // Ignore unload-time fetch errors
+  }
+};
+
+export const getChatPresenceRequest = (userIds?: string[]) => {
+  const cleaned = Array.isArray(userIds)
+    ? userIds.map((id) => id.trim()).filter(Boolean)
+    : [];
+  return axios
+    .get<IChatPresenceMapResponse>(`${API_URL.CHAT}/presence`, {
+      params: cleaned.length > 0 ? { userIds: cleaned.join(',') } : undefined,
+    })
+    .then((res) => res.data);
+};
+
+export const getChatStreamUrl = (
+  token: string,
+  opts?: {
+    sessionId?: string;
+    presence?: 'active' | 'background';
+  },
+): string => {
+  const params = new URLSearchParams();
+  params.set('token', token);
+  if (opts?.presence) {
+    params.set('presence', opts.presence);
+  }
+  if (opts?.sessionId) {
+    params.set('sessionId', opts.sessionId);
+  }
+  return `${getRuntimeApiUrl()}${API_URL.CHAT}/stream?${params.toString()}`;
 };

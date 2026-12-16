@@ -63,11 +63,14 @@ import {
 import ChatEmojiPickerPopover from '@/components/chat/ChatEmojiPickerPopover';
 import {
   formatConversationLastMessagePreview,
+  formatDirectPresenceLabel,
   formatUnreadBadge,
   getConversationDisplayTitle,
   getConversationSubtitle,
+  getGroupPresenceSubtitle,
   resolveMessageSenderDisplayName,
   resolveMessageSenderOriginalIdentity,
+  resolveUserPresence,
 } from '@/components/chat/chatHelpers';
 import ChatMessageAttachments, {
   AuthenticatedImageTile,
@@ -78,6 +81,9 @@ import ChatMessageAttachments, {
 import {
   ChatMessageReactionBar,
   ChatMessageReactionPills,
+  ChatMessageReactionScrim,
+  ChatMessageReactionTriggerButton,
+  useMessageReactionLongPress,
 } from '@/components/chat/ChatMessageReactions';
 import ChatStickerMessage from '@/components/chat/ChatStickerMessage';
 import GroupAddMembersPicker from '@/components/chat/GroupAddMembersPicker';
@@ -114,15 +120,6 @@ function normalizeClipboardFile(file: File, index: number): File {
   return new File([file], `pasted-image-${Date.now()}-${index}.${ext}`, {
     type: file.type || 'image/png',
   });
-}
-
-function isInteractiveMessageTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  return Boolean(
-    target.closest(
-      'a, button, input, textarea, [role="button"], [role="dialog"]',
-    ),
-  );
 }
 
 interface MessengerChatComposerHandle {
@@ -761,6 +758,7 @@ export default function MessengerWorkspace() {
     sessionVersion,
     totalUnread,
     isConnected,
+    presenceByUserId,
     messagesByConversation,
     loadingMessagesByConversation,
     activeConversationId,
@@ -810,14 +808,20 @@ export default function MessengerWorkspace() {
   const [showAddMembers, setShowAddMembers] = useState(false);
   const [memberFeedback, setMemberFeedback] = useState('');
 
-  // Attachments drag-and-drop, info media lightbox, and touch reaction toggle
+  // Attachments drag-and-drop, info media lightbox, and long-press reactions
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [infoLightboxIndex, setInfoLightboxIndex] = useState<number | null>(
     null,
   );
-  const [activeReactionMsgId, setActiveReactionMsgId] = useState<string | null>(
-    null,
-  );
+  const {
+    activeReactionMsgId,
+    openReactionForMessage,
+    closeReactionBar,
+    cancelLongPress,
+    registerBubbleRef,
+    getAnchorEl,
+    getMessageGestureProps,
+  } = useMessageReactionLongPress(activeConversationId);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -1024,7 +1028,6 @@ export default function MessengerWorkspace() {
     setMobileShowInfo(false);
     setMemberFeedback('');
     setInfoLightboxIndex(null);
-    setActiveReactionMsgId(null);
     setIsDraggingFiles(false);
     dragDepthRef.current = 0;
     if (feedbackTimerRef.current) {
@@ -1427,6 +1430,29 @@ export default function MessengerWorkspace() {
   }
 
   const peerUsername = activeConversation?.peerUser?.username || '';
+  const activePeerPresence =
+    activeConversation?.kind === 'direct'
+      ? resolveUserPresence(activeConversation.peerUser, presenceByUserId)
+      : null;
+  const activePeerIsOnline = Boolean(activePeerPresence?.isOnline);
+  const activeDirectPresenceLabel = formatDirectPresenceLabel(
+    activePeerPresence,
+    t,
+    nowMs,
+  );
+  const activeGroupPresence =
+    activeConversation?.kind === 'group'
+      ? getGroupPresenceSubtitle(activeConversation, presenceByUserId, t)
+      : null;
+  const activeReactionMsg = activeReactionMsgId
+    ? activeMessages.find((m) => m.id === activeReactionMsgId) || null
+    : null;
+  const activeReactionMsgIsOwn = Boolean(
+    activeReactionMsg &&
+      ((Boolean(currentUserId) &&
+        activeReactionMsg.sender?.id === currentUserId) ||
+        isOptimisticStickerMessageId(activeReactionMsg.id)),
+  );
   const isThreadLoading =
     !mounted ||
     (!hasLoadedConversations && conversations.length === 0) ||
@@ -1455,7 +1481,7 @@ export default function MessengerWorkspace() {
               <ChatConversationAvatar
                 conversation={activeConversation}
                 size="lg"
-                showOnlineDot={isConnected}
+                showOnlineDot={activePeerIsOnline}
               />
               <h3 className="mt-3 text-base font-bold text-[var(--color-01)]">
                 {getConversationDisplayTitle(activeConversation, t)}
@@ -1463,6 +1489,23 @@ export default function MessengerWorkspace() {
               <p className="mt-0.5 text-xs text-[var(--color-05)]">
                 {getConversationSubtitle(activeConversation, t)}
               </p>
+              {activeDirectPresenceLabel && (
+                <p
+                  className={`mt-1 inline-flex items-center gap-1.5 text-xs font-medium ${
+                    activePeerIsOnline
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-[var(--color-05)]'
+                  }`}
+                >
+                  {activePeerIsOnline && (
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 rounded-full bg-emerald-500"
+                    />
+                  )}
+                  <span>{activeDirectPresenceLabel}</span>
+                </p>
+              )}
 
               {peerUsername && (
                 <Link
@@ -1871,7 +1914,13 @@ export default function MessengerWorkspace() {
                         checked ? 'bg-primary/15' : 'hover:bg-foreground/10'
                       }`}
                     >
-                      <ChatUserAvatar user={user} size="xs" />
+                      <ChatUserAvatar
+                        user={user}
+                        size="xs"
+                        showOnlineDot={Boolean(
+                          resolveUserPresence(user, presenceByUserId)?.isOnline,
+                        )}
+                      />
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium text-[var(--color-01)]">
                           {user.fullName || user.username}
@@ -1941,27 +1990,41 @@ export default function MessengerWorkspace() {
                 </p>
               ) : (
                 <div className="space-y-0.5">
-                  {directoryUsers.map((user) => (
-                    <button
-                      key={user.id}
-                      type="button"
-                      onClick={() => handleStartDirect(user.id)}
-                      className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-foreground/10"
-                    >
-                      <ChatUserAvatar user={user} size="sm" />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-[var(--color-01)]">
-                          {user.fullName || user.username}
-                        </p>
-                        <p className="truncate text-xs text-[var(--color-05)]">
-                          @{user.username}
-                        </p>
-                      </div>
-                      <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-[var(--color-02)]">
-                        {t('chat.messageBtn')}
-                      </span>
-                    </button>
-                  ))}
+                  {directoryUsers.map((user) => {
+                    const isUserOnline = Boolean(
+                      resolveUserPresence(user, presenceByUserId)?.isOnline,
+                    );
+                    return (
+                      <button
+                        key={user.id}
+                        type="button"
+                        onClick={() => handleStartDirect(user.id)}
+                        className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-foreground/10"
+                      >
+                        <ChatUserAvatar
+                          user={user}
+                          size="sm"
+                          showOnlineDot={isUserOnline}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-[var(--color-01)]">
+                            {user.fullName || user.username}
+                          </p>
+                          <p className="truncate text-xs text-[var(--color-05)]">
+                            <span>@{user.username}</span>
+                            {isUserOnline && (
+                              <span className="ml-1.5 font-medium text-emerald-600 dark:text-emerald-400">
+                                · {t('chat.presenceOnline')}
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                        <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-[var(--color-02)]">
+                          {t('chat.messageBtn')}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -2015,6 +2078,12 @@ export default function MessengerWorkspace() {
               {filteredConversations.map((conv) => {
                 const isSelected = conv.id === activeConversationId;
                 const hasUnread = (conv.unreadCount || 0) > 0;
+                const peerIsOnline =
+                  conv.kind === 'direct' &&
+                  Boolean(
+                    resolveUserPresence(conv.peerUser, presenceByUserId)
+                      ?.isOnline,
+                  );
                 return (
                   <button
                     key={conv.id}
@@ -2028,7 +2097,11 @@ export default function MessengerWorkspace() {
                           : 'hover:bg-foreground/[0.08]'
                     }`}
                   >
-                    <ChatConversationAvatar conversation={conv} size="md" />
+                    <ChatConversationAvatar
+                      conversation={conv}
+                      size="md"
+                      showOnlineDot={peerIsOnline}
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <p
@@ -2230,7 +2303,7 @@ export default function MessengerWorkspace() {
                   conversation={activeConversation}
                   size={isDesktop ? 'md' : 'sm'}
                   showOnlineDot={
-                    activeConversation.kind === 'direct' && isConnected
+                    activeConversation.kind === 'direct' && activePeerIsOnline
                   }
                 />
 
@@ -2238,19 +2311,83 @@ export default function MessengerWorkspace() {
                   <h2 className="truncate text-sm font-bold leading-tight text-[var(--color-01)] sm:text-base">
                     {getConversationDisplayTitle(activeConversation, t)}
                   </h2>
-                  <div className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-[var(--color-05)]">
-                    {activeConversation.kind === 'direct' && peerUsername ? (
-                      <Link
-                        to="/$username"
-                        params={{ username: peerUsername }}
-                        className="inline-flex min-w-0 max-w-full items-center gap-1 font-medium text-[var(--color-02)] hover:underline"
-                      >
-                        <span className="truncate">@{peerUsername}</span>
-                        <ExternalLink className="h-3 w-3 shrink-0" />
-                      </Link>
+                  <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-[var(--color-05)]">
+                    {activeConversation.kind === 'direct' ? (
+                      activeDirectPresenceLabel ? (
+                        <>
+                          <span
+                            data-chat-presence-status={
+                              activePeerIsOnline ? 'online' : 'offline'
+                            }
+                            className={`inline-flex min-w-0 items-center gap-1.5 truncate ${
+                              activePeerIsOnline
+                                ? 'font-medium text-emerald-600 dark:text-emerald-400'
+                                : 'text-[var(--color-05)]'
+                            }`}
+                          >
+                            {activePeerIsOnline && (
+                              <span
+                                aria-hidden="true"
+                                className="h-2 w-2 shrink-0 rounded-full bg-emerald-500"
+                              />
+                            )}
+                            <span className="truncate">
+                              {activeDirectPresenceLabel}
+                            </span>
+                          </span>
+                          {peerUsername && (
+                            <Link
+                              to="/$username"
+                              params={{ username: peerUsername }}
+                              className="hidden shrink-0 items-center gap-1 font-medium text-[var(--color-02)] hover:underline sm:inline-flex"
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="text-[var(--color-05)]"
+                              >
+                                ·
+                              </span>
+                              <span>@{peerUsername}</span>
+                              <ExternalLink className="h-3 w-3 shrink-0" />
+                            </Link>
+                          )}
+                        </>
+                      ) : peerUsername ? (
+                        <Link
+                          to="/$username"
+                          params={{ username: peerUsername }}
+                          className="inline-flex min-w-0 max-w-full items-center gap-1 font-medium text-[var(--color-02)] hover:underline"
+                        >
+                          <span className="truncate">@{peerUsername}</span>
+                          <ExternalLink className="h-3 w-3 shrink-0" />
+                        </Link>
+                      ) : (
+                        <span className="truncate">
+                          {getConversationSubtitle(activeConversation, t)}
+                        </span>
+                      )
                     ) : (
-                      <span className="truncate">
-                        {getConversationSubtitle(activeConversation, t)}
+                      <span
+                        data-chat-presence-status={
+                          activeGroupPresence &&
+                          activeGroupPresence.onlineCount >= 1
+                            ? 'online'
+                            : 'offline'
+                        }
+                        className="inline-flex min-w-0 items-center gap-1.5 truncate"
+                      >
+                        {activeGroupPresence &&
+                          activeGroupPresence.onlineCount >= 1 && (
+                            <span
+                              aria-hidden="true"
+                              className="h-2 w-2 shrink-0 rounded-full bg-emerald-500"
+                            />
+                          )}
+                        <span className="truncate">
+                          {activeGroupPresence
+                            ? activeGroupPresence.text
+                            : getConversationSubtitle(activeConversation, t)}
+                        </span>
                       </span>
                     )}
 
@@ -2364,9 +2501,9 @@ export default function MessengerWorkspace() {
             {/* Messages Scroll Area */}
             <div
               ref={messagesContainerRef}
-              onScroll={handleMessagesScroll}
-              onClick={() => {
-                if (activeReactionMsgId) setActiveReactionMsgId(null);
+              onScroll={() => {
+                cancelLongPress();
+                handleMessagesScroll();
               }}
               data-chat-messages-scroll="messenger"
               className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-5 sm:px-5"
@@ -2382,6 +2519,9 @@ export default function MessengerWorkspace() {
                   <ChatConversationAvatar
                     conversation={activeConversation}
                     size="lg"
+                    showOnlineDot={
+                      activeConversation.kind === 'direct' && activePeerIsOnline
+                    }
                   />
                   <p className="mt-3 text-base font-bold text-[var(--color-01)]">
                     {getConversationDisplayTitle(activeConversation, t)}
@@ -2401,12 +2541,14 @@ export default function MessengerWorkspace() {
                   )}
                 </div>
               ) : (
-                activeMessages.map((msg, msgIndex) => {
+                activeMessages.map((msg) => {
                   const isOptimistic = isOptimisticStickerMessageId(msg.id);
                   const isOwn =
                     (Boolean(currentUserId) &&
                       msg.sender?.id === currentUserId) ||
                     isOptimistic;
+                  const isReactionSelected =
+                    !isOptimistic && activeReactionMsgId === msg.id;
                   const senderName = resolveMessageSenderDisplayName(
                     msg,
                     activeConversation,
@@ -2438,7 +2580,9 @@ export default function MessengerWorkspace() {
                       key={msg.clientKey || msg.id}
                       className={`flex flex-col gap-1 ${
                         isOwn ? 'items-end' : 'items-start'
-                      } ${hasReactions ? 'mb-1.5' : ''}`}
+                      } ${hasReactions ? 'mb-1.5' : ''} ${
+                        isReactionSelected ? 'relative z-[60]' : ''
+                      }`}
                     >
                       {!isOwn && activeConversation.kind === 'group' && (
                         <span
@@ -2466,78 +2610,70 @@ export default function MessengerWorkspace() {
                         )}
 
                         <div
-                          onClick={(e) => {
-                            if (isOptimistic) return;
-                            if (isInteractiveMessageTarget(e.target)) return;
-                            const selection =
-                              typeof window !== 'undefined'
-                                ? window.getSelection()?.toString()
-                                : '';
-                            if (selection) return;
-                            e.stopPropagation();
-                            setActiveReactionMsgId((prev) =>
-                              prev === msg.id ? null : msg.id,
-                            );
-                          }}
                           className={`group/msg relative flex min-w-0 max-w-[85%] flex-col sm:max-w-[75%] ${
                             isOwn ? 'items-end' : 'items-start'
                           }`}
                         >
-                          {!isOptimistic && (
-                            <ChatMessageReactionBar
-                              isOwnMessage={isOwn}
-                              isFirstMessage={msgIndex === 0}
-                              forceOpen={activeReactionMsgId === msg.id}
-                              onSelectEmoji={(emoji) =>
-                                void toggleMessageReaction(
-                                  activeConversation.id,
-                                  msg.id,
-                                  emoji,
-                                )
-                              }
-                              onCloseForceOpen={() =>
-                                setActiveReactionMsgId((prev) =>
-                                  prev === msg.id ? null : prev,
-                                )
-                              }
-                            />
-                          )}
-
                           <div
-                            className={`flex max-w-full flex-col gap-1 ${
-                              isOwn ? 'items-end' : 'items-start'
+                            className={`flex max-w-full items-center gap-1.5 ${
+                              isOwn ? 'flex-row-reverse' : 'flex-row'
                             }`}
                           >
-                            {hasSticker && msg.sticker && (
-                              <ChatStickerMessage
-                                sticker={msg.sticker}
-                                isOptimistic={isOptimistic}
-                              />
-                            )}
+                            <div
+                              ref={(el) => registerBubbleRef(msg.id, el)}
+                              data-message-id={msg.id}
+                              data-message-selected={
+                                isReactionSelected ? 'true' : undefined
+                              }
+                              {...getMessageGestureProps(msg.id, isOptimistic)}
+                              className={`flex max-w-full flex-col gap-1 transition-all duration-150 [-webkit-touch-callout:none] [touch-action:pan-y] ${
+                                isOwn ? 'items-end' : 'items-start'
+                              } ${
+                                isReactionSelected
+                                  ? 'scale-[1.015] rounded-2xl shadow-[0_12px_30px_-6px_hsl(var(--primary)/0.4)] ring-2 ring-[var(--color-02)]/75'
+                                  : ''
+                              }`}
+                            >
+                              {hasSticker && msg.sticker && (
+                                <ChatStickerMessage
+                                  sticker={msg.sticker}
+                                  isOptimistic={isOptimistic}
+                                />
+                              )}
 
-                            {hasText && (
-                              <div
-                                className={`max-w-full whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed [overflow-wrap:anywhere] sm:px-4 ${
-                                  isOwn
-                                    ? 'rounded-tr-md bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
-                                    : 'rounded-tl-md bg-muted text-[var(--color-01)]'
-                                }`}
-                              >
-                                {msg.content}
-                              </div>
-                            )}
+                              {hasText && (
+                                <div
+                                  className={`max-w-full whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed [overflow-wrap:anywhere] sm:px-4 ${
+                                    isOwn
+                                      ? 'rounded-tr-md bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
+                                      : 'rounded-tl-md bg-muted text-[var(--color-01)]'
+                                  }`}
+                                >
+                                  {msg.content}
+                                </div>
+                              )}
 
-                            {hasAttachments && msg.attachments && (
-                              <ChatMessageAttachments
-                                attachments={msg.attachments}
-                                isOwnMessage={isOwn}
-                              />
-                            )}
+                              {hasAttachments && msg.attachments && (
+                                <ChatMessageAttachments
+                                  attachments={msg.attachments}
+                                  isOwnMessage={isOwn}
+                                />
+                              )}
 
-                            {msg.sharedPost && (
-                              <SharedPostCard
-                                post={msg.sharedPost}
-                                isOwnMessage={isOwn}
+                              {msg.sharedPost && (
+                                <SharedPostCard
+                                  post={msg.sharedPost}
+                                  isOwnMessage={isOwn}
+                                />
+                              )}
+                            </div>
+
+                            {!isOptimistic && !isReactionSelected && (
+                              <ChatMessageReactionTriggerButton
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openReactionForMessage(msg.id);
+                                }}
                               />
                             )}
                           </div>
@@ -2580,6 +2716,26 @@ export default function MessengerWorkspace() {
                 })
               )}
             </div>
+
+            <ChatMessageReactionScrim
+              open={Boolean(activeReactionMsg)}
+              onDismiss={closeReactionBar}
+            />
+            <ChatMessageReactionBar
+              open={Boolean(activeReactionMsg)}
+              anchorEl={getAnchorEl(activeReactionMsgId)}
+              isOwnMessage={activeReactionMsgIsOwn}
+              reactions={activeReactionMsg?.reactions}
+              onSelectEmoji={(emoji) => {
+                if (!activeConversation || !activeReactionMsg) return;
+                void toggleMessageReaction(
+                  activeConversation.id,
+                  activeReactionMsg.id,
+                  emoji,
+                );
+              }}
+              onDismiss={closeReactionBar}
+            />
 
             <MessengerChatComposer
               ref={composerHandleRef}
