@@ -1,5 +1,5 @@
 // store.ts
-import { configureStore, createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { type PayloadAction,configureStore, createSlice } from '@reduxjs/toolkit';
 // import storage from 'redux-persist/lib/storage'; // Sử dụng localStorage
 import {
   FLUSH,

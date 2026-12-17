@@ -33,10 +33,8 @@ import {
 import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useCookies } from 'react-cookie';
 import { useTranslation } from 'react-i18next';
-import { useDispatch } from 'react-redux';
 import quillSnowCss from 'react-quill/dist/quill.snow.css?url';
-
-import { setProfileMeta } from '@/store/auth.store';
+import { useDispatch } from 'react-redux';
 
 import { requireAuthGuard } from '@/lib/auth-guard';
 import {
@@ -53,6 +51,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+
+import { setProfileMeta } from '@/store/auth.store';
 
 import { useTheme } from '@/providers/theme-provider';
 import { getMyCvRequest, saveMyCvRequest } from '@/requests/cv';
