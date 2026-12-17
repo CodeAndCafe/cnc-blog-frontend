@@ -2175,7 +2175,7 @@ export default function MessengerWorkspace() {
         }`}
       >
         {isDraggingFiles && activeConversation && (
-          <div className="pointer-events-none absolute inset-3 z-40 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--color-02)] bg-[var(--color-11)]/90 text-center shadow-lg backdrop-blur-sm">
+          <div className="pointer-events-none absolute inset-3 z-40 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--color-02)] bg-[var(--color-11)]/95 text-center shadow-lg">
             <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/15 text-[var(--color-02)]">
               <Upload className="h-6 w-6" />
             </div>
@@ -2567,6 +2567,9 @@ export default function MessengerWorkspace() {
                           realName: senderOriginal,
                         })
                       : undefined;
+                  const liveSenderMember = activeConversation.members.find(
+                    (m) => m.id === msg.sender.id,
+                  );
                   const hasText = Boolean(msg.content?.trim());
                   const hasSticker = Boolean(msg.sticker?.url);
                   const hasAttachments =
@@ -2601,7 +2604,16 @@ export default function MessengerWorkspace() {
                         {!isOwn && (
                           <span title={senderTooltip} className="inline-flex shrink-0">
                             <ChatUserAvatar
-                              user={{ ...msg.sender, nickname: senderName }}
+                              user={{
+                                ...msg.sender,
+                                fullName:
+                                  liveSenderMember?.fullName ||
+                                  msg.sender.fullName,
+                                avatarUrl:
+                                  liveSenderMember?.avatarUrl ||
+                                  msg.sender.avatarUrl,
+                                nickname: senderName,
+                              }}
                               fallbackName={senderName}
                               size="sm"
                               className="mt-1"
@@ -2626,7 +2638,7 @@ export default function MessengerWorkspace() {
                                 isReactionSelected ? 'true' : undefined
                               }
                               {...getMessageGestureProps(msg.id, isOptimistic)}
-                              className={`flex max-w-full flex-col gap-1 transition-all duration-150 [-webkit-touch-callout:none] [touch-action:pan-y] ${
+                              className={`flex max-w-full flex-col gap-1 transition-[transform,box-shadow,background-color,border-color] duration-150 [-webkit-touch-callout:none] [touch-action:pan-y] ${
                                 isOwn ? 'items-end' : 'items-start'
                               } ${
                                 isReactionSelected
@@ -2766,7 +2778,7 @@ export default function MessengerWorkspace() {
           aria-modal="true"
           aria-label={t('chat.infoTitle')}
           onClick={() => setMobileShowInfo(false)}
-          className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-[1px] lg:hidden"
+          className="fixed inset-0 z-50 flex justify-end bg-black/50 lg:hidden"
         >
           <aside
             onClick={(e) => e.stopPropagation()}

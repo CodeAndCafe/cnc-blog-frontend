@@ -153,124 +153,211 @@ function normalizeStringList(raw: unknown, fallback: string[]): string[] {
   return cleaned.length > 0 ? cleaned : fallback;
 }
 
-/**
- * Fetch the live Android release manifest from SeaweedFS S3 on the server
- * with a tight timeout and guaranteed fallback to `FALLBACK_MOBILE_RELEASE`.
- */
-export async function fetchLatestMobileReleaseServer(): Promise<IMobileAppRelease> {
+const MOBILE_RELEASE_FRESH_TTL_MS = 60_000;
+const MOBILE_RELEASE_STALE_TTL_MS = 600_000;
+
+interface IMobileReleaseCacheEntry {
+  freshUntil: number;
+  staleUntil: number;
+  etag?: string;
+  release: IMobileAppRelease;
+}
+
+let mobileReleaseCache: IMobileReleaseCacheEntry | null = null;
+let inflightMobileReleaseRequest: Promise<IMobileAppRelease> | null = null;
+
+function parseLiveManifestPayload(raw: Record<string, unknown>): IMobileAppRelease {
+  const versionName =
+    typeof raw.versionName === 'string' && raw.versionName.trim()
+      ? raw.versionName.trim()
+      : FALLBACK_MOBILE_RELEASE.versionName;
+  const versionCode =
+    typeof raw.versionCode === 'number' &&
+    Number.isFinite(raw.versionCode) &&
+    raw.versionCode > 0
+      ? Math.floor(raw.versionCode)
+      : FALLBACK_MOBILE_RELEASE.versionCode;
+  const sizeBytes =
+    typeof raw.sizeBytes === 'number' &&
+    Number.isFinite(raw.sizeBytes) &&
+    raw.sizeBytes > 0
+      ? Math.floor(raw.sizeBytes)
+      : FALLBACK_MOBILE_RELEASE.sizeBytes;
+  const sha256 =
+    typeof raw.sha256 === 'string' && /^[a-f0-9]{64}$/i.test(raw.sha256.trim())
+      ? raw.sha256.trim().toLowerCase()
+      : FALLBACK_MOBILE_RELEASE.sha256;
+  const downloadUrl = isSafeHttpsUrl(raw.downloadUrl)
+    ? raw.downloadUrl.trim()
+    : FALLBACK_MOBILE_RELEASE.downloadUrl;
+  const latestUrl = isSafeHttpsUrl(raw.latestUrl)
+    ? raw.latestUrl.trim()
+    : FALLBACK_MOBILE_RELEASE.latestUrl;
+
+  const rawChangelog =
+    raw.changelog && typeof raw.changelog === 'object'
+      ? (raw.changelog as Record<string, unknown>)
+      : {};
+
+  return {
+    appName:
+      typeof raw.appName === 'string' && raw.appName.trim()
+        ? raw.appName.trim()
+        : FALLBACK_MOBILE_RELEASE.appName,
+    packageId:
+      typeof raw.packageId === 'string' && raw.packageId.trim()
+        ? raw.packageId.trim()
+        : FALLBACK_MOBILE_RELEASE.packageId,
+    versionName,
+    versionCode,
+    releaseDate:
+      typeof raw.releaseDate === 'string' && raw.releaseDate.trim()
+        ? raw.releaseDate.trim()
+        : FALLBACK_MOBILE_RELEASE.releaseDate,
+    fileName:
+      typeof raw.fileName === 'string' && raw.fileName.trim()
+        ? raw.fileName.trim()
+        : FALLBACK_MOBILE_RELEASE.fileName,
+    downloadUrl,
+    latestUrl,
+    manifestUrl: ANDROID_RELEASE_MANIFEST_URL,
+    sizeBytes,
+    sha256,
+    signerSha256: FALLBACK_MOBILE_RELEASE.signerSha256,
+    minSdk:
+      typeof raw.minSdk === 'number' && Number.isFinite(raw.minSdk)
+        ? Math.floor(raw.minSdk)
+        : FALLBACK_MOBILE_RELEASE.minSdk,
+    targetSdk:
+      typeof raw.targetSdk === 'number' && Number.isFinite(raw.targetSdk)
+        ? Math.floor(raw.targetSdk)
+        : FALLBACK_MOBILE_RELEASE.targetSdk,
+    minAndroid:
+      typeof raw.minAndroid === 'string' && raw.minAndroid.trim()
+        ? raw.minAndroid.trim()
+        : FALLBACK_MOBILE_RELEASE.minAndroid,
+    signingSchemes: normalizeStringList(
+      raw.signingSchemes,
+      FALLBACK_MOBILE_RELEASE.signingSchemes,
+    ),
+    changelog: {
+      vi: normalizeStringList(
+        rawChangelog.vi,
+        FALLBACK_MOBILE_RELEASE.changelog.vi,
+      ),
+      en: normalizeStringList(
+        rawChangelog.en,
+        FALLBACK_MOBILE_RELEASE.changelog.en,
+      ),
+      ja: normalizeStringList(
+        rawChangelog.ja,
+        FALLBACK_MOBILE_RELEASE.changelog.ja,
+      ),
+    },
+  };
+}
+
+async function revalidateMobileReleaseServer(
+  existingEntry: IMobileReleaseCacheEntry | null,
+): Promise<IMobileAppRelease> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 2500);
 
   try {
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      'User-Agent': 'cnc-blog-web/1.0',
+    };
+    if (existingEntry?.etag) {
+      headers['If-None-Match'] = existingEntry.etag;
+    }
+
     const res = await fetch(ANDROID_RELEASE_MANIFEST_URL, {
       method: 'GET',
-      headers: {
-        Accept: 'application/json',
-        'User-Agent': 'cnc-blog-web/1.0',
-      },
+      headers,
       signal: controller.signal,
     });
 
+    const etag = res.headers.get('etag')?.trim() || undefined;
+    if (res.status === 304 && existingEntry) {
+      const now = Date.now();
+      mobileReleaseCache = {
+        freshUntil: now + MOBILE_RELEASE_FRESH_TTL_MS,
+        staleUntil: now + MOBILE_RELEASE_STALE_TTL_MS,
+        etag: etag || existingEntry.etag,
+        release: existingEntry.release,
+      };
+      return existingEntry.release;
+    }
+
     if (!res.ok) {
+      if (existingEntry && Date.now() < existingEntry.staleUntil) {
+        return existingEntry.release;
+      }
       return FALLBACK_MOBILE_RELEASE;
     }
 
     const raw = (await res.json()) as Record<string, unknown> | null;
     if (!raw || typeof raw !== 'object') {
+      if (existingEntry && Date.now() < existingEntry.staleUntil) {
+        return existingEntry.release;
+      }
       return FALLBACK_MOBILE_RELEASE;
     }
 
-    const versionName =
-      typeof raw.versionName === 'string' && raw.versionName.trim()
-        ? raw.versionName.trim()
-        : FALLBACK_MOBILE_RELEASE.versionName;
-    const versionCode =
-      typeof raw.versionCode === 'number' &&
-      Number.isFinite(raw.versionCode) &&
-      raw.versionCode > 0
-        ? Math.floor(raw.versionCode)
-        : FALLBACK_MOBILE_RELEASE.versionCode;
-    const sizeBytes =
-      typeof raw.sizeBytes === 'number' &&
-      Number.isFinite(raw.sizeBytes) &&
-      raw.sizeBytes > 0
-        ? Math.floor(raw.sizeBytes)
-        : FALLBACK_MOBILE_RELEASE.sizeBytes;
-    const sha256 =
-      typeof raw.sha256 === 'string' && /^[a-f0-9]{64}$/i.test(raw.sha256.trim())
-        ? raw.sha256.trim().toLowerCase()
-        : FALLBACK_MOBILE_RELEASE.sha256;
-    const downloadUrl = isSafeHttpsUrl(raw.downloadUrl)
-      ? raw.downloadUrl.trim()
-      : FALLBACK_MOBILE_RELEASE.downloadUrl;
-    const latestUrl = isSafeHttpsUrl(raw.latestUrl)
-      ? raw.latestUrl.trim()
-      : FALLBACK_MOBILE_RELEASE.latestUrl;
-
-    const rawChangelog =
-      raw.changelog && typeof raw.changelog === 'object'
-        ? (raw.changelog as Record<string, unknown>)
-        : {};
-
-    return {
-      appName:
-        typeof raw.appName === 'string' && raw.appName.trim()
-          ? raw.appName.trim()
-          : FALLBACK_MOBILE_RELEASE.appName,
-      packageId:
-        typeof raw.packageId === 'string' && raw.packageId.trim()
-          ? raw.packageId.trim()
-          : FALLBACK_MOBILE_RELEASE.packageId,
-      versionName,
-      versionCode,
-      releaseDate:
-        typeof raw.releaseDate === 'string' && raw.releaseDate.trim()
-          ? raw.releaseDate.trim()
-          : FALLBACK_MOBILE_RELEASE.releaseDate,
-      fileName:
-        typeof raw.fileName === 'string' && raw.fileName.trim()
-          ? raw.fileName.trim()
-          : FALLBACK_MOBILE_RELEASE.fileName,
-      downloadUrl,
-      latestUrl,
-      manifestUrl: ANDROID_RELEASE_MANIFEST_URL,
-      sizeBytes,
-      sha256,
-      signerSha256: FALLBACK_MOBILE_RELEASE.signerSha256,
-      minSdk:
-        typeof raw.minSdk === 'number' && Number.isFinite(raw.minSdk)
-          ? Math.floor(raw.minSdk)
-          : FALLBACK_MOBILE_RELEASE.minSdk,
-      targetSdk:
-        typeof raw.targetSdk === 'number' && Number.isFinite(raw.targetSdk)
-          ? Math.floor(raw.targetSdk)
-          : FALLBACK_MOBILE_RELEASE.targetSdk,
-      minAndroid:
-        typeof raw.minAndroid === 'string' && raw.minAndroid.trim()
-          ? raw.minAndroid.trim()
-          : FALLBACK_MOBILE_RELEASE.minAndroid,
-      signingSchemes: normalizeStringList(
-        raw.signingSchemes,
-        FALLBACK_MOBILE_RELEASE.signingSchemes,
-      ),
-      changelog: {
-        vi: normalizeStringList(
-          rawChangelog.vi,
-          FALLBACK_MOBILE_RELEASE.changelog.vi,
-        ),
-        en: normalizeStringList(
-          rawChangelog.en,
-          FALLBACK_MOBILE_RELEASE.changelog.en,
-        ),
-        ja: normalizeStringList(
-          rawChangelog.ja,
-          FALLBACK_MOBILE_RELEASE.changelog.ja,
-        ),
-      },
+    const release = parseLiveManifestPayload(raw);
+    const now = Date.now();
+    mobileReleaseCache = {
+      freshUntil: now + MOBILE_RELEASE_FRESH_TTL_MS,
+      staleUntil: now + MOBILE_RELEASE_STALE_TTL_MS,
+      etag,
+      release,
     };
+    return release;
   } catch {
+    if (existingEntry && Date.now() < existingEntry.staleUntil) {
+      return existingEntry.release;
+    }
     return FALLBACK_MOBILE_RELEASE;
   } finally {
     clearTimeout(timeoutId);
   }
+}
+
+/**
+ * Fetch the live Android release manifest from SeaweedFS S3 on the server
+ * using an in-memory SWR cache with ETag revalidation and fallback to `FALLBACK_MOBILE_RELEASE`.
+ */
+export async function fetchLatestMobileReleaseServer(): Promise<IMobileAppRelease> {
+  const now = Date.now();
+  if (mobileReleaseCache) {
+    if (now < mobileReleaseCache.freshUntil) {
+      return mobileReleaseCache.release;
+    }
+    if (now < mobileReleaseCache.staleUntil) {
+      const staleRelease = mobileReleaseCache.release;
+      if (!inflightMobileReleaseRequest) {
+        inflightMobileReleaseRequest = revalidateMobileReleaseServer(
+          mobileReleaseCache,
+        )
+          .catch(() => staleRelease)
+          .finally(() => {
+            inflightMobileReleaseRequest = null;
+          });
+      }
+      return staleRelease;
+    }
+  }
+
+  if (inflightMobileReleaseRequest) {
+    return inflightMobileReleaseRequest;
+  }
+
+  const promise = revalidateMobileReleaseServer(mobileReleaseCache).finally(
+    () => {
+      inflightMobileReleaseRequest = null;
+    },
+  );
+  inflightMobileReleaseRequest = promise;
+  return promise;
 }

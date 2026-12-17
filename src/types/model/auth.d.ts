@@ -30,6 +30,8 @@ export interface IUserProfile {
   id: string;
   username: string;
   email: string;
+  fullName?: string;
+  avatarImageUrl?: string;
 }
 
 export interface ILogoutResponse {

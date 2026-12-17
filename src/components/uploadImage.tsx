@@ -100,12 +100,12 @@ export default function UploadImage({
 
   return (
     <div
-      className={`relative max-w-full overflow-hidden shadow-[1px_1px_15px_-5px_black] transition-all duration-300 [transition-timing-function:ease] hover:scale-105 hover:cursor-pointer ${classCustom}`}
+      className={`relative max-w-full overflow-hidden shadow-[1px_1px_15px_-5px_black] transition-transform duration-300 [transition-timing-function:ease] hover:scale-105 hover:cursor-pointer ${classCustom}`}
     >
       {isAvatar && (
         <img
           onClick={handleClick}
-          className="h-full w-full object-cover transition-all duration-300 [transition-timing-function:ease] after:absolute after:left-1/2 after:top-1/2 after:flex after:h-full after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:items-center after:justify-center after:bg-[var(--color-13)] after:content-[url('/images/icon/user.svg')]"
+          className="h-full w-full object-cover transition-transform duration-300 [transition-timing-function:ease] after:absolute after:left-1/2 after:top-1/2 after:flex after:h-full after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:items-center after:justify-center after:bg-[var(--color-13)] after:content-[url('/images/icon/user.svg')]"
           alt="Avatar upload preview"
           src={avatarSrc}
         />
@@ -113,7 +113,7 @@ export default function UploadImage({
       {!isAvatar && (
         <img
           onClick={handleClick}
-          className="relative h-full w-full rounded-[4px] object-cover transition-all duration-300 [transition-timing-function:ease] after:absolute after:left-1/2 after:top-1/2 after:flex after:h-full after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:items-center after:justify-center after:bg-[#ecf0f1] after:content-[url('/images/icon/add-pic.svg')]"
+          className="relative h-full w-full rounded-[4px] object-cover transition-transform duration-300 [transition-timing-function:ease] after:absolute after:left-1/2 after:top-1/2 after:flex after:h-full after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:items-center after:justify-center after:bg-[#ecf0f1] after:content-[url('/images/icon/add-pic.svg')]"
           alt="Image upload preview"
           src={imageSrc}
         />

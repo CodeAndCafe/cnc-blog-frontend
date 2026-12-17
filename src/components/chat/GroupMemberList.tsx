@@ -339,7 +339,7 @@ export default function GroupMemberList({
                   : t('chat.setNicknameTitle')
               }
               aria-label={t('chat.editMemberNicknameAria', { name: realName })}
-              className={`inline-flex shrink-0 items-center justify-center rounded-full text-[var(--color-05)] opacity-80 transition-all hover:bg-primary/15 hover:text-[var(--color-02)] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] sm:opacity-60 sm:group-hover/member:opacity-100 ${
+              className={`inline-flex shrink-0 items-center justify-center rounded-full text-[var(--color-05)] opacity-80 transition-[opacity,color,background-color] hover:bg-primary/15 hover:text-[var(--color-02)] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] sm:opacity-60 sm:group-hover/member:opacity-100 ${
                 compact ? 'h-6 w-6' : 'h-7 w-7'
               }`}
             >

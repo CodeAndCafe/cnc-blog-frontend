@@ -622,7 +622,7 @@ const CallStageModal = React.memo(function CallStageModal() {
 
       {/* Bottom Controls Bar */}
       {phase !== 'error' && (
-        <footer className="relative shrink-0 border-t border-[var(--border-subtle)] bg-[var(--surface-glass)] px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:px-5">
+        <footer className="relative shrink-0 border-t border-[var(--border-subtle)] bg-[var(--surface-glass)] px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:px-5">
           <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-2 sm:gap-3">
             {/* Mic Toggle */}
             <button
@@ -744,7 +744,7 @@ const CallStageModal = React.memo(function CallStageModal() {
               </button>
 
               {showDevicesMenu && (
-                <div className="absolute bottom-14 left-1/2 z-20 w-72 max-w-[calc(100vw-2rem)] -translate-x-1/2 space-y-3 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-glass-popover)] p-3 text-[var(--color-01)] shadow-[var(--shadow-popover)] backdrop-blur-xl">
+                <div className="absolute bottom-14 left-1/2 z-20 w-72 max-w-[calc(100vw-2rem)] -translate-x-1/2 space-y-3 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-glass-popover)] p-3 text-[var(--color-01)] shadow-[var(--shadow-popover)] backdrop-blur-md">
                   <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2">
                     <span className="text-xs font-bold text-[var(--color-01)]">
                       {t('call.devicesTitle')}

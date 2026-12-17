@@ -108,7 +108,7 @@ const CallPipWidget = React.memo(function CallPipWidget() {
   return (
     <aside
       aria-label={t('call.pipAria')}
-      className="fixed bottom-20 left-3 z-[55] w-[256px] overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-glass-popover)] text-[var(--color-01)] shadow-[var(--shadow-popover)] backdrop-blur-xl sm:bottom-5 sm:left-5 sm:w-[288px]"
+      className="fixed bottom-20 left-3 z-[55] w-[256px] overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-glass-popover)] text-[var(--color-01)] shadow-[var(--shadow-popover)] backdrop-blur-md sm:bottom-5 sm:left-5 sm:w-[288px]"
     >
       {/* Clickable preview area to expand */}
       <button

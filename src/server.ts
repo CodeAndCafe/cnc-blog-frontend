@@ -111,9 +111,28 @@ function shouldSetNoIndex(normalizedPath: string): boolean {
   return NOINDEX_PREFIXES.some((prefix) => normalizedPath.startsWith(prefix));
 }
 
+function mergeVaryTokens(headers: Headers, tokens: string[]) {
+  const existing = headers.get('Vary') || '';
+  const parts = existing
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const seen = new Set(parts.map((item) => item.toLowerCase()));
+  for (const token of tokens) {
+    if (!seen.has(token.toLowerCase())) {
+      parts.push(token);
+      seen.add(token.toLowerCase());
+    }
+  }
+  if (parts.length > 0) {
+    headers.set('Vary', parts.join(', '));
+  }
+}
+
 function withSecurityHeaders(
   response: Response,
   normalizedPath: string,
+  opts?: { method?: string; hasAuth?: boolean },
 ): Response {
   const headers = new Headers(response.headers);
   headers.set('X-Content-Type-Options', 'nosniff');
@@ -129,6 +148,29 @@ function withSecurityHeaders(
 
   if (response.status >= 400 || shouldSetNoIndex(normalizedPath)) {
     headers.set('X-Robots-Tag', 'noindex, nofollow');
+  }
+
+  const contentType = (headers.get('content-type') || '').toLowerCase();
+  if (
+    opts?.method === 'GET' &&
+    response.status === 200 &&
+    contentType.includes('text/html') &&
+    !headers.has('cache-control')
+  ) {
+    if (
+      !opts.hasAuth &&
+      !shouldSetNoIndex(normalizedPath) &&
+      !isProtectedRoute(normalizedPath)
+    ) {
+      headers.set(
+        'Cache-Control',
+        'public, max-age=30, stale-while-revalidate=120',
+      );
+      mergeVaryTokens(headers, ['Cookie', 'Accept-Encoding']);
+    } else if (opts.hasAuth) {
+      headers.set('Cache-Control', 'private, no-store');
+      mergeVaryTokens(headers, ['Cookie']);
+    }
   }
 
   return new Response(response.body, {
@@ -152,12 +194,12 @@ export default createServerEntry({
       );
     }
 
-    if (!shouldBypassAuthRedirect(normalizedPath)) {
-      const cookies = parseCookies(request.headers.get('cookie'));
-      const hasAuth = Boolean(
-        cookies.accessToken || cookies.refreshToken || cookies.ssoToken,
-      );
+    const cookies = parseCookies(request.headers.get('cookie'));
+    const hasAuth = Boolean(
+      cookies.accessToken || cookies.refreshToken || cookies.ssoToken,
+    );
 
+    if (!shouldBypassAuthRedirect(normalizedPath)) {
       if (!hasAuth && isProtectedRoute(normalizedPath)) {
         const redirectTarget = encodeURIComponent(`${pathname}${url.search}`);
         return withSecurityHeaders(
@@ -169,6 +211,7 @@ export default createServerEntry({
             },
           }),
           normalizedPath,
+          { method: request.method, hasAuth },
         );
       }
 
@@ -182,11 +225,15 @@ export default createServerEntry({
             },
           }),
           normalizedPath,
+          { method: request.method, hasAuth },
         );
       }
     }
 
     const response = await handler.fetch(request, opts);
-    return withSecurityHeaders(response, normalizedPath);
+    return withSecurityHeaders(response, normalizedPath, {
+      method: request.method,
+      hasAuth,
+    });
   },
 });

@@ -219,7 +219,7 @@ export default function InterviewComposerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="interview-composer-title"

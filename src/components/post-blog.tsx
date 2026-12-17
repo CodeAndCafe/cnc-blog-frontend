@@ -11,6 +11,7 @@ import { isReservedUsername } from '@/lib/seo/site';
 import { useAuthViewer } from '@/hooks/useAuthViewer';
 import { useLocale } from '@/hooks/useLocale';
 
+import { ChatUserAvatar } from '@/components/chat/ChatAvatar';
 import PostShareActions from '@/components/chat/PostShareActions';
 
 import { updatePostId } from '@/store/auth.store';
@@ -124,9 +125,15 @@ const PostBlog = React.memo(function PostBlog({
                 <Link
                   to="/$username"
                   params={{ username: authorUsername }}
-                  className="relative z-10 inline-flex items-center hover:underline"
+                  className="relative z-10 inline-flex items-center gap-1.5 hover:underline"
                 >
-                  {authorDisplayName}
+                  <ChatUserAvatar
+                    user={postItems.authorProfile}
+                    fallbackName={authorDisplayName}
+                    size="xs"
+                    className="h-5 w-5 text-[10px]"
+                  />
+                  <span>{authorDisplayName}</span>
                 </Link>
                 {postItems.createdAt && <span aria-hidden="true">•</span>}
               </>

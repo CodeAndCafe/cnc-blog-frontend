@@ -208,7 +208,7 @@ const LanguageSwitcher = React.memo(function LanguageSwitcher({
               width: `${POPOVER_WIDTH}px`,
               boxShadow: 'var(--shadow-popover)',
             }}
-            className="fixed z-50 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-glass-popover)] p-1.5 backdrop-blur-xl"
+            className="fixed z-50 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-glass-popover)] p-1.5 backdrop-blur-md"
           >
             {LOCALE_OPTIONS.map((opt) => {
               const active = currentLocale === opt.code;

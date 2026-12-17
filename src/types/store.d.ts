@@ -6,6 +6,8 @@ export interface IUser {
   postId: IPost;
   userId: string | null;
   username?: string | null;
+  fullName?: string | null;
+  avatarImageUrl?: string | null;
 }
 
 export interface IPost {

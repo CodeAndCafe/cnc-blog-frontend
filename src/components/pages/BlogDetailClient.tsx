@@ -27,6 +27,7 @@ import { useAuthViewer } from '@/hooks/useAuthViewer';
 import { useLocale } from '@/hooks/useLocale';
 
 import BaseTab from '@/components/base/BaseTab';
+import { ChatUserAvatar } from '@/components/chat/ChatAvatar';
 import PostShareActions from '@/components/chat/PostShareActions';
 import PostBlog from '@/components/post-blog';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -441,12 +442,26 @@ export default function BlogDetailClient({
                         <Link
                           to="/$username"
                           params={{ username: authorUsername }}
-                          className="hover:underline"
+                          className="inline-flex items-center gap-1.5 hover:underline"
                         >
-                          {authorDisplayName}
+                          <ChatUserAvatar
+                            user={post?.authorProfile}
+                            fallbackName={authorDisplayName}
+                            size="xs"
+                            className="h-5 w-5 text-[10px]"
+                          />
+                          <span>{authorDisplayName}</span>
                         </Link>
                       ) : (
-                        <span>{authorDisplayName}</span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <ChatUserAvatar
+                            user={post?.authorProfile}
+                            fallbackName={authorDisplayName}
+                            size="xs"
+                            className="h-5 w-5 text-[10px]"
+                          />
+                          <span>{authorDisplayName}</span>
+                        </span>
                       )}
                       {post.createdAt && <span aria-hidden="true">•</span>}
                     </>

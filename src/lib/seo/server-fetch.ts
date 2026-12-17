@@ -11,11 +11,14 @@ import type {
 const DEFAULT_FETCH_TIMEOUT_MS = 5000;
 const FALLBACK_CV_SCAN_PAGE_SIZE = 100;
 const FALLBACK_CV_SCAN_MAX_PAGES = 10;
-const PUBLIC_GET_CACHE_TTL_MS = 15_000;
-const PUBLIC_GET_CACHE_MAX_ENTRIES = 80;
+const PUBLIC_GET_FRESH_TTL_MS = 30_000;
+const PUBLIC_GET_STALE_TTL_MS = 300_000;
+const PUBLIC_GET_CACHE_MAX_ENTRIES = 120;
 
 interface ICacheEntry {
-  expiresAt: number;
+  freshUntil: number;
+  staleUntil: number;
+  etag?: string;
   result: IFetchJsonResult<unknown>;
 }
 
@@ -25,34 +28,21 @@ const inflightPublicGetRequests = new Map<
   Promise<IFetchJsonResult<unknown>>
 >();
 
-function readPublicGetCache<T>(key: string): IFetchJsonResult<T> | null {
-  const entry = publicGetCache.get(key);
-  if (!entry) {
-    return null;
-  }
-
-  if (Date.now() >= entry.expiresAt) {
-    publicGetCache.delete(key);
-    return null;
-  }
-
-  // Refresh LRU order
-  publicGetCache.delete(key);
-  publicGetCache.set(key, entry);
-  return entry.result as IFetchJsonResult<T>;
-}
-
-function writePublicGetCache<T>(key: string, result: IFetchJsonResult<T>) {
+function writePublicGetCache<T>(
+  key: string,
+  result: IFetchJsonResult<T>,
+  etag?: string,
+) {
   if (!result.ok || result.data === null) {
     return;
   }
 
+  const now = Date.now();
   if (publicGetCache.has(key)) {
     publicGetCache.delete(key);
   } else if (publicGetCache.size >= PUBLIC_GET_CACHE_MAX_ENTRIES) {
-    const now = Date.now();
     publicGetCache.forEach((entry, entryKey) => {
-      if (now >= entry.expiresAt) {
+      if (now >= entry.staleUntil) {
         publicGetCache.delete(entryKey);
       }
     });
@@ -64,18 +54,71 @@ function writePublicGetCache<T>(key: string, result: IFetchJsonResult<T>) {
   }
 
   publicGetCache.set(key, {
-    expiresAt: Date.now() + PUBLIC_GET_CACHE_TTL_MS,
+    freshUntil: now + PUBLIC_GET_FRESH_TTL_MS,
+    staleUntil: now + PUBLIC_GET_STALE_TTL_MS,
+    etag,
     result,
   });
+}
+
+async function revalidatePublicJson<T>(
+  url: string,
+  timeoutMs: number,
+  existingEntry?: ICacheEntry,
+): Promise<IFetchJsonResult<T>> {
+  const result = await fetchJsonWithTimeout<T>(
+    url,
+    timeoutMs,
+    existingEntry?.etag,
+  );
+  if (result.notModified && existingEntry) {
+    const refreshedResult = existingEntry.result as IFetchJsonResult<T>;
+    writePublicGetCache(
+      url,
+      refreshedResult,
+      result.etag || existingEntry.etag,
+    );
+    return refreshedResult;
+  }
+  if (result.ok && result.data !== null) {
+    writePublicGetCache(url, result, result.etag);
+    return result;
+  }
+  if (existingEntry && Date.now() < existingEntry.staleUntil) {
+    return existingEntry.result as IFetchJsonResult<T>;
+  }
+  return result;
 }
 
 async function fetchPublicJsonCached<T>(
   url: string,
   timeoutMs = DEFAULT_FETCH_TIMEOUT_MS,
 ): Promise<IFetchJsonResult<T>> {
-  const cached = readPublicGetCache<T>(url);
+  const now = Date.now();
+  const cached = publicGetCache.get(url);
   if (cached) {
-    return cached;
+    if (now < cached.freshUntil) {
+      publicGetCache.delete(url);
+      publicGetCache.set(url, cached);
+      return cached.result as IFetchJsonResult<T>;
+    }
+    if (now < cached.staleUntil) {
+      publicGetCache.delete(url);
+      publicGetCache.set(url, cached);
+      if (!inflightPublicGetRequests.has(url)) {
+        const bgPromise = revalidatePublicJson<T>(url, timeoutMs, cached)
+          .catch(() => cached.result as IFetchJsonResult<T>)
+          .finally(() => {
+            inflightPublicGetRequests.delete(url);
+          });
+        inflightPublicGetRequests.set(
+          url,
+          bgPromise as Promise<IFetchJsonResult<unknown>>,
+        );
+      }
+      return cached.result as IFetchJsonResult<T>;
+    }
+    publicGetCache.delete(url);
   }
 
   const inflight = inflightPublicGetRequests.get(url);
@@ -83,14 +126,9 @@ async function fetchPublicJsonCached<T>(
     return (await inflight) as IFetchJsonResult<T>;
   }
 
-  const promise = fetchJsonWithTimeout<T>(url, timeoutMs)
-    .then((result) => {
-      writePublicGetCache(url, result);
-      return result;
-    })
-    .finally(() => {
-      inflightPublicGetRequests.delete(url);
-    });
+  const promise = revalidatePublicJson<T>(url, timeoutMs, cached).finally(() => {
+    inflightPublicGetRequests.delete(url);
+  });
 
   inflightPublicGetRequests.set(
     url,
@@ -111,6 +149,8 @@ interface IFetchJsonResult<T> {
   status: number;
   ok: boolean;
   data: T | null;
+  etag?: string;
+  notModified?: boolean;
 }
 
 interface IRawPostsResponse {
@@ -130,6 +170,7 @@ interface IRawCvIndexResponse {
 async function fetchJsonWithTimeout<T>(
   url: string,
   timeoutMs = DEFAULT_FETCH_TIMEOUT_MS,
+  ifNoneMatch?: string,
 ): Promise<IFetchJsonResult<T>> {
   const controller = new AbortController();
   const timer = setTimeout(() => {
@@ -137,20 +178,37 @@ async function fetchJsonWithTimeout<T>(
   }, timeoutMs);
 
   try {
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+    };
+    if (ifNoneMatch) {
+      headers['If-None-Match'] = ifNoneMatch;
+    }
+
     const response = await fetch(url, {
       method: 'GET',
-      headers: {
-        Accept: 'application/json',
-      },
+      headers,
       cache: 'no-store',
       signal: controller.signal,
     });
+
+    const etag = response.headers.get('etag')?.trim() || undefined;
+    if (response.status === 304) {
+      return {
+        status: 304,
+        ok: true,
+        data: null,
+        etag: etag || ifNoneMatch,
+        notModified: true,
+      };
+    }
 
     if (!response.ok) {
       return {
         status: response.status,
         ok: false,
         data: null,
+        etag,
       };
     }
 
@@ -160,12 +218,14 @@ async function fetchJsonWithTimeout<T>(
         status: response.status,
         ok: true,
         data,
+        etag,
       };
     } catch {
       return {
         status: response.status,
         ok: false,
         data: null,
+        etag,
       };
     }
   } catch {

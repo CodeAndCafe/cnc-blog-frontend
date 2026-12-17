@@ -241,7 +241,7 @@ export default function ChatEmojiPickerPopover({
                   role="tab"
                   aria-selected={effectiveTab === 'emoji'}
                   onClick={() => handleSwitchTab('emoji')}
-                  className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors ${
                     effectiveTab === 'emoji'
                       ? 'bg-[var(--surface-card)] text-[var(--color-02)] shadow-sm'
                       : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
@@ -255,7 +255,7 @@ export default function ChatEmojiPickerPopover({
                   role="tab"
                   aria-selected={effectiveTab === 'sticker'}
                   onClick={() => handleSwitchTab('sticker')}
-                  className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors ${
                     effectiveTab === 'sticker'
                       ? 'bg-[var(--surface-card)] text-[var(--color-02)] shadow-sm'
                       : 'text-[var(--color-05)] hover:text-[var(--color-01)]'
@@ -470,7 +470,7 @@ export default function ChatEmojiPickerPopover({
                               title={label}
                               aria-label={label}
                               onClick={() => handlePickSticker(sticker)}
-                              className="group flex aspect-square items-center justify-center rounded-xl p-1 transition-all duration-150 hover:-translate-y-0.5 hover:bg-foreground/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0"
+                              className="group flex aspect-square items-center justify-center rounded-xl p-1 transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-foreground/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0"
                             >
                               <img
                                 src={sticker.url}
@@ -513,7 +513,7 @@ export default function ChatEmojiPickerPopover({
                                 title={label}
                                 aria-label={label}
                                 onClick={() => handlePickSticker(sticker)}
-                                className="group flex aspect-square items-center justify-center rounded-xl p-1 transition-all duration-150 hover:-translate-y-0.5 hover:bg-foreground/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0"
+                                className="group flex aspect-square items-center justify-center rounded-xl p-1 transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-foreground/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0"
                               >
                                 <img
                                   src={sticker.url}
@@ -570,7 +570,7 @@ export default function ChatEmojiPickerPopover({
                                 title={label}
                                 aria-label={label}
                                 onClick={() => handlePickSticker(sticker)}
-                                className="group flex aspect-square items-center justify-center rounded-xl p-1 transition-all duration-150 hover:-translate-y-0.5 hover:bg-foreground/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0"
+                                className="group flex aspect-square items-center justify-center rounded-xl p-1 transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-foreground/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0"
                               >
                                 <img
                                   src={sticker.url}

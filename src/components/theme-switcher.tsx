@@ -474,7 +474,7 @@ const ThemeSwitcher = React.memo(function ThemeSwitcher({
               width: `${coords.width}px`,
               boxShadow: 'var(--shadow-popover)',
             }}
-            className="fixed z-50 max-h-[calc(100dvh-96px)] overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-glass-popover)] p-4 backdrop-blur-xl"
+            className="fixed z-50 max-h-[calc(100dvh-96px)] overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-glass-popover)] p-4 backdrop-blur-md"
           >
             <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
               <div className="min-w-0">

@@ -1863,7 +1863,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
               className="relative flex min-h-0 flex-1 flex-col"
             >
               {isDraggingFiles && activeConversation && (
-                <div className="pointer-events-none absolute inset-2 z-40 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-[var(--color-02)] bg-[var(--color-11)]/92 px-4 text-center shadow-lg backdrop-blur-sm">
+                <div className="pointer-events-none absolute inset-2 z-40 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-[var(--color-02)] bg-[var(--color-11)]/95 px-4 text-center shadow-lg">
                   <div className="mb-1.5 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-[var(--color-02)]">
                     <Upload className="h-5 w-5" />
                   </div>
@@ -2106,6 +2106,9 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                             realName: senderOriginal,
                           })
                         : undefined;
+                    const liveSenderMember = activeConversation.members.find(
+                      (m) => m.id === msg.sender.id,
+                    );
                     const hasText = Boolean(msg.content?.trim());
                     const hasSticker = Boolean(msg.sticker?.url);
                     const hasAttachments =
@@ -2140,7 +2143,16 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                           {!isOwn && (
                             <span title={senderTooltip} className="inline-flex shrink-0">
                               <ChatUserAvatar
-                                user={{ ...msg.sender, nickname: senderName }}
+                                user={{
+                                  ...msg.sender,
+                                  fullName:
+                                    liveSenderMember?.fullName ||
+                                    msg.sender.fullName,
+                                  avatarUrl:
+                                    liveSenderMember?.avatarUrl ||
+                                    msg.sender.avatarUrl,
+                                  nickname: senderName,
+                                }}
                                 fallbackName={senderName}
                                 size="xs"
                                 className="mt-1.5"
@@ -2167,7 +2179,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                                   msg.id,
                                   isOptimistic,
                                 )}
-                                className={`flex max-w-full flex-col gap-1 transition-all duration-150 [-webkit-touch-callout:none] [touch-action:pan-y] ${
+                                className={`flex max-w-full flex-col gap-1 transition-[transform,box-shadow,background-color,border-color] duration-150 [-webkit-touch-callout:none] [touch-action:pan-y] ${
                                   isOwn ? 'items-end' : 'items-start'
                                 } ${
                                   isReactionSelected

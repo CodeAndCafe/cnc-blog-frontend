@@ -33,7 +33,10 @@ import {
 import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useCookies } from 'react-cookie';
 import { useTranslation } from 'react-i18next';
+import { useDispatch } from 'react-redux';
 import quillSnowCss from 'react-quill/dist/quill.snow.css?url';
+
+import { setProfileMeta } from '@/store/auth.store';
 
 import { requireAuthGuard } from '@/lib/auth-guard';
 import {
@@ -157,6 +160,7 @@ export const Route = createFileRoute('/cv-studio')({
 
 function CvStudioPage() {
   const { t } = useTranslation();
+  const dispatch = useDispatch();
   const navigate = useNavigate();
   const [, setCookie] = useCookies(['username']);
   const {
@@ -297,6 +301,15 @@ function CvStudioPage() {
       setUser(res.user);
       setCv(res.cv);
       setPosts(res.posts || []);
+      if (res?.user) {
+        dispatch(
+          setProfileMeta({
+            username: res.user.username ?? null,
+            fullName: res.user.fullName ?? null,
+            avatarImageUrl: res.user.avatarImageUrl ?? null,
+          }),
+        );
+      }
       setDirty(false);
       setStatusBanner({
         kind: 'success',

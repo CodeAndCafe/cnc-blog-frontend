@@ -1,5 +1,5 @@
 // store.ts
-import { configureStore, createSlice } from '@reduxjs/toolkit';
+import { configureStore, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 // import storage from 'redux-persist/lib/storage'; // Sử dụng localStorage
 import {
   FLUSH,
@@ -40,11 +40,19 @@ const persistConfig = {
   storage,
 };
 
+const normalizeOptionalMeta = (value: string | null | undefined): string | null => {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+};
+
 const userSlice = createSlice({
   name: 'user',
   initialState: {
     userId: null as string | null,
     username: null as string | null,
+    fullName: null as string | null,
+    avatarImageUrl: null as string | null,
     postId: {
       id: null as string | null,
       name: null as string | null,
@@ -57,9 +65,30 @@ const userSlice = createSlice({
     setUsername: (state, action) => {
       state.username = action.payload;
     },
+    setProfileMeta: (
+      state,
+      action: PayloadAction<{
+        username?: string | null;
+        fullName?: string | null;
+        avatarImageUrl?: string | null;
+      }>,
+    ) => {
+      const { username, fullName, avatarImageUrl } = action.payload || {};
+      if (username !== undefined) {
+        state.username = normalizeOptionalMeta(username);
+      }
+      if (fullName !== undefined) {
+        state.fullName = normalizeOptionalMeta(fullName);
+      }
+      if (avatarImageUrl !== undefined) {
+        state.avatarImageUrl = normalizeOptionalMeta(avatarImageUrl);
+      }
+    },
     logout: (state) => {
       state.userId = null;
       state.username = null;
+      state.fullName = null;
+      state.avatarImageUrl = null;
     },
     updatePostId: (state, action) => {
       state.postId = action.payload;
@@ -68,7 +97,8 @@ const userSlice = createSlice({
 });
 
 // Xuất actions và reducer
-export const { login, setUsername, logout, updatePostId } = userSlice.actions;
+export const { login, setUsername, setProfileMeta, logout, updatePostId } =
+  userSlice.actions;
 const persistedReducer = persistReducer(persistConfig, userSlice.reducer);
 
 export const store = configureStore({

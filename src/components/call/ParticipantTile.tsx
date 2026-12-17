@@ -291,7 +291,7 @@ const ParticipantTile = React.memo(function ParticipantTile({
       ) : (
         <div className="flex flex-col items-center justify-center gap-2.5 p-4 text-center">
           <div
-            className={`relative rounded-full p-1 transition-all ${
+            className={`relative rounded-full p-1 transition-[box-shadow,transform,border-color,background-color] ${
               isSpeaking
                 ? 'ring-2 ring-[var(--color-02)] ring-offset-2 ring-offset-[var(--surface-elevated)]'
                 : ''

@@ -56,7 +56,7 @@ const CallOverlayRoot = React.memo(function CallOverlayRoot() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed left-1/2 top-[4.5rem] z-[65] flex w-[min(92vw,420px)] -translate-x-1/2 items-start gap-2.5 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-glass-popover)] px-4 py-3 text-xs text-[var(--color-01)] shadow-[var(--shadow-popover)] backdrop-blur-xl"
+          className="fixed left-1/2 top-[4.5rem] z-[65] flex w-[min(92vw,420px)] -translate-x-1/2 items-start gap-2.5 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-glass-popover)] px-4 py-3 text-xs text-[var(--color-01)] shadow-[var(--shadow-popover)] backdrop-blur-md"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-02)]" />
           <span className="min-w-0 flex-1 break-words leading-relaxed">

@@ -34,6 +34,8 @@ import {
   upsertConversations,
 } from '@/components/chat/chatHelpers';
 
+import { store } from '@/store/auth.store';
+
 import {
   addChatGroupMembersRequest,
   createChatGroupRequest,
@@ -56,6 +58,7 @@ import {
 } from '@/requests/chat';
 import { isValidUuid } from '@/utils/auth';
 import { isApiError } from '@/utils/error';
+import { generateUuidV7 } from '@/utils/uuid';
 
 import type {
   IChatConversation,
@@ -91,13 +94,7 @@ const SSE_RESYNC_THROTTLE_MS = 2_000;
 const PRESENCE_HEARTBEAT_INTERVAL_MS = 20_000;
 
 function createPresenceSessionId(): string {
-  if (
-    typeof crypto !== 'undefined' &&
-    typeof crypto.randomUUID === 'function'
-  ) {
-    return `web-${crypto.randomUUID()}`;
-  }
-  return `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+  return `web-${generateUuidV7()}`;
 }
 
 function arePresenceClientsEqual(
@@ -397,11 +394,14 @@ function applyOptimisticReactionToggle(
 export interface IChatMetaContextValue {
   mounted: boolean;
   isAuthenticated: boolean;
+  currentUserId: string;
+  sessionVersion: number;
   totalUnread: number;
   forwardModalPost: IChatPostShareTarget | null;
 }
 
 export interface IChatActionsContextValue {
+  getConversations: () => IChatConversation[];
   setActiveConversationId: (conversationId: string | null) => void;
   setDockView: (view: ChatDockView) => void;
   showChatNotice: (message: string) => void;
@@ -620,6 +620,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       setMounted(true);
     });
   }, []);
+
+  const getConversations = useCallback(() => conversationsRef.current, []);
 
   const setActiveConversationId = useCallback(
     (conversationId: string | null) => {
@@ -1860,11 +1862,16 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
               (m) => m.id === currentUserIdRef.current,
             )
           : undefined;
+        const reduxUser = store.getState().user;
         const optimisticSender: IChatUserDirectory = {
           id: currentUserIdRef.current,
           username: selfMember?.username || currentUsernameRef.current || '',
-          fullName: selfMember?.fullName || currentUsernameRef.current || '',
-          avatarUrl: selfMember?.avatarUrl || '',
+          fullName:
+            selfMember?.fullName ||
+            reduxUser?.fullName ||
+            currentUsernameRef.current ||
+            '',
+          avatarUrl: selfMember?.avatarUrl || reduxUser?.avatarImageUrl || '',
           nickname: selfMember?.nickname ?? null,
         };
 
@@ -2560,6 +2567,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
   const actionsValue = useMemo<IChatActionsContextValue>(
     () => ({
+      getConversations,
       setActiveConversationId,
       setDockView,
       showChatNotice: showNotice,
@@ -2587,6 +2595,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       subscribeCallResync,
     }),
     [
+      getConversations,
       setActiveConversationId,
       showNotice,
       clearChatNotice,
@@ -2618,10 +2627,19 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     () => ({
       mounted,
       isAuthenticated,
+      currentUserId,
+      sessionVersion,
       totalUnread,
       forwardModalPost,
     }),
-    [mounted, isAuthenticated, totalUnread, forwardModalPost],
+    [
+      mounted,
+      isAuthenticated,
+      currentUserId,
+      sessionVersion,
+      totalUnread,
+      forwardModalPost,
+    ],
   );
 
   const storeValue = useMemo<IChatStoreContextValue>(

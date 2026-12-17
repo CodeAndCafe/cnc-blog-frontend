@@ -9,16 +9,16 @@ import {
   Moon,
   Sparkles,
   Sun,
-  UserCircle2,
   X,
 } from 'lucide-react';
-import React, { startTransition, useEffect, useState } from 'react';
+import React, { startTransition, useEffect, useRef, useState } from 'react';
 import { useCookies } from 'react-cookie';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 
 import BrandLogo from '@/components/brand/BrandLogo';
+import { ChatUserAvatar } from '@/components/chat/ChatAvatar';
 import { formatUnreadBadge } from '@/components/chat/chatHelpers';
 import LanguageSwitcher, {
   LanguagePickerInline,
@@ -29,15 +29,22 @@ import ThemeSwitcher, {
 } from '@/components/theme-switcher';
 import { Button } from '@/components/ui/button';
 
-import { login, logout, setUsername } from '@/store/auth.store';
+import {
+  login,
+  logout,
+  setProfileMeta,
+  setUsername,
+} from '@/store/auth.store';
 
 import * as httpCode from '@/constants/enum/httpStatus';
 import { useChatMeta } from '@/providers/ChatProvider';
 import { useTheme } from '@/providers/theme-provider';
 import { getProfileRequest } from '@/requests/auth/loginRequest';
 import { logoutRequest } from '@/requests/auth/logoutRequest';
-import { isValidUuid } from '@/utils/auth';
 import { isApiError } from '@/utils/error';
+import { isUuidV7 } from '@/utils/uuid';
+
+import type { IUserState } from '@/types/store';
 
 type HeaderNavPath =
   | '/'
@@ -69,6 +76,8 @@ function isUnauthorizedError(error: unknown): boolean {
 const Header = React.memo(function Header() {
   const { t } = useTranslation();
   const dispatch = useDispatch();
+  const reduxUser = useSelector((state: IUserState) => state.user);
+  const hydratedTokenRef = useRef<string | null>(null);
   const pathName = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
   const { totalUnread: chatUnreadCount } = useChatMeta();
@@ -216,13 +225,14 @@ const Header = React.memo(function Header() {
   useEffect(() => {
     if (!mounted) return;
     const token = authToken;
-    const hasValidUserId = isValidUuid(
+    const hasValidV7UserId = isUuidV7(
       cookies.userId !== undefined && cookies.userId !== null
         ? String(cookies.userId)
         : '',
     );
 
     const clearStaleSession = () => {
+      hydratedTokenRef.current = null;
       removeCookie('accessToken', { path: '/' });
       removeCookie('ssoToken', { path: '/' });
       removeCookie('refreshToken', { path: '/' });
@@ -234,26 +244,41 @@ const Header = React.memo(function Header() {
     };
 
     if (!token) {
-      if (cookies.isLoggedIn || (cookies.userId && !hasValidUserId)) {
+      hydratedTokenRef.current = null;
+      if (cookies.isLoggedIn || (cookies.userId && !hasValidV7UserId)) {
         clearStaleSession();
       }
       return;
     }
 
-    if (!cookies.username || !hasValidUserId) {
+    if (
+      !cookies.username ||
+      !hasValidV7UserId ||
+      hydratedTokenRef.current !== token
+    ) {
       let cancelled = false;
+      hydratedTokenRef.current = token;
       getProfileRequest()
         .then((profile) => {
           if (cancelled) return;
           const cookieOpts = { path: '/', maxAge: 30 * 24 * 60 * 60 };
           startTransition(() => {
-            if (profile?.id && isValidUuid(profile.id)) {
+            if (profile?.id && isUuidV7(profile.id)) {
               setCookie('userId', profile.id, cookieOpts);
               dispatch(login(profile.id));
             }
             if (profile?.username) {
               setCookie('username', profile.username, cookieOpts);
               dispatch(setUsername(profile.username));
+            }
+            if (profile) {
+              dispatch(
+                setProfileMeta({
+                  username: profile.username ?? null,
+                  fullName: profile.fullName ?? null,
+                  avatarImageUrl: profile.avatarImageUrl ?? null,
+                }),
+              );
             }
           });
         })
@@ -287,7 +312,7 @@ const Header = React.memo(function Header() {
 
   return (
     <>
-      <header className="cv-no-print sticky top-0 z-40 w-full shrink-0 border-b border-[var(--border-subtle)] bg-[var(--surface-glass)] backdrop-blur-md">
+      <header className="cv-no-print sticky top-0 z-40 w-full shrink-0 transform-gpu border-b border-[var(--border-subtle)] bg-[var(--surface-glass)] backdrop-blur-md">
         <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 xl:px-12">
           {/* Left: Brand */}
           <Link
@@ -406,9 +431,17 @@ const Header = React.memo(function Header() {
                           : 'text-[var(--color-01)] hover:bg-[var(--surface-media-placeholder)]'
                       }`}
                     >
-                      <UserCircle2
-                        className="h-3.5 w-3.5 shrink-0 text-[var(--brand-accent-ink)]"
-                        aria-hidden="true"
+                      <ChatUserAvatar
+                        user={{
+                          username: currentUsername || '',
+                          fullName: reduxUser.fullName || currentUsername || '',
+                          avatarUrl: reduxUser.avatarImageUrl || '',
+                        }}
+                        fallbackName={
+                          reduxUser.fullName || currentUsername || 'U'
+                        }
+                        size="xs"
+                        className="h-5 w-5 text-[10px]"
                       />
                       <span className="max-w-[116px] truncate xl:max-w-[140px]">
                         @{currentUsername}
@@ -572,9 +605,17 @@ const Header = React.memo(function Header() {
                     onClick={handleCloseMenu}
                     className="mt-1 inline-flex min-h-[44px] w-full items-center justify-center gap-2 overflow-hidden rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-2 text-sm font-medium text-[var(--color-01)] transition-colors hover:border-[var(--brand-accent-ink)] hover:text-[var(--brand-accent-ink)]"
                   >
-                    <UserCircle2
-                      className="h-4 w-4 shrink-0 text-[var(--brand-accent-ink)]"
-                      aria-hidden="true"
+                    <ChatUserAvatar
+                      user={{
+                        username: currentUsername || '',
+                        fullName: reduxUser.fullName || currentUsername || '',
+                        avatarUrl: reduxUser.avatarImageUrl || '',
+                      }}
+                      fallbackName={
+                        reduxUser.fullName || currentUsername || 'U'
+                      }
+                      size="xs"
+                      className="h-6 w-6 text-[10px]"
                     />
                     <span className="truncate">
                       {t('header.myCv', { username: currentUsername })}

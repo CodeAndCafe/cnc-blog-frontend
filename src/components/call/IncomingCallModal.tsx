@@ -57,7 +57,7 @@ const IncomingCallModal = React.memo(function IncomingCallModal() {
       aria-label={t('call.incomingCallAria')}
       className="fixed inset-x-3 top-[4.5rem] z-[60] mx-auto w-auto max-w-[400px] animate-in fade-in slide-in-from-top-3 sm:inset-x-auto sm:right-5 sm:top-[4.5rem] sm:mx-0 sm:w-[390px]"
     >
-      <div className="overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-glass-popover)] p-4 text-[var(--color-01)] shadow-[var(--shadow-popover)] backdrop-blur-xl">
+      <div className="overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-glass-popover)] p-4 text-[var(--color-01)] shadow-[var(--shadow-popover)] backdrop-blur-md">
         <div className="flex items-center gap-3.5">
           <div className="relative shrink-0">
             <span className="absolute -inset-1 animate-ping rounded-full bg-emerald-500/30" />

@@ -1351,8 +1351,8 @@ export default function PostCommentsSection({
             <CommentAvatar
               author={{
                 username: currentUsername,
-                fullName: currentUsername || 'Bạn',
-                avatarUrl: '',
+                fullName: reduxUser.fullName || currentUsername || 'Bạn',
+                avatarUrl: reduxUser.avatarImageUrl || '',
               }}
               size="md"
             />
@@ -1496,8 +1496,9 @@ export default function PostCommentsSection({
                           <CommentAvatar
                             author={{
                               username: currentUsername,
-                              fullName: currentUsername || 'U',
-                              avatarUrl: '',
+                              fullName:
+                                reduxUser.fullName || currentUsername || 'Bạn',
+                              avatarUrl: reduxUser.avatarImageUrl || '',
                             }}
                             size="sm"
                           />

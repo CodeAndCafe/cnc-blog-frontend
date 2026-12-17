@@ -262,7 +262,7 @@ const NotificationBell = React.memo(function NotificationBell({
               width: `${dropdownCoords.width}px`,
               boxShadow: 'var(--shadow-popover)',
             }}
-            className="fixed z-50 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-glass-popover)] backdrop-blur-xl"
+            className="fixed z-50 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-glass-popover)] backdrop-blur-md"
           >
             {/* Panel Header */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-foreground/15 px-4 py-3">

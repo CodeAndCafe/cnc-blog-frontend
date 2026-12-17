@@ -320,7 +320,7 @@ export function ChatMessageReactionScrim({
       }}
       className={`${
         contained ? 'absolute' : 'fixed'
-      } inset-0 z-[55] bg-black/35 backdrop-blur-[1px] transition-opacity duration-150`}
+      } inset-0 z-[55] bg-black/40 transition-opacity duration-150`}
     />
   );
 }
@@ -348,7 +348,7 @@ export function ChatMessageReactionTriggerButton({
       onClick={onClick}
       title={t('chat.reactTriggerAria')}
       aria-label={t('chat.reactTriggerAria')}
-      className={`invisible pointer-events-none hidden shrink-0 items-center justify-center rounded-full border border-foreground/15 bg-[var(--surface-card)]/90 text-[var(--color-05)] opacity-0 shadow-sm transition-all duration-150 hover:border-[var(--color-02)]/40 hover:bg-foreground/10 hover:text-[var(--color-02)] focus-visible:visible focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] [@media(hover:hover)_and_(pointer:fine)]:inline-flex [@media(hover:hover)_and_(pointer:fine)]:group-hover/msg:visible [@media(hover:hover)_and_(pointer:fine)]:group-hover/msg:pointer-events-auto [@media(hover:hover)_and_(pointer:fine)]:group-hover/msg:opacity-100 ${
+      className={`invisible pointer-events-none hidden shrink-0 items-center justify-center rounded-full border border-foreground/15 bg-[var(--surface-card)]/90 text-[var(--color-05)] opacity-0 shadow-sm transition-[opacity,border-color,background-color,color] duration-150 hover:border-[var(--color-02)]/40 hover:bg-foreground/10 hover:text-[var(--color-02)] focus-visible:visible focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] [@media(hover:hover)_and_(pointer:fine)]:inline-flex [@media(hover:hover)_and_(pointer:fine)]:group-hover/msg:visible [@media(hover:hover)_and_(pointer:fine)]:group-hover/msg:pointer-events-auto [@media(hover:hover)_and_(pointer:fine)]:group-hover/msg:opacity-100 ${
         compact ? 'h-6 w-6' : 'h-7 w-7'
       }`}
     >

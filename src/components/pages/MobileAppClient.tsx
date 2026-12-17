@@ -223,7 +223,7 @@ export default function MobileAppClient({
               <a
                 href={release.downloadUrl}
                 download={release.fileName}
-                className="inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-md transition-all hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-11)] active:scale-[0.98]"
+                className="inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-md transition-[opacity,transform] hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-11)] active:scale-[0.98]"
               >
                 <ArrowDownToLine className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>
@@ -329,7 +329,7 @@ export default function MobileAppClient({
                     role="tab"
                     aria-selected={active}
                     onClick={() => setPreviewTab(tab.id)}
-                    className={`whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition-all sm:px-3.5 sm:text-xs ${
+                    className={`whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition-colors sm:px-3.5 sm:text-xs ${
                       active
                         ? 'bg-primary text-primary-foreground shadow-sm'
                         : 'text-[var(--color-05)] hover:text-[var(--color-01)]'

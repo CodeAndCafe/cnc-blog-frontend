@@ -23,7 +23,7 @@ import { useTranslation } from 'react-i18next';
 
 import { callRingtone } from '@/lib/call-ringtone';
 
-import { useChatActions, useChatStore } from '@/providers/ChatProvider';
+import { useChatActions, useChatMeta } from '@/providers/ChatProvider';
 import {
   declineCallRequest,
   endCallRequest,
@@ -390,14 +390,10 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const tRef = useRef(t);
   tRef.current = t;
 
-  const {
-    mounted,
-    isAuthenticated,
-    currentUserId,
-    conversations,
-    sessionVersion,
-  } = useChatStore();
-  const { subscribeCallEvents, subscribeCallResync } = useChatActions();
+  const { mounted, isAuthenticated, currentUserId, sessionVersion } =
+    useChatMeta();
+  const { getConversations, subscribeCallEvents, subscribeCallResync } =
+    useChatActions();
 
   const [activeCallsByConversation, setActiveCallsByConversation] = useState<
     Record<string, IChatCall>
@@ -413,8 +409,8 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   currentUserIdRef.current = currentUserId;
   const isAuthenticatedRef = useRef(isAuthenticated);
   isAuthenticatedRef.current = isAuthenticated;
-  const conversationsRef = useRef<IChatConversation[]>(conversations);
-  conversationsRef.current = conversations;
+  const getConversationsRef = useRef(getConversations);
+  getConversationsRef.current = getConversations;
 
   const activeSessionRef = useRef<IActiveCallSession | null>(null);
   activeSessionRef.current = activeSession;
@@ -1512,7 +1508,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     if (!myId) return false;
     if (call.conversationKind === 'direct') return true;
     if (call.initiator.id === myId) return true;
-    const conv = conversationsRef.current.find(
+    const conv = getConversationsRef.current().find(
       (c) => c.id === call.conversationId,
     );
     const me = conv?.members?.find((m) => m.id === myId);
