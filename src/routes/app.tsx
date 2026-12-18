@@ -5,16 +5,16 @@ import {
   MOBILE_APP_SEO_META,
 } from '@/lib/mobile-app/release';
 import { buildSeoHead } from '@/lib/seo/head';
-import {
-  buildBreadcrumbJsonLd,
-  buildMobileAppJsonLd,
-} from '@/lib/seo/jsonld';
+import { buildBreadcrumbJsonLd, buildMobileAppJsonLd } from '@/lib/seo/jsonld';
 import { DEFAULT_SITE_URL, SITE_NAME } from '@/lib/seo/site';
 
 import MobileAppClient from '@/components/pages/MobileAppClient';
 import { JsonLd } from '@/components/seo/JsonLd';
 
-import { type IMobileAppLoaderData, getMobileAppDataFn } from '@/server/loaders';
+import {
+  type IMobileAppLoaderData,
+  getMobileAppDataFn,
+} from '@/server/loaders';
 
 const OG_LOCALE_MAP: Record<MobileAppLocale, string> = {
   vi: 'vi_VN',
@@ -33,6 +33,9 @@ const BREADCRUMB_LABELS: Record<
 
 export const Route = createFileRoute('/app')({
   loader: () => getMobileAppDataFn(),
+  staleTime: 5 * 60_000,
+  preloadStaleTime: 5 * 60_000,
+  gcTime: 30 * 60_000,
   head: ({ loaderData }) => {
     const data = loaderData as IMobileAppLoaderData | undefined;
     const locale: MobileAppLocale = data?.initialLocale ?? 'vi';

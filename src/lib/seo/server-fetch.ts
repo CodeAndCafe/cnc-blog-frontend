@@ -22,6 +22,11 @@ interface ICacheEntry {
   result: IFetchJsonResult<unknown>;
 }
 
+interface ICacheTtlOptions {
+  freshMs?: number;
+  staleMs?: number;
+}
+
 const publicGetCache = new Map<string, ICacheEntry>();
 const inflightPublicGetRequests = new Map<
   string,
@@ -32,10 +37,21 @@ function writePublicGetCache<T>(
   key: string,
   result: IFetchJsonResult<T>,
   etag?: string,
+  ttl?: ICacheTtlOptions,
 ) {
   if (!result.ok || result.data === null) {
     return;
   }
+
+  const freshMs =
+    ttl?.freshMs !== undefined && ttl.freshMs > 0
+      ? ttl.freshMs
+      : PUBLIC_GET_FRESH_TTL_MS;
+  const rawStaleMs =
+    ttl?.staleMs !== undefined && ttl.staleMs > 0
+      ? ttl.staleMs
+      : PUBLIC_GET_STALE_TTL_MS;
+  const staleMs = Math.max(freshMs, rawStaleMs);
 
   const now = Date.now();
   if (publicGetCache.has(key)) {
@@ -54,8 +70,8 @@ function writePublicGetCache<T>(
   }
 
   publicGetCache.set(key, {
-    freshUntil: now + PUBLIC_GET_FRESH_TTL_MS,
-    staleUntil: now + PUBLIC_GET_STALE_TTL_MS,
+    freshUntil: now + freshMs,
+    staleUntil: now + staleMs,
     etag,
     result,
   });
@@ -65,6 +81,7 @@ async function revalidatePublicJson<T>(
   url: string,
   timeoutMs: number,
   existingEntry?: ICacheEntry,
+  ttl?: ICacheTtlOptions,
 ): Promise<IFetchJsonResult<T>> {
   const result = await fetchJsonWithTimeout<T>(
     url,
@@ -77,11 +94,12 @@ async function revalidatePublicJson<T>(
       url,
       refreshedResult,
       result.etag || existingEntry.etag,
+      ttl,
     );
     return refreshedResult;
   }
   if (result.ok && result.data !== null) {
-    writePublicGetCache(url, result, result.etag);
+    writePublicGetCache(url, result, result.etag, ttl);
     return result;
   }
   if (existingEntry && Date.now() < existingEntry.staleUntil) {
@@ -93,6 +111,7 @@ async function revalidatePublicJson<T>(
 async function fetchPublicJsonCached<T>(
   url: string,
   timeoutMs = DEFAULT_FETCH_TIMEOUT_MS,
+  ttl?: ICacheTtlOptions,
 ): Promise<IFetchJsonResult<T>> {
   const now = Date.now();
   const cached = publicGetCache.get(url);
@@ -106,7 +125,7 @@ async function fetchPublicJsonCached<T>(
       publicGetCache.delete(url);
       publicGetCache.set(url, cached);
       if (!inflightPublicGetRequests.has(url)) {
-        const bgPromise = revalidatePublicJson<T>(url, timeoutMs, cached)
+        const bgPromise = revalidatePublicJson<T>(url, timeoutMs, cached, ttl)
           .catch(() => cached.result as IFetchJsonResult<T>)
           .finally(() => {
             inflightPublicGetRequests.delete(url);
@@ -126,9 +145,11 @@ async function fetchPublicJsonCached<T>(
     return (await inflight) as IFetchJsonResult<T>;
   }
 
-  const promise = revalidatePublicJson<T>(url, timeoutMs, cached).finally(() => {
-    inflightPublicGetRequests.delete(url);
-  });
+  const promise = revalidatePublicJson<T>(url, timeoutMs, cached, ttl).finally(
+    () => {
+      inflightPublicGetRequests.delete(url);
+    },
+  );
 
   inflightPublicGetRequests.set(
     url,
@@ -356,6 +377,8 @@ export async function fetchPostBySlugServer(
 
 export interface IFetchPublicCvOptions {
   includePosts?: boolean;
+  freshMs?: number;
+  staleMs?: number;
 }
 
 /**
@@ -377,8 +400,14 @@ export async function fetchPublicCvServer(
   }
 
   const query = options?.includePosts === false ? '?includePosts=false' : '';
+  const ttl =
+    options?.freshMs !== undefined || options?.staleMs !== undefined
+      ? { freshMs: options.freshMs, staleMs: options.staleMs }
+      : undefined;
   const result = await fetchPublicJsonCached<ICvEnvelopeResponse>(
     `${apiUrl}/api/cv/${encodeURIComponent(normalized)}${query}`,
+    DEFAULT_FETCH_TIMEOUT_MS,
+    ttl,
   );
 
   if (

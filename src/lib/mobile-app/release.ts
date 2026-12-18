@@ -1,3 +1,4 @@
+import { getRuntimeApiUrl } from '@/lib/runtime-config';
 import type { SeoLocale } from '@/lib/seo/site';
 
 export type MobileAppLocale = SeoLocale;
@@ -40,8 +41,7 @@ export const FALLBACK_MOBILE_RELEASE: IMobileAppRelease = {
   latestUrl: ANDROID_RELEASE_LATEST_APK_URL,
   manifestUrl: ANDROID_RELEASE_MANIFEST_URL,
   sizeBytes: 2_185_261,
-  sha256:
-    '24d8087c71515bccdfd0b138d4aa683867213f34eee2c01985e66304eb3e3f49',
+  sha256: '24d8087c71515bccdfd0b138d4aa683867213f34eee2c01985e66304eb3e3f49',
   signerSha256:
     '97ec485240d2156ff3c6ae3cbef002cc3cd5f86c9f00868ace04414db22dfa04',
   minSdk: 26,
@@ -150,20 +150,25 @@ function normalizeStringList(raw: unknown, fallback: string[]): string[] {
   return cleaned.length > 0 ? cleaned : fallback;
 }
 
-const MOBILE_RELEASE_FRESH_TTL_MS = 60_000;
-const MOBILE_RELEASE_STALE_TTL_MS = 600_000;
+const MOBILE_RELEASE_FRESH_TTL_MS = 5 * 60_000;
+const MOBILE_RELEASE_STALE_TTL_MS = 24 * 60 * 60_000;
+
+type MobileReleaseSource = 'api' | 's3';
 
 interface IMobileReleaseCacheEntry {
   freshUntil: number;
   staleUntil: number;
   etag?: string;
+  source?: MobileReleaseSource;
   release: IMobileAppRelease;
 }
 
 let mobileReleaseCache: IMobileReleaseCacheEntry | null = null;
 let inflightMobileReleaseRequest: Promise<IMobileAppRelease> | null = null;
 
-function parseLiveManifestPayload(raw: Record<string, unknown>): IMobileAppRelease {
+function parseLiveManifestPayload(
+  raw: Record<string, unknown>,
+): IMobileAppRelease {
   const versionName =
     typeof raw.versionName === 'string' && raw.versionName.trim()
       ? raw.versionName.trim()
@@ -254,71 +259,115 @@ function parseLiveManifestPayload(raw: Record<string, unknown>): IMobileAppRelea
   };
 }
 
-async function revalidateMobileReleaseServer(
+type ManifestFetchOutcome =
+  | { kind: 'not-modified'; etag?: string }
+  | { kind: 'ok'; etag?: string; release: IMobileAppRelease }
+  | { kind: 'error' };
+
+async function fetchManifestFromSource(
+  source: MobileReleaseSource,
+  url: string,
   existingEntry: IMobileReleaseCacheEntry | null,
-): Promise<IMobileAppRelease> {
+  timeoutMs = 2000,
+): Promise<ManifestFetchOutcome> {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 2500);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const headers: Record<string, string> = {
       Accept: 'application/json',
       'User-Agent': 'cnc-blog-web/1.0',
     };
-    if (existingEntry?.etag) {
+    if (existingEntry?.etag && existingEntry.source === source) {
       headers['If-None-Match'] = existingEntry.etag;
     }
 
-    const res = await fetch(ANDROID_RELEASE_MANIFEST_URL, {
+    const res = await fetch(url, {
       method: 'GET',
       headers,
+      cache: 'no-store',
       signal: controller.signal,
     });
 
     const etag = res.headers.get('etag')?.trim() || undefined;
     if (res.status === 304 && existingEntry) {
-      const now = Date.now();
-      mobileReleaseCache = {
-        freshUntil: now + MOBILE_RELEASE_FRESH_TTL_MS,
-        staleUntil: now + MOBILE_RELEASE_STALE_TTL_MS,
+      return {
+        kind: 'not-modified',
         etag: etag || existingEntry.etag,
-        release: existingEntry.release,
       };
-      return existingEntry.release;
     }
 
     if (!res.ok) {
-      if (existingEntry && Date.now() < existingEntry.staleUntil) {
-        return existingEntry.release;
-      }
-      return FALLBACK_MOBILE_RELEASE;
+      return { kind: 'error' };
     }
 
     const raw = (await res.json()) as Record<string, unknown> | null;
     if (!raw || typeof raw !== 'object') {
-      if (existingEntry && Date.now() < existingEntry.staleUntil) {
-        return existingEntry.release;
-      }
-      return FALLBACK_MOBILE_RELEASE;
+      return { kind: 'error' };
     }
 
-    const release = parseLiveManifestPayload(raw);
-    const now = Date.now();
-    mobileReleaseCache = {
-      freshUntil: now + MOBILE_RELEASE_FRESH_TTL_MS,
-      staleUntil: now + MOBILE_RELEASE_STALE_TTL_MS,
+    return {
+      kind: 'ok',
       etag,
-      release,
+      release: parseLiveManifestPayload(raw),
     };
-    return release;
   } catch {
-    if (existingEntry && Date.now() < existingEntry.staleUntil) {
-      return existingEntry.release;
-    }
-    return FALLBACK_MOBILE_RELEASE;
+    return { kind: 'error' };
   } finally {
     clearTimeout(timeoutId);
   }
+}
+
+async function revalidateMobileReleaseServer(
+  existingEntry: IMobileReleaseCacheEntry | null,
+): Promise<IMobileAppRelease> {
+  const candidates: Array<{ source: MobileReleaseSource; url: string }> = [];
+  const apiUrl = getRuntimeApiUrl();
+  if (apiUrl) {
+    candidates.push({
+      source: 'api',
+      url: `${apiUrl}/api/mobile-app/release`,
+    });
+  }
+  candidates.push({
+    source: 's3',
+    url: ANDROID_RELEASE_MANIFEST_URL,
+  });
+
+  for (const candidate of candidates) {
+    const outcome = await fetchManifestFromSource(
+      candidate.source,
+      candidate.url,
+      existingEntry,
+    );
+    if (outcome.kind === 'not-modified' && existingEntry) {
+      const now = Date.now();
+      mobileReleaseCache = {
+        freshUntil: now + MOBILE_RELEASE_FRESH_TTL_MS,
+        staleUntil: now + MOBILE_RELEASE_STALE_TTL_MS,
+        etag: outcome.etag || existingEntry.etag,
+        source: candidate.source,
+        release: existingEntry.release,
+      };
+      return existingEntry.release;
+    }
+    if (outcome.kind === 'ok') {
+      const now = Date.now();
+      mobileReleaseCache = {
+        freshUntil: now + MOBILE_RELEASE_FRESH_TTL_MS,
+        staleUntil: now + MOBILE_RELEASE_STALE_TTL_MS,
+        etag: outcome.etag,
+        source: candidate.source,
+        release: outcome.release,
+      };
+      return outcome.release;
+    }
+  }
+
+  if (existingEntry && Date.now() < existingEntry.staleUntil) {
+    return existingEntry.release;
+  }
+  return FALLBACK_MOBILE_RELEASE;
 }
 
 /**

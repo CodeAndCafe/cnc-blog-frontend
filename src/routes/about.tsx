@@ -26,6 +26,9 @@ const BREADCRUMB_LABELS: Record<AboutLocale, { home: string; about: string }> =
 
 export const Route = createFileRoute('/about')({
   loader: () => getAboutDataFn(),
+  staleTime: 5 * 60_000,
+  preloadStaleTime: 5 * 60_000,
+  gcTime: 30 * 60_000,
   head: ({ loaderData }) => {
     const data = loaderData as IAboutLoaderData | undefined;
     const locale: AboutLocale = data?.initialLocale ?? 'vi';

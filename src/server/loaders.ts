@@ -146,6 +146,9 @@ export interface IAboutLoaderData {
   siteUrl: string;
 }
 
+const ABOUT_CV_FRESH_TTL_MS = 5 * 60_000;
+const ABOUT_CV_STALE_TTL_MS = 24 * 60 * 60_000;
+
 export const getAboutDataFn = createServerFn({ method: 'GET' }).handler(
   async (): Promise<IAboutLoaderData> => {
     const rawLocale =
@@ -153,9 +156,21 @@ export const getAboutDataFn = createServerFn({ method: 'GET' }).handler(
     const initialLocale = normalizeAboutLocale(rawLocale);
 
     const [phuocRes, nguyenRes, hieuRes] = await Promise.allSettled([
-      fetchPublicCvServer(TEAM_USERNAMES.phuoc, { includePosts: false }),
-      fetchPublicCvServer(TEAM_USERNAMES.nguyen, { includePosts: false }),
-      fetchPublicCvServer(TEAM_USERNAMES.hieu, { includePosts: false }),
+      fetchPublicCvServer(TEAM_USERNAMES.phuoc, {
+        includePosts: false,
+        freshMs: ABOUT_CV_FRESH_TTL_MS,
+        staleMs: ABOUT_CV_STALE_TTL_MS,
+      }),
+      fetchPublicCvServer(TEAM_USERNAMES.nguyen, {
+        includePosts: false,
+        freshMs: ABOUT_CV_FRESH_TTL_MS,
+        staleMs: ABOUT_CV_STALE_TTL_MS,
+      }),
+      fetchPublicCvServer(TEAM_USERNAMES.hieu, {
+        includePosts: false,
+        freshMs: ABOUT_CV_FRESH_TTL_MS,
+        staleMs: ABOUT_CV_STALE_TTL_MS,
+      }),
     ]);
 
     const initialTeam: IAboutTeamPayload = {
