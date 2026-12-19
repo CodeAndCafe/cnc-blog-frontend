@@ -342,7 +342,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       kicker: 'Code & Cafe · 3 kỹ sư',
       title: 'Ba kỹ sư trực tiếp xây dựng Code\u00A0&\u00A0Cafe',
       subtitle:
-        'Hồ Thanh Phước phụ trách UI/UX và Frontend, Nguyễn Đắc Khôi Nguyên lo tầng lõi Rust cùng dữ liệu, Lương Minh Hiếu nối full-stack và quy trình phát hành. Xoay mô hình 3D bên dưới hoặc mở thẳng phòng thử để xem cách nhóm viết code thật.',
+        'Hồ Thanh Phước phụ trách UI/UX và Frontend, Nguyễn Đắc Khôi Nguyên lo tầng lõi Go 1.26 cùng dữ liệu, Lương Minh Hiếu nối full-stack và quy trình phát hành. Xoay mô hình 3D bên dưới hoặc mở thẳng phòng thử để xem cách nhóm viết code thật.',
       primaryCta: 'Mở phòng thử kỹ thuật',
       secondaryCta: 'Xem kiến trúc 5 tầng',
       interactionHint:
@@ -381,7 +381,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
         'Mỗi tab gắn với chuyên môn của từng người trong nhóm. Chỉnh thông số để thấy phản hồi tính toán trực tiếp trên trình duyệt.',
       tabLabels: {
         phuoc: 'Phước · Spring & kính quang học',
-        nguyen: 'Nguyên · Hàng đợi Rust/Tokio',
+        nguyen: 'Nguyên · Hàng đợi Go & Valkey',
         hieu: 'Hiếu · Kiểm tra stack sống',
       },
       tabSubtitles: {
@@ -417,7 +417,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
         },
         preview: {
           cardTitle: 'Thẻ bài viết Code & Cafe',
-          cardMeta: 'TanStack Start · SCSS · Sáng/Tối',
+          cardMeta: 'TanStack Start · Tailwind CSS · 14 themes',
           dragHint: 'Kéo thẻ để thử phản hồi lò xo',
           buttonLabel: 'Thử độ nảy',
           toggleLabel: 'Kính mờ',
@@ -426,12 +426,12 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
         },
       },
       nguyen: {
-        title: 'Mô phỏng luồng xử lý Rust Axum & Tokio',
+        title: 'Mô phỏng luồng xử lý Go 1.26 & Valkey 9',
         subtitle:
-          'Tăng tải req/s, đổi số worker Tokio, kích thước pool PostgreSQL và tỉ lệ trúng cache để quan sát p95, p99 và hàng đợi.',
+          'Tăng tải req/s, đổi số Go worker goroutine, kích thước pgx/v5 pool PostgreSQL và tỉ lệ trúng cache Valkey 9 để quan sát p95, p99 và hàng đợi.',
         loadLabel: 'Tải vào (req/s)',
-        workersLabel: 'Worker Tokio',
-        poolLabel: 'Pool PostgreSQL',
+        workersLabel: 'Goroutine worker',
+        poolLabel: 'Pool pgx/v5 PostgreSQL',
         cacheHitLabel: 'Tỉ lệ trúng cache',
         policyLabel: 'Chính sách quá tải',
         policies: {
@@ -460,17 +460,17 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           shedRate: 'Tỉ lệ xả 503',
         },
         pipelineStages: {
-          router: 'Axum Router',
-          cache: 'Cache nhanh',
-          workers: 'Tokio Workers',
-          pgPool: 'PG Pool',
+          router: 'Go ServeMux',
+          cache: 'Valkey 9 Cache',
+          workers: 'Go Workers',
+          pgPool: 'pgx/v5 Pool',
           egress: 'Phản hồi 200/503',
         },
       },
       hieu: {
         title: 'Kiểm tra trạng thái thực tế Code & Cafe',
         subtitle:
-          'Gửi yêu cầu đo độ trễ thật tới TanStack Start và API Rust Axum đang chạy, đồng thời lần theo đường đi yêu cầu từ client xuống PostgreSQL.',
+          'Gửi yêu cầu đo độ trễ thật tới TanStack Start và Go 1.26 API đang chạy, đồng thời lần theo đường đi yêu cầu qua Valkey 9 xuống PostgreSQL 18.',
         pingButtonLabel: 'Đo stack đang chạy',
         pingingLabel: 'Đang đo...',
         autoPollLabel: 'Tự đo mỗi 5s',
@@ -479,46 +479,51 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           ssrBlog: {
             label: 'Blog SSR',
             summary:
-              'Trang chủ và bài viết dựng HTML trên TanStack Start rồi lấy dữ liệu từ API Rust.',
+              'TanStack Start dựng HTML (cache SSR cho /app, /about) và gọi Go API qua lớp cache Valkey 9 / PostgreSQL 18.',
             hops: [
               'Trình duyệt',
               'TanStack Start SSR',
-              'Rust Axum /api/posts',
-              'PostgreSQL 18',
+              'Go API /api/posts',
+              'Valkey 9 / PG 18',
             ],
           },
           sseMessenger: {
             label: 'Messenger SSE',
             summary:
-              'Tin nhắn gửi qua REST rồi đẩy tức thời tới mọi tab đang mở bằng kênh broadcast Tokio.',
+              'Tin nhắn lưu xuống PostgreSQL rồi đẩy qua Valkey Pub/Sub tới SSE hub cho mọi tab web và app Android.',
             hops: [
               'Giao diện chat',
               'POST /api/chat',
-              'Tokio SSE Hub',
+              'Valkey Pub/Sub + SSE',
               'PostgreSQL 18',
             ],
           },
           oidcPkce: {
             label: 'Rauthy OIDC PKCE',
             summary:
-              'Đăng nhập qua mã hóa PKCE, đổi token ở backend Rust và cấp cookie HttpOnly.',
-            hops: ['Client', 'Rauthy OIDC', 'Axum Callback', 'Cookie HttpOnly'],
+              'Đăng nhập qua CNC SSO (Rauthy OIDC PKCE), xác thực verifier một lần bằng GETDEL trên Valkey và cấp JWT mang mã jti.',
+            hops: [
+              'Client',
+              'Rauthy OIDC',
+              'Go Callback + GETDEL',
+              'JWT (jti)',
+            ],
           },
           lynxAndroid: {
             label: 'Android ReactLynx',
             summary:
-              'App Android biên dịch bằng Rspeedy gọi thẳng REST API Rust dùng chung với bản web.',
+              'App Android APK v1.2.2 (ReactLynx + Kotlin) gọi thẳng Go 1.26 API và tải tệp media từ SeaweedFS S3.',
             hops: [
               'Android APK',
-              'ReactLynx',
-              'Rust Axum API',
-              'PostgreSQL 18',
+              'ReactLynx + Kotlin',
+              'Go 1.26 API',
+              'PostgreSQL 18 / S3',
             ],
           },
         },
         endpoints: {
           webHealthLabel: 'TanStack Start Web /api/health',
-          apiHealthLabel: 'Rust Axum /health',
+          apiHealthLabel: 'Go 1.26 API /health',
         },
         statusLabels: {
           idle: 'Chưa đo',
@@ -531,7 +536,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           rtt: 'Độ trễ RTT',
           minP50Max: 'Min / p50 / Max',
           httpStatus: 'Mã HTTP',
-          uptime: 'Uptime Rust',
+          uptime: 'Uptime Go API',
           payloadToggle: 'Xem JSON phản hồi',
           emptyProbeHint:
             'Bấm nút đo để gửi yêu cầu thật tới endpoint sức khỏe.',
@@ -542,7 +547,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       kicker: 'Sản phẩm chung',
       title: 'Kiến trúc 5 tầng của Code & Cafe',
       subtitle:
-        'Blog kỹ thuật, Messenger SSE, mục phỏng vấn, CV Studio và app Android ReactLynx chạy chung trên kiến trúc năm tầng. Kéo thanh tách lớp hoặc bấm thẳng vào từng tầng 3D để xem chi tiết.',
+        'Blog kỹ thuật, Messenger SSE kèm gọi Video LiveKit, mục phỏng vấn, CV Studio và App Android APK v1.2.2 chạy chung trên năm tầng hệ thống.',
       explodeLabel: 'Độ tách tầng',
       interactionHint: 'Kéo để xoay mô hình, bấm từng tấm để xem thông số',
       presets: {
@@ -566,33 +571,38 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           code: 'L1',
           title: 'Giao diện web & Android',
           subtitle:
-            'TanStack Start SSR và app Android ReactLynx dùng chung ngôn ngữ giao diện.',
+            'TanStack Start SSR và App Android APK v1.2.2 (ReactLynx + Kotlin) đồng bộ 14 theme sáng/tối và 3 ngôn ngữ.',
           protocol: 'HTTPS · SSR · ReactLynx',
           stackTags: [
             'TanStack Start',
             'React 18',
-            'TypeScript',
-            'SCSS',
+            'Vite 8',
+            'Tailwind CSS 3',
             'ReactLynx',
-            'Rspeedy',
+            'Kotlin',
           ],
           decision:
-            'Dựng SSR cho blog và CV để tải trang đầu nhanh, còn bản Android đóng gói riêng bằng ReactLynx thành APK.',
+            'Cache HTML SSR ở Nitro cho /app và /about (5p fresh / 24h stale), còn bản Android gói offline ReactLynx kèm bong bóng chat Kotlin.',
           contributors: ['phuoc', 'hieu'],
-          livePath: '/cv-studio',
-          liveLabel: 'Mở CV Studio',
+          livePath: '/app',
+          liveLabel: 'Mở trang tải APK',
         },
         {
           id: 'realtime',
           index: 2,
           code: 'L2',
-          title: 'Luồng realtime SSE',
+          title: 'Realtime SSE & LiveKit Media',
           subtitle:
-            'Messenger, trạng thái trực tuyến và thanh chat bên phải đồng bộ qua Server-Sent Events.',
-          protocol: 'HTTP/1.1 SSE · Tokio Broadcast',
-          stackTags: ['Axum SSE', 'Tokio Sync', 'EventSource', 'Redux Toolkit'],
+            'Messenger, đính kèm S3, sticker, thông báo và gọi Audio/Video HD đồng bộ qua SSE và LiveKit SFU.',
+          protocol: 'HTTP/1.1 SSE · Valkey Pub/Sub · WebRTC',
+          stackTags: [
+            'Valkey Pub/Sub',
+            'EventSource SSE',
+            'LiveKit SFU v1.14',
+            'PresenceHub',
+          ],
           decision:
-            'Chọn SSE để dễ đi qua reverse proxy, tự nối lại phiên và giữ mức dùng RAM gọn trên từng kết nối mở.',
+            'SSE đi qua Cloudflare lành để đẩy chat và trạng thái online, còn WebRTC gọi Video HD đi thẳng qua LiveKit SFU với khung hình Fit-to-frame.',
           contributors: ['nguyen', 'phuoc'],
           livePath: '/messenger',
           liveLabel: 'Mở Messenger',
@@ -601,13 +611,18 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           id: 'rust-core',
           index: 3,
           code: 'L3',
-          title: 'API lõi Rust Axum',
+          title: 'API lõi Go 1.26',
           subtitle:
-            'Phục vụ bài viết, bình luận, mục phỏng vấn và hồ sơ CV qua router bất đồng bộ.',
-          protocol: 'REST JSON · Tokio Multi-Thread',
-          stackTags: ['Rust', 'Axum 0.8', 'Tokio', 'Tower HTTP', 'Serde'],
+            'Binary Go 1.26 biên dịch tĩnh (CGO_ENABLED=0) gánh 6 nhóm route ServeMux và 10 package nghiệp vụ.',
+          protocol: 'REST JSON · Go 1.26 · CGO_ENABLED=0',
+          stackTags: [
+            'Go 1.26',
+            'net/http ServeMux',
+            '6 Route Groups',
+            'Lua Rate Limit',
+          ],
           decision:
-            'Chạy binary Rust biên dịch tĩnh với kiểm tra kiểu chặt, giữ độ trễ ổn định và tốn ít tài nguyên trong container.',
+            'Một binary Go thuần không CGO giúp kiểm soát giới hạn body từng nhóm route, dễ bảo trì và giữ RAM gọn nhẹ.',
           contributors: ['nguyen', 'hieu'],
           livePath: '/interviews',
           liveLabel: 'Xem mục phỏng vấn',
@@ -616,19 +631,19 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           id: 'security',
           index: 4,
           code: 'L4',
-          title: 'Xác thực & bảo mật',
+          title: 'CNC SSO & bảo mật',
           subtitle:
-            'Đăng nhập tập trung qua Rauthy OIDC PKCE, phiên cookie ký và lọc dữ liệu đầu vào.',
-          protocol: 'OIDC PKCE · HttpOnly Cookie · JWT',
+            'Đăng nhập Rauthy OIDC PKCE qua Valkey GETDEL, thu hồi JWT jti và lọc dữ liệu đầu vào.',
+          protocol: 'OIDC PKCE · Valkey GETDEL · JWT jti',
           stackTags: [
             'Rauthy OIDC',
             'PKCE S256',
-            'axum-extra',
-            'jsonwebtoken',
+            'JWT jti',
+            'Cloudflare WAF',
             'bcrypt',
           ],
           decision:
-            'Tách xác thực sang Rauthy OIDC kèm PKCE, không lưu token phiên trong localStorage để giảm rủi ro XSS.',
+            'Tách xác thực CNC SSO (không lưu mật khẩu SSO ở blog DB, dùng bcrypt cho tài khoản thường), xóa PKCE verifier 1 lần bằng GETDEL và thu hồi JWT tức thì theo jti.',
           contributors: ['nguyen', 'hieu'],
           livePath: '/cv-studio',
           liveLabel: 'Mở khu vực CV Studio',
@@ -637,19 +652,19 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           id: 'data-runtime',
           index: 5,
           code: 'L5',
-          title: 'Dữ liệu & vận hành',
+          title: 'Dữ liệu, cache & vận hành',
           subtitle:
-            'PostgreSQL 18 nối qua pool bất đồng bộ và chạy đồng bộ bằng Docker Compose.',
-          protocol: 'PostgreSQL 18 · Deadpool · Docker',
+            'PostgreSQL 18 (14 bảng UUID v7), Valkey 9 Private, SeaweedFS S3 chạy gọn trong Coolify.',
+          protocol: 'PostgreSQL 18 · Valkey 9 · SeaweedFS S3',
           stackTags: [
             'PostgreSQL 18',
-            'tokio-postgres',
-            'deadpool-postgres',
-            'Docker Compose',
-            'GitHub CI',
+            'UUID v7 / pgx',
+            'Valkey 9',
+            'SeaweedFS S3',
+            'Coolify',
           ],
           decision:
-            'Dùng pool kết nối cố định và chỉ mục SQL rõ ràng, đóng gói web cùng backend thành image độc lập để dễ cập nhật.',
+            'Tách dữ liệu nguồn (PostgreSQL 18 UUID v7 + SeaweedFS S3) khỏi container và Valkey 9 fail-open (bài viết 7 ngày, CV vĩnh viễn TTL 0), deploy tự động qua Coolify và GHCR.',
           contributors: ['phuoc', 'nguyen', 'hieu'],
           livePath: '/',
           liveLabel: 'Về trang blog',
@@ -681,14 +696,14 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           summary:
             'Phụ trách hệ thống giao diện, chuyển động và bố cục đáp ứng trên web lẫn app Android Code & Cafe. Tập trung vào khả năng đọc rõ, độ tương phản và thao tác gọn trên màn hình nhỏ.',
           codeAndCafeFocus:
-            'Thiết kế hệ thống component cho blog, CV Studio và giao diện chat trên TanStack Start lẫn ReactLynx.',
+            'Thiết kế hệ thống component 14 theme sáng/tối cho blog, CV Studio và Messenger trên TanStack Start (Tailwind CSS 3) lẫn ReactLynx.',
           skills: [
             'UI/UX',
             'Design System',
-            'Next.js',
-            'React',
+            'TanStack Start',
+            'React 18',
             'TypeScript',
-            'SCSS',
+            'Tailwind CSS',
             'ReactLynx',
           ],
           labId: 'phuoc',
@@ -705,19 +720,19 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           roleBadge: 'Core & Systems',
           roleTitle: 'Hệ thống lõi & Backend',
           summary:
-            'Xây dựng tầng lõi Rust Axum, PostgreSQL 18 và kênh đẩy tin realtime SSE cho Code & Cafe. Chú trọng độ trễ thấp, kiểm soát tải đồng thời và an toàn phiên đăng nhập.',
+            'Xây dựng tầng lõi Go 1.26, PostgreSQL 18 (UUID v7), Valkey 9 và kênh đẩy tin realtime SSE cho Code & Cafe. Chú trọng độ trễ thấp, fail-open và an toàn phiên đăng nhập.',
           codeAndCafeFocus:
-            'Phát triển API Rust Axum, pool PostgreSQL, hàng đợi SSE Messenger và luồng Rauthy OIDC PKCE.',
+            'Phát triển API Go 1.26, pool pgx/v5, chiến lược cache Valkey 9, Pub/Sub SSE Messenger và luồng Rauthy OIDC PKCE.',
           skills: [
-            'Rust',
-            'Axum',
-            'Tokio',
+            'Go',
             'PostgreSQL 18',
+            'Valkey 9',
             'SSE',
             'OIDC Security',
+            'Rust',
           ],
           labId: 'nguyen',
-          labShortLabel: 'Lab Rust & Tokio',
+          labShortLabel: 'Lab Go & Valkey',
           cvUrl: `/${TEAM_USERNAMES.nguyen}`,
         },
         {
@@ -730,16 +745,16 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           roleBadge: 'Full-Stack & Tech Lead',
           roleTitle: 'Full-Stack & điều phối kỹ thuật',
           summary:
-            'Nối mảng web TanStack Start, app Android ReactLynx và API Rust thành luồng chạy thống nhất, giữ nhịp review code, Docker CI/CD và tiến độ bàn giao cùng nhóm.',
+            'Nối mảng web TanStack Start, app Android ReactLynx/Kotlin và Go 1.26 API thành luồng chạy thống nhất, phụ trách LiveKit, SeaweedFS S3, Coolify CI/CD và tiến độ bàn giao.',
           codeAndCafeFocus:
-            'Kết nối full-stack cho mục phỏng vấn, CV Studio, đóng gói Docker và quy trình phát hành web lẫn Android.',
+            'Kết nối full-stack cho mục phỏng vấn, CV Studio, gọi video LiveKit, SeaweedFS S3, Coolify và phát hành web lẫn APK Android.',
           skills: [
             'TypeScript',
-            'Next.js',
-            'Rust',
+            'TanStack Start',
+            'Go',
             'ReactLynx',
             'Docker',
-            'CI/CD',
+            'Coolify',
           ],
           labId: 'hieu',
           labShortLabel: 'Kiểm tra stack sống',
@@ -761,19 +776,19 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       tracks: {
         web_product: {
           label: 'Sản phẩm web',
-          hint: 'TanStack Start, giao diện đáp ứng, SEO và bộ component dùng lại',
+          hint: 'TanStack Start, Tailwind CSS, SEO và bộ component dùng lại',
         },
         realtime_platform: {
           label: 'Hệ thống realtime & API',
-          hint: 'Rust Axum, SSE/WebSocket, PostgreSQL và kiểm soát tải',
+          hint: 'Go 1.26, Valkey Pub/Sub + SSE, LiveKit WebRTC và PostgreSQL',
         },
         mobile_app: {
           label: 'Ứng dụng di động',
-          hint: 'Android ReactLynx nối chung API backend và hệ thống thiết kế',
+          hint: 'Android ReactLynx + Kotlin nối chung Go API và SeaweedFS S3',
         },
         arch_review: {
           label: 'Rà soát kiến trúc & hiệu năng',
-          hint: 'Đo độ trễ API, tổ chức lại frontend và quy trình Docker CI/CD',
+          hint: 'Đo độ trễ API, tối ưu cache Valkey 9, Tailwind và Coolify CI/CD',
         },
       },
       timelines: {
@@ -784,7 +799,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       squads: {
         full_trio: {
           label: 'Cả 3 kỹ sư',
-          hint: 'Phước (UI/UX), Nguyên (Core Rust) và Hiếu (Full-Stack)',
+          hint: 'Phước (UI/UX), Nguyên (Core Backend) và Hiếu (Full-Stack)',
         },
         ui_fullstack: {
           label: 'UI/UX + Full-Stack',
@@ -830,7 +845,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       kicker: 'Code & Cafe · 3 Engineers',
       title: 'Three engineers building Code\u00A0&\u00A0Cafe together',
       subtitle:
-        'Ho Thanh Phuoc owns UI/UX and Frontend, Nguyen Dac Khoi Nguyen runs the Rust core and data layer, and Luong Minh Hieu ties together full-stack delivery and CI/CD. Drag the 3D model or open each lab to test how we build.',
+        'Ho Thanh Phuoc owns UI/UX and Frontend, Nguyen Dac Khoi Nguyen runs the Go 1.26 core and data layer, and Luong Minh Hieu ties together full-stack delivery and CI/CD. Drag the 3D model or open each lab to test how we build.',
       primaryCta: 'Open tech labs',
       secondaryCta: 'Inspect 5-layer stack',
       interactionHint:
@@ -869,7 +884,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
         'Each tab maps directly to one engineer discipline. Adjust parameters and inspect live browser calculations.',
       tabLabels: {
         phuoc: 'Phuoc · Spring & Optical Glass',
-        nguyen: 'Nguyen · Rust/Tokio Queue',
+        nguyen: 'Nguyen · Go & Valkey Queue',
         hieu: 'Hieu · Live Stack Probe',
       },
       tabSubtitles: {
@@ -905,7 +920,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
         },
         preview: {
           cardTitle: 'Code & Cafe Article Card',
-          cardMeta: 'TanStack Start · SCSS · Light/Dark',
+          cardMeta: 'TanStack Start · Tailwind CSS · 14 Themes',
           dragHint: 'Drag card to feel spring response',
           buttonLabel: 'Trigger spring',
           toggleLabel: 'Glass blur',
@@ -914,12 +929,12 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
         },
       },
       nguyen: {
-        title: 'Rust Axum & Tokio async pipeline simulator',
+        title: 'Go 1.26 & Valkey 9 pipeline simulator',
         subtitle:
-          'Sweep request rate, Tokio workers, deadpool-postgres connections, and cache hit ratio to inspect p95/p99 latency and backpressure.',
+          'Sweep request rate, Go worker goroutines, pgx/v5 pool connections, and Valkey 9 cache hit rate to inspect p95/p99 latency and backpressure.',
         loadLabel: 'Incoming load (req/s)',
-        workersLabel: 'Tokio workers',
-        poolLabel: 'PG pool size',
+        workersLabel: 'Go workers',
+        poolLabel: 'pgx/v5 PG pool',
         cacheHitLabel: 'Cache hit rate',
         policyLabel: 'Backpressure policy',
         policies: {
@@ -948,17 +963,17 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           shedRate: '503 shed rate',
         },
         pipelineStages: {
-          router: 'Axum Router',
-          cache: 'Cache Fast-Path',
-          workers: 'Tokio Workers',
-          pgPool: 'PG Pool',
+          router: 'Go ServeMux',
+          cache: 'Valkey 9 Cache',
+          workers: 'Go Workers',
+          pgPool: 'pgx/v5 Pool',
           egress: '200 / 503 Egress',
         },
       },
       hieu: {
         title: 'Code & Cafe live stack health probe',
         subtitle:
-          'Fire real uncached health probes against TanStack Start and Rust Axum, and trace production request paths down to PostgreSQL.',
+          'Fire real uncached health probes against TanStack Start and Go 1.26 API, and trace production request paths through Valkey 9 down to PostgreSQL 18.',
         pingButtonLabel: 'Ping live stack',
         pingingLabel: 'Probing...',
         autoPollLabel: 'Auto-poll (5s)',
@@ -967,46 +982,51 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           ssrBlog: {
             label: 'SSR Blog',
             summary:
-              'TanStack Start renders blog HTML on the server using typed responses from Rust Axum.',
+              'TanStack Start renders HTML (Nitro SSR cache for /app and /about) backed by Go API and Valkey 9 / PostgreSQL 18.',
             hops: [
               'Browser',
               'TanStack Start SSR',
-              'Rust Axum /api/posts',
-              'PostgreSQL 18',
+              'Go API /api/posts',
+              'Valkey 9 / PG 18',
             ],
           },
           sseMessenger: {
             label: 'SSE Messenger',
             summary:
-              'Messages persist over REST and fan out immediately to active tabs via Tokio broadcast.',
+              'Messages persist to PostgreSQL 18 and fan out via Valkey Pub/Sub + SSE to open web tabs and Android.',
             hops: [
               'Chat UI',
               'POST /api/chat',
-              'Tokio SSE Hub',
+              'Valkey Pub/Sub + SSE',
               'PostgreSQL 18',
             ],
           },
           oidcPkce: {
             label: 'Rauthy OIDC PKCE',
             summary:
-              'PKCE code exchange runs on the Rust backend and issues signed HttpOnly session cookies.',
-            hops: ['Client', 'Rauthy OIDC', 'Axum Callback', 'HttpOnly Cookie'],
+              'CNC SSO runs Rauthy OIDC PKCE verified once via Valkey GETDEL and issues JWT tokens carrying a jti claim.',
+            hops: [
+              'Client',
+              'Rauthy OIDC',
+              'Go Callback + GETDEL',
+              'JWT (jti)',
+            ],
           },
           lynxAndroid: {
             label: 'Lynx Android APK',
             summary:
-              'ReactLynx Android app bundled with Rspeedy talks directly to the shared Rust API.',
+              'Android APK v1.2.2 (ReactLynx + Kotlin) connects directly to the shared Go 1.26 API and SeaweedFS S3.',
             hops: [
               'Android APK',
-              'ReactLynx',
-              'Rust Axum API',
-              'PostgreSQL 18',
+              'ReactLynx + Kotlin',
+              'Go 1.26 API',
+              'PostgreSQL 18 / S3',
             ],
           },
         },
         endpoints: {
           webHealthLabel: 'TanStack Start Web /api/health',
-          apiHealthLabel: 'Rust Axum /health',
+          apiHealthLabel: 'Go 1.26 API /health',
         },
         statusLabels: {
           idle: 'Idle',
@@ -1019,7 +1039,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           rtt: 'Measured RTT',
           minP50Max: 'Min / p50 / Max',
           httpStatus: 'HTTP status',
-          uptime: 'Rust uptime',
+          uptime: 'Go API uptime',
           payloadToggle: 'Inspect JSON payload',
           emptyProbeHint:
             'Run a live probe to measure real endpoint round-trip time.',
@@ -1030,7 +1050,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       kicker: 'Shared Product',
       title: 'Code & Cafe 5-layer architecture',
       subtitle:
-        'Technical blog, SSE Messenger, interview archive, CV Studio, and ReactLynx Android APK run on one five-layer stack. Slide explode depth or click any 3D plate.',
+        'Technical blog, SSE Messenger with LiveKit HD calls, interview archive, CV Studio, and Android APK v1.2.2 run on one five-layer stack.',
       explodeLabel: 'Explode depth',
       interactionHint: 'Drag to orbit, click any plate to isolate layer specs',
       presets: {
@@ -1054,33 +1074,38 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           code: 'L1',
           title: 'Web & Android Clients',
           subtitle:
-            'TanStack Start SSR web app and ReactLynx Android APK sharing one UI language.',
+            'TanStack Start SSR web app and Android APK v1.2.2 (ReactLynx + Kotlin) sharing 14 themes and 3 languages.',
           protocol: 'HTTPS · SSR · ReactLynx',
           stackTags: [
             'TanStack Start',
             'React 18',
-            'TypeScript',
-            'SCSS',
+            'Vite 8',
+            'Tailwind CSS 3',
             'ReactLynx',
-            'Rspeedy',
+            'Kotlin',
           ],
           decision:
-            'SSR keeps blog articles and public CVs fast on initial paint, while ReactLynx packages the Android client cleanly.',
+            'Nitro SSR HTML cache serves /app and /about fast (5m fresh / 24h stale), while Android bundles ReactLynx offline with Kotlin chat bubbles.',
           contributors: ['phuoc', 'hieu'],
-          livePath: '/cv-studio',
-          liveLabel: 'Open CV Studio',
+          livePath: '/app',
+          liveLabel: 'Open Android App',
         },
         {
           id: 'realtime',
           index: 2,
           code: 'L2',
-          title: 'SSE Realtime Bus',
+          title: 'Realtime SSE & LiveKit Media',
           subtitle:
-            'Messenger, online presence, and the right-hand chat dock stay synced over Server-Sent Events.',
-          protocol: 'HTTP/1.1 SSE · Tokio Broadcast',
-          stackTags: ['Axum SSE', 'Tokio Sync', 'EventSource', 'Redux Toolkit'],
+            'Messenger, S3 media, stickers, notifications, and HD Audio/Video calls stay synced over SSE and LiveKit SFU.',
+          protocol: 'HTTP/1.1 SSE · Valkey Pub/Sub · WebRTC',
+          stackTags: [
+            'Valkey Pub/Sub',
+            'EventSource SSE',
+            'LiveKit SFU v1.14',
+            'PresenceHub',
+          ],
           decision:
-            'SSE passes cleanly through reverse proxies, reconnects automatically, and keeps per-connection memory tight.',
+            'SSE passes cleanly through Cloudflare for chat and presence, while WebRTC HD calls stream directly through LiveKit SFU with fit-to-frame framing.',
           contributors: ['nguyen', 'phuoc'],
           livePath: '/messenger',
           liveLabel: 'Open Messenger',
@@ -1089,13 +1114,18 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           id: 'rust-core',
           index: 3,
           code: 'L3',
-          title: 'Rust Axum API Core',
+          title: 'Go 1.26 API Core',
           subtitle:
-            'Serves posts, comments, interview notes, and public CV envelopes over an async router.',
-          protocol: 'REST JSON · Tokio Multi-Thread',
-          stackTags: ['Rust', 'Axum 0.8', 'Tokio', 'Tower HTTP', 'Serde'],
+            'Single statically compiled pure-Go 1.26 binary (CGO_ENABLED=0) organizing 6 ServeMux route groups and 10 handlers.',
+          protocol: 'REST JSON · Go 1.26 · CGO_ENABLED=0',
+          stackTags: [
+            'Go 1.26',
+            'net/http ServeMux',
+            '6 Route Groups',
+            'Lua Rate Limit',
+          ],
           decision:
-            'A single statically compiled Rust binary gives predictable latency, strict typing, and low container memory overhead.',
+            'One CGO-free Go binary keeps per-route body limits and compression explicit while remaining simple to extend and light on RAM.',
           contributors: ['nguyen', 'hieu'],
           livePath: '/interviews',
           liveLabel: 'Open Interviews',
@@ -1104,19 +1134,19 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           id: 'security',
           index: 4,
           code: 'L4',
-          title: 'Identity & Security',
+          title: 'CNC SSO & Security',
           subtitle:
-            'Centralized Rauthy OIDC PKCE sign-in, signed cookies, and strict input sanitization.',
-          protocol: 'OIDC PKCE · HttpOnly Cookie · JWT',
+            'Rauthy OIDC PKCE via single-use Valkey GETDEL, JWT jti revocation, parameterized SQL, and HTML sanitization.',
+          protocol: 'OIDC PKCE · Valkey GETDEL · JWT jti',
           stackTags: [
             'Rauthy OIDC',
             'PKCE S256',
-            'axum-extra',
-            'jsonwebtoken',
+            'JWT jti',
+            'Cloudflare WAF',
             'bcrypt',
           ],
           decision:
-            'Moving auth to Rauthy OIDC with PKCE keeps session tokens out of localStorage and limits XSS exposure.',
+            'CNC SSO keeps SSO passwords out of the blog DB (local accounts hash with bcrypt), verifies PKCE once with GETDEL, and revokes tokens by jti on logout.',
           contributors: ['nguyen', 'hieu'],
           livePath: '/cv-studio',
           liveLabel: 'Open Member Studio',
@@ -1125,19 +1155,19 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           id: 'data-runtime',
           index: 5,
           code: 'L5',
-          title: 'Data & Runtime Ops',
+          title: 'Data, Cache & Runtime Ops',
           subtitle:
-            'PostgreSQL 18 behind an async connection pool, packaged with Docker Compose.',
-          protocol: 'PostgreSQL 18 · Deadpool · Docker',
+            'PostgreSQL 18 (14 UUID v7 tables), Valkey 9 Private, and SeaweedFS S3 managed inside Coolify.',
+          protocol: 'PostgreSQL 18 · Valkey 9 · SeaweedFS S3',
           stackTags: [
             'PostgreSQL 18',
-            'tokio-postgres',
-            'deadpool-postgres',
-            'Docker Compose',
-            'GitHub CI',
+            'UUID v7 / pgx',
+            'Valkey 9',
+            'SeaweedFS S3',
+            'Coolify',
           ],
           decision:
-            'Bounded connection pooling, explicit SQL indexes, and separate web/API images keep deployments repeatable.',
+            'Origin data (PostgreSQL 18 UUID v7 + SeaweedFS S3) stays separated from containers and fail-open Valkey 9 (posts 7d, public CVs permanent TTL 0), deployed via Coolify and GHCR.',
           contributors: ['phuoc', 'nguyen', 'hieu'],
           livePath: '/',
           liveLabel: 'Open Blog Home',
@@ -1169,14 +1199,14 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           summary:
             'Owns the design system, motion language, and responsive layouts across Code & Cafe web and Android screens. Focuses on typography, contrast, and clean mobile ergonomics.',
           codeAndCafeFocus:
-            'Component architecture for the blog, CV Studio, and Messenger UI on TanStack Start and ReactLynx.',
+            '14 light/dark theme system and components for the blog, CV Studio, and Messenger on TanStack Start (Tailwind CSS 3) and ReactLynx.',
           skills: [
             'UI/UX',
             'Design System',
-            'Next.js',
-            'React',
+            'TanStack Start',
+            'React 18',
             'TypeScript',
-            'SCSS',
+            'Tailwind CSS',
             'ReactLynx',
           ],
           labId: 'phuoc',
@@ -1193,19 +1223,19 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           roleBadge: 'Core & Systems',
           roleTitle: 'Core & Backend Systems Engineer',
           summary:
-            'Builds the Rust Axum backend, PostgreSQL 18 schema, and SSE realtime hub powering Code & Cafe. Focuses on low tail latency, safe concurrency, and session security.',
+            'Builds the Go 1.26 backend, PostgreSQL 18 (UUID v7), Valkey 9 caching, and SSE realtime hub powering Code & Cafe. Focuses on low latency, fail-open reliability, and session security.',
           codeAndCafeFocus:
-            'Rust Axum APIs, PostgreSQL pooling, Messenger SSE fan-out, and Rauthy OIDC PKCE security.',
+            'Go 1.26 APIs, pgx/v5 pooling, Valkey 9 caching strategies, Messenger SSE fan-out, and Rauthy OIDC PKCE security.',
           skills: [
-            'Rust',
-            'Axum',
-            'Tokio',
+            'Go',
             'PostgreSQL 18',
+            'Valkey 9',
             'SSE',
             'OIDC Security',
+            'Rust',
           ],
           labId: 'nguyen',
-          labShortLabel: 'Rust & Tokio Lab',
+          labShortLabel: 'Go & Valkey Lab',
           cvUrl: `/${TEAM_USERNAMES.nguyen}`,
         },
         {
@@ -1218,16 +1248,16 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           roleBadge: 'Full-Stack & Tech Lead',
           roleTitle: 'Full-Stack Engineer & Tech Lead',
           summary:
-            'Connects TanStack Start web, ReactLynx Android, and Rust APIs into one shipping pipeline while coordinating reviews, Docker CI/CD, and delivery scope with the team.',
+            'Connects TanStack Start web, ReactLynx/Kotlin Android, and Go 1.26 APIs into one shipping pipeline while handling LiveKit, SeaweedFS S3, and Coolify CI/CD.',
           codeAndCafeFocus:
-            'Full-stack integration for Interviews, CV Studio, Docker builds, and web/Android release flow.',
+            'Full-stack integration for Interviews, CV Studio, LiveKit HD video calls, SeaweedFS S3 storage, Coolify, and web/Android releases.',
           skills: [
             'TypeScript',
-            'Next.js',
-            'Rust',
+            'TanStack Start',
+            'Go',
             'ReactLynx',
             'Docker',
-            'CI/CD',
+            'Coolify',
           ],
           labId: 'hieu',
           labShortLabel: 'Live Stack Probe',
@@ -1249,19 +1279,19 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       tracks: {
         web_product: {
           label: 'Web Product',
-          hint: 'TanStack Start, responsive UI system, SEO, and reusable components',
+          hint: 'TanStack Start, Tailwind CSS, SEO, and reusable components',
         },
         realtime_platform: {
           label: 'Realtime & Core API',
-          hint: 'Rust Axum, SSE/WebSocket hub, PostgreSQL, and load control',
+          hint: 'Go 1.26, Valkey Pub/Sub + SSE, LiveKit WebRTC, and PostgreSQL',
         },
         mobile_app: {
           label: 'Mobile App',
-          hint: 'Android ReactLynx sharing APIs and visual tokens with web',
+          hint: 'Android ReactLynx + Kotlin sharing Go APIs and SeaweedFS S3',
         },
         arch_review: {
           label: 'Architecture Review',
-          hint: 'API latency profiling, frontend cleanup, and Docker CI/CD',
+          hint: 'API latency profiling, Valkey 9 caching, Tailwind, and Coolify CI/CD',
         },
       },
       timelines: {
@@ -1272,7 +1302,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       squads: {
         full_trio: {
           label: 'Full Trio (3 engineers)',
-          hint: 'Phuoc (UI/UX), Nguyen (Rust Core), and Hieu (Full-Stack)',
+          hint: 'Phuoc (UI/UX), Nguyen (Core Backend), and Hieu (Full-Stack)',
         },
         ui_fullstack: {
           label: 'UI/UX + Full-Stack',
@@ -1318,7 +1348,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       kicker: 'Code & Cafe · エンジニア3名',
       title: 'Code\u00A0&\u00A0Cafe を開発する3名のエンジニア',
       subtitle:
-        'Ho Thanh Phuoc が UI/UX とフロントエンド、Nguyen Dac Khoi Nguyen が Rust コアとデータ層、Luong Minh Hieu がフルスタック連携と CI/CD を担当します。3Dモデルを操作するか、各ラボで実装を試せます。',
+        'Ho Thanh Phuoc が UI/UX とフロントエンド、Nguyen Dac Khoi Nguyen が Go 1.26 コアとデータ層、Luong Minh Hieu がフルスタック連携と CI/CD を担当します。3Dモデルを操作するか、各ラボで実装を試せます。',
       primaryCta: '技術ラボを開く',
       secondaryCta: '5層アーキテクチャを見る',
       interactionHint:
@@ -1357,7 +1387,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
         '各タブは3名それぞれの担当領域に対応しています。パラメータを変えて挙動をその場で確認できます。',
       tabLabels: {
         phuoc: 'Phuoc · スプリング＆光学ガラス',
-        nguyen: 'Nguyen · Rust/Tokio キュー',
+        nguyen: 'Nguyen · Go・Valkey キュー',
         hieu: 'Hieu · 稼働スタック計測',
       },
       tabSubtitles: {
@@ -1393,7 +1423,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
         },
         preview: {
           cardTitle: 'Code & Cafe 記事カード',
-          cardMeta: 'TanStack Start · SCSS · ライト/ダーク',
+          cardMeta: 'TanStack Start · Tailwind CSS · 14テーマ',
           dragHint: 'カードをドラッグして反発を確認',
           buttonLabel: 'スプリング実行',
           toggleLabel: 'ガラス効果',
@@ -1402,12 +1432,12 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
         },
       },
       nguyen: {
-        title: 'Rust Axum & Tokio 非同期パイプライン検証',
+        title: 'Go 1.26 & Valkey 9 パイプライン検証',
         subtitle:
-          '負荷 req/s、Tokioワーカー数、PostgreSQL接続プール、キャッシュ命中率を変えて p95/p99 遅延とバックプレッシャーを観察します。',
+          '負荷 req/s、Go ワーカー数、pgx/v5 プール、Valkey 9 キャッシュ命中率を変えて p95/p99 遅延とバックプレッシャーを観察します。',
         loadLabel: '入力負荷 (req/s)',
-        workersLabel: 'Tokio ワーカー数',
-        poolLabel: 'PG プール数',
+        workersLabel: 'Go ワーカー数',
+        poolLabel: 'pgx/v5 PG プール',
         cacheHitLabel: 'キャッシュ命中率',
         policyLabel: '過負荷制御',
         policies: {
@@ -1436,17 +1466,17 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           shedRate: '503制御率',
         },
         pipelineStages: {
-          router: 'Axum Router',
-          cache: '高速キャッシュ',
-          workers: 'Tokio Workers',
-          pgPool: 'PG Pool',
+          router: 'Go ServeMux',
+          cache: 'Valkey 9',
+          workers: 'Go Workers',
+          pgPool: 'pgx/v5 Pool',
           egress: '200 / 503 応答',
         },
       },
       hieu: {
         title: 'Code & Cafe 実稼働スタック計測プローブ',
         subtitle:
-          '稼働中の TanStack Start と Rust Axum へ実測リクエストを送り、クライアントから PostgreSQL までの処理経路を確認します。',
+          '稼働中の TanStack Start と Go 1.26 API へ実測リクエストを送り、Valkey 9 から PostgreSQL 18 までの処理経路を確認します。',
         pingButtonLabel: '実稼働を計測',
         pingingLabel: '計測中...',
         autoPollLabel: '5秒ごとに自動計測',
@@ -1455,51 +1485,51 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           ssrBlog: {
             label: 'SSR ブログ',
             summary:
-              'TanStack Start が Rust Axum の型付き応答を受け取りサーバー側でHTMLを描画します。',
+              'TanStack Start が HTML を描画（/app と /about は Nitro キャッシュ）し、Go API・Valkey 9・PostgreSQL 18 と連携します。',
             hops: [
               'ブラウザ',
               'TanStack Start SSR',
-              'Rust Axum /api/posts',
-              'PostgreSQL 18',
+              'Go API /api/posts',
+              'Valkey 9 / PG 18',
             ],
           },
           sseMessenger: {
             label: 'SSE メッセンジャー',
             summary:
-              'REST で保存したメッセージを Tokio broadcast 経由で全タブへ即時配信します。',
+              'PostgreSQL 18 へ保存したメッセージを Valkey Pub/Sub 経由の SSE で Web と Android へ即時配信します。',
             hops: [
               'チャットUI',
               'POST /api/chat',
-              'Tokio SSE Hub',
+              'Valkey Pub/Sub + SSE',
               'PostgreSQL 18',
             ],
           },
           oidcPkce: {
             label: 'Rauthy OIDC PKCE',
             summary:
-              'PKCE 認可コードを Rust バックエンドで検証し、署名付き HttpOnly Cookie を発行します。',
+              'CNC SSO で PKCE を検証し Valkey GETDEL で1度だけ消費したうえで、jti 付きの JWT を発行します。',
             hops: [
               'クライアント',
               'Rauthy OIDC',
-              'Axum Callback',
-              'HttpOnly Cookie',
+              'Go Callback + GETDEL',
+              'JWT (jti)',
             ],
           },
           lynxAndroid: {
             label: 'Android ReactLynx',
             summary:
-              'Rspeedy でビルドした Android APK が Web と共通の Rust API へ直接接続します。',
+              'Android APK v1.2.2（ReactLynx + Kotlin）が Web と共通の Go 1.26 API と SeaweedFS S3 へ接続します。',
             hops: [
               'Android APK',
-              'ReactLynx',
-              'Rust Axum API',
-              'PostgreSQL 18',
+              'ReactLynx + Kotlin',
+              'Go 1.26 API',
+              'PostgreSQL 18 / S3',
             ],
           },
         },
         endpoints: {
           webHealthLabel: 'TanStack Start Web /api/health',
-          apiHealthLabel: 'Rust Axum /health',
+          apiHealthLabel: 'Go 1.26 API /health',
         },
         statusLabels: {
           idle: '未計測',
@@ -1512,7 +1542,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           rtt: '実測 RTT',
           minP50Max: 'Min / p50 / Max',
           httpStatus: 'HTTP ステータス',
-          uptime: 'Rust 稼働時間',
+          uptime: 'Go API 稼働時間',
           payloadToggle: 'JSON応答を表示',
           emptyProbeHint:
             '計測ボタンを押すと実エンドポイントの応答時間を取得します。',
@@ -1523,7 +1553,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       kicker: '共通プロダクト',
       title: 'Code & Cafe の5層アーキテクチャ',
       subtitle:
-        '技術ブログ、SSEメッセンジャー、面接体験記、CV Studio、ReactLynx Android アプリを共通の5層構成で運用しています。分解スライダーまたは各3Dプレートをクリックして確認できます。',
+        '技術ブログ、SSEメッセンジャーとLiveKit通話、面接体験記、CV Studio、Android APK v1.2.2 を共通の5層構成で運用しています。',
       explodeLabel: '層の展開度',
       interactionHint: 'ドラッグで回転、各プレートをクリックして詳細を表示',
       presets: {
@@ -1547,33 +1577,38 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           code: 'L1',
           title: 'Web・Android クライアント',
           subtitle:
-            'TanStack Start SSR と ReactLynx Android APK が共通デザイン言語で動作します。',
+            'TanStack Start SSR と Android APK v1.2.2（ReactLynx + Kotlin）が14テーマ・3言語で動作します。',
           protocol: 'HTTPS · SSR · ReactLynx',
           stackTags: [
             'TanStack Start',
             'React 18',
-            'TypeScript',
-            'SCSS',
+            'Vite 8',
+            'Tailwind CSS 3',
             'ReactLynx',
-            'Rspeedy',
+            'Kotlin',
           ],
           decision:
-            'ブログと公開CVはSSRで初期表示を速く保ち、Android版はReactLynxで専用APKとして配布します。',
+            'Nitro SSR キャッシュで /app と /about を高速配信し（5分生鮮 / 24時間SWR）、Android版はReactLynxを同梱しつつKotlinでチャットバブルを動かします。',
           contributors: ['phuoc', 'hieu'],
-          livePath: '/cv-studio',
-          liveLabel: 'CV Studio を開く',
+          livePath: '/app',
+          liveLabel: 'アプリページを開く',
         },
         {
           id: 'realtime',
           index: 2,
           code: 'L2',
-          title: 'SSE リアルタイム配信層',
+          title: 'SSE リアルタイム・LiveKit 通話層',
           subtitle:
-            'メッセンジャー、オンライン状態、右ドックのチャットを Server-Sent Events で同期します。',
-          protocol: 'HTTP/1.1 SSE · Tokio Broadcast',
-          stackTags: ['Axum SSE', 'Tokio Sync', 'EventSource', 'Redux Toolkit'],
+            'メッセンジャー、S3添付、ステッカー、通知、LiveKit SFU による HD 通話を同期します。',
+          protocol: 'HTTP/1.1 SSE · Valkey Pub/Sub · WebRTC',
+          stackTags: [
+            'Valkey Pub/Sub',
+            'EventSource SSE',
+            'LiveKit SFU v1.14',
+            'PresenceHub',
+          ],
           decision:
-            'リバースプロキシ越えや自動再接続が扱いやすく、接続あたりのメモリ消費も抑えられるためSSEを採用しました。',
+            'Cloudflare 越しの SSE でテキスト・オンライン状態を配信し、音声・映像通話は LiveKit SFU でFit-to-frame表示します。',
           contributors: ['nguyen', 'phuoc'],
           livePath: '/messenger',
           liveLabel: 'メッセンジャーを開く',
@@ -1582,13 +1617,18 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           id: 'rust-core',
           index: 3,
           code: 'L3',
-          title: 'Rust Axum コアAPI',
+          title: 'Go 1.26 コアAPI',
           subtitle:
-            '記事、コメント、面接記録、公開CVを非同期ルーターで一貫処理します。',
-          protocol: 'REST JSON · Tokio Multi-Thread',
-          stackTags: ['Rust', 'Axum 0.8', 'Tokio', 'Tower HTTP', 'Serde'],
+            'CGO 無効（CGO_ENABLED=0）の単一 Go 1.26 バイナリで 6 つの ServeMux ルートグループと 10 ハンドラを統括します。',
+          protocol: 'REST JSON · Go 1.26 · CGO_ENABLED=0',
+          stackTags: [
+            'Go 1.26',
+            'net/http ServeMux',
+            '6 Route Groups',
+            'Lua Rate Limit',
+          ],
           decision:
-            '静的リンクされた単一Rustバイナリにより、厳格な型検証と安定したレイテンシ、省メモリ運用を両立しています。',
+            'CGOなしの単一バイナリでルートごとのボディ上限や圧縮設定を明確に制御し、低いメモリ消費で保ちやすい構造にしました。',
           contributors: ['nguyen', 'hieu'],
           livePath: '/interviews',
           liveLabel: '面接体験記を見る',
@@ -1597,19 +1637,19 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           id: 'security',
           index: 4,
           code: 'L4',
-          title: '認証・セキュリティ層',
+          title: 'CNC SSO・セキュリティ層',
           subtitle:
-            'Rauthy OIDC PKCE ログイン、署名付きCookieセッション、入力サニタイズを担います。',
-          protocol: 'OIDC PKCE · HttpOnly Cookie · JWT',
+            'Rauthy OIDC PKCE と Valkey GETDEL、JWT jti 即時失効、パラメータ化 SQL、HTMLサニタイズを担います。',
+          protocol: 'OIDC PKCE · Valkey GETDEL · JWT jti',
           stackTags: [
             'Rauthy OIDC',
             'PKCE S256',
-            'axum-extra',
-            'jsonwebtoken',
+            'JWT jti',
+            'Cloudflare WAF',
             'bcrypt',
           ],
           decision:
-            'PKCE付きOIDCで認証を分離し、トークンを localStorage に保存しない構成でXSSリスクを抑えています。',
+            'CNC SSO で認証を分離し（通常登録は bcrypt ハッシュ）、PKCE を Valkey GETDEL で1回限り検証、ログアウト時は jti で即時失効させます。',
           contributors: ['nguyen', 'hieu'],
           livePath: '/cv-studio',
           liveLabel: 'CV Studio へ',
@@ -1618,19 +1658,19 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           id: 'data-runtime',
           index: 5,
           code: 'L5',
-          title: 'データ基盤・運用',
+          title: 'データ・キャッシュ・運用基盤',
           subtitle:
-            'PostgreSQL 18 を非同期プールで接続し、Docker Compose で一貫デプロイします。',
-          protocol: 'PostgreSQL 18 · Deadpool · Docker',
+            'PostgreSQL 18（UUID v7 の14テーブル）、Valkey 9 Private、SeaweedFS S3 を Coolify 上で運用します。',
+          protocol: 'PostgreSQL 18 · Valkey 9 · SeaweedFS S3',
           stackTags: [
             'PostgreSQL 18',
-            'tokio-postgres',
-            'deadpool-postgres',
-            'Docker Compose',
-            'GitHub CI',
+            'UUID v7 / pgx',
+            'Valkey 9',
+            'SeaweedFS S3',
+            'Coolify',
           ],
           decision:
-            '上限付き接続プールと明示的なSQLインデックス、分離されたDockerイメージで更新時の再現性を保ちます。',
+            '永続データ（PostgreSQL 18 UUID v7 + SeaweedFS S3）をコンテナと fail-open の Valkey 9（記事7日・公開CV TTL 0）から分離し、Coolify と GHCR で配布します。',
           contributors: ['phuoc', 'nguyen', 'hieu'],
           livePath: '/',
           liveLabel: 'ブログトップへ',
@@ -1662,14 +1702,14 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           summary:
             'Code & Cafe の Web と Android 全体でデザインシステム、モーション、レスポンシブ設計を担当。可読性、コントラスト、モバイル操作性を重視します。',
           codeAndCafeFocus:
-            'TanStack Start と ReactLynx 上のブログ、CV Studio、チャット画面のコンポーネント設計。',
+            'TanStack Start（Tailwind CSS 3）と ReactLynx における 14 テーマ、ブログ、CV Studio、チャット画面の設計。',
           skills: [
             'UI/UX',
             'Design System',
-            'Next.js',
-            'React',
+            'TanStack Start',
+            'React 18',
             'TypeScript',
-            'SCSS',
+            'Tailwind CSS',
             'ReactLynx',
           ],
           labId: 'phuoc',
@@ -1686,19 +1726,19 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           roleBadge: 'コア・システム',
           roleTitle: 'コア・バックエンドシステムエンジニア',
           summary:
-            'Rust Axum バックエンド、PostgreSQL 18 設計、SSE リアルタイム基盤を担当。低遅延、安全な並行処理、認証セッション保護に注力します。',
+            'Go 1.26 バックエンド、PostgreSQL 18（UUID v7）、Valkey 9 キャッシュ、SSE リアルタイム基盤を担当。低遅延、fail-open 設計、認証保護に注力します。',
           codeAndCafeFocus:
-            'Rust Axum API、PostgreSQL プール、SSE メッセンジャー基盤、Rauthy OIDC PKCE 実装。',
+            'Go 1.26 API、pgx/v5 プール、Valkey 9 キャッシュ設計、SSE メッセンジャー配信、Rauthy OIDC PKCE 実装。',
           skills: [
-            'Rust',
-            'Axum',
-            'Tokio',
+            'Go',
             'PostgreSQL 18',
+            'Valkey 9',
             'SSE',
             'OIDC Security',
+            'Rust',
           ],
           labId: 'nguyen',
-          labShortLabel: 'Rust・Tokioラボ',
+          labShortLabel: 'Go・Valkey ラボ',
           cvUrl: `/${TEAM_USERNAMES.nguyen}`,
         },
         {
@@ -1711,16 +1751,16 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           roleBadge: 'フルスタック・テックリード',
           roleTitle: 'フルスタックエンジニア・テックリード',
           summary:
-            'TanStack Start、ReactLynx Android、Rust API の結合と Docker CI/CD、コードレビュー、進行管理をチームと並走して担当します。',
+            'TanStack Start、ReactLynx/Kotlin Android、Go 1.26 API の結合と LiveKit・SeaweedFS S3・Coolify CI/CD・進行管理を担当します。',
           codeAndCafeFocus:
-            '面接体験記や CV Studio のフルスタック統合、Docker ビルド、Web/Android リリース整備。',
+            '面接体験記や CV Studio の統合、LiveKit HD 通話、SeaweedFS S3、Coolify 運用、Web/Android リリース整備。',
           skills: [
             'TypeScript',
-            'Next.js',
-            'Rust',
+            'TanStack Start',
+            'Go',
             'ReactLynx',
             'Docker',
-            'CI/CD',
+            'Coolify',
           ],
           labId: 'hieu',
           labShortLabel: '実稼働スタック計測',
@@ -1741,19 +1781,19 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       tracks: {
         web_product: {
           label: 'Webプロダクト',
-          hint: 'TanStack Start、レスポンシブUI設計、SEO、共通コンポーネント',
+          hint: 'TanStack Start、Tailwind CSS、SEO、共通コンポーネント',
         },
         realtime_platform: {
           label: 'リアルタイム・コアAPI',
-          hint: 'Rust Axum、SSE/WebSocket、PostgreSQL、負荷制御',
+          hint: 'Go 1.26、Valkey Pub/Sub + SSE、LiveKit WebRTC、PostgreSQL',
         },
         mobile_app: {
           label: 'モバイルアプリ',
-          hint: 'Android ReactLynx と Web 共通API・デザイン連携',
+          hint: 'Android ReactLynx + Kotlin、Go API・SeaweedFS S3 連携',
         },
         arch_review: {
           label: '設計・性能レビュー',
-          hint: 'API遅延計測、フロント整理、Docker CI/CD 改善',
+          hint: 'API遅延計測、Valkey 9 キャッシュ最適化、Tailwind、Coolify CI/CD',
         },
       },
       timelines: {
@@ -1764,7 +1804,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       squads: {
         full_trio: {
           label: 'エンジニア3名全員',
-          hint: 'Phuoc（UI/UX）・Nguyen（Rustコア）・Hieu（フルスタック）',
+          hint: 'Phuoc（UI/UX）・Nguyen（コアバックエンド）・Hieu（フルスタック）',
         },
         ui_fullstack: {
           label: 'UI/UX + フルスタック',
@@ -1804,32 +1844,32 @@ const TRACK_STACKS: Record<BriefTrackId, string[]> = {
     'TanStack Start',
     'React 18',
     'TypeScript',
-    'SCSS',
-    'Rust Axum',
+    'Tailwind CSS 3',
+    'Go 1.26',
     'PostgreSQL 18',
   ],
   realtime_platform: [
-    'Rust',
-    'Axum 0.8',
-    'Tokio SSE',
+    'Go 1.26',
+    'net/http ServeMux',
+    'Valkey 9 Pub/Sub',
+    'LiveKit SFU',
     'PostgreSQL 18',
-    'deadpool-postgres',
     'Rauthy OIDC PKCE',
   ],
   mobile_app: [
     'ReactLynx',
     'Rspeedy',
-    'TypeScript',
+    'Kotlin',
     'Android APK',
-    'Rust Axum API',
-    'PostgreSQL 18',
+    'Go 1.26 API',
+    'SeaweedFS S3',
   ],
   arch_review: [
-    'Rust Axum',
+    'Go 1.26',
     'TanStack Start',
+    'Valkey 9',
     'PostgreSQL 18',
-    'Docker Compose',
-    'GitHub CI',
+    'Coolify / Docker',
     'WebGL2 / Profiling',
   ],
 };
@@ -1840,66 +1880,83 @@ const MEMBER_ALLOCATION_FOCUS: Record<
 > = {
   vi: {
     phuoc: {
-      web_product: 'Thiết kế hệ thống component, luồng UI và responsive.',
+      web_product:
+        'Thiết kế hệ thống component Tailwind CSS, luồng UI và responsive.',
       realtime_platform:
-        'Dựng giao diện chat, trạng thái realtime và cảnh báo.',
+        'Dựng giao diện chat, trạng thái realtime và khung gọi video.',
       mobile_app: 'Thiết kế màn hình ReactLynx và tối ưu thao tác cảm ứng.',
       arch_review: 'Rà bố cục, độ tương phản WCAG và hiệu năng render UI.',
     },
     nguyen: {
-      web_product: 'Xây API Rust Axum, schema PostgreSQL và bảo mật phiên.',
-      realtime_platform: 'Thiết kế kênh SSE Tokio, kiểm soát tải và pool DB.',
+      web_product:
+        'Xây API Go 1.26, schema PostgreSQL 18 (UUID v7) và bảo mật phiên.',
+      realtime_platform:
+        'Thiết kế Valkey Pub/Sub + SSE, kiểm soát tải Lua và pool pgx/v5.',
       mobile_app: 'Phát triển REST API dùng chung và xác thực OIDC PKCE.',
-      arch_review: 'Đo độ trễ p95/p99, tối ưu truy vấn SQL và concurrency.',
+      arch_review: 'Đo độ trễ p95/p99, tối ưu cache Valkey 9 và truy vấn SQL.',
     },
     hieu: {
       web_product:
-        'Nối frontend với API, giữ nhịp review code và Docker CI/CD.',
+        'Nối frontend với Go API, giữ nhịp review code và Coolify CI/CD.',
       realtime_platform:
-        'Ghép luồng client realtime, kiểm thử tải và phát hành.',
-      mobile_app: 'Tích hợp bản build Android ReactLynx với backend và CI.',
+        'Ghép luồng LiveKit WebRTC, SSE client, kiểm thử tải và phát hành.',
+      mobile_app:
+        'Tích hợp bản build Android ReactLynx/Kotlin với Go API và SeaweedFS S3.',
       arch_review: 'Rà hợp đồng API, pipeline đóng gói và kế hoạch nâng cấp.',
     },
   },
   en: {
     phuoc: {
       web_product:
-        'Design system components, UX flows, and responsive layouts.',
+        'Design system Tailwind components, UX flows, and responsive layouts.',
       realtime_platform:
-        'Realtime UI state, chat views, and connection status.',
+        'Realtime UI state, Messenger views, and video call framing.',
       mobile_app: 'ReactLynx screens, touch ergonomics, and shared UI tokens.',
       arch_review: 'Layout audit, WCAG contrast checks, and render profiling.',
     },
     nguyen: {
-      web_product: 'Rust Axum APIs, PostgreSQL schema, and session security.',
-      realtime_platform: 'Tokio SSE hub, backpressure limits, and DB pooling.',
+      web_product:
+        'Go 1.26 APIs, PostgreSQL 18 (UUID v7) schema, and session security.',
+      realtime_platform:
+        'Valkey Pub/Sub + SSE hub, Lua rate limits, and pgx/v5 pooling.',
       mobile_app: 'Shared REST endpoints and Rauthy OIDC PKCE authentication.',
-      arch_review: 'p95/p99 latency profiling, SQL indexing, and concurrency.',
+      arch_review:
+        'p95/p99 latency profiling, Valkey 9 caching, and SQL indexing.',
     },
     hieu: {
-      web_product: 'End-to-end API wiring, code reviews, and Docker CI/CD.',
-      realtime_platform: 'Client stream integration, load checks, and release.',
-      mobile_app: 'Android ReactLynx build pipeline and backend integration.',
+      web_product: 'End-to-end Go API wiring, code reviews, and Coolify CI/CD.',
+      realtime_platform:
+        'LiveKit WebRTC integration, client streams, and release.',
+      mobile_app:
+        'Android ReactLynx/Kotlin pipeline, Go API, and SeaweedFS S3 sync.',
       arch_review: 'API contracts, container packaging, and rollout plan.',
     },
   },
   ja: {
     phuoc: {
-      web_product: 'デザインシステム、画面遷移、レスポンシブ実装を担当。',
-      realtime_platform: 'チャットUI、リアルタイム状態表示、操作性を担当。',
+      web_product:
+        'Tailwindデザインシステム、画面遷移、レスポンシブ実装を担当。',
+      realtime_platform:
+        'チャットUI、リアルタイム状態表示、通話画面の操作性を担当。',
       mobile_app: 'ReactLynx 画面設計とモバイル操作性の最適化を担当。',
       arch_review: '画面構成、WCAGコントラスト、描画負荷の点検を担当。',
     },
     nguyen: {
-      web_product: 'Rust Axum API、PostgreSQL 設計、セッション保護を担当。',
-      realtime_platform: 'Tokio SSE 配信基盤、過負荷制御、DBプールを担当。',
+      web_product:
+        'Go 1.26 API、PostgreSQL 18 (UUID v7) 設計、セッション保護を担当。',
+      realtime_platform:
+        'Valkey Pub/Sub + SSE、Luaレート制限、pgx/v5プールを担当。',
       mobile_app: 'Web共通 REST API と Rauthy OIDC PKCE 認証を担当。',
-      arch_review: 'p95/p99 計測、SQLインデックス、並行処理の改善を担当。',
+      arch_review:
+        'p95/p99 計測、Valkey 9 キャッシュ最適化、SQLインデックス改善を担当。',
     },
     hieu: {
-      web_product: '画面とAPIの結合、コードレビュー、Docker CI/CD を担当。',
-      realtime_platform: 'クライアント接続統合、負荷確認、リリース整備を担当。',
-      mobile_app: 'Android ReactLynx ビルド連携とバックエンド統合を担当。',
+      web_product:
+        '画面と Go API の結合、コードレビュー、Coolify CI/CD を担当。',
+      realtime_platform:
+        'LiveKit WebRTC 連携、SSE統合、負荷確認、リリース整備を担当。',
+      mobile_app:
+        'Android ReactLynx/Kotlin ビルド連携と Go API・S3 統合を担当。',
       arch_review: 'API契約整理、コンテナ構成、段階リリース計画を担当。',
     },
   },
@@ -1916,8 +1973,8 @@ const TIMELINE_PHASES: Record<
     ],
     mvp_4_6w: [
       'Tuần 1: Chốt luồng người dùng, schema PostgreSQL và cấu trúc repo.',
-      'Tuần 2-4: Phát triển song song giao diện, API Rust và tích hợp.',
-      'Tuần 5-6: Kiểm thử thực tế, tối ưu độ trễ và triển khai Docker.',
+      'Tuần 2-4: Phát triển song song giao diện, Go 1.26 API và tích hợp.',
+      'Tuần 5-6: Kiểm thử thực tế, tối ưu độ trễ và triển khai Coolify.',
     ],
     ongoing: [
       'Chu kỳ 1: Rà codebase hiện tại, lập danh sách ưu tiên kỹ thuật.',
@@ -1931,8 +1988,8 @@ const TIMELINE_PHASES: Record<
     ],
     mvp_4_6w: [
       'Week 1: Finalize user flows, PostgreSQL schema, and repo setup.',
-      'Weeks 2-4: Build UI, Rust APIs, and integrations in parallel.',
-      'Weeks 5-6: Real-device QA, latency tuning, and Docker deployment.',
+      'Weeks 2-4: Build UI, Go 1.26 APIs, and integrations in parallel.',
+      'Weeks 5-6: Real-device QA, latency tuning, and Coolify deployment.',
     ],
     ongoing: [
       'Cycle 1: Audit existing codebase and align technical priorities.',
@@ -1946,8 +2003,8 @@ const TIMELINE_PHASES: Record<
     ],
     mvp_4_6w: [
       '1週目：画面フロー、PostgreSQL スキーマ、リポジトリ構成を確定。',
-      '2-4週目：UI、Rust API、結合実装を並行して進行。',
-      '5-6週目：実機確認、遅延チューニング、Docker デプロイ。',
+      '2-4週目：UI、Go 1.26 API、結合実装を並行して進行。',
+      '5-6週目：実機確認、遅延チューニング、Coolify デプロイ。',
     ],
     ongoing: [
       '第1期：既存コードベースの点検と優先課題の整理。',

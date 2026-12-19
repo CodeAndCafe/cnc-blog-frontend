@@ -705,7 +705,7 @@ const PhuocSpringGlassLab = React.memo(function PhuocSpringGlassLab({
 });
 
 /* ============================================================================
- * Lab 2 Component: Nguyen Rust/Tokio Async Pipeline & Concurrency Simulator
+ * Lab 2 Component: Nguyen Go/Valkey Async Pipeline & Concurrency Simulator
  * ========================================================================== */
 
 type BackpressurePolicy = 'semaphore' | 'dropTail' | 'adaptiveShed';
@@ -989,7 +989,7 @@ const NguyenTokioLab = React.memo(function NguyenTokioLab({
           // Cache fast-path (0.7ms - 2.4ms)
           sampleMs = 0.7 + nextRand() * 1.7 + (cfg.load / 12000) * 0.8;
         } else {
-          // Tokio worker + PG query (4.5ms - 14ms + queueing wait + lognormal tail)
+          // Go worker + PG query (4.5ms - 14ms + queueing wait + lognormal tail)
           const tailSpike = nextRand() > 0.9 ? nextRand() * 18 : 0;
           sampleMs = 4.6 + nextRand() * 7.8 + baseQueueMs + tailSpike;
         }
@@ -1217,7 +1217,7 @@ const NguyenTokioLab = React.memo(function NguyenTokioLab({
         xWorkers,
         yBot,
         cfg.stages.workers,
-        `${cfg.workers}x Tokio`,
+        `${cfg.workers}x Go`,
         dbCol,
         Math.min(100, (mSnap.queueDepth / 180) * 100),
       );
@@ -1926,13 +1926,13 @@ const HieuLiveStackProbeLab = React.memo(function HieuLiveStackProbeLab({
             teamCv.hieu.hasPublicCv ? teamCv.hieu.username : null,
           ].filter(Boolean),
         },
-        nextWebHealth: {
+        webHealth: {
           status: webProbe.status,
           httpStatus: webProbe.httpStatus,
           rttMs: webProbe.rttMs,
           payload: webProbe.body,
         },
-        rustAxumHealth: {
+        goApiHealth: {
           status: apiProbe.status,
           httpStatus: apiProbe.httpStatus,
           rttMs: apiProbe.rttMs,
@@ -2061,7 +2061,7 @@ const HieuLiveStackProbeLab = React.memo(function HieuLiveStackProbeLab({
           )}
         </div>
 
-        {/* Card 2: Rust Axum Backend Health */}
+        {/* Card 2: Go 1.26 Backend Health */}
         <div
           className={cn('about-lab-probe__card', statusClass(apiProbe.status))}
         >
