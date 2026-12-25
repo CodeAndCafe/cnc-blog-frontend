@@ -28,10 +28,12 @@ export interface ThemeProviderProps {
   attribute?: 'class';
   defaultTheme?: Theme;
   defaultPreset?: ThemePresetId;
+  defaultSnowfallEnabled?: boolean;
   enableSystem?: boolean;
   disableTransitionOnChange?: boolean;
   storageKey?: string;
   presetStorageKey?: string;
+  snowfallStorageKey?: string;
 }
 
 export interface UseThemeResult {
@@ -43,8 +45,11 @@ export interface UseThemeResult {
   preset: ThemePresetId;
   setPreset: (preset: ThemePresetId) => void;
   presets: readonly ThemePresetMeta[];
+  snowfallEnabled: boolean;
+  setSnowfallEnabled: (enabled: boolean) => void;
 }
 
+export const SNOWFALL_STORAGE_KEY = 'snowfallEnabled';
 const DEFAULT_STORAGE_KEY = 'theme';
 const DARK_MEDIA_QUERY = '(prefers-color-scheme: dark)';
 const THEME_VALUES: ReadonlySet<string> = new Set(['light', 'dark', 'system']);
@@ -84,6 +89,33 @@ function readStoredPreset(
   try {
     const raw = window.localStorage.getItem(storageKey);
     return isValidThemePreset(raw) ? raw : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function parseStoredBoolean(
+  raw: string | null | undefined,
+  fallback: boolean,
+): boolean {
+  if (raw === 'true') {
+    return true;
+  }
+  if (raw === 'false') {
+    return false;
+  }
+  return fallback;
+}
+
+function readStoredSnowfall(storageKey: string, fallback: boolean): boolean {
+  if (typeof window === 'undefined') {
+    return fallback;
+  }
+  try {
+    return parseStoredBoolean(
+      window.localStorage.getItem(storageKey),
+      fallback,
+    );
   } catch {
     return fallback;
   }
@@ -182,13 +214,18 @@ export function ThemeProvider({
   attribute = 'class',
   defaultTheme = 'system',
   defaultPreset = DEFAULT_THEME_PRESET,
+  defaultSnowfallEnabled = true,
   enableSystem = true,
   disableTransitionOnChange = true,
   storageKey = DEFAULT_STORAGE_KEY,
   presetStorageKey = THEME_PRESET_STORAGE_KEY,
+  snowfallStorageKey = SNOWFALL_STORAGE_KEY,
 }: ThemeProviderProps) {
   const [theme, setThemeState] = useState<Theme>(defaultTheme);
   const [preset, setPresetState] = useState<ThemePresetId>(defaultPreset);
+  const [snowfallEnabled, setSnowfallEnabledState] = useState<boolean>(
+    defaultSnowfallEnabled,
+  );
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>('light');
   const [mounted, setMounted] = useState(false);
 
@@ -197,6 +234,9 @@ export function ThemeProvider({
       setMounted(true);
       setThemeState(readStoredTheme(storageKey, defaultTheme));
       setPresetState(readStoredPreset(presetStorageKey, defaultPreset));
+      setSnowfallEnabledState(
+        readStoredSnowfall(snowfallStorageKey, defaultSnowfallEnabled),
+      );
       setSystemTheme(getSystemTheme());
     });
 
@@ -226,6 +266,12 @@ export function ThemeProvider({
             isValidThemePreset(event.newValue) ? event.newValue : defaultPreset,
           );
         });
+      } else if (event.key === snowfallStorageKey) {
+        startTransition(() => {
+          setSnowfallEnabledState(
+            parseStoredBoolean(event.newValue, defaultSnowfallEnabled),
+          );
+        });
       }
     };
     window.addEventListener('storage', handleStorage);
@@ -234,7 +280,14 @@ export function ThemeProvider({
       mediaQuery.removeEventListener('change', handleMediaChange);
       window.removeEventListener('storage', handleStorage);
     };
-  }, [defaultPreset, defaultTheme, presetStorageKey, storageKey]);
+  }, [
+    defaultPreset,
+    defaultSnowfallEnabled,
+    defaultTheme,
+    presetStorageKey,
+    snowfallStorageKey,
+    storageKey,
+  ]);
 
   const resolvedTheme: ResolvedTheme | undefined = useMemo(() => {
     if (!mounted) {
@@ -320,6 +373,23 @@ export function ThemeProvider({
     ],
   );
 
+  const setSnowfallEnabled = useCallback(
+    (enabled: boolean) => {
+      setSnowfallEnabledState(enabled);
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(
+            snowfallStorageKey,
+            enabled ? 'true' : 'false',
+          );
+        } catch {
+          // Ignore storage write errors in restricted browsing contexts
+        }
+      }
+    },
+    [snowfallStorageKey],
+  );
+
   const value = useMemo<UseThemeResult>(
     () => ({
       theme,
@@ -330,13 +400,17 @@ export function ThemeProvider({
       preset,
       setPreset,
       presets: THEME_PRESETS,
+      snowfallEnabled,
+      setSnowfallEnabled,
     }),
     [
       enableSystem,
       preset,
       resolvedTheme,
       setPreset,
+      setSnowfallEnabled,
       setTheme,
+      snowfallEnabled,
       systemTheme,
       theme,
     ],
@@ -359,6 +433,8 @@ export function useTheme(): UseThemeResult {
       preset: DEFAULT_THEME_PRESET,
       setPreset: () => {},
       presets: THEME_PRESETS,
+      snowfallEnabled: true,
+      setSnowfallEnabled: () => {},
     };
   }
   return ctx;

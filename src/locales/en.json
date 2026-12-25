@@ -73,6 +73,9 @@
     "triggerAria": "Change color theme ({{name}})",
     "triggerTitle": "Theme: {{name}}",
     "closeAria": "Close theme picker",
+    "snowfallTitle": "Winter snowfall",
+    "snowfallDesc": "Gentle snow effect across the site",
+    "snowfallToggleAria": "Toggle winter snowfall effect",
     "categories": {
       "signature": "Signature",
       "iconic": "Iconic Dev"
@@ -315,6 +318,8 @@
     "attachFileAria": "Attach files",
     "emojiPickerTitle": "Insert emoji & stickers",
     "emojiPickerAria": "Open emoji & sticker picker",
+    "emojiTrayCloseAria": "Close emoji & sticker tray",
+    "emojiTrayRegionAria": "Emoji and sticker tray",
     "pickerTabsAria": "Switch between Emoji and Stickers",
     "pickerTabEmoji": "Emoji",
     "pickerTabSticker": "Stickers",

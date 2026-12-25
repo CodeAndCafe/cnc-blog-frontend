@@ -45,6 +45,7 @@ import {
   useStickerCooldown,
 } from '@/lib/chat-stickers';
 import {
+  useChatKeyboardHeight,
   useChatKeyboardScroll,
   useMobileVisualViewport,
 } from '@/hooks/useChatKeyboardScroll';
@@ -60,7 +61,6 @@ import {
   ChatConversationAvatar,
   ChatUserAvatar,
 } from '@/components/chat/ChatAvatar';
-import ChatEmojiPickerPopover from '@/components/chat/ChatEmojiPickerPopover';
 import {
   formatConversationLastMessagePreview,
   formatDirectPresenceLabel,
@@ -72,6 +72,7 @@ import {
   resolveMessageSenderOriginalIdentity,
   resolveUserPresence,
 } from '@/components/chat/chatHelpers';
+import ChatInlineEmojiStickerTray from '@/components/chat/ChatInlineEmojiStickerTray';
 import ChatMessageAttachments, {
   AuthenticatedImageTile,
   ChatFileCard,
@@ -148,7 +149,9 @@ interface MessengerChatComposerProps {
   ) => Promise<IUploadChatAttachmentsResponse | null>;
   onFocus: () => void;
   onBeforeSend: () => void;
+  onTrayOpen: () => void;
   isKeyboardOverlay: boolean;
+  mobileViewportHeight: number | null;
   isDesktop: boolean;
 }
 
@@ -162,7 +165,9 @@ const MessengerChatComposer = React.memo(
         sendAttachmentsMessage,
         onFocus,
         onBeforeSend,
+        onTrayOpen,
         isKeyboardOverlay,
+        mobileViewportHeight,
         isDesktop,
       },
       ref,
@@ -181,9 +186,14 @@ const MessengerChatComposer = React.memo(
       const [sendErrorByConversation, setSendErrorByConversation] = useState<
         Record<string, string>
       >({});
+      const [isEmojiTrayOpen, setIsEmojiTrayOpen] = useState(false);
+      const [isTraySearchFocused, setIsTraySearchFocused] = useState(false);
 
       const composerRef = useRef<HTMLTextAreaElement | null>(null);
       const fileInputRef = useRef<HTMLInputElement | null>(null);
+      const selectionRangeRef = useRef<{ start: number; end: number } | null>(
+        null,
+      );
       const draftsRef = useRef<Record<string, string>>({});
       draftsRef.current = draftsByConversation;
       const pendingFilesRef = useRef<Record<string, IPendingChatAttachment[]>>(
@@ -197,8 +207,19 @@ const MessengerChatComposer = React.memo(
         isCoolingDownNow,
         startCooldown,
       } = useStickerCooldown();
+      const { trayHeight } = useChatKeyboardHeight({
+        isMobile: !isDesktop,
+        desktopHeight: 300,
+        active: Boolean(conversationId),
+      });
       const objectUrlsRef = useRef<Set<string>>(new Set());
       const localIdSeqRef = useRef<number>(0);
+
+      useEffect(() => {
+        setIsEmojiTrayOpen(false);
+        setIsTraySearchFocused(false);
+        selectionRangeRef.current = null;
+      }, [conversationId]);
 
       useEffect(() => {
         const urls = objectUrlsRef.current;
@@ -213,7 +234,9 @@ const MessengerChatComposer = React.memo(
         : '';
       const pendingFiles = useMemo(
         () =>
-          conversationId ? (pendingFilesByConversation[conversationId] ?? []) : [],
+          conversationId
+            ? (pendingFilesByConversation[conversationId] ?? [])
+            : [],
         [conversationId, pendingFilesByConversation],
       );
       const uploadProgress = conversationId
@@ -335,47 +358,85 @@ const MessengerChatComposer = React.memo(
         }
       };
 
+      const syncSelectionRange = useCallback(() => {
+        const el = composerRef.current;
+        if (!el) return;
+        const start =
+          typeof el.selectionStart === 'number'
+            ? el.selectionStart
+            : el.value.length;
+        const end =
+          typeof el.selectionEnd === 'number' ? el.selectionEnd : start;
+        selectionRangeRef.current = { start, end };
+      }, []);
+
       const handleDraftChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
         if (!conversationId) return;
         const nextVal = e.target.value;
+        selectionRangeRef.current = {
+          start: e.target.selectionStart ?? nextVal.length,
+          end: e.target.selectionEnd ?? nextVal.length,
+        };
         setDraftsByConversation((prev) => ({
           ...prev,
           [conversationId]: nextVal,
         }));
       };
 
+      const handleToggleEmojiTray = useCallback(() => {
+        if (!conversationId || isSending) return;
+        if (isEmojiTrayOpen) {
+          setIsEmojiTrayOpen(false);
+          setIsTraySearchFocused(false);
+          return;
+        }
+        syncSelectionRange();
+        composerRef.current?.blur();
+        setIsEmojiTrayOpen(true);
+        onTrayOpen();
+      }, [
+        conversationId,
+        isEmojiTrayOpen,
+        isSending,
+        onTrayOpen,
+        syncSelectionRange,
+      ]);
+
+      const handleTextareaFocus = useCallback(() => {
+        if (isEmojiTrayOpen) {
+          setIsEmojiTrayOpen(false);
+          setIsTraySearchFocused(false);
+        }
+        onFocus();
+      }, [isEmojiTrayOpen, onFocus]);
+
       const handleInsertEmoji = useCallback(
         (emoji: string) => {
           const targetConvId = conversationId;
           if (!targetConvId) return;
-          const el = composerRef.current;
           const currentText = draftsRef.current[targetConvId] ?? '';
-          const start =
-            el && typeof el.selectionStart === 'number'
-              ? el.selectionStart
-              : currentText.length;
-          const end =
-            el && typeof el.selectionEnd === 'number'
-              ? el.selectionEnd
-              : start;
+          const savedRange = selectionRangeRef.current;
+          const start = savedRange
+            ? Math.max(0, Math.min(savedRange.start, currentText.length))
+            : currentText.length;
+          const end = savedRange
+            ? Math.max(start, Math.min(savedRange.end, currentText.length))
+            : start;
           const nextText = `${currentText.slice(0, start)}${emoji}${currentText.slice(end)}`;
           const nextCaret = start + emoji.length;
+          selectionRangeRef.current = { start: nextCaret, end: nextCaret };
 
           setDraftsByConversation((prev) => ({
             ...prev,
             [targetConvId]: nextText,
           }));
 
+          // Keep inline tray open (do not refocus textarea, which would summon soft keyboard)
           if (typeof window !== 'undefined') {
             window.requestAnimationFrame(() => {
               const inputEl = composerRef.current;
               if (!inputEl) return;
-              inputEl.focus();
-              try {
-                inputEl.setSelectionRange(nextCaret, nextCaret);
-              } catch {
-                // Ignore selection range errors on unsupported inputs
-              }
+              inputEl.scrollTop = inputEl.scrollHeight;
             });
           }
         },
@@ -565,6 +626,7 @@ const MessengerChatComposer = React.memo(
           return;
         }
 
+        selectionRangeRef.current = null;
         setDraftsByConversation((prev) => {
           if (!prev[targetConvId]) return prev;
           const next = { ...prev };
@@ -606,7 +668,13 @@ const MessengerChatComposer = React.memo(
             return next;
           });
         }
-      }, [conversationId, onBeforeSend, sendAttachmentsMessage, sendMessage, t]);
+      }, [
+        conversationId,
+        onBeforeSend,
+        sendAttachmentsMessage,
+        sendMessage,
+        t,
+      ]);
 
       const handleComposerKeyDown = (
         e: React.KeyboardEvent<HTMLTextAreaElement>,
@@ -627,6 +695,13 @@ const MessengerChatComposer = React.memo(
         Boolean(conversationId) &&
         !isSending &&
         (Boolean(draft.trim()) || pendingFiles.length > 0);
+      const effectiveTrayHeight =
+        isKeyboardOverlay && isTraySearchFocused && mobileViewportHeight
+          ? Math.min(
+              trayHeight,
+              Math.max(156, Math.floor(mobileViewportHeight * 0.44)),
+            )
+          : trayHeight;
 
       return (
         <>
@@ -655,7 +730,7 @@ const MessengerChatComposer = React.memo(
           {/* Composer */}
           <div
             className={`flex shrink-0 items-end gap-1.5 border-t border-foreground/15 bg-[var(--color-11)] px-3 pt-2.5 sm:gap-2 sm:px-4 sm:pt-3 ${
-              isKeyboardOverlay
+              isKeyboardOverlay || isEmojiTrayOpen
                 ? 'pb-2.5'
                 : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'
             }`}
@@ -671,35 +746,33 @@ const MessengerChatComposer = React.memo(
               <Paperclip className="h-[18px] w-[18px]" />
             </button>
 
-            <ChatEmojiPickerPopover
-              mode="composer"
-              side="top"
-              align="start"
+            <button
+              type="button"
               disabled={!conversationId || isSending}
-              onSelectEmoji={handleInsertEmoji}
-              onSelectSticker={(sticker) => void handleSelectSticker(sticker)}
-              stickerCooldownRemainingMs={cooldownRemainingMs}
-              stickerCooldownTotalMs={cooldownTotalMs}
-              closeOnStickerSelect={true}
-              trigger={
-                <button
-                  type="button"
-                  disabled={!conversationId || isSending}
-                  title={t('chat.emojiPickerTitle')}
-                  aria-label={t('chat.emojiPickerAria')}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <Smile className="h-[18px] w-[18px]" />
-                </button>
-              }
-            />
+              onClick={handleToggleEmojiTray}
+              aria-expanded={isEmojiTrayOpen}
+              aria-pressed={isEmojiTrayOpen}
+              title={t('chat.emojiPickerTitle')}
+              aria-label={t('chat.emojiPickerAria')}
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                isEmojiTrayOpen
+                  ? 'bg-primary/15 text-[var(--color-02)]'
+                  : 'text-[var(--color-05)] hover:bg-foreground/10 hover:text-[var(--color-02)]'
+              }`}
+            >
+              <Smile className="h-[18px] w-[18px]" />
+            </button>
 
             <textarea
               ref={composerRef}
               rows={1}
               value={draft}
               onChange={handleDraftChange}
-              onFocus={onFocus}
+              onFocus={handleTextareaFocus}
+              onBlur={syncSelectionRange}
+              onSelect={syncSelectionRange}
+              onKeyUp={syncSelectionRange}
+              onClick={syncSelectionRange}
               onPaste={handleComposerPaste}
               onKeyDown={handleComposerKeyDown}
               placeholder={
@@ -724,6 +797,21 @@ const MessengerChatComposer = React.memo(
               )}
             </button>
           </div>
+
+          <ChatInlineEmojiStickerTray
+            open={isEmojiTrayOpen && Boolean(conversationId)}
+            height={effectiveTrayHeight}
+            isKeyboardOverlay={isKeyboardOverlay}
+            onClose={() => {
+              setIsEmojiTrayOpen(false);
+              setIsTraySearchFocused(false);
+            }}
+            onSelectEmoji={handleInsertEmoji}
+            onSelectSticker={(sticker) => void handleSelectSticker(sticker)}
+            stickerCooldownRemainingMs={cooldownRemainingMs}
+            stickerCooldownTotalMs={cooldownTotalMs}
+            onSearchFocusChange={setIsTraySearchFocused}
+          />
         </>
       );
     },
@@ -1108,6 +1196,7 @@ export default function MessengerWorkspace() {
     handleScroll: handleMessagesScroll,
     handleComposerFocus,
     pinToBottomOnSend,
+    pinToBottomOnTrayOpen,
   } = useChatKeyboardScroll({
     conversationId: activeConversationId,
     isVisible: Boolean(activeConversation) && (isDesktop || mobileShowThread),
@@ -2175,7 +2264,7 @@ export default function MessengerWorkspace() {
         }`}
       >
         {isDraggingFiles && activeConversation && (
-          <div className="pointer-events-none absolute inset-3 z-40 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--color-02)] bg-[var(--color-11)]/95 text-center shadow-lg">
+          <div className="bg-[var(--color-11)]/95 pointer-events-none absolute inset-3 z-40 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--color-02)] text-center shadow-lg">
             <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/15 text-[var(--color-02)]">
               <Upload className="h-6 w-6" />
             </div>
@@ -2414,7 +2503,7 @@ export default function MessengerWorkspace() {
               </div>
 
               <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-                <div className="inline-flex items-center rounded-full border border-foreground/20 bg-[var(--surface-card)]/80 p-0.5">
+                <div className="bg-[var(--surface-card)]/80 inline-flex items-center rounded-full border border-foreground/20 p-0.5">
                   <button
                     type="button"
                     disabled={isBusyStarting}
@@ -2602,7 +2691,10 @@ export default function MessengerWorkspace() {
                         }`}
                       >
                         {!isOwn && (
-                          <span title={senderTooltip} className="inline-flex shrink-0">
+                          <span
+                            title={senderTooltip}
+                            className="inline-flex shrink-0"
+                          >
                             <ChatUserAvatar
                               user={{
                                 ...msg.sender,
@@ -2642,7 +2734,7 @@ export default function MessengerWorkspace() {
                                 isOwn ? 'items-end' : 'items-start'
                               } ${
                                 isReactionSelected
-                                  ? 'scale-[1.015] rounded-2xl shadow-[0_12px_30px_-6px_hsl(var(--primary)/0.4)] ring-2 ring-[var(--color-02)]/75'
+                                  ? 'ring-[var(--color-02)]/75 scale-[1.015] rounded-2xl shadow-[0_12px_30px_-6px_hsl(var(--primary)/0.4)] ring-2'
                                   : ''
                               }`}
                             >
@@ -2757,7 +2849,9 @@ export default function MessengerWorkspace() {
               sendAttachmentsMessage={sendAttachmentsMessage}
               onFocus={handleComposerFocus}
               onBeforeSend={pinToBottomOnSend}
+              onTrayOpen={pinToBottomOnTrayOpen}
               isKeyboardOverlay={isKeyboardOverlay}
+              mobileViewportHeight={mobileViewport?.height ?? null}
               isDesktop={isDesktop}
             />
           </>

@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Monitor, Moon, Palette, Sun, X } from 'lucide-react';
+import { Check, Monitor, Moon, Palette, Snowflake, Sun, X } from 'lucide-react';
 import React, {
   startTransition,
   useCallback,
@@ -99,8 +99,16 @@ function ThemePickerPanelContent({
   compact?: boolean;
 }) {
   const { t } = useTranslation();
-  const { theme, setTheme, resolvedTheme, preset, setPreset, presets } =
-    useTheme();
+  const {
+    theme,
+    setTheme,
+    resolvedTheme,
+    preset,
+    setPreset,
+    presets,
+    snowfallEnabled,
+    setSnowfallEnabled,
+  } = useTheme();
   const isDark = resolvedTheme === 'dark';
   const activeMeta = useMemo(() => getThemePresetMeta(preset), [preset]);
   const [activeCategory, setActiveCategory] = useState<ThemePresetCategory>(
@@ -176,6 +184,48 @@ function ThemePickerPanelContent({
             );
           })}
         </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            aria-hidden="true"
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
+              snowfallEnabled
+                ? 'bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
+                : 'bg-[var(--surface-media-placeholder)] text-[var(--color-05)]'
+            }`}
+          >
+            <Snowflake className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-xs font-semibold text-[var(--color-01)]">
+              {t('theme.snowfallTitle')}
+            </p>
+            <p className="truncate text-[11px] text-[var(--color-05)]">
+              {t('theme.snowfallDesc')}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={snowfallEnabled}
+          aria-label={t('theme.snowfallToggleAria')}
+          onClick={() => setSnowfallEnabled(!snowfallEnabled)}
+          className={`relative inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-full border border-transparent p-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-card)] ${
+            snowfallEnabled
+              ? 'bg-[var(--color-02)]'
+              : 'bg-[var(--surface-media-placeholder)]'
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
+              snowfallEnabled ? 'translate-x-4' : 'translate-x-0'
+            }`}
+          />
+        </button>
       </div>
 
       <div>

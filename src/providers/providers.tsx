@@ -6,6 +6,8 @@ import { Provider } from 'react-redux';
 
 import { getBrowserCookies } from '@/lib/axios';
 
+import WinterSnowfall from '@/components/WinterSnowfall';
+
 import { persistor, store } from '@/store/auth.store';
 
 import { CallProvider } from '@/providers/CallProvider';
@@ -38,6 +40,7 @@ export function AppProviders({
         enableSystem
         disableTransitionOnChange
       >
+        <WinterSnowfall />
         <Provider store={store}>
           <I18nProviders initialLang={initialLang}>
             <NotificationProvider>

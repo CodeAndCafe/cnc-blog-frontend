@@ -73,6 +73,9 @@
     "triggerAria": "カラーテーマを変更 ({{name}})",
     "triggerTitle": "テーマ: {{name}}",
     "closeAria": "テーマ設定を閉じる",
+    "snowfallTitle": "冬の降雪エフェクト",
+    "snowfallDesc": "サイト全体にやさしい雪を降らせます",
+    "snowfallToggleAria": "冬の降雪エフェクトを切り替え",
     "categories": {
       "signature": "シグネチャー",
       "iconic": "定番・人気"
@@ -315,6 +318,8 @@
     "attachFileAria": "ファイルを添付",
     "emojiPickerTitle": "絵文字・スタンプを挿入",
     "emojiPickerAria": "絵文字・スタンプピッカーを開く",
+    "emojiTrayCloseAria": "絵文字・スタンプトレイを閉じる",
+    "emojiTrayRegionAria": "絵文字・スタンプトレイ",
     "pickerTabsAria": "絵文字とスタンプの切り替え",
     "pickerTabEmoji": "絵文字",
     "pickerTabSticker": "スタンプ",

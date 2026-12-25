@@ -9,6 +9,7 @@ export interface IMobileAppRelease {
   versionName: string;
   versionCode: number;
   releaseDate: string;
+  publishedAt: string;
   fileName: string;
   downloadUrl: string;
   latestUrl: string;
@@ -33,15 +34,16 @@ export const ANDROID_RELEASE_LATEST_APK_URL = `${ANDROID_RELEASE_BASE_URL}/codea
 export const FALLBACK_MOBILE_RELEASE: IMobileAppRelease = {
   appName: 'Code & Cafe',
   packageId: 'com.codeandcafe.blog',
-  versionName: '1.2.2',
-  versionCode: 8,
-  releaseDate: '2026-12-17',
-  fileName: 'codeandcafe-v1.2.2-release.apk',
-  downloadUrl: `${ANDROID_RELEASE_BASE_URL}/codeandcafe-v1.2.2-release.apk`,
+  versionName: '1.2.3',
+  versionCode: 9,
+  releaseDate: '2026-12-25',
+  publishedAt: '2026-12-25T18:27:58Z',
+  fileName: 'codeandcafe-v1.2.3-release.apk',
+  downloadUrl: `${ANDROID_RELEASE_BASE_URL}/codeandcafe-v1.2.3-release.apk`,
   latestUrl: ANDROID_RELEASE_LATEST_APK_URL,
   manifestUrl: ANDROID_RELEASE_MANIFEST_URL,
-  sizeBytes: 2_185_261,
-  sha256: '24d8087c71515bccdfd0b138d4aa683867213f34eee2c01985e66304eb3e3f49',
+  sizeBytes: 2_196_732,
+  sha256: '23ce362df50c90dfe5d066e35230bc6169b6db095554d72f1eb4501b1993d10d',
   signerSha256:
     '97ec485240d2156ff3c6ae3cbef002cc3cd5f86c9f00868ace04414db22dfa04',
   minSdk: 26,
@@ -50,22 +52,22 @@ export const FALLBACK_MOBILE_RELEASE: IMobileAppRelease = {
   signingSchemes: ['v1', 'v2', 'v3'],
   changelog: {
     vi: [
-      'Thiết kế lại biểu tượng và nút kết thúc cuộc gọi (ống nghe nằm ngang úp xuống sắc nét, nền đỏ nổi bật rõ ràng ở cả giao diện Sáng và Tối, áp dụng đồng bộ cho màn hình gọi chính, khung PiP thu nhỏ và màn hình cuộc gọi đến).',
-      'Đồng bộ ảnh đại diện thống nhất xuyên suốt ứng dụng: trang tài khoản, thẻ bài viết, chi tiết bài viết, bình luận, thông báo, tin nhắn chat (ưu tiên avatar mới nhất của thành viên), màn hình cuộc gọi LiveKit và tự chuyển avatar Dicebear SVG sang PNG cho bong bóng chat Android.',
-      'Chuyển toàn bộ định danh sinh mới phía ứng dụng và Android native sang chuẩn UUID v7 đồng bộ với backend và web.',
-      'Tiếp tục hỗ trợ nhấn giữ tin nhắn để thả reaction, trạng thái Online realtime, avatar/biệt danh nhóm chat, bong bóng chat Android tối đa 3 hội thoại, 44 nhãn dán và 14 bộ theme Sáng/Tối.',
+      'Thêm hiệu ứng Tuyết rơi mùa đông nhẹ nhàng trên toàn giao diện ứng dụng, có nút bật/tắt ngay trong trang Cá nhân và tự động tôn trọng tùy chọn giảm chuyển động của hệ thống.',
+      'Nâng cấp khay chọn emoji và nhãn dán trong khung chat sang dạng hiển thị trực tiếp khớp đúng chiều cao bàn phím Android, giúp chuyển đổi mượt giữa nhập chữ, emoji và nhãn dán mà không che khuất tin nhắn.',
+      'Đồng bộ màn hình Giới thiệu, chuỗi đa ngôn ngữ và thông tin hệ thống cùng phiên bản web.',
+      'Tiếp tục hỗ trợ nhấn giữ tin nhắn để thả reaction, trạng thái Online realtime, cuộc gọi video HD LiveKit, bong bóng chat Android tối đa 3 hội thoại và 14 bộ theme Sáng/Tối.',
     ],
     en: [
-      'Redesigned the end-call icon and hang-up button with a crisp filled horizontal downward handset and vibrant red styling across both Light and Dark themes (main call dock, PiP pill, and incoming call sheet).',
-      'Unified avatar synchronization across the entire app: account profile, post cards, post details, comments, notifications, chat messages (preferring live member avatars), LiveKit call overlay, and automatic Dicebear SVG-to-PNG rendering for Android Chat Bubbles.',
-      'Migrated newly generated client and Android native UUIDs to RFC 9562 UUID v7 matching the backend and web.',
-      'Includes long-press floating reactions, real-time online presence, group chat avatars and nicknames, up to 3 concurrent Android Chat Bubbles, 44 shared stickers, and 14 synced Light/Dark themes.',
+      'Added a gentle Winter Snowfall UI overlay across the app with a quick toggle in Profile settings and automatic support for the system reduced-motion preference.',
+      'Upgraded the chat emoji and sticker picker to an inline tray matched to the live Android keyboard height, allowing smooth switching between typing, emojis, and stickers without covering messages.',
+      'Synced the About screen, multilingual strings, and backend telemetry labels with the web app.',
+      'Includes long-press floating reactions, real-time online presence, LiveKit HD voice/video calls, up to 3 concurrent Android Chat Bubbles, 44 shared stickers, and 14 synced Light/Dark themes.',
     ],
     ja: [
-      '通話終了アイコンとボタンを刷新し、視認性の高い水平下向き受話器とライト/ダーク両テーマで映えるレッドボタンをメイン画面、PiP、着信画面に統一適用。',
-      'アカウント、記事カード、記事詳細、コメント、通知、チャットメッセージ（最新のメンバーアイコン優先）、LiveKit通話画面のアバター表示を同期し、AndroidチャットバブルでのDicebear SVGのPNG変換に対応。',
-      'アプリおよびAndroidネイティブで新規生成するUUIDをバックエンド・Webと統一してUUID v7へ移行。',
-      '長押しリアクション、リアルタイムのオンライン状態表示、グループアイコン/ニックネーム、最大3件のAndroidチャットバブル、44種類のスタンプ、14種類の同期テーマに対応。',
+      'アプリ全体にやさしい冬の降雪エフェクトを追加し、プロフィール画面からオン/オフ切替とシステムの視差効果を減らす設定への自動対応を実装。',
+      'チャットの絵文字・スタンプピッカーをAndroidキーボードの高さに合わせたインライントレイへ刷新し、入力と絵文字・スタンプの切り替えをスムーズに改善。',
+      'About画面、多言語テキスト、システム情報表示をWeb版と同期。',
+      '長押しリアクション、リアルタイムのオンライン状態表示、LiveKit HD通話、最大3件のAndroidチャットバブル、44種類のスタンプ、14種類の同期テーマに対応。',
     ],
   },
 };
@@ -123,7 +125,7 @@ export const MOBILE_APP_SEO_META: Record<MobileAppLocale, IMobileAppSeoMeta> = {
 
 export function formatApkSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) {
-    return '2.04 MB';
+    return '2.09 MB';
   }
   const mb = bytes / (1024 * 1024);
   return `${mb.toFixed(2)} MB`;
@@ -216,6 +218,10 @@ function parseLiveManifestPayload(
       typeof raw.releaseDate === 'string' && raw.releaseDate.trim()
         ? raw.releaseDate.trim()
         : FALLBACK_MOBILE_RELEASE.releaseDate,
+    publishedAt:
+      typeof raw.publishedAt === 'string' && raw.publishedAt.trim()
+        ? raw.publishedAt.trim()
+        : FALLBACK_MOBILE_RELEASE.publishedAt,
     fileName:
       typeof raw.fileName === 'string' && raw.fileName.trim()
         ? raw.fileName.trim()

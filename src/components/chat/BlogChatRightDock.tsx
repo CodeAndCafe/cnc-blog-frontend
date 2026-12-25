@@ -41,6 +41,7 @@ import {
   useStickerCooldown,
 } from '@/lib/chat-stickers';
 import {
+  useChatKeyboardHeight,
   useChatKeyboardScroll,
   useMobileVisualViewport,
 } from '@/hooks/useChatKeyboardScroll';
@@ -56,7 +57,6 @@ import {
   ChatConversationAvatar,
   ChatUserAvatar,
 } from '@/components/chat/ChatAvatar';
-import ChatEmojiPickerPopover from '@/components/chat/ChatEmojiPickerPopover';
 import {
   formatConversationLastMessagePreview,
   formatDirectPresenceLabel,
@@ -68,6 +68,7 @@ import {
   resolveMessageSenderOriginalIdentity,
   resolveUserPresence,
 } from '@/components/chat/chatHelpers';
+import ChatInlineEmojiStickerTray from '@/components/chat/ChatInlineEmojiStickerTray';
 import ChatMessageAttachments from '@/components/chat/ChatMessageAttachments';
 import {
   ChatMessageReactionBar,
@@ -132,7 +133,11 @@ interface DockChatComposerProps {
   ) => Promise<IUploadChatAttachmentsResponse | null>;
   onFocus: () => void;
   onBeforeSend: () => void;
+  onTrayOpen: () => void;
+  onTrayOpenChange: (open: boolean) => void;
   isKeyboardOverlay: boolean;
+  mobileViewportHeight: number | null;
+  isMobileDock: boolean;
 }
 
 const DockChatComposer = React.memo(
@@ -145,7 +150,11 @@ const DockChatComposer = React.memo(
         sendAttachmentsMessage,
         onFocus,
         onBeforeSend,
+        onTrayOpen,
+        onTrayOpenChange,
         isKeyboardOverlay,
+        mobileViewportHeight,
+        isMobileDock,
       },
       ref,
     ) {
@@ -163,9 +172,14 @@ const DockChatComposer = React.memo(
       const [sendErrorByConversation, setSendErrorByConversation] = useState<
         Record<string, string>
       >({});
+      const [isEmojiTrayOpen, setIsEmojiTrayOpen] = useState(false);
+      const [isTraySearchFocused, setIsTraySearchFocused] = useState(false);
 
       const composerRef = useRef<HTMLTextAreaElement | null>(null);
       const fileInputRef = useRef<HTMLInputElement | null>(null);
+      const selectionRangeRef = useRef<{ start: number; end: number } | null>(
+        null,
+      );
       const draftsRef = useRef<Record<string, string>>({});
       draftsRef.current = draftsByConversation;
       const pendingFilesRef = useRef<Record<string, IPendingChatAttachment[]>>(
@@ -179,8 +193,31 @@ const DockChatComposer = React.memo(
         isCoolingDownNow,
         startCooldown,
       } = useStickerCooldown();
+      const { trayHeight } = useChatKeyboardHeight({
+        isMobile: isMobileDock,
+        desktopHeight: 264,
+        mobileMaxHeight: 340,
+        active: Boolean(conversationId),
+      });
       const objectUrlsRef = useRef<Set<string>>(new Set());
       const localIdSeqRef = useRef<number>(0);
+
+      useEffect(() => {
+        setIsEmojiTrayOpen(false);
+        setIsTraySearchFocused(false);
+        selectionRangeRef.current = null;
+        onTrayOpenChange(false);
+      }, [conversationId, onTrayOpenChange]);
+
+      useEffect(() => {
+        onTrayOpenChange(isEmojiTrayOpen);
+      }, [isEmojiTrayOpen, onTrayOpenChange]);
+
+      useEffect(() => {
+        return () => {
+          onTrayOpenChange(false);
+        };
+      }, [onTrayOpenChange]);
 
       useEffect(() => {
         const urls = objectUrlsRef.current;
@@ -195,7 +232,9 @@ const DockChatComposer = React.memo(
         : '';
       const pendingFiles = useMemo(
         () =>
-          conversationId ? (pendingFilesByConversation[conversationId] ?? []) : [],
+          conversationId
+            ? (pendingFilesByConversation[conversationId] ?? [])
+            : [],
         [conversationId, pendingFilesByConversation],
       );
       const uploadProgress = conversationId
@@ -317,47 +356,85 @@ const DockChatComposer = React.memo(
         }
       };
 
+      const syncSelectionRange = useCallback(() => {
+        const el = composerRef.current;
+        if (!el) return;
+        const start =
+          typeof el.selectionStart === 'number'
+            ? el.selectionStart
+            : el.value.length;
+        const end =
+          typeof el.selectionEnd === 'number' ? el.selectionEnd : start;
+        selectionRangeRef.current = { start, end };
+      }, []);
+
       const handleDraftChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
         if (!conversationId) return;
         const nextVal = e.target.value;
+        selectionRangeRef.current = {
+          start: e.target.selectionStart ?? nextVal.length,
+          end: e.target.selectionEnd ?? nextVal.length,
+        };
         setDraftsByConversation((prev) => ({
           ...prev,
           [conversationId]: nextVal,
         }));
       };
 
+      const handleToggleEmojiTray = useCallback(() => {
+        if (!conversationId || isSending) return;
+        if (isEmojiTrayOpen) {
+          setIsEmojiTrayOpen(false);
+          setIsTraySearchFocused(false);
+          return;
+        }
+        syncSelectionRange();
+        composerRef.current?.blur();
+        setIsEmojiTrayOpen(true);
+        onTrayOpen();
+      }, [
+        conversationId,
+        isEmojiTrayOpen,
+        isSending,
+        onTrayOpen,
+        syncSelectionRange,
+      ]);
+
+      const handleTextareaFocus = useCallback(() => {
+        if (isEmojiTrayOpen) {
+          setIsEmojiTrayOpen(false);
+          setIsTraySearchFocused(false);
+        }
+        onFocus();
+      }, [isEmojiTrayOpen, onFocus]);
+
       const handleInsertEmoji = useCallback(
         (emoji: string) => {
           const targetConvId = conversationId;
           if (!targetConvId) return;
-          const el = composerRef.current;
           const currentText = draftsRef.current[targetConvId] ?? '';
-          const start =
-            el && typeof el.selectionStart === 'number'
-              ? el.selectionStart
-              : currentText.length;
-          const end =
-            el && typeof el.selectionEnd === 'number'
-              ? el.selectionEnd
-              : start;
+          const savedRange = selectionRangeRef.current;
+          const start = savedRange
+            ? Math.max(0, Math.min(savedRange.start, currentText.length))
+            : currentText.length;
+          const end = savedRange
+            ? Math.max(start, Math.min(savedRange.end, currentText.length))
+            : start;
           const nextText = `${currentText.slice(0, start)}${emoji}${currentText.slice(end)}`;
           const nextCaret = start + emoji.length;
+          selectionRangeRef.current = { start: nextCaret, end: nextCaret };
 
           setDraftsByConversation((prev) => ({
             ...prev,
             [targetConvId]: nextText,
           }));
 
+          // Keep inline tray open (do not refocus textarea, which would summon soft keyboard)
           if (typeof window !== 'undefined') {
             window.requestAnimationFrame(() => {
               const inputEl = composerRef.current;
               if (!inputEl) return;
-              inputEl.focus();
-              try {
-                inputEl.setSelectionRange(nextCaret, nextCaret);
-              } catch {
-                // Ignore selection range errors on unsupported inputs
-              }
+              inputEl.scrollTop = inputEl.scrollHeight;
             });
           }
         },
@@ -547,6 +624,7 @@ const DockChatComposer = React.memo(
           return;
         }
 
+        selectionRangeRef.current = null;
         setDraftsByConversation((prev) => {
           if (!prev[targetConvId]) return prev;
           const next = { ...prev };
@@ -588,7 +666,13 @@ const DockChatComposer = React.memo(
             return next;
           });
         }
-      }, [conversationId, onBeforeSend, sendAttachmentsMessage, sendMessage, t]);
+      }, [
+        conversationId,
+        onBeforeSend,
+        sendAttachmentsMessage,
+        sendMessage,
+        t,
+      ]);
 
       const handleComposerKeyDown = (
         e: React.KeyboardEvent<HTMLTextAreaElement>,
@@ -609,6 +693,13 @@ const DockChatComposer = React.memo(
         Boolean(conversationId) &&
         !isSending &&
         (Boolean(draft.trim()) || pendingFiles.length > 0);
+      const effectiveTrayHeight =
+        isKeyboardOverlay && isTraySearchFocused && mobileViewportHeight
+          ? Math.min(
+              trayHeight,
+              Math.max(156, Math.floor(mobileViewportHeight * 0.44)),
+            )
+          : trayHeight;
 
       return (
         <>
@@ -638,7 +729,7 @@ const DockChatComposer = React.memo(
           {/* Composer */}
           <div
             className={`flex shrink-0 items-end gap-1.5 border-t border-foreground/15 bg-[var(--color-11)] px-2.5 pt-2 ${
-              isKeyboardOverlay
+              isKeyboardOverlay || isEmojiTrayOpen
                 ? 'pb-2'
                 : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'
             }`}
@@ -654,35 +745,33 @@ const DockChatComposer = React.memo(
               <Paperclip className="h-4 w-4" />
             </button>
 
-            <ChatEmojiPickerPopover
-              mode="composer"
-              side="top"
-              align="start"
+            <button
+              type="button"
               disabled={!conversationId || isSending}
-              onSelectEmoji={handleInsertEmoji}
-              onSelectSticker={(sticker) => void handleSelectSticker(sticker)}
-              stickerCooldownRemainingMs={cooldownRemainingMs}
-              stickerCooldownTotalMs={cooldownTotalMs}
-              closeOnStickerSelect={true}
-              trigger={
-                <button
-                  type="button"
-                  disabled={!conversationId || isSending}
-                  title={t('chat.emojiPickerTitle')}
-                  aria-label={t('chat.emojiPickerAria')}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <Smile className="h-4 w-4" />
-                </button>
-              }
-            />
+              onClick={handleToggleEmojiTray}
+              aria-expanded={isEmojiTrayOpen}
+              aria-pressed={isEmojiTrayOpen}
+              title={t('chat.emojiPickerTitle')}
+              aria-label={t('chat.emojiPickerAria')}
+              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                isEmojiTrayOpen
+                  ? 'bg-primary/15 text-[var(--color-02)]'
+                  : 'text-[var(--color-05)] hover:bg-foreground/10 hover:text-[var(--color-02)]'
+              }`}
+            >
+              <Smile className="h-4 w-4" />
+            </button>
 
             <textarea
               ref={composerRef}
               rows={1}
               value={draft}
               onChange={handleDraftChange}
-              onFocus={onFocus}
+              onFocus={handleTextareaFocus}
+              onBlur={syncSelectionRange}
+              onSelect={syncSelectionRange}
+              onKeyUp={syncSelectionRange}
+              onClick={syncSelectionRange}
               onPaste={handleComposerPaste}
               onKeyDown={handleComposerKeyDown}
               placeholder={t('chat.dockMessagePlaceholder')}
@@ -703,6 +792,22 @@ const DockChatComposer = React.memo(
               )}
             </button>
           </div>
+
+          <ChatInlineEmojiStickerTray
+            open={isEmojiTrayOpen && Boolean(conversationId)}
+            height={effectiveTrayHeight}
+            compact
+            isKeyboardOverlay={isKeyboardOverlay}
+            onClose={() => {
+              setIsEmojiTrayOpen(false);
+              setIsTraySearchFocused(false);
+            }}
+            onSelectEmoji={handleInsertEmoji}
+            onSelectSticker={(sticker) => void handleSelectSticker(sticker)}
+            stickerCooldownRemainingMs={cooldownRemainingMs}
+            stickerCooldownTotalMs={cooldownTotalMs}
+            onSearchFocusChange={setIsTraySearchFocused}
+          />
         </>
       );
     },
@@ -787,6 +892,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [isMobileDock, setIsMobileDock] = useState(false);
+  const [isDockEmojiTrayOpen, setIsDockEmojiTrayOpen] = useState(false);
 
   const dockSectionRef = useRef<HTMLElement | null>(null);
   const dockComposerRef = useRef<DockChatComposerHandle | null>(null);
@@ -989,6 +1095,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
     handleScroll: handleMessagesScroll,
     handleComposerFocus,
     pinToBottomOnSend,
+    pinToBottomOnTrayOpen,
   } = useChatKeyboardScroll({
     conversationId: activeConversationId,
     isVisible: dockOpen && dockView === 'thread' && Boolean(activeConversation),
@@ -1253,7 +1360,11 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                 }
               : undefined
           }
-          className="fixed inset-x-2 bottom-2 z-30 flex h-[min(78dvh,520px)] max-h-[calc(100vh-5.5rem)] w-auto flex-col overflow-hidden rounded-2xl border border-foreground/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl supports-[height:100dvh]:max-h-[calc(100dvh-5.5rem)] sm:inset-x-auto sm:bottom-4 sm:right-4 sm:h-[520px] sm:w-[368px] sm:max-w-[calc(100vw-2rem)]"
+          className={`fixed inset-x-2 bottom-2 z-30 flex ${
+            isDockEmojiTrayOpen && isMobileDock
+              ? 'h-[min(86dvh,580px)]'
+              : 'h-[min(78dvh,520px)]'
+          } max-h-[calc(100vh-5.5rem)] w-auto flex-col overflow-hidden rounded-2xl border border-foreground/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl supports-[height:100dvh]:max-h-[calc(100dvh-5.5rem)] sm:inset-x-auto sm:bottom-4 sm:right-4 sm:h-[520px] sm:w-[368px] sm:max-w-[calc(100vw-2rem)]`}
         >
           {/* Dock Header */}
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-foreground/15 bg-[var(--color-11)] px-3 py-2.5 sm:px-3.5">
@@ -1863,7 +1974,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
               className="relative flex min-h-0 flex-1 flex-col"
             >
               {isDraggingFiles && activeConversation && (
-                <div className="pointer-events-none absolute inset-2 z-40 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-[var(--color-02)] bg-[var(--color-11)]/95 px-4 text-center shadow-lg">
+                <div className="bg-[var(--color-11)]/95 pointer-events-none absolute inset-2 z-40 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-[var(--color-02)] px-4 text-center shadow-lg">
                   <div className="mb-1.5 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-[var(--color-02)]">
                     <Upload className="h-5 w-5" />
                   </div>
@@ -2141,7 +2252,10 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                           }`}
                         >
                           {!isOwn && (
-                            <span title={senderTooltip} className="inline-flex shrink-0">
+                            <span
+                              title={senderTooltip}
+                              className="inline-flex shrink-0"
+                            >
                               <ChatUserAvatar
                                 user={{
                                   ...msg.sender,
@@ -2183,7 +2297,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                                   isOwn ? 'items-end' : 'items-start'
                                 } ${
                                   isReactionSelected
-                                    ? 'scale-[1.015] rounded-2xl shadow-[0_12px_28px_-6px_hsl(var(--primary)/0.4)] ring-2 ring-[var(--color-02)]/75'
+                                    ? 'ring-[var(--color-02)]/75 scale-[1.015] rounded-2xl shadow-[0_12px_28px_-6px_hsl(var(--primary)/0.4)] ring-2'
                                     : ''
                                 }`}
                               >
@@ -2283,7 +2397,11 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                 sendAttachmentsMessage={sendAttachmentsMessage}
                 onFocus={handleComposerFocus}
                 onBeforeSend={pinToBottomOnSend}
+                onTrayOpen={pinToBottomOnTrayOpen}
+                onTrayOpenChange={setIsDockEmojiTrayOpen}
                 isKeyboardOverlay={isKeyboardOverlay}
+                mobileViewportHeight={mobileViewport?.height ?? null}
+                isMobileDock={isMobileDock}
               />
             </div>
           )}

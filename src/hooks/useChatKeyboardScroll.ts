@@ -8,12 +8,271 @@ import {
 
 const DEFAULT_BOTTOM_THRESHOLD_PX = 72;
 const KEYBOARD_SHRINK_THRESHOLD_PX = 80;
+const KEYBOARD_MEASURE_SHRINK_THRESHOLD_PX = 120;
 const MAX_NON_ZOOMED_SCALE = 1.05;
 const MIN_OVERLAY_HEIGHT_PX = 200;
 const FOCUS_REPIN_DELAYS_MS = [100, 280] as const;
 
+export const CHAT_KEYBOARD_HEIGHT_STORAGE_KEY = 'cnc_chat_keyboard_height';
+const DEFAULT_MOBILE_KEYBOARD_HEIGHT_PX = 300;
+const MIN_KEYBOARD_HEIGHT_PX = 240;
+const MAX_KEYBOARD_HEIGHT_PX = 420;
+const DEFAULT_MAX_VIEWPORT_RATIO = 0.5;
+const KEYBOARD_HEIGHT_SYNC_EVENT = 'cnc-chat-keyboard-height-change';
+
 const useIsomorphicLayoutEffect =
   typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+function clampNumber(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function isEditableElement(el: Element | null): boolean {
+  if (!el || !(el instanceof HTMLElement)) return false;
+  const tag = el.tagName;
+  if (tag === 'TEXTAREA') return true;
+  if (tag === 'INPUT') {
+    const inputType = (el as HTMLInputElement).type?.toLowerCase() || 'text';
+    return ![
+      'button',
+      'checkbox',
+      'color',
+      'file',
+      'hidden',
+      'image',
+      'radio',
+      'range',
+      'reset',
+      'submit',
+    ].includes(inputType);
+  }
+  return el.isContentEditable;
+}
+
+function parseStoredKeyboardHeight(
+  raw: string | null | undefined,
+): number | null {
+  if (!raw) return null;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed < MIN_KEYBOARD_HEIGHT_PX) {
+    return null;
+  }
+  return clampNumber(parsed, MIN_KEYBOARD_HEIGHT_PX, MAX_KEYBOARD_HEIGHT_PX);
+}
+
+function readStoredKeyboardHeight(): number {
+  if (typeof window === 'undefined') {
+    return DEFAULT_MOBILE_KEYBOARD_HEIGHT_PX;
+  }
+  try {
+    const parsed = parseStoredKeyboardHeight(
+      window.localStorage.getItem(CHAT_KEYBOARD_HEIGHT_STORAGE_KEY),
+    );
+    return parsed ?? DEFAULT_MOBILE_KEYBOARD_HEIGHT_PX;
+  } catch {
+    return DEFAULT_MOBILE_KEYBOARD_HEIGHT_PX;
+  }
+}
+
+export interface UseChatKeyboardHeightOptions {
+  isMobile: boolean;
+  desktopHeight: number;
+  mobileMaxHeight?: number;
+  maxViewportRatio?: number;
+  active?: boolean;
+}
+
+export interface UseChatKeyboardHeightResult {
+  trayHeight: number;
+  measuredKeyboardHeight: number;
+}
+
+/**
+ * Measures the device virtual keyboard height on mobile web via `window.visualViewport`
+ * resize events when an editable input is focused and the viewport shrinks by >120px,
+ * persisting the clamped measurement in localStorage so inline chat trays match the
+ * real keyboard height smoothly across sessions.
+ */
+export function useChatKeyboardHeight({
+  isMobile,
+  desktopHeight,
+  mobileMaxHeight = MAX_KEYBOARD_HEIGHT_PX,
+  maxViewportRatio = DEFAULT_MAX_VIEWPORT_RATIO,
+  active = true,
+}: UseChatKeyboardHeightOptions): UseChatKeyboardHeightResult {
+  const [storedKeyboardHeight, setStoredKeyboardHeight] = useState<number>(
+    DEFAULT_MOBILE_KEYBOARD_HEIGHT_PX,
+  );
+  const [viewportHeight, setViewportHeight] = useState<number>(800);
+
+  const baselineHeightRef = useRef<number>(0);
+  const lastWidthRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const saved = readStoredKeyboardHeight();
+    setStoredKeyboardHeight(saved);
+
+    const initialHeight = Math.round(
+      Math.max(window.innerHeight, window.visualViewport?.height ?? 0),
+    );
+    if (initialHeight > 0) {
+      baselineHeightRef.current = initialHeight;
+      setViewportHeight(initialHeight);
+    }
+    lastWidthRef.current = Math.round(window.innerWidth);
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== CHAT_KEYBOARD_HEIGHT_STORAGE_KEY) return;
+      const parsed = parseStoredKeyboardHeight(event.newValue);
+      if (parsed !== null) {
+        setStoredKeyboardHeight(parsed);
+      }
+    };
+
+    const handleSyncEvent = (event: Event) => {
+      const detail = (event as CustomEvent<number>).detail;
+      if (typeof detail === 'number' && Number.isFinite(detail)) {
+        setStoredKeyboardHeight(
+          clampNumber(
+            Math.round(detail),
+            MIN_KEYBOARD_HEIGHT_PX,
+            MAX_KEYBOARD_HEIGHT_PX,
+          ),
+        );
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener(KEYBOARD_HEIGHT_SYNC_EVENT, handleSyncEvent);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(KEYBOARD_HEIGHT_SYNC_EVENT, handleSyncEvent);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!active || typeof window === 'undefined') return;
+
+    const vv = window.visualViewport;
+    let rafId: number | null = null;
+
+    const updateMeasurements = () => {
+      rafId = null;
+      const currentWidth = Math.round(window.innerWidth);
+      const layoutHeight = Math.round(window.innerHeight);
+      const visibleHeight = Math.round(vv ? vv.height : layoutHeight);
+      const scale = vv && typeof vv.scale === 'number' ? vv.scale : 1;
+
+      if (scale > MAX_NON_ZOOMED_SCALE) {
+        return;
+      }
+
+      const orientationChanged =
+        lastWidthRef.current > 0 &&
+        Math.abs(currentWidth - lastWidthRef.current) > 40;
+
+      if (orientationChanged) {
+        lastWidthRef.current = currentWidth;
+        const freshBaseline = Math.max(layoutHeight, visibleHeight);
+        baselineHeightRef.current = freshBaseline;
+        setViewportHeight(freshBaseline);
+        return;
+      }
+
+      lastWidthRef.current = currentWidth;
+      const focusedEditable = isEditableElement(document.activeElement);
+
+      if (!focusedEditable) {
+        const restingHeight = Math.max(layoutHeight, visibleHeight);
+        if (restingHeight > 0) {
+          const nextBaseline = isMobile
+            ? Math.max(baselineHeightRef.current, restingHeight)
+            : restingHeight;
+          baselineHeightRef.current = nextBaseline;
+          setViewportHeight(nextBaseline);
+        }
+        return;
+      }
+
+      if (baselineHeightRef.current <= 0) {
+        baselineHeightRef.current = Math.max(layoutHeight, visibleHeight);
+      }
+
+      if (!isMobile) {
+        return;
+      }
+
+      const visualDelta = Math.round(layoutHeight - visibleHeight);
+      const baselineDelta = Math.round(
+        baselineHeightRef.current - visibleHeight,
+      );
+      const measuredDelta = Math.max(visualDelta, baselineDelta);
+
+      if (measuredDelta > KEYBOARD_MEASURE_SHRINK_THRESHOLD_PX) {
+        const clamped = clampNumber(
+          measuredDelta,
+          MIN_KEYBOARD_HEIGHT_PX,
+          MAX_KEYBOARD_HEIGHT_PX,
+        );
+        setStoredKeyboardHeight((prev) => (prev === clamped ? prev : clamped));
+        try {
+          window.localStorage.setItem(
+            CHAT_KEYBOARD_HEIGHT_STORAGE_KEY,
+            String(clamped),
+          );
+        } catch {
+          // Ignore storage errors in restricted browsing contexts
+        }
+        window.dispatchEvent(
+          new CustomEvent<number>(KEYBOARD_HEIGHT_SYNC_EVENT, {
+            detail: clamped,
+          }),
+        );
+      }
+    };
+
+    const scheduleUpdate = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(updateMeasurements);
+    };
+
+    updateMeasurements();
+    vv?.addEventListener('resize', scheduleUpdate);
+    window.addEventListener('resize', scheduleUpdate);
+
+    return () => {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+      vv?.removeEventListener('resize', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
+    };
+  }, [active, isMobile]);
+
+  const safeViewportHeight = Math.max(viewportHeight, 320);
+  const viewportCap = Math.floor(safeViewportHeight * maxViewportRatio);
+
+  let trayHeight: number;
+  if (isMobile) {
+    const maxAllowed = Math.min(
+      MAX_KEYBOARD_HEIGHT_PX,
+      mobileMaxHeight,
+      viewportCap,
+    );
+    const minAllowed = Math.min(MIN_KEYBOARD_HEIGHT_PX, maxAllowed);
+    trayHeight = clampNumber(storedKeyboardHeight, minAllowed, maxAllowed);
+  } else {
+    const maxAllowed = Math.min(MAX_KEYBOARD_HEIGHT_PX, viewportCap);
+    const minAllowed = Math.min(220, maxAllowed);
+    trayHeight = clampNumber(desktopHeight, minAllowed, maxAllowed);
+  }
+
+  return {
+    trayHeight,
+    measuredKeyboardHeight: storedKeyboardHeight,
+  };
+}
 
 export interface MobileVisualViewportState {
   isKeyboardOverlay: boolean;
@@ -111,11 +370,12 @@ export interface UseChatKeyboardScrollResult {
   handleScroll: () => void;
   handleComposerFocus: () => void;
   pinToBottomOnSend: () => void;
+  pinToBottomOnTrayOpen: () => void;
 }
 
 /**
  * Keeps the chat message list pinned to the latest message when the mobile soft keyboard
- * opens or shrinks the message scroll container — strictly ONLY when the user was already
+ * opens or shrinks the message scroll container, strictly ONLY when the user was already
  * at the bottom (latest message). If the user scrolled up reading older history, focusing
  * the composer or shrinking the viewport preserves their scroll position.
  */
@@ -223,6 +483,14 @@ export function useChatKeyboardScroll({
 
   // Explicitly pin to bottom when user sends a message
   const pinToBottomOnSend = useCallback(() => {
+    isAtBottomRef.current = true;
+    scrollToBottomInstant(scrollElRef.current);
+    scheduleKeyboardRePin();
+  }, [scrollToBottomInstant, scheduleKeyboardRePin]);
+
+  // Explicitly pin to bottom when opening the inline emoji/sticker tray so both
+  // recent messages and the composer input stay clearly visible above the tray
+  const pinToBottomOnTrayOpen = useCallback(() => {
     isAtBottomRef.current = true;
     scrollToBottomInstant(scrollElRef.current);
     scheduleKeyboardRePin();
@@ -371,5 +639,6 @@ export function useChatKeyboardScroll({
     handleScroll,
     handleComposerFocus,
     pinToBottomOnSend,
+    pinToBottomOnTrayOpen,
   };
 }

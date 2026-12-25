@@ -73,6 +73,9 @@
     "triggerAria": "Đổi bảng màu giao diện ({{name}})",
     "triggerTitle": "Giao diện: {{name}}",
     "closeAria": "Đóng bảng chọn giao diện",
+    "snowfallTitle": "Hiệu ứng tuyết rơi",
+    "snowfallDesc": "Tuyết rơi nhẹ dịu trên toàn trang",
+    "snowfallToggleAria": "Bật hoặc tắt hiệu ứng tuyết rơi mùa đông",
     "categories": {
       "signature": "Signature",
       "iconic": "Nổi tiếng"
@@ -315,6 +318,8 @@
     "attachFileAria": "Đính kèm tệp",
     "emojiPickerTitle": "Chèn emoji và nhãn dán",
     "emojiPickerAria": "Mở bảng chọn emoji và nhãn dán",
+    "emojiTrayCloseAria": "Đóng khay emoji và nhãn dán",
+    "emojiTrayRegionAria": "Khay chọn emoji và nhãn dán",
     "pickerTabsAria": "Chuyển đổi giữa Emoji và Nhãn dán",
     "pickerTabEmoji": "Emoji",
     "pickerTabSticker": "Nhãn dán",
