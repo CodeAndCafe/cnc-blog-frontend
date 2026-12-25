@@ -564,7 +564,15 @@
       "coverImageRequired": "カバー画像を設定してください。",
       "sharedSettingsHeading": "共通設定（すべての言語）",
       "previewMetaBadge": "{{lang}}版をプレビュー中",
-      "clearLangDraft": "{{lang}}の下書きをクリア"
+      "clearLangDraft": "{{lang}}の下書きをクリア",
+      "editorModeVisual": "ビジュアル",
+      "editorModeHtml": "HTML",
+      "htmlPlaceholder": "ここにHTMLを貼り付けるか編集してください（テーブル、コードブロック、画像、見出しなど）...",
+      "importJson": "JSONを読み込む",
+      "importJsonSuccess": "JSONから {{count}} 言語の下書きを読み込みました。",
+      "importJsonError": "JSONを読み込めませんでした。少なくとも1言語を含む有効な記事JSONファイルか確認してください。",
+      "importJsonTooLarge": "JSONファイルが4 MBの上限を超えています。",
+      "visualModeTableWarning": "この記事にはHTMLテーブルが含まれています。ビジュアルモードではtableタグが削除される場合があるため、複雑なレイアウトはHTMLモードで編集してください。"
     },
     "editPost": {
       "title": "記事を編集",

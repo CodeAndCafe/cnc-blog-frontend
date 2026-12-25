@@ -5,6 +5,7 @@ import {
   AlertCircle,
   ArrowLeft,
   Check,
+  Code2,
   Copy,
   Eye,
   FileText,
@@ -16,6 +17,7 @@ import {
   Send,
   Star,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import React, {
@@ -78,6 +80,9 @@ import type {
 
 const ReactQuillLazy = React.lazy(() => import('react-quill'));
 
+const MAX_POST_CATEGORIES = 20;
+const MAX_JSON_IMPORT_BYTES = 4 * 1024 * 1024;
+
 export interface PostEditorProps {
   mode: 'create' | 'edit';
   blogId?: string;
@@ -92,6 +97,452 @@ interface LocaleDraft {
   content: string;
 }
 
+const DANGEROUS_CONTAINER_TAG_NAMES = [
+  'script',
+  'iframe',
+  'object',
+  'style',
+  'form',
+  'math',
+  'svg',
+] as const;
+
+const DANGEROUS_CONTAINER_TAGS = new Set<string>(DANGEROUS_CONTAINER_TAG_NAMES);
+
+const DANGEROUS_PREVIEW_TAGS = new Set<string>([
+  ...DANGEROUS_CONTAINER_TAG_NAMES,
+  'embed',
+  'meta',
+  'link',
+  'base',
+]);
+
+const URI_PREVIEW_ATTRIBUTES = new Set([
+  'href',
+  'src',
+  'xlink:href',
+  'action',
+  'formaction',
+  'poster',
+  'background',
+  'cite',
+  'data',
+  'codebase',
+  'dynsrc',
+  'lowsrc',
+  'srcset',
+]);
+
+interface ParsedHtmlTagAttr {
+  attrName: string;
+  hasValue: boolean;
+  quoteChar: string;
+  attrValue: string;
+}
+
+interface ParsedHtmlTag {
+  kind: 'comment' | 'decl' | 'close' | 'open' | 'unclosed';
+  tagName: string;
+  attrs: ParsedHtmlTagAttr[];
+  selfClosing: boolean;
+  end: number;
+}
+
+function hasComplexRichHtml(html: string): boolean {
+  return /<\s*table\b/i.test(html);
+}
+
+function decodeHtmlEntitiesForSecurity(value: string): string {
+  return value
+    .replace(/&#x([0-9a-f]+);?/gi, (_, hex: string) => {
+      const code = Number.parseInt(hex, 16);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : '';
+    })
+    .replace(/&#(\d+);?/g, (_, dec: string) => {
+      const code = Number.parseInt(dec, 10);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : '';
+    })
+    .replace(/&colon;/gi, ':')
+    .replace(/&tab;/gi, '\t')
+    .replace(/&newline;/gi, '\n')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&');
+}
+
+function stripControlAndWhitespace(value: string): string {
+  let out = '';
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code > 0x20 && code !== 0x7f && !/\s/.test(value[i])) {
+      out += value[i];
+    }
+  }
+  return out;
+}
+
+function isUnsafeUriValue(rawValue: string): boolean {
+  const decoded = decodeHtmlEntitiesForSecurity(rawValue);
+  const lower = stripControlAndWhitespace(decoded).toLowerCase();
+  if (
+    lower.startsWith('javascript:') ||
+    lower.startsWith('vbscript:') ||
+    lower.startsWith('data:text/html') ||
+    lower.startsWith('data:image/svg+xml')
+  ) {
+    return true;
+  }
+  if (
+    lower.startsWith('data:') &&
+    !/^data:image\/(png|jpe?g|gif|webp|avif|bmp|ico)[;,]/i.test(lower)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function parseHtmlTagAt(html: string, pos: number): ParsedHtmlTag | null {
+  const len = html.length;
+  if (pos >= len || html[pos] !== '<') return null;
+
+  if (html.startsWith('<!--', pos)) {
+    const closeIdx = html.indexOf('-->', pos + 4);
+    return {
+      kind: 'comment',
+      tagName: '',
+      attrs: [],
+      selfClosing: false,
+      end: closeIdx === -1 ? len : closeIdx + 3,
+    };
+  }
+
+  if (pos + 1 < len && (html[pos + 1] === '!' || html[pos + 1] === '?')) {
+    const closeIdx = html.indexOf('>', pos + 2);
+    return {
+      kind: 'decl',
+      tagName: '',
+      attrs: [],
+      selfClosing: false,
+      end: closeIdx === -1 ? len : closeIdx + 1,
+    };
+  }
+
+  if (pos + 1 < len && html[pos + 1] === '/') {
+    if (pos + 2 >= len || !/[a-zA-Z]/.test(html[pos + 2])) {
+      return null;
+    }
+    let i = pos + 2;
+    while (
+      i < len &&
+      !/\s/.test(html[i]) &&
+      html[i] !== '>' &&
+      html[i] !== '/'
+    ) {
+      i += 1;
+    }
+    const tagName = html.slice(pos + 2, i);
+    const closeIdx = html.indexOf('>', i);
+    return {
+      kind: 'close',
+      tagName,
+      attrs: [],
+      selfClosing: false,
+      end: closeIdx === -1 ? len : closeIdx + 1,
+    };
+  }
+
+  if (pos + 1 >= len || !/[a-zA-Z]/.test(html[pos + 1])) {
+    return null;
+  }
+
+  let i = pos + 1;
+  while (i < len && !/\s/.test(html[i]) && html[i] !== '>' && html[i] !== '/') {
+    i += 1;
+  }
+  const tagName = html.slice(pos + 1, i);
+  const attrs: ParsedHtmlTagAttr[] = [];
+  let selfClosing = false;
+
+  while (i < len) {
+    while (i < len && (/\s/.test(html[i]) || html[i] === '/')) {
+      if (html[i] === '/') {
+        selfClosing = true;
+      }
+      i += 1;
+    }
+    if (i >= len) {
+      return { kind: 'unclosed', tagName, attrs, selfClosing, end: len };
+    }
+    if (html[i] === '>') {
+      return { kind: 'open', tagName, attrs, selfClosing, end: i + 1 };
+    }
+    selfClosing = false;
+
+    const nameStart = i;
+    while (
+      i < len &&
+      !/\s/.test(html[i]) &&
+      html[i] !== '=' &&
+      html[i] !== '>' &&
+      html[i] !== '/'
+    ) {
+      i += 1;
+    }
+    const attrName = html.slice(nameStart, i);
+
+    while (i < len && /\s/.test(html[i])) {
+      i += 1;
+    }
+
+    let hasValue = false;
+    let quoteChar = '';
+    let attrValue = '';
+
+    if (i < len && html[i] === '=') {
+      hasValue = true;
+      i += 1;
+      while (i < len && /\s/.test(html[i])) {
+        i += 1;
+      }
+      if (i < len && (html[i] === '"' || html[i] === "'")) {
+        quoteChar = html[i];
+        i += 1;
+        const valStart = i;
+        while (i < len && html[i] !== quoteChar) {
+          i += 1;
+        }
+        attrValue = html.slice(valStart, i);
+        if (i < len && html[i] === quoteChar) {
+          i += 1;
+        } else {
+          return { kind: 'unclosed', tagName, attrs, selfClosing, end: len };
+        }
+      } else {
+        const valStart = i;
+        while (i < len && !/\s/.test(html[i]) && html[i] !== '>') {
+          i += 1;
+        }
+        attrValue = html.slice(valStart, i);
+      }
+    }
+
+    attrs.push({ attrName, hasValue, quoteChar, attrValue });
+  }
+
+  return { kind: 'unclosed', tagName, attrs, selfClosing, end: len };
+}
+
+function serializeSanitizedTagAttrs(
+  attrs: ParsedHtmlTagAttr[],
+  selfClosing: boolean,
+): string {
+  const kept: string[] = [];
+
+  for (const { attrName, hasValue, quoteChar, attrValue } of attrs) {
+    if (!/^[a-zA-Z_:][a-zA-Z0-9_.:-]*$/.test(attrName)) {
+      continue;
+    }
+
+    const nameLower = attrName.toLowerCase();
+    if (
+      nameLower.startsWith('on') ||
+      nameLower === 'srcdoc' ||
+      nameLower === 'formaction'
+    ) {
+      continue;
+    }
+
+    if (hasValue && nameLower === 'srcset') {
+      const candidates = attrValue.split(',');
+      const hasUnsafeCandidate = candidates.some((part) => {
+        const urlPart = part.trim().split(/\s+/)[0] || '';
+        return urlPart.length > 0 && isUnsafeUriValue(urlPart);
+      });
+      if (hasUnsafeCandidate) {
+        continue;
+      }
+    } else if (hasValue && URI_PREVIEW_ATTRIBUTES.has(nameLower)) {
+      if (isUnsafeUriValue(attrValue)) {
+        continue;
+      }
+    } else if (hasValue && nameLower === 'style') {
+      const decodedStyle = stripControlAndWhitespace(
+        decodeHtmlEntitiesForSecurity(attrValue).replace(
+          /\/\*[\s\S]*?\*\//g,
+          '',
+        ),
+      ).toLowerCase();
+      if (
+        decodedStyle.includes('javascript:') ||
+        decodedStyle.includes('vbscript:') ||
+        decodedStyle.includes('expression(') ||
+        decodedStyle.includes('behavior:') ||
+        decodedStyle.includes('-moz-binding') ||
+        decodedStyle.includes('data:text/html') ||
+        decodedStyle.includes('data:image/svg+xml')
+      ) {
+        continue;
+      }
+    }
+
+    if (!hasValue) {
+      kept.push(attrName);
+    } else if (quoteChar) {
+      kept.push(`${attrName}=${quoteChar}${attrValue}${quoteChar}`);
+    } else if (/["'<>`]/.test(attrValue)) {
+      kept.push(`${attrName}="${escapeHtmlAttr(attrValue)}"`);
+    } else {
+      kept.push(`${attrName}=${attrValue}`);
+    }
+  }
+
+  const attrsOut = kept.length > 0 ? ` ${kept.join(' ')}` : '';
+  return selfClosing ? `${attrsOut} /` : attrsOut;
+}
+
+function stripDangerousContainerBlocks(html: string): string {
+  let current = html;
+
+  for (let pass = 0; pass < 8; pass += 1) {
+    let out = '';
+    let i = 0;
+    let changed = false;
+
+    while (i < current.length) {
+      const ltIdx = current.indexOf('<', i);
+      if (ltIdx === -1) {
+        out += current.slice(i);
+        break;
+      }
+      if (ltIdx > i) {
+        out += current.slice(i, ltIdx);
+      }
+
+      const tag = parseHtmlTagAt(current, ltIdx);
+      if (!tag) {
+        out += '<';
+        i = ltIdx + 1;
+        continue;
+      }
+
+      if (tag.kind === 'comment' || tag.kind === 'decl') {
+        changed = true;
+        i = tag.end;
+        continue;
+      }
+
+      if (tag.tagName.includes('<')) {
+        out += '<';
+        i = ltIdx + 1;
+        continue;
+      }
+
+      const lowerTag = tag.tagName.toLowerCase();
+      if (tag.kind === 'open' && DANGEROUS_CONTAINER_TAGS.has(lowerTag)) {
+        let searchPos = tag.end;
+        let closeEnd = -1;
+        while (searchPos < current.length) {
+          const closeIdx = current.indexOf('</', searchPos);
+          if (closeIdx === -1) break;
+          const closeTag = parseHtmlTagAt(current, closeIdx);
+          if (
+            closeTag &&
+            closeTag.kind === 'close' &&
+            closeTag.tagName.toLowerCase() === lowerTag
+          ) {
+            closeEnd = closeTag.end;
+            break;
+          }
+          searchPos = closeIdx + 2;
+        }
+        if (closeEnd !== -1) {
+          changed = true;
+          i = closeEnd;
+          continue;
+        }
+      }
+
+      out += current.slice(ltIdx, tag.end);
+      i = tag.end;
+    }
+
+    current = out;
+    if (!changed) {
+      break;
+    }
+  }
+
+  return current;
+}
+
+function sanitizePreviewHtml(html: string): string {
+  if (!html) return '';
+
+  let cleaned = html;
+  for (let pass = 0; pass < 8; pass += 1) {
+    const prev = cleaned;
+    const afterBlocks = stripDangerousContainerBlocks(cleaned);
+
+    let out = '';
+    let i = 0;
+    while (i < afterBlocks.length) {
+      const ltIdx = afterBlocks.indexOf('<', i);
+      if (ltIdx === -1) {
+        out += afterBlocks.slice(i);
+        break;
+      }
+      if (ltIdx > i) {
+        out += afterBlocks.slice(i, ltIdx);
+      }
+
+      const tag = parseHtmlTagAt(afterBlocks, ltIdx);
+      if (!tag) {
+        out += '<';
+        i = ltIdx + 1;
+        continue;
+      }
+
+      if (tag.kind === 'comment' || tag.kind === 'decl') {
+        i = tag.end;
+        continue;
+      }
+
+      const lowerTag = tag.tagName.toLowerCase();
+      if (
+        DANGEROUS_PREVIEW_TAGS.has(lowerTag) ||
+        !/^[a-zA-Z][a-zA-Z0-9:-]*$/.test(tag.tagName)
+      ) {
+        i = tag.end;
+        continue;
+      }
+
+      if (tag.kind === 'close') {
+        out += `</${tag.tagName}>`;
+        i = tag.end;
+        continue;
+      }
+
+      const safeAttrs = serializeSanitizedTagAttrs(tag.attrs, tag.selfClosing);
+      if (tag.kind === 'unclosed') {
+        out += `<${tag.tagName}${safeAttrs}`;
+      } else {
+        out += `<${tag.tagName}${safeAttrs}>`;
+      }
+      i = tag.end;
+    }
+
+    cleaned = out;
+    if (cleaned === prev) {
+      break;
+    }
+  }
+
+  return cleaned;
+}
+
 const PostEditorLivePreview = React.memo(function PostEditorLivePreview({
   draft,
   lang,
@@ -104,6 +555,10 @@ const PostEditorLivePreview = React.memo(function PostEditorLivePreview({
   const hasBody = useMemo(
     () => hasMeaningfulHtmlContent(draft.content),
     [draft.content],
+  );
+  const sanitizedContent = useMemo(
+    () => (hasBody ? sanitizePreviewHtml(draft.content) : ''),
+    [draft.content, hasBody],
   );
   const hasPreview =
     draft.title.trim().length > 0 ||
@@ -146,7 +601,7 @@ const PostEditorLivePreview = React.memo(function PostEditorLivePreview({
       {hasBody ? (
         <div
           className="ql-editor preview-body w-full"
-          dangerouslySetInnerHTML={{ __html: draft.content }}
+          dangerouslySetInnerHTML={{ __html: sanitizedContent }}
         />
       ) : (
         <div className="ql-editor preview-body preview-empty preview-empty--compact w-full">
@@ -251,7 +706,113 @@ function normalizeCategories(items: string[]): string[] {
     seen.add(key);
     cleaned.push(trimmed);
   }
-  return cleaned;
+  return cleaned.slice(0, MAX_POST_CATEGORIES);
+}
+
+type ImportedPostParseResult =
+  | {
+      ok: true;
+      defaultLocale: PostLocale;
+      drafts: LocaleDraftsMap;
+      image: string | undefined;
+      categories: string[] | undefined;
+      localeCount: number;
+    }
+  | {
+      ok: false;
+      error: string;
+    };
+
+function parseImportedPostJson(rawText: string): ImportedPostParseResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    return { ok: false, error: 'Invalid JSON syntax' };
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { ok: false, error: 'JSON root must be an object' };
+  }
+
+  const obj = parsed as Record<string, unknown>;
+  const defaultLocale = normalizePostLocale(
+    typeof obj.defaultLocale === 'string' ? obj.defaultLocale : undefined,
+  );
+
+  const topTitle = typeof obj.title === 'string' ? obj.title : '';
+  const topDescription =
+    typeof obj.description === 'string' ? obj.description : '';
+  const topContent = typeof obj.content === 'string' ? obj.content : '';
+
+  const rawTranslations =
+    obj.translations &&
+    typeof obj.translations === 'object' &&
+    !Array.isArray(obj.translations)
+      ? (obj.translations as Record<string, unknown>)
+      : undefined;
+
+  const drafts = createEmptyDrafts();
+  let localeCount = 0;
+
+  for (const loc of POST_LOCALES) {
+    const rawEntry = rawTranslations?.[loc];
+    const entry =
+      rawEntry && typeof rawEntry === 'object' && !Array.isArray(rawEntry)
+        ? (rawEntry as Record<string, unknown>)
+        : undefined;
+    const isDefault = loc === defaultLocale;
+
+    const entryTitle = typeof entry?.title === 'string' ? entry.title : '';
+    const entryDescription =
+      typeof entry?.description === 'string' ? entry.description : '';
+    const entryContent =
+      typeof entry?.content === 'string' ? entry.content : '';
+
+    const candidate: LocaleDraft = {
+      title: entryTitle.length > 0 ? entryTitle : isDefault ? topTitle : '',
+      description:
+        entryDescription.length > 0
+          ? entryDescription
+          : isDefault
+            ? topDescription
+            : '',
+      content:
+        entryContent.length > 0 ? entryContent : isDefault ? topContent : '',
+    };
+
+    if (
+      getDraftStatus(candidate) !== 'empty' ||
+      hasComplexRichHtml(candidate.content)
+    ) {
+      drafts[loc] = candidate;
+      localeCount += 1;
+    }
+  }
+
+  if (localeCount === 0) {
+    return { ok: false, error: 'No valid locale entry found' };
+  }
+
+  const image = typeof obj.image === 'string' ? obj.image.trim() : undefined;
+
+  let categories: string[] | undefined;
+  if (Array.isArray(obj.categories)) {
+    categories = normalizeCategories(
+      obj.categories.filter((item): item is string => typeof item === 'string'),
+    );
+  } else if (typeof obj.categories === 'string') {
+    categories = normalizeCategories(obj.categories.split(','));
+  }
+
+  return {
+    ok: true,
+    defaultLocale,
+    drafts,
+    image,
+    categories,
+    localeCount,
+  };
 }
 
 export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
@@ -281,6 +842,7 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
     mode === 'create' ? initialCreateLocale : 'vi',
   );
   const [quillRevision, setQuillRevision] = useState(0);
+  const [editorMode, setEditorMode] = useState<'visual' | 'html'>('visual');
 
   const [sharedMeta, setSharedMeta] = useState<{
     image: string;
@@ -320,6 +882,7 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
   const errorBannerRef = useRef<HTMLDivElement>(null);
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
   const categoryRef = useRef<HTMLInputElement>(null);
+  const jsonImportInputRef = useRef<HTMLInputElement>(null);
   const viewerRef = useRef(viewer);
   const tRef = useRef(t);
   const activeLangRef = useRef<PostLocale>(activeLang);
@@ -479,6 +1042,15 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
           ? normalizeCategories(fetched.categories)
           : [],
       });
+      if (
+        POST_LOCALES.some((loc) =>
+          hasComplexRichHtml(hydratedDrafts[loc].content),
+        )
+      ) {
+        setEditorMode('html');
+      } else {
+        setEditorMode('visual');
+      }
       setQuillRevision((prev) => prev + 1);
     } catch (error: unknown) {
       if (isAuthError(error)) {
@@ -559,6 +1131,23 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
       handleLocaleContentChange(activeLang, value, source);
     },
     [activeLang, handleLocaleContentChange],
+  );
+
+  const handleRawHtmlChange = useCallback(
+    (value: string) => {
+      setDrafts((prev) =>
+        prev[activeLang].content === value
+          ? prev
+          : {
+              ...prev,
+              [activeLang]: {
+                ...prev[activeLang],
+                content: value,
+              },
+            },
+      );
+    },
+    [activeLang],
   );
 
   const getImage = useCallback(() => {
@@ -701,7 +1290,7 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
   const wordCountLabel = t('pages.newPost.words', { count: wordCount });
 
   useEffect(() => {
-    setCategoryDisable(sharedMeta.categoryList.length >= 5);
+    setCategoryDisable(sharedMeta.categoryList.length >= MAX_POST_CATEGORIES);
   }, [sharedMeta.categoryList]);
 
   useEffect(() => {
@@ -755,8 +1344,82 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
     });
     setCategory('');
     setFormError('');
+    setEditorMode('visual');
     setQuillRevision((prev) => prev + 1);
   }, []);
+
+  const handleSwitchEditorMode = useCallback(
+    (nextMode: 'visual' | 'html') => {
+      if (nextMode === editorMode) return;
+      if (nextMode === 'visual') {
+        if (hasComplexRichHtml(activeDraft.content)) {
+          showToast('info', t('pages.newPost.visualModeTableWarning'));
+        }
+        setQuillRevision((prev) => prev + 1);
+      }
+      setEditorMode(nextMode);
+    },
+    [activeDraft.content, editorMode, showToast, t],
+  );
+
+  const handleImportJsonFile = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const input = event.target;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    try {
+      if (file.size > MAX_JSON_IMPORT_BYTES) {
+        const msg = t('pages.newPost.importJsonTooLarge');
+        setFormError(msg);
+        showToast('error', msg);
+        return;
+      }
+
+      const rawText = await file.text();
+      const imported = parseImportedPostJson(rawText);
+      if (!imported.ok) {
+        const msg = t('pages.newPost.importJsonError');
+        setFormError(msg);
+        showToast('error', msg);
+        return;
+      }
+
+      setDrafts(imported.drafts);
+      setDefaultLocale(imported.defaultLocale);
+      setActiveLang(imported.defaultLocale);
+      setSharedMeta((prev) => ({
+        image: imported.image !== undefined ? imported.image : prev.image,
+        categoryList:
+          imported.categories !== undefined
+            ? imported.categories
+            : prev.categoryList,
+      }));
+      setFormError('');
+
+      if (
+        POST_LOCALES.some((loc) =>
+          hasComplexRichHtml(imported.drafts[loc].content),
+        )
+      ) {
+        setEditorMode('html');
+      } else {
+        setQuillRevision((prev) => prev + 1);
+      }
+
+      showToast(
+        'info',
+        t('pages.newPost.importJsonSuccess', { count: imported.localeCount }),
+      );
+    } catch {
+      const msg = t('pages.newPost.importJsonError');
+      setFormError(msg);
+      showToast('error', msg);
+    } finally {
+      input.value = '';
+    }
+  };
 
   const handleSetAsDefault = useCallback(() => {
     if (activeLang === defaultLocale || activeDraftStatus === 'empty') return;
@@ -1124,7 +1787,7 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
     }
     setSharedMeta((prev) => ({
       ...prev,
-      categoryList: [...prev.categoryList, trimmed],
+      categoryList: normalizeCategories([...prev.categoryList, trimmed]),
     }));
     setCategory('');
   };
@@ -1663,6 +2326,55 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
             </div>
 
             <div className="lang-tabs-actions">
+              <div
+                className="editor-mode-switch"
+                role="group"
+                aria-label={t('pages.newPost.editor')}
+              >
+                <button
+                  id="editor-mode-visual"
+                  type="button"
+                  aria-pressed={editorMode === 'visual'}
+                  onClick={() => handleSwitchEditorMode('visual')}
+                  className={`editor-mode-btn ${
+                    editorMode === 'visual' ? 'editor-mode-btn--active' : ''
+                  }`}
+                >
+                  {t('pages.newPost.editorModeVisual')}
+                </button>
+                <button
+                  id="editor-mode-html"
+                  type="button"
+                  aria-pressed={editorMode === 'html'}
+                  onClick={() => handleSwitchEditorMode('html')}
+                  className={`editor-mode-btn ${
+                    editorMode === 'html' ? 'editor-mode-btn--active' : ''
+                  }`}
+                >
+                  <Code2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{t('pages.newPost.editorModeHtml')}</span>
+                </button>
+              </div>
+
+              <button
+                id="post-json-import-btn"
+                type="button"
+                onClick={() => jsonImportInputRef.current?.click()}
+                className="lang-action-btn"
+              >
+                <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{t('pages.newPost.importJson')}</span>
+              </button>
+              <input
+                ref={jsonImportInputRef}
+                id="post-json-import-input"
+                type="file"
+                accept=".json,application/json"
+                onChange={(e) => void handleImportJsonFile(e)}
+                className="sr-only"
+                aria-label={t('pages.newPost.importJson')}
+              />
+
               {showCopyLayoutBtn && (
                 <button
                   type="button"
@@ -1801,7 +2513,19 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
                 </div>
               </div>
 
-              {mounted ? (
+              {editorMode === 'html' ? (
+                <div className="raw-html-editor-wrap">
+                  <textarea
+                    id="rawHtmlEditor"
+                    value={activeDraft.content}
+                    onChange={(e) => handleRawHtmlChange(e.target.value)}
+                    placeholder={t('pages.newPost.htmlPlaceholder')}
+                    spellCheck={false}
+                    className="raw-html-editor"
+                    aria-label={t('pages.newPost.editorModeHtml')}
+                  />
+                </div>
+              ) : mounted ? (
                 <Suspense fallback={<QuillLoadingFallback />}>
                   <ReactQuillLazy
                     key={`${editorMountKey}-${activeLang}-${quillRevision}`}

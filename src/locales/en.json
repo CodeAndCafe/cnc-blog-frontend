@@ -564,7 +564,15 @@
       "coverImageRequired": "Please add a cover image for the post.",
       "sharedSettingsHeading": "Shared settings (all languages)",
       "previewMetaBadge": "Previewing {{lang}}",
-      "clearLangDraft": "Clear {{lang}} draft"
+      "clearLangDraft": "Clear {{lang}} draft",
+      "editorModeVisual": "Visual",
+      "editorModeHtml": "HTML",
+      "htmlPlaceholder": "Paste or edit raw HTML here (tables, code blocks, images, headings)...",
+      "importJson": "Import JSON",
+      "importJsonSuccess": "Imported {{count}} language draft(s) from JSON.",
+      "importJsonError": "Could not import JSON. Make sure the file is valid post JSON with at least one locale.",
+      "importJsonTooLarge": "JSON file exceeds the 4 MB size limit.",
+      "visualModeTableWarning": "This post contains HTML tables. Visual mode may strip table tags, so edit complex layouts in HTML mode."
     },
     "editPost": {
       "title": "Edit post",

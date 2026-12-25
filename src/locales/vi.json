@@ -564,7 +564,15 @@
       "coverImageRequired": "Vui lòng tải lên hoặc nhập ảnh bìa bài viết.",
       "sharedSettingsHeading": "Thiết lập dùng chung (tất cả ngôn ngữ)",
       "previewMetaBadge": "Đang xem bản {{lang}}",
-      "clearLangDraft": "Xóa bản {{lang}}"
+      "clearLangDraft": "Xóa bản {{lang}}",
+      "editorModeVisual": "Trực quan",
+      "editorModeHtml": "HTML",
+      "htmlPlaceholder": "Dán hoặc chỉnh sửa mã HTML tại đây (bảng, khối mã, hình ảnh, tiêu đề)...",
+      "importJson": "Nhập JSON",
+      "importJsonSuccess": "Đã nhập {{count}} bản nháp ngôn ngữ từ tệp JSON.",
+      "importJsonError": "Không thể nhập tệp JSON. Vui lòng kiểm tra định dạng JSON bài viết hợp lệ và có ít nhất một ngôn ngữ.",
+      "importJsonTooLarge": "Tệp JSON vượt quá giới hạn dung lượng 4 MB.",
+      "visualModeTableWarning": "Bài viết này có bảng HTML. Chế độ trực quan có thể làm mất thẻ bảng, hãy dùng chế độ HTML cho bố cục phức tạp."
     },
     "editPost": {
       "title": "Chỉnh sửa bài viết",
