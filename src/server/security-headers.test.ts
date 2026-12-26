@@ -300,7 +300,15 @@ describe('security-headers helpers', () => {
     );
     assert.throws(() => policy.createScriptURL('   '));
 
-    // createHTML
+    // createHTML: preserves React 18's exact inert empty `<script></script>` probe
+    // while still stripping any non-empty, attributed, or embedded script tags
+    assert.equal(TRUSTED_TYPES_BOOTSTRAP_JS.includes('</script'), false);
+    assert.equal(policy.createHTML('<script></script>'), '<script></script>');
+    assert.equal(policy.createHTML('<script>alert(1)</script>'), '');
+    assert.equal(policy.createHTML('<script src="/evil.js"></script>'), '');
+    assert.equal(policy.createHTML('<p><script></script></p>'), '<p></p>');
+
+    // createHTML: safe post HTML and dirty HTML sanitization
     const safePostHtml =
       '<article><h2>Rust</h2><pre><code>const x = "&lt;script&gt;onclick=1";</code></pre><a href="https://codeandcafe.com/about">About</a></article>';
     assert.equal(policy.createHTML(safePostHtml), safePostHtml);

@@ -200,6 +200,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
         {!import.meta.env.DEV && inlineAppCss && (
           <style
             id="cnc-app-css"
+            suppressHydrationWarning
             dangerouslySetInnerHTML={{ __html: inlineAppCss }}
           />
         )}
@@ -208,7 +209,11 @@ function RootShell({ children }: { children: React.ReactNode }) {
           suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: bootstrapScript }}
         />
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script
+          id="cnc-theme-init"
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
+        />
       </head>
       <body className="font-sans antialiased">
         <JsonLd

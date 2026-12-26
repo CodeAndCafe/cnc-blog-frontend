@@ -15,7 +15,7 @@ export const NON_HTML_CSP_VALUE =
  * Version token mixed into cached SSR weak ETags so any update to the injected
  * Trusted Types bootstrap invalidates cached ETags cleanly.
  */
-export const SECURITY_HTML_STAMP_VERSION = 'v1-tt-nonce';
+export const SECURITY_HTML_STAMP_VERSION = 'v2-tt-nonce';
 
 /**
  * Fixed 24-character base64 placeholder matching the exact length of
@@ -54,7 +54,8 @@ const RAW_HTML_ELEMENTS = new Set(['style', 'textarea', 'title', 'xmp']);
  * - `createHTML`: defense-in-depth sanitizer removing active script/frame/plugin
  *   tags, inline `on*` event handler attributes inside HTML open tags, and
  *   dangerous URI schemes in navigation/media attributes while keeping escaped
- *   code blocks (`&lt;script&gt;`) intact.
+ *   code blocks (`&lt;script&gt;`) intact, and allowing React 18's exact inert
+ *   empty `<script></script>` element creation probe (`div.innerHTML`).
  * - `createScript`: permits empty strings and valid JSON payloads (used by
  *   `<script type="application/ld+json">` during SPA navigation) and blocks
  *   arbitrary raw script evaluation.
@@ -62,7 +63,7 @@ const RAW_HTML_ELEMENTS = new Set(['style', 'textarea', 'title', 'xmp']);
  *   hydration sees the exact server-rendered DOM tree without mismatch.
  */
 export const TRUSTED_TYPES_BOOTSTRAP_JS =
-  "(function(){try{var t=window.trustedTypes;if(t&&t.createPolicy&&!t.defaultPolicy){var d=/<(script|iframe|object|embed|base)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi,u=/<(script|iframe|object|embed|base)\\b[^>]*\\/?>/gi,g=/<[a-z][a-z0-9:-]*\\b(?:\"[^\"]*\"|'[^']*'|[^>\"'])*>/gi,h=/\\s+on[a-z]+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>\\/]+)/gi,p=/(\\s+(?:href|src|xlink:href|action|formaction)\\s*=\\s*)(?:\"[\\s\\x00-\\x20]*(?:javascript|vbscript|data\\s*:\\s*(?:text\\/html|image\\/svg\\+xml))[^\"]*\"|'[\\s\\x00-\\x20]*(?:javascript|vbscript|data\\s*:\\s*(?:text\\/html|image\\/svg\\+xml))[^']*'|[\\s\\x00-\\x20]*(?:javascript|vbscript|data\\s*:\\s*(?:text\\/html|image\\/svg\\+xml))[^\\s>\\/]*)/gi;t.createPolicy('default',{createHTML:function(v){return String(v).replace(d,'').replace(u,'').replace(g,function(m){return m.replace(h,'').replace(p,'$1\"\"');});},createScriptURL:function(v){var r=String(v).trim();if(!r)throw new TypeError('Blocked empty ScriptURL');var o=new URL(r,window.location.origin);if(o.origin===window.location.origin&&(o.protocol==='https:'||o.protocol==='http:'||o.protocol==='blob:'))return o.href;if(o.origin==='https://static.cloudflareinsights.com'&&o.pathname.indexOf('/beacon.min.js')===0)return o.href;throw new TypeError('Blocked untrusted ScriptURL');},createScript:function(v){var s=String(v),c=s.trim();if(!c)return '';try{JSON.parse(c);return s;}catch(e){}throw new TypeError('Blocked untrusted Script');}});}}catch(e){}var s=document.currentScript;if(s&&s.parentNode)s.parentNode.removeChild(s);})();";
+  "(function(){try{var t=window.trustedTypes;if(t&&t.createPolicy&&!t.defaultPolicy){var d=/<(script|iframe|object|embed|base)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi,u=/<(script|iframe|object|embed|base)\\b[^>]*\\/?>/gi,g=/<[a-z][a-z0-9:-]*\\b(?:\"[^\"]*\"|'[^']*'|[^>\"'])*>/gi,h=/\\s+on[a-z]+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>\\/]+)/gi,p=/(\\s+(?:href|src|xlink:href|action|formaction)\\s*=\\s*)(?:\"[\\s\\x00-\\x20]*(?:javascript|vbscript|data\\s*:\\s*(?:text\\/html|image\\/svg\\+xml))[^\"]*\"|'[\\s\\x00-\\x20]*(?:javascript|vbscript|data\\s*:\\s*(?:text\\/html|image\\/svg\\+xml))[^']*'|[\\s\\x00-\\x20]*(?:javascript|vbscript|data\\s*:\\s*(?:text\\/html|image\\/svg\\+xml))[^\\s>\\/]*)/gi;t.createPolicy('default',{createHTML:function(v){var s=String(v);if(s==='<script><'+'/script>')return s;return s.replace(d,'').replace(u,'').replace(g,function(m){return m.replace(h,'').replace(p,'$1\"\"');});},createScriptURL:function(v){var r=String(v).trim();if(!r)throw new TypeError('Blocked empty ScriptURL');var o=new URL(r,window.location.origin);if(o.origin===window.location.origin&&(o.protocol==='https:'||o.protocol==='http:'||o.protocol==='blob:'))return o.href;if(o.origin==='https://static.cloudflareinsights.com'&&o.pathname.indexOf('/beacon.min.js')===0)return o.href;throw new TypeError('Blocked untrusted ScriptURL');},createScript:function(v){var s=String(v),c=s.trim();if(!c)return '';try{JSON.parse(c);return s;}catch(e){}throw new TypeError('Blocked untrusted Script');}});}}catch(e){}var s=document.currentScript;if(s&&s.parentNode)s.parentNode.removeChild(s);})();";
 
 export interface ICspRuntimeOrigins {
   apiUrl?: string;
