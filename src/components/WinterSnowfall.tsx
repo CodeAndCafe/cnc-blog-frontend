@@ -7,11 +7,11 @@ import { useTheme } from '@/providers/theme-provider';
 const MAX_DPR = 1.5;
 const MOBILE_BREAKPOINT_PX = 640;
 const DESKTOP_LANE_BREAKPOINT_PX = 900;
-const MOBILE_FLAKE_COUNT = 17;
-const DESKTOP_FLAKE_COUNT = 26;
+const MOBILE_FLAKE_COUNT = 28;
+const DESKTOP_FLAKE_COUNT = 44;
 const MAX_FRAME_DT_SEC = 0.05;
 const SPRITE_SIZE = 64;
-const DRAW_SCALE = 2.15;
+const DRAW_SCALE = 2.25;
 
 type SnowLayer = 'far' | 'mid' | 'near';
 
@@ -71,13 +71,13 @@ function createLightPearlSprite(
   const half = SPRITE_SIZE / 2;
 
   ctx.save();
-  ctx.shadowColor = 'rgba(100, 130, 168, 0.16)';
-  ctx.shadowBlur = 6;
+  ctx.shadowColor = 'rgba(42, 82, 136, 0.24)';
+  ctx.shadowBlur = 5;
   ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = 2.5;
+  ctx.shadowOffsetY = 2.0;
 
   const pearlFill = ctx.createRadialGradient(
-    half - coreRadius * 0.18,
+    half - coreRadius * 0.2,
     half - coreRadius * 0.22,
     coreRadius * 0.08,
     half,
@@ -85,8 +85,9 @@ function createLightPearlSprite(
     coreRadius,
   );
   pearlFill.addColorStop(0, 'rgba(255, 255, 255, 1)');
-  pearlFill.addColorStop(0.68, 'rgba(252, 254, 255, 0.99)');
-  pearlFill.addColorStop(1, 'rgba(232, 242, 252, 0.96)');
+  pearlFill.addColorStop(0.36, 'rgba(232, 244, 255, 0.98)');
+  pearlFill.addColorStop(0.72, 'rgba(154, 200, 242, 0.96)');
+  pearlFill.addColorStop(1, 'rgba(104, 160, 220, 0.94)');
 
   ctx.beginPath();
   ctx.arc(half, half, coreRadius, 0, Math.PI * 2);
@@ -94,12 +95,12 @@ function createLightPearlSprite(
   ctx.fill();
   ctx.restore();
 
-  // Soft outer frost aura plus crisp cool-frost hairline so tiny flakes stay
-  // luminous and legible on light paper/glass surfaces after globalAlpha.
+  // Crisp frosted winter-blue rim so small snow dots read cleanly against
+  // bright white and cream light-mode themes without looking muddy.
   ctx.beginPath();
   ctx.arc(half, half, coreRadius, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(148, 178, 210, 0.52)';
-  ctx.lineWidth = strokeWidth + 2.4;
+  ctx.strokeStyle = 'rgba(72, 124, 188, 0.86)';
+  ctx.lineWidth = strokeWidth + 2.2;
   ctx.stroke();
 
   ctx.beginPath();
@@ -177,19 +178,19 @@ function createCrystalSprite(isDark: boolean): HTMLCanvasElement {
     ctx.fill();
   } else {
     ctx.save();
-    ctx.shadowColor = 'rgba(100, 130, 168, 0.16)';
+    ctx.shadowColor = 'rgba(42, 82, 136, 0.24)';
     ctx.shadowBlur = 4;
     ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 1.8;
-    ctx.strokeStyle = 'rgba(148, 178, 210, 0.52)';
-    strokeCrystalGeometry(ctx, armLength, branchOffset, branchLength, 8.0, 6.2);
+    ctx.shadowOffsetY = 1.6;
+    ctx.strokeStyle = 'rgba(62, 116, 184, 0.92)';
+    strokeCrystalGeometry(ctx, armLength, branchOffset, branchLength, 8.2, 6.4);
     ctx.restore();
 
-    ctx.strokeStyle = 'rgba(120, 156, 196, 0.92)';
+    ctx.strokeStyle = 'rgba(98, 156, 220, 0.96)';
     strokeCrystalGeometry(ctx, armLength, branchOffset, branchLength, 5.4, 4.1);
 
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.98)';
-    strokeCrystalGeometry(ctx, armLength, branchOffset, branchLength, 2.5, 1.9);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+    strokeCrystalGeometry(ctx, armLength, branchOffset, branchLength, 2.0, 1.5);
 
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
@@ -226,19 +227,19 @@ function buildThemeSprites(isDark: boolean): HTMLCanvasElement[] {
     ];
   }
 
-  // Light mode: luminous pearl-white snow center with an ultra-delicate cool
-  // frost outline and tiny whisper shadow for crisp editorial clarity.
+  // Light mode: crisp frosted sky-ice flakes with bright white core so flakes
+  // stay unmistakably legible on white and cream themes without chunky blobs.
   return [
-    createLightPearlSprite(22, 6.8, 'rgba(126, 160, 198, 0.88)'),
-    createLightPearlSprite(23, 5.8, 'rgba(124, 158, 196, 0.88)'),
-    createLightPearlSprite(22, 5.2, 'rgba(134, 168, 204, 0.82)'),
+    createLightPearlSprite(21, 5.6, 'rgba(64, 118, 186, 0.94)'),
+    createLightPearlSprite(22, 5.0, 'rgba(72, 128, 196, 0.92)'),
+    createLightPearlSprite(21, 4.6, 'rgba(84, 140, 204, 0.9)'),
     createCrystalSprite(false),
   ];
 }
 
 function pickSpawnX(width: number, layer: SnowLayer): number {
   if (width >= DESKTOP_LANE_BREAKPOINT_PX) {
-    const marginChance = layer === 'near' ? 0.9 : 0.62;
+    const marginChance = layer === 'near' ? 0.44 : 0.24;
     if (Math.random() < marginChance) {
       const leftSide = Math.random() < 0.5;
       return leftSide
@@ -248,7 +249,7 @@ function pickSpawnX(width: number, layer: SnowLayer): number {
     return Math.random() * width;
   }
 
-  if (Math.random() < 0.36) {
+  if (Math.random() < 0.2) {
     const leftSide = Math.random() < 0.5;
     return leftSide
       ? Math.random() * width * 0.18
@@ -269,12 +270,12 @@ function getReadingZoneAlphaScale(x: number, y: number, width: number): number {
     const enterLeft = smoothstep(0.18, 0.26, nx);
     const enterRight = 1 - smoothstep(0.74, 0.82, nx);
     const inCenterLane = enterLeft * enterRight;
-    return 1 - inCenterLane * verticalFactor * 0.65;
+    return 1 - inCenterLane * verticalFactor * 0.24;
   }
 
   const inMobileBody =
     smoothstep(0.05, 0.16, nx) * (1 - smoothstep(0.84, 0.95, nx));
-  return 1 - inMobileBody * verticalFactor * 0.32;
+  return 1 - inMobileBody * verticalFactor * 0.14;
 }
 
 function createSnowflake(
@@ -286,36 +287,36 @@ function createSnowflake(
 ): SnowflakeParticle {
   const layerRatio = (index + 0.5) / Math.max(1, total);
   const layer: SnowLayer =
-    layerRatio < 0.5 ? 'far' : layerRatio < 0.85 ? 'mid' : 'near';
+    layerRatio < 0.36 ? 'far' : layerRatio < 0.68 ? 'mid' : 'near';
   const depth = Math.min(1, Math.max(0, layerRatio));
 
   const radius =
     layer === 'near'
-      ? 2.6 + Math.random() * 1.0
+      ? 3.8 + Math.random() * 1.6
       : layer === 'mid'
-        ? 1.6 + Math.random() * 0.7
-        : 0.9 + Math.random() * 0.6;
+        ? 2.3 + Math.random() * 0.9
+        : 1.5 + Math.random() * 0.7;
 
   const speedY =
     layer === 'near'
-      ? 22 + Math.random() * 12
+      ? 30 + Math.random() * 14
       : layer === 'mid'
-        ? 16 + Math.random() * 10
-        : 10 + Math.random() * 8;
+        ? 22 + Math.random() * 12
+        : 14 + Math.random() * 10;
 
   const opacityDark =
     layer === 'near'
-      ? 0.36 + Math.random() * 0.12
+      ? 0.68 + Math.random() * 0.16
       : layer === 'mid'
-        ? 0.26 + Math.random() * 0.14
-        : 0.18 + Math.random() * 0.12;
+        ? 0.54 + Math.random() * 0.18
+        : 0.4 + Math.random() * 0.16;
 
   const opacityLight =
     layer === 'near'
-      ? 0.3 + Math.random() * 0.12
+      ? 0.8 + Math.random() * 0.14
       : layer === 'mid'
-        ? 0.26 + Math.random() * 0.14
-        : 0.18 + Math.random() * 0.12;
+        ? 0.68 + Math.random() * 0.16
+        : 0.56 + Math.random() * 0.16;
 
   const spriteIndex: 0 | 1 | 2 | 3 =
     layer === 'near' ? 3 : layer === 'mid' ? (Math.random() < 0.55 ? 1 : 2) : 0;

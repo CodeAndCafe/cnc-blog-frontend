@@ -199,8 +199,8 @@ function BrandEmblemSvg({
                 gradientUnits="userSpaceOnUse"
               >
                 <stop offset="0%" stopColor="#ffffff" />
-                <stop offset="62%" stopColor="#f3f8ff" />
-                <stop offset="100%" stopColor="#cfe4fb" />
+                <stop offset="58%" stopColor="#eef6ff" />
+                <stop offset="100%" stopColor="#bddaf8" />
               </linearGradient>
               <linearGradient
                 id={snowTuftGradId}
@@ -211,8 +211,8 @@ function BrandEmblemSvg({
                 gradientUnits="userSpaceOnUse"
               >
                 <stop offset="0%" stopColor="#ffffff" />
-                <stop offset="65%" stopColor="#f4f9ff" />
-                <stop offset="100%" stopColor="#dbeafe" />
+                <stop offset="60%" stopColor="#eff7ff" />
+                <stop offset="100%" stopColor="#c7e0fb" />
               </linearGradient>
             </>
           )}
@@ -244,32 +244,32 @@ function BrandEmblemSvg({
           <path
             d={LEFT_BRACKET_SNOW_PATH}
             fill={`url(#${snowTuftGradId})`}
-            stroke="rgba(148, 178, 214, 0.6)"
-            strokeWidth="0.85"
+            stroke="rgba(104, 148, 200, 0.8)"
+            strokeWidth="0.95"
             strokeLinejoin="round"
           />
           <path
             d={RIGHT_BRACKET_SNOW_PATH}
             transform="translate(0 0.75)"
-            fill="rgba(28, 56, 92, 0.16)"
+            fill="rgba(28, 56, 92, 0.2)"
           />
           <path
             d={RIGHT_BRACKET_SNOW_PATH}
             fill={`url(#${snowTuftGradId})`}
-            stroke="rgba(148, 178, 214, 0.6)"
-            strokeWidth="0.85"
+            stroke="rgba(104, 148, 200, 0.8)"
+            strokeWidth="0.95"
             strokeLinejoin="round"
           />
           <path
             d={BEAN_SNOW_CAP_PATH}
             transform="translate(0 1.1)"
-            fill="rgba(28, 56, 92, 0.22)"
+            fill="rgba(28, 56, 92, 0.26)"
           />
           <path
             d={BEAN_SNOW_CAP_PATH}
             fill={`url(#${snowCapGradId})`}
-            stroke="rgba(148, 178, 214, 0.62)"
-            strokeWidth="0.95"
+            stroke="rgba(104, 148, 200, 0.82)"
+            strokeWidth="1.05"
             strokeLinejoin="round"
           />
           <path
@@ -328,21 +328,21 @@ function WordmarkSnowCap({ word }: WordmarkSnowCapProps) {
             gradientUnits="userSpaceOnUse"
           >
             <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="62%" stopColor="#f3f8ff" />
-            <stop offset="100%" stopColor="#cfe4fb" />
+            <stop offset="58%" stopColor="#eef6ff" />
+            <stop offset="100%" stopColor="#bddaf8" />
           </linearGradient>
         </defs>
         <g>
           <path
             d="M 5.5 14.4 C 6.4 9.5 11.4 6.2 17.5 6.4 C 21.8 6.5 25.0 7.6 27.6 9.0 C 30.8 10.6 32.8 12.2 32.5 14.6 C 31.8 16.0 30.3 16.0 29.0 14.7 C 27.4 17.5 24.5 17.5 23.1 14.5 C 19.6 13.7 15.8 13.8 12.5 15.1 C 10.4 16.1 6.8 16.1 5.5 14.4 Z"
             transform="translate(0 1.1)"
-            fill="rgba(30, 58, 95, 0.16)"
+            fill="rgba(30, 58, 95, 0.22)"
           />
           <path
             d="M 5.5 14.4 C 6.4 9.5 11.4 6.2 17.5 6.4 C 21.8 6.5 25.0 7.6 27.6 9.0 C 30.8 10.6 32.8 12.2 32.5 14.6 C 31.8 16.0 30.3 16.0 29.0 14.7 C 27.4 17.5 24.5 17.5 23.1 14.5 C 19.6 13.7 15.8 13.8 12.5 15.1 C 10.4 16.1 6.8 16.1 5.5 14.4 Z"
             fill={`url(#${gradId})`}
-            stroke="rgba(148, 178, 214, 0.68)"
-            strokeWidth="1.2"
+            stroke="rgba(104, 148, 200, 0.84)"
+            strokeWidth="1.35"
             strokeLinejoin="round"
           />
           <path
@@ -355,13 +355,13 @@ function WordmarkSnowCap({ word }: WordmarkSnowCapProps) {
           <path
             d="M 80.5 13.8 C 81.2 9.4 84.3 7.6 87.6 7.8 C 90.4 8.0 92.6 9.8 93.0 13.6 C 91.6 15.0 89.2 14.4 87.3 13.6 C 85.4 14.6 82.0 15.1 80.5 13.8 Z"
             transform="translate(0 1.0)"
-            fill="rgba(30, 58, 95, 0.14)"
+            fill="rgba(30, 58, 95, 0.2)"
           />
           <path
             d="M 80.5 13.8 C 81.2 9.4 84.3 7.6 87.6 7.8 C 90.4 8.0 92.6 9.8 93.0 13.6 C 91.6 15.0 89.2 14.4 87.3 13.6 C 85.4 14.6 82.0 15.1 80.5 13.8 Z"
             fill={`url(#${gradId})`}
-            stroke="rgba(148, 178, 214, 0.66)"
-            strokeWidth="1.15"
+            stroke="rgba(104, 148, 200, 0.82)"
+            strokeWidth="1.3"
             strokeLinejoin="round"
           />
           <path
@@ -395,21 +395,21 @@ function WordmarkSnowCap({ word }: WordmarkSnowCapProps) {
           gradientUnits="userSpaceOnUse"
         >
           <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="62%" stopColor="#f3f8ff" />
-          <stop offset="100%" stopColor="#cfe4fb" />
+          <stop offset="58%" stopColor="#eef6ff" />
+          <stop offset="100%" stopColor="#bddaf8" />
         </linearGradient>
       </defs>
       <g>
         <path
           d="M 5.8 14.2 C 7.0 9.4 12.2 6.8 18.2 6.6 C 23.0 6.5 27.6 8.1 30.8 10.6 C 32.6 12.0 33.4 13.6 32.6 15.0 C 31.3 16.0 29.4 15.3 27.9 14.3 C 24.4 13.6 20.4 13.9 17.6 15.1 C 15.8 17.5 13.0 17.5 11.7 15.0 C 9.4 15.8 6.8 15.6 5.8 14.2 Z"
           transform="translate(0 1.1)"
-          fill="rgba(30, 58, 95, 0.16)"
+          fill="rgba(30, 58, 95, 0.22)"
         />
         <path
           d="M 5.8 14.2 C 7.0 9.4 12.2 6.8 18.2 6.6 C 23.0 6.5 27.6 8.1 30.8 10.6 C 32.6 12.0 33.4 13.6 32.6 15.0 C 31.3 16.0 29.4 15.3 27.9 14.3 C 24.4 13.6 20.4 13.9 17.6 15.1 C 15.8 17.5 13.0 17.5 11.7 15.0 C 9.4 15.8 6.8 15.6 5.8 14.2 Z"
           fill={`url(#${gradId})`}
-          stroke="rgba(148, 178, 214, 0.68)"
-          strokeWidth="1.2"
+          stroke="rgba(104, 148, 200, 0.84)"
+          strokeWidth="1.35"
           strokeLinejoin="round"
         />
         <path
@@ -422,13 +422,13 @@ function WordmarkSnowCap({ word }: WordmarkSnowCapProps) {
         <path
           d="M 67.0 13.8 C 67.9 9.2 71.8 6.8 76.2 7.0 C 79.6 7.2 82.6 9.2 83.2 12.8 C 83.2 14.5 82.0 16.5 80.6 16.3 C 79.2 16.1 78.6 14.6 77.8 13.6 C 75.2 13.2 72.2 13.7 70.2 14.8 C 68.6 15.4 67.2 14.9 67.0 13.8 Z"
           transform="translate(0 1.0)"
-          fill="rgba(30, 58, 95, 0.14)"
+          fill="rgba(30, 58, 95, 0.2)"
         />
         <path
           d="M 67.0 13.8 C 67.9 9.2 71.8 6.8 76.2 7.0 C 79.6 7.2 82.6 9.2 83.2 12.8 C 83.2 14.5 82.0 16.5 80.6 16.3 C 79.2 16.1 78.6 14.6 77.8 13.6 C 75.2 13.2 72.2 13.7 70.2 14.8 C 68.6 15.4 67.2 14.9 67.0 13.8 Z"
           fill={`url(#${gradId})`}
-          stroke="rgba(148, 178, 214, 0.66)"
-          strokeWidth="1.15"
+          stroke="rgba(104, 148, 200, 0.82)"
+          strokeWidth="1.3"
           strokeLinejoin="round"
         />
         <path
