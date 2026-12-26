@@ -44,7 +44,17 @@ interface ISsrPageCachePolicy {
   staleMs: number;
   publicCacheControl: string;
   privateCacheControl: string;
+  anonymousOnly?: boolean;
 }
+
+const HOME_PAGE_POLICY: ISsrPageCachePolicy = {
+  freshMs: 30_000,
+  staleMs: 10 * 60_000,
+  publicCacheControl:
+    'public, max-age=30, s-maxage=60, stale-while-revalidate=600',
+  privateCacheControl: 'private, no-store',
+  anonymousOnly: true,
+};
 
 const STATIC_LIKE_PAGE_POLICY: ISsrPageCachePolicy = {
   freshMs: 5 * 60_000,
@@ -55,6 +65,7 @@ const STATIC_LIKE_PAGE_POLICY: ISsrPageCachePolicy = {
 };
 
 const CACHEABLE_SSR_PAGES = new Map<string, ISsrPageCachePolicy>([
+  ['/', HOME_PAGE_POLICY],
   ['/app', STATIC_LIKE_PAGE_POLICY],
   ['/about', STATIC_LIKE_PAGE_POLICY],
 ]);
@@ -539,6 +550,7 @@ export default createServerEntry({
     const pagePolicy = CACHEABLE_SSR_PAGES.get(normalizedPath);
     if (
       pagePolicy &&
+      (!pagePolicy.anonymousOnly || !hasAuth) &&
       url.search === '' &&
       (request.method === 'GET' || request.method === 'HEAD')
     ) {
