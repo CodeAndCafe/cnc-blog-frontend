@@ -64,20 +64,23 @@ const PaginationLink = ({
       variant: isActive ? 'outline' : 'ghost',
       size,
     }),
-    'min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px]',
+    size === 'icon'
+      ? 'h-11 w-11 min-h-[44px] min-w-[44px]'
+      : 'h-11 min-h-[44px] min-w-[44px]',
     disabled && 'pointer-events-none opacity-50',
     className,
   );
 
   if (disabled) {
     return (
-      <span
-        aria-disabled="true"
+      <button
+        type="button"
+        disabled
         aria-label={props['aria-label']}
         className={classes}
       >
         {children}
-      </span>
+      </button>
     );
   }
 
@@ -241,7 +244,7 @@ const PaginationEllipsis = ({
     <span
       aria-hidden
       className={cn(
-        'flex h-11 w-7 items-center justify-center sm:h-9 sm:w-9',
+        'flex h-11 w-6 items-center justify-center sm:w-9',
         className,
       )}
       {...props}

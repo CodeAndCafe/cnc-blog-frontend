@@ -225,11 +225,14 @@ export default function MobileAppClient({
                 download={release.fileName}
                 className="inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-md transition-[opacity,transform] hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-11)] active:scale-[0.98]"
               >
-                <ArrowDownToLine className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <ArrowDownToLine
+                  className="h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                />
                 <span>
                   {t('mobileApp.downloadCta', { version: release.versionName })}
                 </span>
-                <span className="rounded-full bg-primary-foreground/20 px-2 py-0.5 text-[11px] font-medium">
+                <span className="rounded-full bg-black/25 px-2 py-0.5 text-[11px] font-medium text-white">
                   {sizeLabel}
                 </span>
               </a>
@@ -383,7 +386,10 @@ export default function MobileAppClient({
                         />
                       </div>
                       <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--surface-card)] text-[var(--color-01)] shadow-sm">
-                        <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                        <MoreHorizontal
+                          className="h-4 w-4"
+                          aria-hidden="true"
+                        />
                       </span>
                     </div>
 
@@ -480,7 +486,7 @@ export default function MobileAppClient({
                           <p className="text-xs font-semibold text-white">
                             {t('mobileApp.previewCallPeer')}
                           </p>
-                          <span className="rounded-full bg-black/40 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
+                          <span className="font-mono rounded-full bg-black/40 px-2 py-0.5 text-[10px] text-emerald-300">
                             {t('mobileApp.previewCallDuration')}
                           </span>
                         </div>
@@ -577,7 +583,10 @@ export default function MobileAppClient({
                         </span>
                       </div>
                       <div className="flex flex-col items-center gap-0.5 text-[var(--color-05)]">
-                        <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                        <MessageCircle
+                          className="h-3.5 w-3.5"
+                          aria-hidden="true"
+                        />
                         <span className="text-[9px] font-medium">
                           {t('mobileApp.previewTabMessages')}
                         </span>
@@ -626,7 +635,7 @@ export default function MobileAppClient({
                 alt={t('mobileApp.qrAlt')}
                 width={156}
                 height={156}
-                className="h-[156px] w-[156px] block"
+                className="block h-[156px] w-[156px]"
               />
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-2.5">
@@ -644,7 +653,7 @@ export default function MobileAppClient({
                 <a
                   href={release.latestUrl}
                   download={release.fileName}
-                  className="mt-0.5 inline-flex max-w-full items-center gap-1 break-all font-mono text-[11px] font-medium text-[var(--brand-accent-ink)] underline-offset-2 hover:underline"
+                  className="font-mono mt-0.5 inline-flex max-w-full items-center gap-1 break-all text-[11px] font-medium text-[var(--brand-accent-ink)] underline-offset-2 hover:underline"
                 >
                   <span>codeandcafe-latest.apk</span>
                   <ArrowDownToLine
@@ -677,7 +686,7 @@ export default function MobileAppClient({
                 <p className="text-[11px] font-medium text-[var(--color-05)]">
                   {t('mobileApp.packageIdLabel')}
                 </p>
-                <p className="mt-0.5 font-mono text-xs font-semibold text-[var(--color-01)]">
+                <p className="font-mono mt-0.5 text-xs font-semibold text-[var(--color-01)]">
                   {release.packageId}
                 </p>
               </div>
@@ -685,7 +694,7 @@ export default function MobileAppClient({
                 <p className="text-[11px] font-medium text-[var(--color-05)]">
                   {t('mobileApp.specSignature')}
                 </p>
-                <p className="mt-0.5 font-mono text-xs font-semibold text-[var(--color-01)]">
+                <p className="font-mono mt-0.5 text-xs font-semibold text-[var(--color-01)]">
                   APK {signingLabel} · API {release.minSdk}-{release.targetSdk}
                 </p>
               </div>
@@ -714,7 +723,7 @@ export default function MobileAppClient({
                   )}
                 </button>
               </div>
-              <code className="mt-1 block break-all font-mono text-[11.5px] leading-relaxed text-[var(--color-01)]">
+              <code className="font-mono mt-1 block break-all text-[11.5px] leading-relaxed text-[var(--color-01)]">
                 {release.sha256}
               </code>
             </div>
@@ -790,7 +799,7 @@ export default function MobileAppClient({
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Latest Release */}
-          <div className="rounded-3xl border border-[var(--brand-accent-ink)]/30 bg-[var(--surface-card)] p-6 shadow-[var(--shadow-card)] lg:col-span-7">
+          <div className="border-[var(--brand-accent-ink)]/30 rounded-3xl border bg-[var(--surface-card)] p-6 shadow-[var(--shadow-card)] lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-4">
               <div className="flex items-center gap-2.5">
                 <span className="text-lg font-extrabold text-[var(--color-01)]">
@@ -799,7 +808,7 @@ export default function MobileAppClient({
                 <span className="rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-semibold text-primary-foreground">
                   {t('mobileApp.latestTag')}
                 </span>
-                <span className="rounded-full bg-[var(--surface-media-placeholder)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--color-05)]">
+                <span className="font-mono rounded-full bg-[var(--surface-media-placeholder)] px-2.5 py-0.5 text-[11px] text-[var(--color-05)]">
                   {t('mobileApp.buildLabel', { code: release.versionCode })}
                 </span>
               </div>
@@ -877,7 +886,7 @@ export default function MobileAppClient({
               key={item.step}
               className="flex flex-col gap-3 rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-6 shadow-[var(--shadow-card)]"
             >
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--surface-accent-soft)] font-mono text-xs font-bold text-[var(--brand-accent-ink)]">
+              <span className="font-mono inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--surface-accent-soft)] text-xs font-bold text-[var(--brand-accent-ink)]">
                 {item.step}
               </span>
               <h3 className="text-base font-bold text-[var(--color-01)]">

@@ -3,7 +3,7 @@
 import { Link } from '@tanstack/react-router';
 import dayjs from 'dayjs';
 import { ArrowUpRight, Pencil } from 'lucide-react';
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDispatch } from 'react-redux';
 
@@ -16,6 +16,10 @@ import PostShareActions from '@/components/chat/PostShareActions';
 
 import { updatePostId } from '@/store/auth.store';
 
+import {
+  applyImageFallbackOnError,
+  buildPostCoverImageProps,
+} from '@/utils/image-opt';
 import { resolveLocalizedPost } from '@/utils/post-i18n';
 import {
   canEditPost,
@@ -80,6 +84,32 @@ const PostBlog = React.memo(function PostBlog({
   const canEdit =
     showEditAction && Boolean(editRef) && canEditPost(postItems, viewer);
   const coverImageSrc = resolvePostCoverUrl(postItems.image);
+  const coverImage = useMemo(
+    () =>
+      coverImageSrc
+        ? buildPostCoverImageProps(coverImageSrc, priority ? 'hero' : 'grid')
+        : null,
+    [coverImageSrc, priority],
+  );
+  const [useRawCoverFallback, setUseRawCoverFallback] = useState(false);
+  const coverImgRef = useRef<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    setUseRawCoverFallback(false);
+  }, [coverImageSrc]);
+
+  useEffect(() => {
+    const img = coverImgRef.current;
+    if (
+      img &&
+      coverImage?.isOptimized &&
+      !useRawCoverFallback &&
+      img.complete &&
+      img.naturalWidth === 0
+    ) {
+      setUseRawCoverFallback(true);
+    }
+  }, [coverImage?.isOptimized, useRawCoverFallback]);
 
   const authorUsername = postItems.authorProfile?.username?.trim() || '';
   const hasPublicAuthorProfile = Boolean(
@@ -105,16 +135,28 @@ const PostBlog = React.memo(function PostBlog({
 
   return (
     <article className={`post group relative ${customClass}`}>
-      {coverImageSrc && (
+      {coverImage && (
         <img
+          ref={coverImgRef}
           className="post-image"
-          src={coverImageSrc}
+          src={useRawCoverFallback ? coverImage.fallbackSrc : coverImage.src}
+          srcSet={useRawCoverFallback ? undefined : coverImage.srcSet}
+          sizes={useRawCoverFallback ? undefined : coverImage.sizes}
           alt={displayTitle || t('pages.posts.cover_alt')}
           width={800}
-          height={450}
+          height={500}
           loading={priority ? 'eager' : 'lazy'}
           decoding="async"
           fetchPriority={priority ? 'high' : undefined}
+          onError={(e) => {
+            if (coverImage.isOptimized && !useRawCoverFallback) {
+              applyImageFallbackOnError(
+                e.currentTarget,
+                coverImage.fallbackSrc,
+              );
+              setUseRawCoverFallback(true);
+            }
+          }}
         />
       )}
       <div className="post-content">
@@ -125,13 +167,13 @@ const PostBlog = React.memo(function PostBlog({
                 <Link
                   to="/$username"
                   params={{ username: authorUsername }}
-                  className="relative z-10 inline-flex items-center gap-1.5 hover:underline"
+                  className="relative z-10 inline-flex min-h-[24px] items-center gap-1.5 hover:underline"
                 >
                   <ChatUserAvatar
                     user={postItems.authorProfile}
                     fallbackName={authorDisplayName}
                     size="xs"
-                    className="h-5 w-5 text-[10px]"
+                    decorative
                   />
                   <span>{authorDisplayName}</span>
                 </Link>
@@ -195,7 +237,7 @@ const PostBlog = React.memo(function PostBlog({
                 to="/blogs/$blogId/edit"
                 params={{ blogId: editRef }}
                 onClick={(e) => e.stopPropagation()}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3 py-2 text-[11px] font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-primary/35 bg-primary/[0.06] px-3 py-2 text-[11px] font-semibold text-[var(--ink-accent)] transition-colors hover:bg-[var(--color-03)] hover:text-[hsl(var(--primary-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
               >
                 <Pencil className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span className="whitespace-nowrap">{t('common.edit')}</span>

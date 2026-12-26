@@ -39,6 +39,7 @@ import {
   getInterviewDetailRequest,
   toggleInterviewHelpfulRequest,
 } from '@/requests/interviews';
+import routesExtraCss from '@/styles/routes-extra.css?url';
 import { isApiError } from '@/utils/error';
 import { resolveMediaUrl, sanitizeCvHtml } from '@/utils/sanitizeCvHtml';
 
@@ -58,6 +59,7 @@ export const Route = createFileRoute('/interviews/$slug')({
       { title: 'Interview Experience | Code & Cafe' },
       { name: 'robots', content: 'noindex, nofollow, nocache' },
     ],
+    links: [{ rel: 'stylesheet', href: routesExtraCss }],
   }),
   component: InterviewDetailPage,
 });

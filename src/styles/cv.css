@@ -36,7 +36,7 @@
     0 10px 32px color-mix(in srgb, var(--color-01) 8%, transparent),
     inset 0 1px 0 color-mix(in srgb, var(--surface-card) 60%, transparent);
   /* Preset-Synchronized Accent Tokens */
-  --cv-accent: var(--color-02);
+  --cv-accent: hsl(var(--primary));
   --cv-accent-ink: var(--brand-accent-ink);
   --cv-accent-fg: hsl(var(--primary-foreground));
   --cv-accent-soft: color-mix(in srgb, var(--cv-accent-ink) 12%, transparent);

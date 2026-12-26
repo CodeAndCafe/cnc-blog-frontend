@@ -244,14 +244,17 @@ function LoginPage() {
           <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span suppressHydrationWarning>{t('pages.register.backToSite')}</span>
         </Link>
-        <div className="flex justify-center">
+        <div className="flex flex-col items-center">
           <Link
             to="/"
-            aria-label="Code & Cafe — Home"
+            aria-label="Code & Cafe - Home"
             className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
           >
-            <BrandLogo variant="lockup" size="md" showTagline />
+            <BrandLogo variant="lockup" size="md" />
           </Link>
+          <p className="mt-1 text-center text-xs font-medium tracking-wide text-[var(--color-05)] sm:text-sm">
+            Brewing Ideas. Building Futures.
+          </p>
         </div>
       </div>
 
@@ -306,7 +309,7 @@ function LoginPage() {
                   <div className="w-full border-t border-gray-300 dark:border-gray-700" />
                 </div>
                 <div className="relative flex justify-center text-sm">
-                  <span className="bg-card px-2 text-gray-500">
+                  <span className="bg-card px-2 text-[var(--color-05)]">
                     {t('pages.login.or_continue_with')}
                   </span>
                 </div>
@@ -345,7 +348,10 @@ function LoginPage() {
                 {t('pages.login.language')}
               </div>
               <Select value={language} onValueChange={onChangeLanguage}>
-                <SelectTrigger className="w-full min-w-0">
+                <SelectTrigger
+                  aria-label={t('pages.login.language')}
+                  className="w-full min-w-0"
+                >
                   <SelectValue>
                     {selectedStatus && (
                       <div className="flex items-center gap-2">
@@ -377,7 +383,7 @@ function LoginPage() {
               <span className="pr-1">{t('pages.login.no_account')}</span>
               <Link
                 to="/create-account"
-                className="inline-flex min-h-[44px] items-center font-medium text-primary hover:underline"
+                className="inline-flex min-h-[44px] items-center font-medium text-[var(--ink-accent)] hover:underline"
               >
                 {t('pages.login.sign_up')}
               </Link>

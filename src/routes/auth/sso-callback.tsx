@@ -9,6 +9,7 @@ import BrandLogo from '@/components/brand/BrandLogo';
 import { login, setUsername } from '@/store/auth.store';
 
 import { getProfileRequest } from '@/requests/auth/loginRequest';
+import routesExtraCss from '@/styles/routes-extra.css?url';
 
 type SsoCallbackSearch = {
   token?: string;
@@ -30,6 +31,7 @@ export const Route = createFileRoute('/auth/sso-callback')({
       { name: 'robots', content: 'noindex, nofollow, nocache' },
       { name: 'referrer', content: 'no-referrer' },
     ],
+    links: [{ rel: 'stylesheet', href: routesExtraCss }],
   }),
   component: SsoCallbackPage,
 });

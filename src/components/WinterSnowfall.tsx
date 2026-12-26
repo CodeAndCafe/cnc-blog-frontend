@@ -406,7 +406,7 @@ const WinterSnowfall = React.memo(function WinterSnowfall() {
 
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d', { alpha: true });
+    const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     let width = Math.max(1, window.innerWidth);

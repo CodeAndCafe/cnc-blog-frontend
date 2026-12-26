@@ -250,7 +250,7 @@ export default function HomeClient({
             type="button"
             onClick={() => setDeletedToastTitle(null)}
             aria-label={t('common.close')}
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--ink-muted)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)]"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--ink-muted)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)]"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -336,9 +336,9 @@ export default function HomeClient({
                 </div>
               )}
               {!!listPost.length && (
-                <div className="mt-4 border-t border-foreground/30 pt-6">
+                <div className="mt-6 border-t border-foreground/30 pt-6">
                   <Pagination>
-                    <PaginationContent className="flex w-full items-center justify-between gap-1 sm:gap-2">
+                    <PaginationContent className="flex w-full items-center justify-between gap-2">
                       <PaginationItem className="shrink-0">
                         <PaginationPrevious
                           disabled={activeCurrentPage <= 1}

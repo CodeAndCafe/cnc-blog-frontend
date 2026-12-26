@@ -1,11 +1,11 @@
 /* =============================================================================
-   Global App Stylesheet (Single root <link> in src/routes/__root.tsx)
-   Cascade order: fonts -> Tailwind -> design tokens -> common -> core blog pages
+   Global Core App Stylesheet (Inlined in SSR <head> for zero render-blocking)
+   Cascade order: Inter (latin + vietnamese) -> core Tailwind -> default preset -> core blog pages
+   Non-default theme presets, blog-detail.css, and non-index route utilities are split and loaded on demand.
    ============================================================================= */
 
-@import '@fontsource-variable/inter';
+@import './fonts-inter.css';
 @import './tailwind.css';
 @import './tokens.css';
 @import './common/post-card.css';
 @import './pages/home.css';
-@import './pages/blog-detail.css';

@@ -42,6 +42,10 @@ import { ScrollReveal3D } from '@/components/about/ScrollStage3D';
 import SpatialHeroCanvas from '@/components/about/SpatialHeroCanvas';
 
 import { isValidUuid } from '@/utils/auth';
+import {
+  applyImageFallbackOnError,
+  buildAvatarImageProps,
+} from '@/utils/image-opt';
 
 import type { IUserState } from '@/types/store';
 
@@ -81,23 +85,59 @@ const MemberAvatar = React.memo(function MemberAvatar({
   src: string | null;
   initials: string;
 }) {
-  const [failed, setFailed] = useState(false);
+  const avatarImage = useMemo(
+    () => (src ? buildAvatarImageProps(src, 52) : null),
+    [src],
+  );
+  const [imgStage, setImgStage] = useState<'optimized' | 'raw' | 'failed'>(
+    'optimized',
+  );
+  const imgRef = useRef<HTMLImageElement | null>(null);
 
   useEffect(() => {
-    setFailed(false);
+    setImgStage('optimized');
   }, [src]);
+
+  useEffect(() => {
+    const img = imgRef.current;
+    if (
+      img &&
+      avatarImage?.isOptimized &&
+      imgStage === 'optimized' &&
+      img.complete &&
+      img.naturalWidth === 0
+    ) {
+      setImgStage('raw');
+    }
+  }, [avatarImage?.isOptimized, imgStage]);
+
+  const useOptimized =
+    Boolean(avatarImage?.isOptimized) && imgStage === 'optimized';
 
   return (
     <div className="about-avatar" aria-hidden="true">
-      {src && !failed ? (
+      {avatarImage && imgStage !== 'failed' ? (
         <img
-          src={src}
+          ref={imgRef}
+          src={useOptimized ? avatarImage.src : avatarImage.fallbackSrc}
+          srcSet={useOptimized ? avatarImage.srcSet : undefined}
+          sizes={useOptimized ? avatarImage.sizes : undefined}
           alt=""
           width={52}
           height={52}
           loading="lazy"
           decoding="async"
-          onError={() => setFailed(true)}
+          onError={(e) => {
+            if (useOptimized) {
+              applyImageFallbackOnError(
+                e.currentTarget,
+                avatarImage.fallbackSrc,
+              );
+              setImgStage('raw');
+              return;
+            }
+            setImgStage('failed');
+          }}
           className="h-full w-full object-cover"
         />
       ) : (

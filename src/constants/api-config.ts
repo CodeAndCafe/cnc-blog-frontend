@@ -1,5 +1,7 @@
 export const API_URL = {
   LOGIN: '/api/users/login',
+  FORGOT_PASSWORD: '/api/auth/forgot-password',
+  RESET_PASSWORD: '/api/auth/reset-password',
   LOG_OUT: '/api/users/log-out',
   AUTH_LOGOUT: '/auth/logout',
   USER_PROFILE: '/api/users/profile',

@@ -106,6 +106,7 @@ export const RESERVED_USERNAMES: ReadonlySet<string> = new Set([
   'login',
   'create-account',
   'forgot-password',
+  'reset-password',
   'about',
   'app',
   'new-post',

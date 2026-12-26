@@ -2,62 +2,89 @@
 
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
-  BriefcaseBusiness,
+  Globe,
   LogOut,
   Menu,
   MessageCircle,
   Moon,
-  Sparkles,
+  Palette,
   Sun,
-  X,
 } from 'lucide-react';
-import React, { startTransition, useEffect, useRef, useState } from 'react';
+import React, {
+  lazy,
+  startTransition,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useCookies } from 'react-cookie';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 
+import { ensureLocaleLoaded } from '@/lib/i18n/loader';
+import { LOCALE_OPTIONS, useLocale } from '@/hooks/useLocale';
+
 import BrandLogo from '@/components/brand/BrandLogo';
 import { ChatUserAvatar } from '@/components/chat/ChatAvatar';
-import { formatUnreadBadge } from '@/components/chat/chatHelpers';
-import LanguageSwitcher, {
-  LanguagePickerInline,
-} from '@/components/language-switcher';
-import NotificationBell from '@/components/notifications/NotificationBell';
-import ThemeSwitcher, {
-  ThemePresetPickerInline,
-} from '@/components/theme-switcher';
-import { Button } from '@/components/ui/button';
 
-import {
-  login,
-  logout,
-  setProfileMeta,
-  setUsername,
-} from '@/store/auth.store';
+import { login, logout, setProfileMeta, setUsername } from '@/store/auth.store';
 
 import * as httpCode from '@/constants/enum/httpStatus';
 import { useChatMeta } from '@/providers/ChatProvider';
 import { useTheme } from '@/providers/theme-provider';
-import { getProfileRequest } from '@/requests/auth/loginRequest';
-import { logoutRequest } from '@/requests/auth/logoutRequest';
+import { ensureRoutesExtraStylesheetLoaded } from '@/styles/stylesheet-loader';
+import type { HeaderMobileNavItem } from '@/templates/HeaderMobileDrawer';
 import { isApiError } from '@/utils/error';
 import { isUuidV7 } from '@/utils/uuid';
 
 import type { IUserState } from '@/types/store';
 
-type HeaderNavPath =
-  | '/'
-  | '/about'
-  | '/app'
-  | '/new-post'
-  | '/cv-studio'
-  | '/interviews'
-  | '/messenger';
+const LazyNotificationBell = lazy(async () => {
+  const [mod] = await Promise.all([
+    import('@/components/notifications/NotificationBell'),
+    ensureLocaleLoaded(),
+    ensureRoutesExtraStylesheetLoaded(),
+  ]);
+  return mod;
+});
 
-interface HeaderNavItem {
-  name: string;
-  path: HeaderNavPath;
+const loadLanguageSwitcherModule = async () => {
+  const [mod] = await Promise.all([
+    import('@/components/language-switcher'),
+    ensureLocaleLoaded(),
+    ensureRoutesExtraStylesheetLoaded(),
+  ]);
+  return mod;
+};
+
+const LazyLanguageSwitcher = lazy(loadLanguageSwitcherModule);
+
+const loadThemeSwitcherModule = async () => {
+  const [mod] = await Promise.all([
+    import('@/components/theme-switcher'),
+    ensureLocaleLoaded(),
+    ensureRoutesExtraStylesheetLoaded(),
+  ]);
+  return mod;
+};
+
+const LazyThemeSwitcher = lazy(loadThemeSwitcherModule);
+
+const loadMobileDrawerModule = async () => {
+  const [mod] = await Promise.all([
+    import('@/templates/HeaderMobileDrawer'),
+    ensureLocaleLoaded(),
+    ensureRoutesExtraStylesheetLoaded(),
+  ]);
+  return mod;
+};
+
+const LazyHeaderMobileDrawer = lazy(loadMobileDrawerModule);
+
+function formatUnreadCount(count: number): string {
+  if (!Number.isFinite(count) || count <= 0) return '';
+  return count > 99 ? '99+' : String(count);
 }
 
 function isUnauthorizedError(error: unknown): boolean {
@@ -72,6 +99,153 @@ function isUnauthorizedError(error: unknown): boolean {
   const statusNum = typeof raw === 'number' ? raw : Number(raw);
   return statusNum === httpCode.UNAUTHENTICATED;
 }
+
+const DeferredLanguageSwitcher = React.memo(
+  function DeferredLanguageSwitcher() {
+    const { t } = useTranslation();
+    const { currentLocale } = useLocale();
+    const [activated, setActivated] = useState(false);
+    const pendingOpenRef = useRef(false);
+    const hostRef = useRef<HTMLSpanElement | null>(null);
+
+    const activeOption =
+      LOCALE_OPTIONS.find((item) => item.code === currentLocale) ??
+      LOCALE_OPTIONS[0];
+
+    const triggerAutoOpen = () => {
+      if (!pendingOpenRef.current || !hostRef.current) return;
+      const btn = hostRef.current.querySelector('button');
+      if (btn && btn.getAttribute('aria-expanded') === 'false') {
+        pendingOpenRef.current = false;
+        btn.click();
+      }
+    };
+
+    useEffect(() => {
+      if (!activated || !pendingOpenRef.current) return;
+      const rafId = window.requestAnimationFrame(triggerAutoOpen);
+      return () => window.cancelAnimationFrame(rafId);
+    }, [activated]);
+
+    const fallbackButton = (
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={false}
+        aria-label={`${activeOption.shortLabel} - ${t('common.language.switchAria')} (${activeOption.nativeLabel})`}
+        title={`${t('common.language.label')}: ${activeOption.nativeLabel}`}
+        onMouseEnter={() => {
+          void loadLanguageSwitcherModule();
+        }}
+        onFocus={() => {
+          void loadLanguageSwitcherModule();
+        }}
+        onClick={() => {
+          pendingOpenRef.current = true;
+          setActivated(true);
+        }}
+        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-semibold tracking-wide text-[var(--color-01)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
+      >
+        <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span suppressHydrationWarning>{activeOption.shortLabel}</span>
+      </button>
+    );
+
+    if (!activated) {
+      return fallbackButton;
+    }
+
+    return (
+      <span
+        ref={(node) => {
+          hostRef.current = node;
+          if (node && pendingOpenRef.current) {
+            window.requestAnimationFrame(triggerAutoOpen);
+          }
+        }}
+        className="inline-flex"
+      >
+        <Suspense fallback={fallbackButton}>
+          <LazyLanguageSwitcher compact />
+        </Suspense>
+      </span>
+    );
+  },
+);
+
+const DeferredThemeSwitcher = React.memo(function DeferredThemeSwitcher() {
+  const { t } = useTranslation();
+  const { preset } = useTheme();
+  const [activated, setActivated] = useState(false);
+  const pendingOpenRef = useRef(false);
+  const hostRef = useRef<HTMLSpanElement | null>(null);
+
+  const activePresetName = t(`theme.presets.${preset}.name`, {
+    defaultValue: preset,
+  });
+
+  const triggerAutoOpen = () => {
+    if (!pendingOpenRef.current || !hostRef.current) return;
+    const btn = hostRef.current.querySelector('button');
+    if (btn && btn.getAttribute('aria-expanded') === 'false') {
+      pendingOpenRef.current = false;
+      btn.click();
+    }
+  };
+
+  useEffect(() => {
+    if (!activated || !pendingOpenRef.current) return;
+    const rafId = window.requestAnimationFrame(triggerAutoOpen);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [activated]);
+
+  const fallbackButton = (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-expanded={false}
+      aria-label={t('theme.triggerAria', { name: activePresetName })}
+      title={t('theme.triggerTitle', { name: activePresetName })}
+      onMouseEnter={() => {
+        void loadThemeSwitcherModule();
+      }}
+      onFocus={() => {
+        void loadThemeSwitcherModule();
+      }}
+      onClick={() => {
+        pendingOpenRef.current = true;
+        setActivated(true);
+      }}
+      className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--color-01)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
+    >
+      <Palette className="h-4 w-4" aria-hidden="true" />
+      <span
+        aria-hidden="true"
+        className="absolute bottom-0.5 right-0.5 h-2 w-2 rounded-full bg-[var(--color-02)] ring-[1.5px] ring-[var(--color-11)]"
+      />
+    </button>
+  );
+
+  if (!activated) {
+    return fallbackButton;
+  }
+
+  return (
+    <span
+      ref={(node) => {
+        hostRef.current = node;
+        if (node && pendingOpenRef.current) {
+          window.requestAnimationFrame(triggerAutoOpen);
+        }
+      }}
+      className="inline-flex"
+    >
+      <Suspense fallback={fallbackButton}>
+        <LazyThemeSwitcher compact />
+      </Suspense>
+    </span>
+  );
+});
 
 const Header = React.memo(function Header() {
   const { t } = useTranslation();
@@ -108,7 +282,7 @@ const Header = React.memo(function Header() {
     : undefined;
   const isDark = mounted && resolvedTheme === 'dark';
 
-  const menuList: HeaderNavItem[] = [
+  const menuList: HeaderMobileNavItem[] = [
     { name: t('header.about'), path: '/about' },
     { name: t('header.mobileApp'), path: '/app' },
     ...(isAuthenticated
@@ -120,7 +294,7 @@ const Header = React.memo(function Header() {
       : []),
   ];
 
-  const menuMobileList: HeaderNavItem[] = [
+  const menuMobileList: HeaderMobileNavItem[] = [
     { name: t('header.home'), path: '/' },
     { name: t('header.about'), path: '/about' },
     { name: t('header.mobileApp'), path: '/app' },
@@ -136,7 +310,7 @@ const Header = React.memo(function Header() {
 
   const isMessengerActive =
     pathName === '/messenger' || pathName.startsWith('/messenger/');
-  const chatBadgeText = formatUnreadBadge(chatUnreadCount);
+  const chatBadgeText = formatUnreadCount(chatUnreadCount);
 
   const isNavItemActive = (itemPath: string) =>
     itemPath === '/interviews'
@@ -151,6 +325,7 @@ const Header = React.memo(function Header() {
 
   const onLogout = async () => {
     try {
+      const { logoutRequest } = await import('@/requests/auth/logoutRequest');
       await logoutRequest();
     } catch (error: unknown) {
       let message;
@@ -173,6 +348,7 @@ const Header = React.memo(function Header() {
   };
 
   const handleOpenMenu = () => {
+    void loadMobileDrawerModule();
     setShowMenu(true);
   };
 
@@ -258,7 +434,8 @@ const Header = React.memo(function Header() {
     ) {
       let cancelled = false;
       hydratedTokenRef.current = token;
-      getProfileRequest()
+      void import('@/requests/auth/loginRequest')
+        .then(({ getProfileRequest }) => getProfileRequest())
         .then((profile) => {
           if (cancelled) return;
           const cookieOpts = { path: '/', maxAge: 30 * 24 * 60 * 60 };
@@ -317,7 +494,7 @@ const Header = React.memo(function Header() {
           {/* Left: Brand */}
           <Link
             to="/"
-            aria-label="Code & Cafe — Home"
+            aria-label="Code & Cafe - Home"
             className="inline-flex shrink-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-11)]"
           >
             <BrandLogo variant="horizontal" size="md" />
@@ -328,7 +505,7 @@ const Header = React.memo(function Header() {
             aria-label="Primary navigation"
             className="hidden min-w-0 items-center gap-1 lg:flex"
           >
-            {menuList.map((item: HeaderNavItem) => {
+            {menuList.map((item) => {
               const active = isNavItemActive(item.path);
               return (
                 <Link
@@ -377,7 +554,11 @@ const Header = React.memo(function Header() {
                       </span>
                     )}
                   </Link>
-                  {isDesktop && <NotificationBell compact />}
+                  {isDesktop && (
+                    <Suspense fallback={null}>
+                      <LazyNotificationBell compact />
+                    </Suspense>
+                  )}
                   <span
                     aria-hidden="true"
                     className="mx-0.5 h-4 w-px bg-[var(--border-subtle)]"
@@ -385,7 +566,7 @@ const Header = React.memo(function Header() {
                 </>
               )}
 
-              <LanguageSwitcher compact />
+              <DeferredLanguageSwitcher />
               <span
                 aria-hidden="true"
                 className="mx-0.5 h-4 w-px bg-[var(--border-subtle)]"
@@ -413,7 +594,7 @@ const Header = React.memo(function Header() {
                 )}
               </button>
 
-              <ThemeSwitcher compact />
+              <DeferredThemeSwitcher />
             </div>
 
             {/* Account Capsule */}
@@ -470,7 +651,7 @@ const Header = React.memo(function Header() {
             ) : (
               <Link
                 to="/login"
-                className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-02)] px-4 text-[13px] font-semibold text-[hsl(var(--primary-foreground))] shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-11)]"
+                className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-03)] px-4 text-[13px] font-semibold text-[hsl(var(--primary-foreground))] shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-11)]"
                 suppressHydrationWarning
               >
                 {t('header.login')}
@@ -507,7 +688,11 @@ const Header = React.memo(function Header() {
                     </span>
                   )}
                 </Link>
-                {!isDesktop && <NotificationBell />}
+                {!isDesktop && (
+                  <Suspense fallback={null}>
+                    <LazyNotificationBell />
+                  </Suspense>
+                )}
               </>
             )}
 
@@ -524,133 +709,22 @@ const Header = React.memo(function Header() {
         </div>
       </header>
 
-      {mounted &&
-        showMenu &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Mobile navigation menu"
-            className="fixed inset-0 z-50 flex h-[100dvh] w-full flex-col items-center overflow-y-auto bg-[var(--color-11)] px-6 py-16 lg:hidden"
-          >
-            <button
-              type="button"
-              aria-label={t('header.closeMenu')}
-              onClick={handleCloseMenu}
-              className="absolute right-4 top-3.5 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--color-01)] transition-colors hover:border-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
-            >
-              <X className="h-5 w-5" aria-hidden="true" />
-            </button>
-
-            <div className="my-auto flex w-full max-w-xs flex-col items-center gap-5">
-              <Link
-                to="/"
-                onClick={handleCloseMenu}
-                aria-label="Code & Cafe — Home"
-                className="inline-flex min-h-[44px] items-center"
-              >
-                <BrandLogo variant="horizontal" size="md" />
-              </Link>
-
-              <nav
-                aria-label="Mobile navigation"
-                className="flex w-full flex-col items-center gap-1.5"
-              >
-                {menuMobileList.map((item: HeaderNavItem) => {
-                  const active = isNavItemActive(item.path);
-                  return (
-                    <Link
-                      key={item.path}
-                      to={item.path}
-                      onClick={handleCloseMenu}
-                      aria-current={active ? 'page' : undefined}
-                      className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full px-4 text-base font-medium transition-colors ${
-                        active
-                          ? 'bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
-                          : 'text-[var(--color-01)] hover:bg-[var(--surface-media-placeholder)]'
-                      }`}
-                    >
-                      {item.path === '/cv-studio' && (
-                        <Sparkles
-                          className="h-4 w-4 text-[var(--brand-accent-ink)]"
-                          aria-hidden="true"
-                        />
-                      )}
-                      {item.path === '/interviews' && (
-                        <BriefcaseBusiness
-                          className="h-4 w-4 text-[var(--brand-accent-ink)]"
-                          aria-hidden="true"
-                        />
-                      )}
-                      {item.path === '/messenger' && (
-                        <MessageCircle
-                          className="h-4 w-4 text-[var(--brand-accent-ink)]"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span>{item.name}</span>
-                      {item.path === '/messenger' && chatUnreadCount > 0 && (
-                        <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white">
-                          {chatBadgeText}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
-                {isAuthenticated && currentUsername && (
-                  <Link
-                    to="/$username"
-                    params={{ username: currentUsername }}
-                    onClick={handleCloseMenu}
-                    className="mt-1 inline-flex min-h-[44px] w-full items-center justify-center gap-2 overflow-hidden rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-2 text-sm font-medium text-[var(--color-01)] transition-colors hover:border-[var(--brand-accent-ink)] hover:text-[var(--brand-accent-ink)]"
-                  >
-                    <ChatUserAvatar
-                      user={{
-                        username: currentUsername || '',
-                        fullName: reduxUser.fullName || currentUsername || '',
-                        avatarUrl: reduxUser.avatarImageUrl || '',
-                      }}
-                      fallbackName={
-                        reduxUser.fullName || currentUsername || 'U'
-                      }
-                      size="xs"
-                      className="h-6 w-6 text-[10px]"
-                    />
-                    <span className="truncate">
-                      {t('header.myCv', { username: currentUsername })}
-                    </span>
-                  </Link>
-                )}
-              </nav>
-
-              {isAuthenticated ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={onLogout}
-                  className="min-h-[44px] w-full rounded-full px-6"
-                >
-                  <LogOut className="h-4 w-4" aria-hidden="true" />
-                  <span>{t('header.logout')}</span>
-                </Button>
-              ) : (
-                <Button
-                  asChild
-                  className="min-h-[44px] w-full rounded-full px-6"
-                >
-                  <Link to="/login" onClick={handleCloseMenu}>
-                    {t('header.login')}
-                  </Link>
-                </Button>
-              )}
-
-              <LanguagePickerInline />
-              <ThemePresetPickerInline />
-            </div>
-          </div>,
-          document.body,
-        )}
+      {mounted && showMenu && (
+        <Suspense fallback={null}>
+          <LazyHeaderMobileDrawer
+            menuMobileList={menuMobileList}
+            isNavItemActive={isNavItemActive}
+            chatUnreadCount={chatUnreadCount}
+            chatBadgeText={chatBadgeText}
+            isAuthenticated={isAuthenticated}
+            currentUsername={currentUsername}
+            fullName={reduxUser.fullName}
+            avatarImageUrl={reduxUser.avatarImageUrl}
+            onClose={handleCloseMenu}
+            onLogout={onLogout}
+          />
+        </Suspense>
+      )}
     </>
   );
 });

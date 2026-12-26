@@ -23,7 +23,7 @@
   --about-hairline-strong: var(--border-strong, rgba(60, 60, 67, 0.22));
 
   /* Primary controls synced directly to active site theme accent */
-  --about-primary-bg: var(--color-02, #0071e3);
+  --about-primary-bg: hsl(var(--primary));
   --about-primary-fg: hsl(var(--primary-foreground));
   --about-primary-hover: var(--color-03, #005bb5);
 
@@ -98,7 +98,7 @@
   --about-ink-tertiary: var(--ink-muted, #8e8e93);
   --about-hairline: var(--border-subtle, rgba(255, 255, 255, 0.1));
   --about-hairline-strong: var(--border-strong, rgba(255, 255, 255, 0.2));
-  --about-primary-bg: var(--color-02, #0a84ff);
+  --about-primary-bg: hsl(var(--primary));
   --about-primary-fg: hsl(var(--primary-foreground));
   --about-primary-hover: var(--color-03, #0071e3);
 
@@ -524,7 +524,7 @@
 
 .about-reveal3d {
   --reveal-p: 1;
-  opacity: calc(0.45 + var(--reveal-p, 1) * 0.55);
+  opacity: 1;
   transform: perspective(1200px)
     translate3d(
       0,

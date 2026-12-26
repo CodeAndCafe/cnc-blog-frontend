@@ -522,6 +522,7 @@ export default function BrandLogo({
           />
           {showTagline && (
             <span
+              aria-hidden="true"
               className={cn(
                 'font-medium tracking-wide text-[var(--color-05)]',
                 cfg.tagline,
@@ -559,6 +560,7 @@ export default function BrandLogo({
         />
         {showTagline && (
           <span
+            aria-hidden="true"
             className={cn(
               'mt-0.5 whitespace-nowrap font-medium text-[var(--color-05)]',
               cfg.tagline,

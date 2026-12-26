@@ -38,6 +38,10 @@ import {
   getPostsRequest,
 } from '@/requests/posts';
 import { getDeletePostErrorMessage } from '@/utils/delete-post-error';
+import {
+  applyImageFallbackOnError,
+  buildPostCoverImageProps,
+} from '@/utils/image-opt';
 import { POST_LOCALE_META, resolveLocalizedPost } from '@/utils/post-i18n';
 import {
   canEditPost,
@@ -350,6 +354,30 @@ export default function BlogDetailClient({
   }, [post?.createdAt, post?.updatedAt]);
 
   const coverImageSrc = resolvePostCoverUrl(post?.image);
+  const coverImage = useMemo(
+    () =>
+      coverImageSrc ? buildPostCoverImageProps(coverImageSrc, 'detail') : null,
+    [coverImageSrc],
+  );
+  const [useRawCoverFallback, setUseRawCoverFallback] = useState(false);
+  const coverImgRef = useRef<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    setUseRawCoverFallback(false);
+  }, [coverImageSrc]);
+
+  useEffect(() => {
+    const img = coverImgRef.current;
+    if (
+      img &&
+      coverImage?.isOptimized &&
+      !useRawCoverFallback &&
+      img.complete &&
+      img.naturalWidth === 0
+    ) {
+      setUseRawCoverFallback(true);
+    }
+  }, [coverImage?.isOptimized, useRawCoverFallback]);
 
   const formatDate = (date: string) => {
     return formatEditorialDate(date, i18n.resolvedLanguage || i18n.language);
@@ -398,7 +426,7 @@ export default function BlogDetailClient({
               <Link
                 to="/blogs/$blogId/edit"
                 params={{ blogId: editTargetRef }}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-4 py-2 text-sm font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px]"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-primary/35 bg-primary/[0.06] px-4 py-2 text-sm font-semibold text-[var(--ink-accent)] transition-colors hover:bg-[var(--color-03)] hover:text-[hsl(var(--primary-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px]"
               >
                 <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{t('pages.posts.edit_post')}</span>
@@ -442,23 +470,23 @@ export default function BlogDetailClient({
                         <Link
                           to="/$username"
                           params={{ username: authorUsername }}
-                          className="inline-flex items-center gap-1.5 hover:underline"
+                          className="inline-flex min-h-[24px] items-center gap-1.5 hover:underline"
                         >
                           <ChatUserAvatar
                             user={post?.authorProfile}
                             fallbackName={authorDisplayName}
                             size="xs"
-                            className="h-5 w-5 text-[10px]"
+                            decorative
                           />
                           <span>{authorDisplayName}</span>
                         </Link>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5">
+                        <span className="inline-flex min-h-[24px] items-center gap-1.5">
                           <ChatUserAvatar
                             user={post?.authorProfile}
                             fallbackName={authorDisplayName}
                             size="xs"
-                            className="h-5 w-5 text-[10px]"
+                            decorative
                           />
                           <span>{authorDisplayName}</span>
                         </span>
@@ -522,7 +550,7 @@ export default function BlogDetailClient({
                           title={meta.nativeLabel}
                           className={`inline-flex min-h-[26px] items-center rounded-full px-2.5 text-[11px] font-bold tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                             isCurrent
-                              ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] shadow-sm'
+                              ? 'bg-[var(--color-03)] text-[hsl(var(--primary-foreground))] shadow-sm'
                               : 'text-[var(--color-05)] hover:bg-[var(--surface-card)] hover:text-[var(--color-01)]'
                           }`}
                         >
@@ -591,16 +619,32 @@ export default function BlogDetailClient({
                   variant="detail"
                 />
               )}
-              {coverImageSrc && (
+              {coverImage && (
                 <img
+                  ref={coverImgRef}
                   className="post-cover"
-                  src={coverImageSrc}
+                  src={
+                    useRawCoverFallback
+                      ? coverImage.fallbackSrc
+                      : coverImage.src
+                  }
+                  srcSet={useRawCoverFallback ? undefined : coverImage.srcSet}
+                  sizes={useRawCoverFallback ? undefined : coverImage.sizes}
                   alt={localized.title || t('pages.posts.cover_alt')}
                   width={1200}
                   height={675}
                   loading="eager"
                   decoding="async"
                   fetchPriority="high"
+                  onError={(e) => {
+                    if (coverImage.isOptimized && !useRawCoverFallback) {
+                      applyImageFallbackOnError(
+                        e.currentTarget,
+                        coverImage.fallbackSrc,
+                      );
+                      setUseRawCoverFallback(true);
+                    }
+                  }}
                 />
               )}
               <div

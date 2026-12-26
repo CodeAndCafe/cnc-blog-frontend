@@ -57,6 +57,8 @@ import { setProfileMeta } from '@/store/auth.store';
 import { useTheme } from '@/providers/theme-provider';
 import { getMyCvRequest, saveMyCvRequest } from '@/requests/cv';
 import cvCss from '@/styles/cv.css?url';
+import routesExtraCss from '@/styles/routes-extra.css?url';
+import tokensPresetsCss from '@/styles/tokens-presets.css?url';
 import { isApiError } from '@/utils/error';
 
 import {
@@ -151,6 +153,8 @@ export const Route = createFileRoute('/cv-studio')({
       { name: 'robots', content: 'noindex, nofollow, nocache' },
     ],
     links: [
+      { rel: 'stylesheet', href: routesExtraCss },
+      { rel: 'stylesheet', href: tokensPresetsCss },
       { rel: 'stylesheet', href: quillSnowCss },
       { rel: 'stylesheet', href: cvCss },
     ],

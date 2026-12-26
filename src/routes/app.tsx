@@ -15,6 +15,7 @@ import {
   type IMobileAppLoaderData,
   getMobileAppDataFn,
 } from '@/server/loaders';
+import routesExtraCss from '@/styles/routes-extra.css?url';
 
 const OG_LOCALE_MAP: Record<MobileAppLocale, string> = {
   vi: 'vi_VN',
@@ -63,6 +64,7 @@ export const Route = createFileRoute('/app')({
         height: 630,
         alt: `${SITE_NAME} Mobile App (Android APK)`,
       },
+      extraLinks: [{ rel: 'stylesheet', href: routesExtraCss }],
     });
   },
   component: MobileAppPage,

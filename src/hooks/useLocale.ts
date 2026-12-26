@@ -4,6 +4,8 @@ import { useCallback } from 'react';
 import { useCookies } from 'react-cookie';
 import { useTranslation } from 'react-i18next';
 
+import { changeAppLanguage } from '@/lib/i18n/loader';
+
 export const SUPPORTED_LOCALES = ['vi', 'en', 'ja'] as const;
 export type AppLocale = (typeof SUPPORTED_LOCALES)[number];
 
@@ -43,7 +45,7 @@ export function useLocale() {
         sameSite: 'lax',
       });
       if (i18n.language !== next) {
-        void i18n.changeLanguage(next);
+        void changeAppLanguage(next, i18n);
       }
       if (typeof document !== 'undefined') {
         document.documentElement.lang = next;

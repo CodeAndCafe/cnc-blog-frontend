@@ -13,6 +13,7 @@ export const Route = createFileRoute('/robots.txt')({
           'Disallow: /login',
           'Disallow: /create-account',
           'Disallow: /forgot-password',
+          'Disallow: /reset-password',
           'Disallow: /auth/',
           'Disallow: /cv-studio',
           'Disallow: /new-post',

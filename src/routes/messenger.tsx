@@ -4,6 +4,8 @@ import React, { Suspense } from 'react';
 
 import MessengerWorkspace from '@/components/chat/MessengerWorkspace';
 
+import routesExtraCss from '@/styles/routes-extra.css?url';
+
 type MessengerSearch = {
   c?: string;
 };
@@ -17,6 +19,7 @@ export const Route = createFileRoute('/messenger')({
       { title: 'Messenger | Code & Cafe' },
       { name: 'robots', content: 'noindex, nofollow, nocache' },
     ],
+    links: [{ rel: 'stylesheet', href: routesExtraCss }],
   }),
   component: MessengerPage,
 });

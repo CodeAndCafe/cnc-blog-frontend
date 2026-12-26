@@ -500,13 +500,35 @@
     },
     "forgotPassword": {
       "title": "Reset password",
-      "subtitle": "Enter your email or use the CNC SSO portal to reset your password",
+      "subtitle": "Enter your account email to receive a password reset link",
       "email": "Email",
       "emailPlaceholder": "you@example.com",
-      "submitBtn": "Send reset request",
+      "submitBtn": "Send reset link",
+      "sending": "Sending email...",
+      "sentTitle": "Check your inbox",
+      "sentDesc": "If {{email}} is registered on Code & Cafe, we just sent a password reset link (valid for 30 minutes).",
+      "sendAnother": "Try another email",
+      "invalidEmail": "Please enter a valid email address.",
+      "errorGeneric": "Unable to send the reset request right now. Please try again shortly.",
       "ssoBtn": "Open CNC SSO Portal",
       "backToLogin": "Back to Sign In",
-      "info": "Code & Cafe password resets are managed directly through the CNC SSO portal."
+      "info": "Using CNC SSO? You can also recover your account directly on the CNC SSO portal."
+    },
+    "resetPassword": {
+      "title": "Set a new password",
+      "subtitle": "Enter a new password for your Code & Cafe account",
+      "newPassword": "New password (min 6 characters)",
+      "confirmPassword": "Confirm new password",
+      "submitBtn": "Update password",
+      "submitting": "Updating...",
+      "successTitle": "Password updated",
+      "successDesc": "You can now sign in with your new password.",
+      "goToLogin": "Go to Sign In",
+      "missingToken": "This password reset link is missing a valid token.",
+      "requestNewLink": "Request a new link",
+      "passwordTooShort": "Password must be at least 6 characters.",
+      "passwordMismatch": "Passwords do not match.",
+      "invalidOrExpired": "This reset link is invalid or has expired."
     },
     "sso": {
       "processing": "Completing CNC SSO sign in...",

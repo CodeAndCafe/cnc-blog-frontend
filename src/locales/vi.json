@@ -500,13 +500,35 @@
     },
     "forgotPassword": {
       "title": "Khôi phục mật khẩu",
-      "subtitle": "Nhập email hoặc dùng cổng CNC SSO để đặt lại mật khẩu",
+      "subtitle": "Nhập email tài khoản để nhận liên kết đặt lại mật khẩu",
       "email": "Email",
       "emailPlaceholder": "ban@example.com",
-      "submitBtn": "Gửi yêu cầu đặt lại",
+      "submitBtn": "Gửi liên kết đặt lại",
+      "sending": "Đang gửi email...",
+      "sentTitle": "Kiểm tra hộp thư của bạn",
+      "sentDesc": "Nếu {{email}} đã đăng ký trên Code & Cafe, chúng tôi vừa gửi liên kết đặt lại mật khẩu (hiệu lực 30 phút).",
+      "sendAnother": "Gửi lại với email khác",
+      "invalidEmail": "Vui lòng nhập địa chỉ email hợp lệ.",
+      "errorGeneric": "Không thể gửi yêu cầu lúc này. Vui lòng thử lại sau.",
       "ssoBtn": "Mở cổng CNC SSO",
       "backToLogin": "Quay lại đăng nhập",
-      "info": "Tài khoản Code & Cafe quản lý đặt lại mật khẩu trực tiếp qua CNC SSO."
+      "info": "Dùng tài khoản CNC SSO? Bạn cũng có thể khôi phục trực tiếp tại cổng CNC SSO."
+    },
+    "resetPassword": {
+      "title": "Tạo mật khẩu mới",
+      "subtitle": "Nhập mật khẩu mới cho tài khoản Code & Cafe của bạn",
+      "newPassword": "Mật khẩu mới (tối thiểu 6 ký tự)",
+      "confirmPassword": "Xác nhận mật khẩu mới",
+      "submitBtn": "Cập nhật mật khẩu",
+      "submitting": "Đang cập nhật...",
+      "successTitle": "Đã cập nhật mật khẩu",
+      "successDesc": "Bạn có thể đăng nhập lại bằng mật khẩu mới ngay bây giờ.",
+      "goToLogin": "Đi tới trang đăng nhập",
+      "missingToken": "Liên kết đặt lại mật khẩu không hợp lệ hoặc bị thiếu mã xác thực.",
+      "requestNewLink": "Yêu cầu liên kết mới",
+      "passwordTooShort": "Mật khẩu phải có ít nhất 6 ký tự.",
+      "passwordMismatch": "Mật khẩu xác nhận không khớp.",
+      "invalidOrExpired": "Liên kết đặt lại đã hết hạn hoặc đã được sử dụng."
     },
     "sso": {
       "processing": "Đang hoàn tất đăng nhập CNC SSO...",

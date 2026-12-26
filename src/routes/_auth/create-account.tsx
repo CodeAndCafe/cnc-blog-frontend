@@ -44,6 +44,7 @@ const RESERVED_USERNAMES = new Set([
   'login',
   'create-account',
   'forgot-password',
+  'reset-password',
   'about',
   'new-post',
   'blogs',
@@ -212,14 +213,17 @@ function CreateAccountPage() {
           <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{t('pages.register.backToSite')}</span>
         </Link>
-        <div className="flex justify-center">
+        <div className="flex flex-col items-center">
           <Link
             to="/"
-            aria-label="Code & Cafe — Home"
+            aria-label="Code & Cafe - Home"
             className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
           >
-            <BrandLogo variant="lockup" size="md" showTagline />
+            <BrandLogo variant="lockup" size="md" />
           </Link>
+          <p className="mt-1 text-center text-xs font-medium tracking-wide text-[var(--color-05)] sm:text-sm">
+            Brewing Ideas. Building Futures.
+          </p>
         </div>
       </div>
       <div className="mx-auto mt-6 w-full max-w-sm sm:mt-8">
@@ -262,7 +266,10 @@ function CreateAccountPage() {
               <div className="relative">
                 <Users className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 opacity-70" />
                 <Select>
-                  <SelectTrigger className="w-full pl-10">
+                  <SelectTrigger
+                    aria-label={t('pages.register.genderPlaceholder')}
+                    className="w-full pl-10"
+                  >
                     <SelectValue
                       placeholder={t('pages.register.genderPlaceholder')}
                     />
@@ -286,7 +293,7 @@ function CreateAccountPage() {
                   type="text"
                   required
                   placeholder={t('pages.register.fullName')}
-                  autoComplete="fullName"
+                  autoComplete="name"
                   value={dataCreateAccount.fullName}
                   onChange={(e) => handleChangeInput(e, 'fullName')}
                   className="pl-10"
@@ -321,7 +328,7 @@ function CreateAccountPage() {
                     type="date"
                     required
                     placeholder={t('pages.register.dateOfBirth')}
-                    autoComplete="dateOfBirth"
+                    autoComplete="bday"
                     value={dataCreateAccount.dateOfBirth}
                     onChange={(e) => handleChangeInput(e, 'dateOfBirth')}
                     className="pl-10"
@@ -336,7 +343,7 @@ function CreateAccountPage() {
                   type="password"
                   required
                   placeholder={t('pages.register.password')}
-                  autoComplete="current-password"
+                  autoComplete="new-password"
                   value={dataCreateAccount.password}
                   onChange={(e) => handleChangeInput(e, 'password')}
                   className="pl-10"
@@ -350,7 +357,7 @@ function CreateAccountPage() {
                   type="password"
                   required
                   placeholder={t('pages.register.confirmPassword')}
-                  autoComplete="confirm-password"
+                  autoComplete="new-password"
                   value={dataCreateAccount.confirmPassword}
                   onChange={(e) => handleChangeInput(e, 'confirmPassword')}
                   className="pl-10"
@@ -368,7 +375,7 @@ function CreateAccountPage() {
               <span className="pr-1">{t('pages.register.hasAccount')}</span>
               <Link
                 to="/login"
-                className="inline-flex min-h-[44px] items-center font-medium text-primary hover:underline"
+                className="inline-flex min-h-[44px] items-center font-medium text-[var(--ink-accent)] hover:underline"
               >
                 {t('pages.register.signIn')}
               </Link>

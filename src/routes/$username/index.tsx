@@ -19,6 +19,8 @@ import { JsonLd } from '@/components/seo/JsonLd';
 
 import { type IPublicCvLoaderData, getPublicCvDataFn } from '@/server/loaders';
 import cvCss from '@/styles/cv.css?url';
+import routesExtraCss from '@/styles/routes-extra.css?url';
+import tokensPresetsCss from '@/styles/tokens-presets.css?url';
 
 export const Route = createFileRoute('/$username/')({
   loader: async ({ params }) => {
@@ -58,7 +60,11 @@ export const Route = createFileRoute('/$username/')({
       return buildSeoHead({
         title: 'Profile Not Found',
         noIndex: true,
-        extraLinks: [{ rel: 'stylesheet', href: cvCss }],
+        extraLinks: [
+          { rel: 'stylesheet', href: routesExtraCss },
+          { rel: 'stylesheet', href: tokensPresetsCss },
+          { rel: 'stylesheet', href: cvCss },
+        ],
       });
     }
 
@@ -112,7 +118,11 @@ export const Route = createFileRoute('/$username/')({
       profile: {
         username: canonicalUsername,
       },
-      extraLinks: [{ rel: 'stylesheet', href: cvCss }],
+      extraLinks: [
+        { rel: 'stylesheet', href: routesExtraCss },
+        { rel: 'stylesheet', href: tokensPresetsCss },
+        { rel: 'stylesheet', href: cvCss },
+      ],
     });
   },
   component: PublicCvPage,

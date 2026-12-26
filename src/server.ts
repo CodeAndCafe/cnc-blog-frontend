@@ -1,13 +1,33 @@
 import handler, { createServerEntry } from '@tanstack/react-start/server-entry';
 import { createHash } from 'node:crypto';
 
-const AUTH_SCREENS = new Set(['/login', '/create-account', '/forgot-password']);
+import {
+  buildDocumentCsp,
+  COOP_HEADER_VALUE,
+  createHtmlNonceTransformStream,
+  generateCspNonce,
+  HSTS_HEADER_VALUE,
+  isHttpsRequest,
+  NON_HTML_CSP_VALUE,
+  SAMPLE_CSP_NONCE,
+  SECURITY_HTML_STAMP_VERSION,
+  stampHtmlWithNonce,
+  XFO_HEADER_VALUE,
+} from '@/server/security-headers';
+
+const AUTH_SCREENS = new Set([
+  '/login',
+  '/create-account',
+  '/forgot-password',
+  '/reset-password',
+]);
 const PROTECTED_EXACT = new Set(['/new-post', '/cv-studio', '/interviews']);
 
 const NOINDEX_EXACT = new Set([
   '/login',
   '/create-account',
   '/forgot-password',
+  '/reset-password',
   '/new-post',
   '/cv-studio',
   '/interviews',
@@ -52,7 +72,7 @@ type HandlerFetchOpts = Parameters<typeof handler.fetch>[1];
 
 interface ISsrPageCacheEntry {
   html: string;
-  byteLength: number;
+  stampedByteLength: number;
   etag: string;
   contentType: string;
   freshUntil: number;
@@ -188,12 +208,14 @@ function resolveLocaleFromCookies(cookies: Record<string, string>): string {
   return SUPPORTED_LOCALES.has(base) ? base : 'vi';
 }
 
-function computeWeakEtag(bytes: Uint8Array): string {
+function computeWeakEtag(bytes: Uint8Array, stampedByteLength: number): string {
   const hash = createHash('sha256')
+    .update(SECURITY_HTML_STAMP_VERSION)
+    .update('\n')
     .update(bytes)
     .digest('base64url')
     .slice(0, 24);
-  return `W/"${bytes.byteLength.toString(16)}-${hash}"`;
+  return `W/"${stampedByteLength.toString(16)}-${hash}"`;
 }
 
 function stripWeakPrefix(tag: string): string {
@@ -252,12 +274,14 @@ async function renderAndCacheSsrPage(
     return null;
   }
 
-  const bytes = htmlEncoder.encode(html);
+  const rawBytes = htmlEncoder.encode(html);
+  const sampleStamped = stampHtmlWithNonce(html, SAMPLE_CSP_NONCE);
+  const stampedByteLength = htmlEncoder.encode(sampleStamped).byteLength;
   const now = Date.now();
   const entry: ISsrPageCacheEntry = {
     html,
-    byteLength: bytes.byteLength,
-    etag: computeWeakEtag(bytes),
+    stampedByteLength,
+    etag: computeWeakEtag(rawBytes, stampedByteLength),
     contentType,
     freshUntil: now + policy.freshMs,
     staleUntil: now + policy.staleMs,
@@ -293,6 +317,7 @@ function scheduleSsrRevalidate(
 function buildCachedPageResponse(
   entry: ISsrPageCacheEntry,
   request: Request,
+  url: URL,
   normalizedPath: string,
   policy: ISsrPageCachePolicy,
   hasAuth: boolean,
@@ -311,33 +336,65 @@ function buildCachedPageResponse(
     return withSecurityHeaders(
       new Response(null, { status: 304, headers }),
       normalizedPath,
-      { method: request.method, hasAuth },
+      { method: request.method, hasAuth, request, url },
     );
   }
 
+  // Always stamp a fresh per-request cryptographic nonce onto cached SSR HTML.
+  const nonce = generateCspNonce();
   headers.set('Content-Type', entry.contentType);
+
   if (request.method === 'HEAD') {
-    headers.set('Content-Length', String(entry.byteLength));
+    headers.set('Content-Length', String(entry.stampedByteLength));
     return withSecurityHeaders(
       new Response(null, { status: 200, headers }),
       normalizedPath,
-      { method: 'HEAD', hasAuth },
+      {
+        method: 'HEAD',
+        hasAuth,
+        request,
+        url,
+        nonce,
+        alreadyStamped: true,
+      },
     );
   }
 
+  const stampedHtml = stampHtmlWithNonce(entry.html, nonce);
+  const stampedBytes = htmlEncoder.encode(stampedHtml);
+  headers.set('Content-Length', String(stampedBytes.byteLength));
   return withSecurityHeaders(
-    new Response(entry.html, { status: 200, headers }),
+    new Response(stampedBytes, { status: 200, headers }),
     normalizedPath,
-    { method: 'GET', hasAuth },
+    {
+      method: 'GET',
+      hasAuth,
+      request,
+      url,
+      nonce,
+      alreadyStamped: true,
+    },
   );
+}
+
+interface ISecurityHeaderOpts {
+  method?: string;
+  hasAuth?: boolean;
+  request?: Request;
+  url?: URL;
+  nonce?: string;
+  alreadyStamped?: boolean;
 }
 
 function withSecurityHeaders(
   response: Response,
   normalizedPath: string,
-  opts?: { method?: string; hasAuth?: boolean },
+  opts?: ISecurityHeaderOpts,
 ): Response {
   const headers = new Headers(response.headers);
+  headers.set('Strict-Transport-Security', HSTS_HEADER_VALUE);
+  headers.set('Cross-Origin-Opener-Policy', COOP_HEADER_VALUE);
+  headers.set('X-Frame-Options', XFO_HEADER_VALUE);
   headers.set('X-Content-Type-Options', 'nosniff');
 
   if (
@@ -354,10 +411,13 @@ function withSecurityHeaders(
   }
 
   const contentType = (headers.get('content-type') || '').toLowerCase();
+  const isHtml = contentType.includes('text/html');
+  const isNoBodyStatus = response.status === 304 || response.status === 204;
+
   if (
     (opts?.method === 'GET' || opts?.method === 'HEAD') &&
     response.status === 200 &&
-    contentType.includes('text/html') &&
+    isHtml &&
     !headers.has('cache-control')
   ) {
     const pagePolicy = CACHEABLE_SSR_PAGES.get(normalizedPath);
@@ -385,7 +445,35 @@ function withSecurityHeaders(
     }
   }
 
-  return new Response(response.body, {
+  let body: BodyInit | null = response.body;
+  if (!isNoBodyStatus) {
+    if (isHtml) {
+      const nonce = opts?.nonce ?? generateCspNonce();
+      const isHttps =
+        opts?.request && opts?.url
+          ? isHttpsRequest(opts.request, opts.url)
+          : false;
+      headers.set(
+        'Content-Security-Policy',
+        buildDocumentCsp({ nonce, isHttps }),
+      );
+
+      if (!opts?.alreadyStamped && !headers.has('content-encoding')) {
+        if (opts?.method === 'HEAD') {
+          headers.delete('content-length');
+        } else if (response.body) {
+          headers.delete('content-length');
+          body = response.body.pipeThrough(
+            createHtmlNonceTransformStream(nonce),
+          );
+        }
+      }
+    } else if (!headers.has('content-security-policy')) {
+      headers.set('Content-Security-Policy', NON_HTML_CSP_VALUE);
+    }
+  }
+
+  return new Response(body, {
     status: response.status,
     statusText: response.statusText,
     headers,
@@ -400,9 +488,15 @@ export default createServerEntry({
     const hostname = getEffectiveHostname(request, url);
 
     if (hostname === 'www.codeandcafe.com') {
-      return Response.redirect(
-        `https://codeandcafe.com${pathname}${url.search}`,
-        301,
+      return withSecurityHeaders(
+        new Response(null, {
+          status: 301,
+          headers: {
+            Location: `https://codeandcafe.com${pathname}${url.search}`,
+          },
+        }),
+        normalizedPath,
+        { method: request.method, hasAuth: false, request, url },
       );
     }
 
@@ -423,7 +517,7 @@ export default createServerEntry({
             },
           }),
           normalizedPath,
-          { method: request.method, hasAuth },
+          { method: request.method, hasAuth, request, url },
         );
       }
 
@@ -437,7 +531,7 @@ export default createServerEntry({
             },
           }),
           normalizedPath,
-          { method: request.method, hasAuth },
+          { method: request.method, hasAuth, request, url },
         );
       }
     }
@@ -457,6 +551,7 @@ export default createServerEntry({
         return buildCachedPageResponse(
           cached,
           request,
+          url,
           normalizedPath,
           pagePolicy,
           hasAuth,
@@ -474,6 +569,7 @@ export default createServerEntry({
         return buildCachedPageResponse(
           cached,
           request,
+          url,
           normalizedPath,
           pagePolicy,
           hasAuth,
@@ -492,6 +588,7 @@ export default createServerEntry({
           return buildCachedPageResponse(
             rendered,
             request,
+            url,
             normalizedPath,
             pagePolicy,
             hasAuth,
@@ -505,6 +602,8 @@ export default createServerEntry({
     return withSecurityHeaders(response, normalizedPath, {
       method: request.method,
       hasAuth,
+      request,
+      url,
     });
   },
 });

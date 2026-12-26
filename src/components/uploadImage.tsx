@@ -123,6 +123,7 @@ export default function UploadImage({
         className="file-upload"
         id="picture"
         type="file"
+        aria-label={isAvatar ? 'Upload avatar image' : 'Upload image'}
         onChange={handleUploadImage}
         accept="image/*"
       />

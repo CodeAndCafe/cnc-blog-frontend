@@ -30,3 +30,23 @@ export const refreshRequest = () => {
     .post<ILoginResponse>(API_URL.REFRESH_TOKEN)
     .then((res) => res.data);
 };
+
+export const forgotPasswordRequest = (data: {
+  email: string;
+  locale?: string;
+}) => {
+  return axios
+    .post<{ message: string; sent: boolean }>(API_URL.FORGOT_PASSWORD, data)
+    .then((res) => res.data);
+};
+
+export const resetPasswordRequest = (data: {
+  token: string;
+  password: string;
+  confirmPassword: string;
+  locale?: string;
+}) => {
+  return axios
+    .post<{ message: string }>(API_URL.RESET_PASSWORD, data)
+    .then((res) => res.data);
+};

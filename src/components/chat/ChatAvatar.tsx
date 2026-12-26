@@ -1,8 +1,12 @@
 'use client';
 
 import { Users } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
+import {
+  applyImageFallbackOnError,
+  buildAvatarImageProps,
+} from '@/utils/image-opt';
 import { getAvatarInitials } from '@/utils/realtimeUi';
 import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
 
@@ -13,6 +17,7 @@ interface UserAvatarProps {
   fallbackName?: string;
   size?: 'xs' | 'sm' | 'md' | 'lg';
   showOnlineDot?: boolean;
+  decorative?: boolean;
   className?: string;
 }
 
@@ -45,9 +50,9 @@ export function ChatUserAvatar({
   fallbackName = 'Người dùng',
   size = 'md',
   showOnlineDot = false,
+  decorative = false,
   className = '',
 }: UserAvatarProps) {
-  const [imgFailed, setImgFailed] = useState(false);
   const resolvedUrl = resolveMediaUrl(user?.avatarUrl);
   const displayName =
     (user?.nickname || '').trim() ||
@@ -58,27 +63,61 @@ export function ChatUserAvatar({
   const sizeClass = SIZE_CLASSES[size];
   const sizePx = SIZE_PX[size];
   const dotSizeClass = ONLINE_DOT_CLASSES[size];
+  const avatarImage = useMemo(
+    () => (resolvedUrl ? buildAvatarImageProps(resolvedUrl, sizePx) : null),
+    [resolvedUrl, sizePx],
+  );
+  const [imgStage, setImgStage] = useState<'optimized' | 'raw' | 'failed'>(
+    'optimized',
+  );
+  const imgRef = useRef<HTMLImageElement | null>(null);
 
   useEffect(() => {
-    setImgFailed(false);
-  }, [resolvedUrl]);
+    setImgStage('optimized');
+  }, [resolvedUrl, sizePx]);
+
+  useEffect(() => {
+    const img = imgRef.current;
+    if (
+      img &&
+      avatarImage?.isOptimized &&
+      imgStage === 'optimized' &&
+      img.complete &&
+      img.naturalWidth === 0
+    ) {
+      setImgStage('raw');
+    }
+  }, [avatarImage?.isOptimized, imgStage]);
+
+  const useOptimized =
+    Boolean(avatarImage?.isOptimized) && imgStage === 'optimized';
 
   const avatarNode =
-    resolvedUrl && !imgFailed ? (
+    avatarImage && imgStage !== 'failed' ? (
       <img
-        src={resolvedUrl}
-        alt={displayName}
+        ref={imgRef}
+        src={useOptimized ? avatarImage.src : avatarImage.fallbackSrc}
+        srcSet={useOptimized ? avatarImage.srcSet : undefined}
+        sizes={useOptimized ? avatarImage.sizes : undefined}
+        alt={decorative ? '' : displayName}
         width={sizePx}
         height={sizePx}
         loading="lazy"
         decoding="async"
-        onError={() => setImgFailed(true)}
+        onError={(e) => {
+          if (useOptimized) {
+            applyImageFallbackOnError(e.currentTarget, avatarImage.fallbackSrc);
+            setImgStage('raw');
+            return;
+          }
+          setImgStage('failed');
+        }}
         className={`shrink-0 rounded-full border border-foreground/20 object-cover ${sizeClass} ${showOnlineDot ? '' : className}`}
       />
     ) : (
       <span
         aria-hidden="true"
-        className={`inline-flex shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/15 font-bold text-[var(--color-02)] ${sizeClass} ${showOnlineDot ? '' : className}`}
+        className={`inline-flex shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/[0.08] font-bold text-[var(--ink-accent)] ${sizeClass} ${showOnlineDot ? '' : className}`}
       >
         {initials}
       </span>
@@ -116,18 +155,41 @@ export function ChatConversationAvatar({
   showOnlineDot = false,
   className = '',
 }: ConversationAvatarProps) {
-  const [groupImgFailed, setGroupImgFailed] = useState(false);
+  const [groupImgStage, setGroupImgStage] = useState<
+    'optimized' | 'raw' | 'failed'
+  >('optimized');
+  const groupImgRef = useRef<HTMLImageElement | null>(null);
   const resolvedGroupAvatarUrl =
     conversation.kind === 'group'
       ? resolveMediaUrl(conversation.avatarUrl)
       : '';
-
-  useEffect(() => {
-    setGroupImgFailed(false);
-  }, [resolvedGroupAvatarUrl]);
-
   const sizeClass = SIZE_CLASSES[size];
   const sizePx = SIZE_PX[size];
+  const groupAvatarImage = useMemo(
+    () =>
+      resolvedGroupAvatarUrl
+        ? buildAvatarImageProps(resolvedGroupAvatarUrl, sizePx)
+        : null,
+    [resolvedGroupAvatarUrl, sizePx],
+  );
+
+  useEffect(() => {
+    setGroupImgStage('optimized');
+  }, [resolvedGroupAvatarUrl, sizePx]);
+
+  useEffect(() => {
+    const img = groupImgRef.current;
+    if (
+      img &&
+      groupAvatarImage?.isOptimized &&
+      groupImgStage === 'optimized' &&
+      img.complete &&
+      img.naturalWidth === 0
+    ) {
+      setGroupImgStage('raw');
+    }
+  }, [groupAvatarImage?.isOptimized, groupImgStage]);
+
   const iconSize =
     size === 'xs'
       ? 'h-3 w-3'
@@ -138,17 +200,37 @@ export function ChatConversationAvatar({
           : 'h-4 w-4';
 
   if (conversation.kind === 'group') {
-    if (resolvedGroupAvatarUrl && !groupImgFailed) {
+    const useOptimizedGroup =
+      Boolean(groupAvatarImage?.isOptimized) && groupImgStage === 'optimized';
+
+    if (groupAvatarImage && groupImgStage !== 'failed') {
       return (
         <div className="relative inline-flex shrink-0">
           <img
-            src={resolvedGroupAvatarUrl}
+            ref={groupImgRef}
+            src={
+              useOptimizedGroup
+                ? groupAvatarImage.src
+                : groupAvatarImage.fallbackSrc
+            }
+            srcSet={useOptimizedGroup ? groupAvatarImage.srcSet : undefined}
+            sizes={useOptimizedGroup ? groupAvatarImage.sizes : undefined}
             alt={conversation.title || 'Nhóm chat'}
             width={sizePx}
             height={sizePx}
             loading="lazy"
             decoding="async"
-            onError={() => setGroupImgFailed(true)}
+            onError={(e) => {
+              if (useOptimizedGroup) {
+                applyImageFallbackOnError(
+                  e.currentTarget,
+                  groupAvatarImage.fallbackSrc,
+                );
+                setGroupImgStage('raw');
+                return;
+              }
+              setGroupImgStage('failed');
+            }}
             className={`shrink-0 rounded-full border border-primary/30 object-cover ${sizeClass} ${className}`}
           />
         </div>

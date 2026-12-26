@@ -6,6 +6,7 @@ import { requireAuthGuard } from '@/lib/auth-guard';
 import PostEditor from '@/components/posts/PostEditor';
 
 import newPostCss from '@/styles/new-post.css?url';
+import routesExtraCss from '@/styles/routes-extra.css?url';
 
 type NewPostSearch = {
   edit?: string;
@@ -36,6 +37,7 @@ export const Route = createFileRoute('/new-post')({
       { name: 'robots', content: 'noindex, nofollow, nocache' },
     ],
     links: [
+      { rel: 'stylesheet', href: routesExtraCss },
       { rel: 'stylesheet', href: quillSnowCss },
       { rel: 'stylesheet', href: newPostCss },
     ],

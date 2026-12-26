@@ -94,7 +94,7 @@ const PostShareActions = React.memo(function PostShareActions({
           className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-foreground/20 bg-[var(--color-11)] px-4 py-3 shadow-sm ${className}`}
         >
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-02)]">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-accent)]">
               {t('chat.shareSectionTitle')}
             </p>
             <p className="mt-0.5 truncate text-xs text-[var(--color-05)]">
@@ -110,9 +110,9 @@ const PostShareActions = React.memo(function PostShareActions({
               type="button"
               onClick={handleOpenExternalShare}
               data-share-trigger="external"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3.5 py-2 text-xs font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px]"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-primary/35 bg-primary/[0.06] px-3.5 py-2 text-xs font-semibold text-[var(--ink-accent)] transition-colors hover:bg-[var(--color-03)] hover:text-[hsl(var(--primary-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px]"
             >
-              <Share2 className="h-3.5 w-3.5 shrink-0" />
+              <Share2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="whitespace-nowrap">{t('share.button')}</span>
             </button>
 
@@ -120,12 +120,18 @@ const PostShareActions = React.memo(function PostShareActions({
               type="button"
               disabled={isDmLoading}
               onClick={(e) => void handleDmAuthorClick(e)}
-              className="inline-flex min-h-[40px] min-w-0 max-w-full items-center gap-1.5 rounded-full bg-[var(--color-02)] px-3.5 py-2 text-xs font-semibold text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[34px]"
+              className="inline-flex min-h-[40px] min-w-0 max-w-full items-center gap-1.5 rounded-full bg-[var(--color-03)] px-3.5 py-2 text-xs font-semibold text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[34px]"
             >
               {isDmLoading ? (
-                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                <Loader2
+                  className="h-3.5 w-3.5 shrink-0 animate-spin"
+                  aria-hidden="true"
+                />
               ) : (
-                <MessageCircle className="h-3.5 w-3.5 shrink-0" />
+                <MessageCircle
+                  className="h-3.5 w-3.5 shrink-0"
+                  aria-hidden="true"
+                />
               )}
               <span className="max-w-full truncate">
                 {authorUsername
@@ -151,9 +157,9 @@ const PostShareActions = React.memo(function PostShareActions({
           type="button"
           onClick={handleOpenExternalShare}
           data-share-trigger="external"
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-foreground/25 bg-[var(--color-11)] px-3 py-2 text-[11px] font-semibold text-[var(--color-01)] transition-colors hover:border-[var(--color-02)] hover:bg-primary/10 hover:text-[var(--color-02)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-foreground/25 bg-[var(--color-11)] px-3 py-2 text-[11px] font-semibold text-[var(--color-01)] transition-colors hover:border-[var(--ink-accent)] hover:bg-primary/[0.06] hover:text-[var(--ink-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
         >
-          <Share2 className="h-3 w-3 shrink-0" />
+          <Share2 className="h-3 w-3 shrink-0" aria-hidden="true" />
           <span className="whitespace-nowrap">{t('share.button')}</span>
         </button>
 
@@ -166,12 +172,15 @@ const PostShareActions = React.memo(function PostShareActions({
               ? t('chat.dmAuthorFull', { username: authorUsername })
               : t('chat.dmAuthor')
           }
-          className="inline-flex min-h-[40px] min-w-0 max-w-full items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-2 text-[11px] font-semibold text-[var(--color-02)] transition-colors hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
+          className="inline-flex min-h-[40px] min-w-0 max-w-full items-center gap-1.5 rounded-full border border-primary/35 bg-primary/[0.06] px-3 py-2 text-[11px] font-semibold text-[var(--ink-accent)] transition-colors hover:bg-[var(--color-03)] hover:text-[hsl(var(--primary-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
         >
           {isDmLoading ? (
-            <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
+            <Loader2
+              className="h-3 w-3 shrink-0 animate-spin"
+              aria-hidden="true"
+            />
           ) : (
-            <MessageCircle className="h-3 w-3 shrink-0" />
+            <MessageCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
           )}
           <span className="max-w-full truncate">{t('chat.dmAuthor')}</span>
         </button>

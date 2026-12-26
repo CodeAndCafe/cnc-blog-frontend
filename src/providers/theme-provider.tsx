@@ -24,6 +24,8 @@ import {
   msUntilNextLocalMidnight,
 } from '@/lib/winter-season';
 
+import { ensureThemePresetsStylesheet } from '@/styles/stylesheet-loader';
+
 export type Theme = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
 
@@ -182,6 +184,10 @@ function applyDocumentTheme(
 ): void {
   if (typeof document === 'undefined' || attribute !== 'class') {
     return;
+  }
+
+  if (preset !== DEFAULT_THEME_PRESET) {
+    ensureThemePresetsStylesheet();
   }
 
   const root = document.documentElement;

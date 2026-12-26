@@ -1,8 +1,11 @@
 'use client';
 
+import { useLocation } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useCookies } from 'react-cookie';
 import { useTranslation } from 'react-i18next';
+
+import { changeAppLanguage, ensureLocaleLoaded } from '@/lib/i18n/loader';
 
 const SUPPORTED_HTML_LANGS = new Set(['vi', 'en', 'ja']);
 
@@ -10,12 +13,13 @@ function normalizeHtmlLang(raw?: string | null): string | null {
   if (!raw || typeof raw !== 'string') {
     return null;
   }
-  const base = raw.trim().toLowerCase().split('-')[0];
+  const base = raw.trim().toLowerCase().split(/[-_]/)[0];
   return SUPPORTED_HTML_LANGS.has(base) ? base : null;
 }
 
 export function I18nClient({ children }: { children: React.ReactNode }) {
   const { i18n } = useTranslation();
+  const pathname = useLocation({ select: (location) => location.pathname });
   const [cookies] = useCookies(['locale', 'i18next', 'NEXT_LOCALE']);
   const cookieLang = normalizeHtmlLang(
     cookies.locale || cookies.i18next || cookies.NEXT_LOCALE,
@@ -23,7 +27,7 @@ export function I18nClient({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (cookieLang && i18n.language !== cookieLang) {
-      void i18n.changeLanguage(cookieLang);
+      void changeAppLanguage(cookieLang, i18n);
     }
 
     const activeLang =
@@ -33,7 +37,11 @@ export function I18nClient({ children }: { children: React.ReactNode }) {
     if (document.documentElement.lang !== activeLang) {
       document.documentElement.lang = activeLang;
     }
-  }, [cookieLang, i18n]);
+
+    if (pathname !== '/') {
+      void ensureLocaleLoaded(activeLang, i18n);
+    }
+  }, [cookieLang, i18n, pathname]);
 
   useEffect(() => {
     const syncDocumentLang = (lng?: string) => {

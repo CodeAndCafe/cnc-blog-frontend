@@ -1,3 +1,5 @@
+import interLatinWoff2 from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
+import interVietnameseWoff2 from '@fontsource-variable/inter/files/inter-vietnamese-wght-normal.woff2?url';
 import {
   type ErrorComponentProps,
   createRootRoute,
@@ -5,11 +7,14 @@ import {
   Link,
   Outlet,
   Scripts,
+  useLocation,
 } from '@tanstack/react-router';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import ssrAppCssInline from 'virtual:app-css-inline';
 
+import { ensureLocaleLoaded, getSsrLocaleSeed } from '@/lib/i18n/loader';
 import { buildWebSiteOrganizationJsonLd } from '@/lib/seo/jsonld';
 import {
   DEFAULT_SITE_URL,
@@ -27,11 +32,32 @@ import {
   type IRootShellLoaderData,
   getRootShellDataFn,
 } from '@/server/loaders';
-import appCss from '@/styles/app.css?url';
+import appCssUrl from '@/styles/app.css?url';
+import tokensPresetsCssUrl from '@/styles/tokens-presets.css?url';
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('theme');var d=t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var p=localStorage.getItem('themePreset');var valid={ 'apple-glass':1,'espresso-roast':1,'cyber-indigo':1,'matcha-zen':1,'nordic-aurora':1,'rose-noir':1,'catppuccin':1,'tokyo-night':1,'dracula':1,'gruvbox':1,'solarized':1,'kanagawa':1,'monokai-pro':1,'geist-mono':1 };var preset=valid[p]?p:'apple-glass';var r=document.documentElement;if(d){r.classList.add('dark');}else{r.classList.remove('dark');}r.setAttribute('data-theme-preset',preset);r.style.colorScheme=d?'dark':'light';}catch(e){}})();`;
+const DEFAULT_API_PRECONNECT_ORIGIN = 'https://api.codeandcafe.com';
+
+function parseHttpOrigin(raw?: string): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.origin;
+    }
+  } catch {
+    // Ignore malformed URLs and fall back cleanly
+  }
+  return null;
+}
+
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('theme');var d=t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var p=localStorage.getItem('themePreset');var valid={'apple-glass':1,'espresso-roast':1,'cyber-indigo':1,'matcha-zen':1,'nordic-aurora':1,'rose-noir':1,'catppuccin':1,'tokyo-night':1,'dracula':1,'gruvbox':1,'solarized':1,'kanagawa':1,'monokai-pro':1,'geist-mono':1};var preset=valid[p]?p:'apple-glass';var r=document.documentElement;if(d){r.classList.add('dark');}else{r.classList.remove('dark');}r.setAttribute('data-theme-preset',preset);r.style.colorScheme=d?'dark':'light';if(preset!=='apple-glass'&&!document.getElementById('cnc-theme-presets-css')){var l=document.createElement('link');l.id='cnc-theme-presets-css';l.rel='stylesheet';l.href=${JSON.stringify(tokensPresetsCssUrl)};document.head.appendChild(l);}}catch(e){}})();`;
 
 export const Route = createRootRoute({
+  beforeLoad: async ({ location }) => {
+    if (typeof window !== 'undefined' && location.pathname !== '/') {
+      await ensureLocaleLoaded();
+    }
+  },
   loader: () => getRootShellDataFn(),
   staleTime: Infinity,
   shouldReload: false,
@@ -42,6 +68,20 @@ export const Route = createRootRoute({
       SITE_METADATA_BY_LOCALE[locale] || SITE_METADATA_BY_LOCALE.vi;
     const defaultTitle = localeMeta.title;
     const defaultDesc = localeMeta.description;
+    const apiPreconnectOrigin =
+      parseHttpOrigin(data?.runtimeConfig?.apiUrl) ??
+      DEFAULT_API_PRECONNECT_ORIGIN;
+    const siteOrigin = parseHttpOrigin(data?.siteUrl || DEFAULT_SITE_URL);
+    const apiPreconnectLinks =
+      apiPreconnectOrigin && apiPreconnectOrigin !== siteOrigin
+        ? [
+            {
+              rel: 'preconnect',
+              href: apiPreconnectOrigin,
+              crossOrigin: 'anonymous' as const,
+            },
+          ]
+        : [];
     return {
       meta: [
         { charSet: 'utf-8' },
@@ -80,7 +120,24 @@ export const Route = createRootRoute({
         { name: 'twitter:description', content: defaultDesc },
       ],
       links: [
-        { rel: 'stylesheet', href: appCss },
+        ...apiPreconnectLinks,
+        {
+          rel: 'preload',
+          as: 'font',
+          type: 'font/woff2',
+          href: interLatinWoff2,
+          crossOrigin: 'anonymous',
+        },
+        {
+          rel: 'preload',
+          as: 'font',
+          type: 'font/woff2',
+          href: interVietnameseWoff2,
+          crossOrigin: 'anonymous',
+        },
+        ...(import.meta.env.DEV
+          ? [{ rel: 'stylesheet', href: appCssUrl }]
+          : []),
         { rel: 'icon', href: '/favicon.ico', sizes: 'any' },
         { rel: 'icon', type: 'image/png', href: '/icon.png' },
         { rel: 'apple-touch-icon', href: '/apple-icon.png' },
@@ -102,19 +159,55 @@ export const Route = createRootRoute({
 
 function RootShell({ children }: { children: React.ReactNode }) {
   const loaderData = Route.useLoaderData() as IRootShellLoaderData | undefined;
+  const pathname = useLocation({ select: (location) => location.pathname });
   const initialLang = loaderData?.initialLang ?? 'vi';
   const siteUrl = loaderData?.siteUrl ?? DEFAULT_SITE_URL;
   const runtimeConfig = loaderData?.runtimeConfig ?? {};
 
-  const runtimeConfigScript = `window.__CNC_RUNTIME_CONFIG__=window.__CNC_RUNTIME_CONFIG__||${serializeJsonLd(
-    runtimeConfig,
-  )};`;
+  const [inlineAppCss] = useState<string>(() => {
+    if (import.meta.env.DEV) {
+      return '';
+    }
+    if (typeof document !== 'undefined') {
+      return document.getElementById('cnc-app-css')?.textContent ?? '';
+    }
+    return ssrAppCssInline;
+  });
+
+  const [bootstrapScript] = useState<string>(() => {
+    if (typeof document !== 'undefined') {
+      const existing = document.getElementById(
+        'cnc-bootstrap-script',
+      )?.textContent;
+      if (existing) {
+        return existing;
+      }
+    }
+    const base = `window.__CNC_RUNTIME_CONFIG__=window.__CNC_RUNTIME_CONFIG__||${serializeJsonLd(
+      runtimeConfig,
+    )};`;
+    const localeSeed = getSsrLocaleSeed(initialLang, pathname);
+    if (!localeSeed) {
+      return base;
+    }
+    return `${base}window.__CNC_I18N_SEED__=${serializeJsonLd(localeSeed)};`;
+  });
 
   return (
     <html lang={initialLang} suppressHydrationWarning>
       <head>
         <HeadContent />
-        <script dangerouslySetInnerHTML={{ __html: runtimeConfigScript }} />
+        {!import.meta.env.DEV && inlineAppCss && (
+          <style
+            id="cnc-app-css"
+            dangerouslySetInnerHTML={{ __html: inlineAppCss }}
+          />
+        )}
+        <script
+          id="cnc-bootstrap-script"
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: bootstrapScript }}
+        />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="font-sans antialiased">

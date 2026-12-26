@@ -24,6 +24,8 @@ import {
   type IBlogDetailLoaderData,
   getBlogDetailDataFn,
 } from '@/server/loaders';
+import blogDetailCss from '@/styles/pages/blog-detail.css?url';
+import routesExtraCss from '@/styles/routes-extra.css?url';
 import { POST_LOCALE_META, resolveLocalizedPost } from '@/utils/post-i18n';
 
 import type { IPostItemDetail } from '@/types/model/posts';
@@ -55,6 +57,10 @@ export const Route = createFileRoute('/blogs/$blogId/')({
       return buildSeoHead({
         title: !data || data.status === 404 ? 'Article Not Found' : 'Article',
         noIndex: true,
+        extraLinks: [
+          { rel: 'stylesheet', href: routesExtraCss },
+          { rel: 'stylesheet', href: blogDetailCss },
+        ],
       });
     }
 
@@ -129,6 +135,10 @@ export const Route = createFileRoute('/blogs/$blogId/')({
         authors: [authorName],
         tags: categories.length > 0 ? categories : undefined,
       },
+      extraLinks: [
+        { rel: 'stylesheet', href: routesExtraCss },
+        { rel: 'stylesheet', href: blogDetailCss },
+      ],
     });
   },
   component: BlogDetailPage,

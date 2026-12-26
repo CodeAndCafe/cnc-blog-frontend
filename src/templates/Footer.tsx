@@ -14,7 +14,7 @@ export default function Footer() {
         <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
           <Link
             to="/"
-            aria-label="Code & Cafe — Home"
+            aria-label="Code & Cafe - Home"
             className="inline-flex min-h-[44px] items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
           >
             <BrandLogo variant="horizontal" size="sm" />

@@ -172,7 +172,7 @@ const LanguageSwitcher = React.memo(function LanguageSwitcher({
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`${t('common.language.switchAria')} (${activeOption.nativeLabel})`}
+        aria-label={`${activeOption.shortLabel} - ${t('common.language.switchAria')} (${activeOption.nativeLabel})`}
         title={`${t('common.language.label')}: ${activeOption.nativeLabel}`}
         onClick={() => setOpen((prev) => !prev)}
         className={

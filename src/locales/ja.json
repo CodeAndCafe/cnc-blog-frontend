@@ -500,13 +500,35 @@
     },
     "forgotPassword": {
       "title": "パスワードのリセット",
-      "subtitle": "メールアドレスを入力するか、CNC SSO ポータルから再設定してください",
+      "subtitle": "登録メールアドレスを入力して再設定リンクを受け取ってください",
       "email": "メールアドレス",
       "emailPlaceholder": "you@example.com",
-      "submitBtn": "リセットをリクエスト",
+      "submitBtn": "再設定リンクを送信",
+      "sending": "送信中...",
+      "sentTitle": "メールをご確認ください",
+      "sentDesc": "{{email}} が登録されている場合、30分間有効なパスワード再設定リンクを送信しました。",
+      "sendAnother": "別のメールアドレスで再送信",
+      "invalidEmail": "有効なメールアドレスを入力してください。",
+      "errorGeneric": "現在リクエストを送信できません。しばらくしてから再度お試しください。",
       "ssoBtn": "CNC SSO ポータルを開く",
       "backToLogin": "ログインに戻る",
-      "info": "Code & Cafe のパスワード再設定は CNC SSO ポータルで管理されています。"
+      "info": "CNC SSO アカウントの場合は、CNC SSO ポータルからも復旧できます。"
+    },
+    "resetPassword": {
+      "title": "新しいパスワードを設定",
+      "subtitle": "Code & Cafe アカウントの新しいパスワードを入力してください",
+      "newPassword": "新しいパスワード (6文字以上)",
+      "confirmPassword": "新しいパスワード (確認)",
+      "submitBtn": "パスワードを更新",
+      "submitting": "更新中...",
+      "successTitle": "パスワードを更新しました",
+      "successDesc": "新しいパスワードでログインできます。",
+      "goToLogin": "ログイン画面へ",
+      "missingToken": "パスワード再設定リンクに有効なトークンが含まれていません。",
+      "requestNewLink": "新しいリンクをリクエスト",
+      "passwordTooShort": "パスワードは6文字以上で入力してください。",
+      "passwordMismatch": "確認用パスワードが一致しません。",
+      "invalidOrExpired": "再設定リンクが無効か、有効期限が切れています。"
     },
     "sso": {
       "processing": "CNC SSO ログインを完了しています...",
