@@ -347,7 +347,7 @@ function getTargetFlakeCount(width: number): number {
 }
 
 const WinterSnowfall = React.memo(function WinterSnowfall() {
-  const { snowfallEnabled, resolvedTheme } = useTheme();
+  const { isWinterSeason, snowfallEnabled, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -396,7 +396,8 @@ const WinterSnowfall = React.memo(function WinterSnowfall() {
     spriteThemeDarkRef.current = isDarkTheme;
   }, [isDarkTheme]);
 
-  const shouldRender = mounted && snowfallEnabled && !prefersReducedMotion;
+  const shouldRender =
+    mounted && isWinterSeason && snowfallEnabled && !prefersReducedMotion;
 
   useEffect(() => {
     if (!shouldRender || typeof window === 'undefined') {

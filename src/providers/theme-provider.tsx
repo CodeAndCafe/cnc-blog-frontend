@@ -19,6 +19,10 @@ import {
   THEME_PRESET_STORAGE_KEY,
   THEME_PRESETS,
 } from '@/lib/theme-presets';
+import {
+  isWinterSnowSeason,
+  msUntilNextLocalMidnight,
+} from '@/lib/winter-season';
 
 export type Theme = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
@@ -45,6 +49,7 @@ export interface UseThemeResult {
   preset: ThemePresetId;
   setPreset: (preset: ThemePresetId) => void;
   presets: readonly ThemePresetMeta[];
+  isWinterSeason: boolean;
   snowfallEnabled: boolean;
   setSnowfallEnabled: (enabled: boolean) => void;
 }
@@ -226,6 +231,7 @@ export function ThemeProvider({
   const [snowfallEnabled, setSnowfallEnabledState] = useState<boolean>(
     defaultSnowfallEnabled,
   );
+  const [isWinterSeason, setIsWinterSeason] = useState<boolean>(false);
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>('light');
   const [mounted, setMounted] = useState(false);
 
@@ -237,6 +243,7 @@ export function ThemeProvider({
       setSnowfallEnabledState(
         readStoredSnowfall(snowfallStorageKey, defaultSnowfallEnabled),
       );
+      setIsWinterSeason(isWinterSnowSeason());
       setSystemTheme(getSystemTheme());
     });
 
@@ -288,6 +295,48 @@ export function ThemeProvider({
     snowfallStorageKey,
     storageKey,
   ]);
+
+  useEffect(() => {
+    if (!mounted || typeof window === 'undefined') {
+      return;
+    }
+
+    let timeoutId: number | null = null;
+
+    const syncSeason = () => {
+      const next = isWinterSnowSeason();
+      startTransition(() => {
+        setIsWinterSeason((prev) => (prev === next ? prev : next));
+      });
+    };
+
+    const scheduleMidnightSync = () => {
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId);
+      }
+      timeoutId = window.setTimeout(() => {
+        syncSeason();
+        scheduleMidnightSync();
+      }, msUntilNextLocalMidnight());
+    };
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        syncSeason();
+        scheduleMidnightSync();
+      }
+    };
+
+    scheduleMidnightSync();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId);
+      }
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [mounted]);
 
   const resolvedTheme: ResolvedTheme | undefined = useMemo(() => {
     if (!mounted) {
@@ -400,11 +449,13 @@ export function ThemeProvider({
       preset,
       setPreset,
       presets: THEME_PRESETS,
+      isWinterSeason,
       snowfallEnabled,
       setSnowfallEnabled,
     }),
     [
       enableSystem,
+      isWinterSeason,
       preset,
       resolvedTheme,
       setPreset,
@@ -433,6 +484,7 @@ export function useTheme(): UseThemeResult {
       preset: DEFAULT_THEME_PRESET,
       setPreset: () => {},
       presets: THEME_PRESETS,
+      isWinterSeason: false,
       snowfallEnabled: true,
       setSnowfallEnabled: () => {},
     };

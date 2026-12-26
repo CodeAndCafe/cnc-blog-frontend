@@ -476,7 +476,8 @@ export default function BrandLogo({
 }: BrandLogoProps) {
   const theme = useTheme();
   const showWinterSnow =
-    variant !== 'monochrome' && (winterSnow ?? Boolean(theme?.snowfallEnabled));
+    variant !== 'monochrome' &&
+    (winterSnow ?? Boolean(theme?.isWinterSeason && theme?.snowfallEnabled));
 
   if (variant === 'mark') {
     return (

@@ -34,16 +34,16 @@ export const ANDROID_RELEASE_LATEST_APK_URL = `${ANDROID_RELEASE_BASE_URL}/codea
 export const FALLBACK_MOBILE_RELEASE: IMobileAppRelease = {
   appName: 'Code & Cafe',
   packageId: 'com.codeandcafe.blog',
-  versionName: '1.2.3',
-  versionCode: 9,
-  releaseDate: '2026-12-25',
-  publishedAt: '2026-12-25T18:27:58Z',
-  fileName: 'codeandcafe-v1.2.3-release.apk',
-  downloadUrl: `${ANDROID_RELEASE_BASE_URL}/codeandcafe-v1.2.3-release.apk`,
+  versionName: '1.2.4',
+  versionCode: 10,
+  releaseDate: '2026-12-26',
+  publishedAt: '2026-12-26T05:35:24Z',
+  fileName: 'codeandcafe-v1.2.4-release.apk',
+  downloadUrl: `${ANDROID_RELEASE_BASE_URL}/codeandcafe-v1.2.4-release.apk`,
   latestUrl: ANDROID_RELEASE_LATEST_APK_URL,
   manifestUrl: ANDROID_RELEASE_MANIFEST_URL,
-  sizeBytes: 2_196_732,
-  sha256: '23ce362df50c90dfe5d066e35230bc6169b6db095554d72f1eb4501b1993d10d',
+  sizeBytes: 2_202_204,
+  sha256: '54ea0a20892373e3644458d3f41198391a92bdb23fa35a886775d4cf2ce81b0e',
   signerSha256:
     '97ec485240d2156ff3c6ae3cbef002cc3cd5f86c9f00868ace04414db22dfa04',
   minSdk: 26,
@@ -52,22 +52,22 @@ export const FALLBACK_MOBILE_RELEASE: IMobileAppRelease = {
   signingSchemes: ['v1', 'v2', 'v3'],
   changelog: {
     vi: [
-      'Thêm hiệu ứng Tuyết rơi mùa đông nhẹ nhàng trên toàn giao diện ứng dụng, có nút bật/tắt ngay trong trang Cá nhân và tự động tôn trọng tùy chọn giảm chuyển động của hệ thống.',
-      'Nâng cấp khay chọn emoji và nhãn dán trong khung chat sang dạng hiển thị trực tiếp khớp đúng chiều cao bàn phím Android, giúp chuyển đổi mượt giữa nhập chữ, emoji và nhãn dán mà không che khuất tin nhắn.',
-      'Đồng bộ màn hình Giới thiệu, chuỗi đa ngôn ngữ và thông tin hệ thống cùng phiên bản web.',
-      'Tiếp tục hỗ trợ nhấn giữ tin nhắn để thả reaction, trạng thái Online realtime, cuộc gọi video HD LiveKit, bong bóng chat Android tối đa 3 hội thoại và 14 bộ theme Sáng/Tối.',
+      'Tinh chỉnh hiệu ứng Tuyết rơi mùa đông với bông tuyết tinh thể 6 cánh sắc nét, cân đối mật độ và tương phản xanh băng rõ ràng trên cả giao diện Sáng lẫn Tối mà không che nội dung.',
+      'Thêm lớp tuyết đọng tinh tế trên logo và chữ Code & Cafe, đồng bộ theo cài đặt bật/tắt tuyết rơi của người dùng.',
+      'Tự động kích hoạt giao diện mùa đông hằng năm theo lịch từ 10/12 đến hết 06/01 và tự ẩn gọn ngoài mùa mà vẫn giữ nguyên lựa chọn đã lưu.',
+      'Tiếp tục hỗ trợ khay emoji/nhãn dán khớp chiều cao bàn phím Android, nhấn giữ thả reaction, trạng thái Online realtime, gọi video HD LiveKit, bong bóng chat Android và 14 bộ theme Sáng/Tối.',
     ],
     en: [
-      'Added a gentle Winter Snowfall UI overlay across the app with a quick toggle in Profile settings and automatic support for the system reduced-motion preference.',
-      'Upgraded the chat emoji and sticker picker to an inline tray matched to the live Android keyboard height, allowing smooth switching between typing, emojis, and stickers without covering messages.',
-      'Synced the About screen, multilingual strings, and backend telemetry labels with the web app.',
-      'Includes long-press floating reactions, real-time online presence, LiveKit HD voice/video calls, up to 3 concurrent Android Chat Bubbles, 44 shared stickers, and 14 synced Light/Dark themes.',
+      'Refined the Winter Snowfall canvas with crisp 6-point ice crystals, balanced density, and clear icy-blue contrast in Light Mode without obstructing content.',
+      "Added custom snow caps to the Code & Cafe emblem and wordmark, synced with the user's snowfall toggle.",
+      "Scheduled the winter snowfall and snow-capped logo automatically every year from Dec 10 through Jan 6 while preserving the user's saved preference off-season.",
+      'Includes the inline keyboard-height emoji and sticker tray, long-press reactions, real-time online presence, LiveKit HD video calls, Android Chat Bubbles, and 14 synced Light/Dark themes.',
     ],
     ja: [
-      'アプリ全体にやさしい冬の降雪エフェクトを追加し、プロフィール画面からオン/オフ切替とシステムの視差効果を減らす設定への自動対応を実装。',
-      'チャットの絵文字・スタンプピッカーをAndroidキーボードの高さに合わせたインライントレイへ刷新し、入力と絵文字・スタンプの切り替えをスムーズに改善。',
-      'About画面、多言語テキスト、システム情報表示をWeb版と同期。',
-      '長押しリアクション、リアルタイムのオンライン状態表示、LiveKit HD通話、最大3件のAndroidチャットバブル、44種類のスタンプ、14種類の同期テーマに対応。',
+      '冬の降雪エフェクトを6角の繊細な雪の結晶へ刷新し、ライトモードでも見やすく本文を邪魔しない密度とコントラストに調整。',
+      'Code & Cafe のロゴとワードマークに雪が積もるデザインを追加し、降雪のオン/オフ設定と連動。',
+      '毎年12月10日〜1月6日の冬シーズンに自動表示し、期間外は保存設定を保ったまま自動で非表示にするスケジュール機能を追加。',
+      'キーボード高連動の絵文字・スタンプトレイ、長押しリアクション、オンライン状態表示、LiveKit HD通話、Androidチャットバブル、14種類の同期テーマに対応。',
     ],
   },
 };
@@ -125,7 +125,7 @@ export const MOBILE_APP_SEO_META: Record<MobileAppLocale, IMobileAppSeoMeta> = {
 
 export function formatApkSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) {
-    return '2.09 MB';
+    return '2.10 MB';
   }
   const mb = bytes / (1024 * 1024);
   return `${mb.toFixed(2)} MB`;
