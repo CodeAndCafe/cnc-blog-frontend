@@ -176,6 +176,26 @@ function syncThemeColorMeta(
   });
 }
 
+const THEME_BOOT_INLINE_PROPS = [
+  '--background',
+  '--surface-page',
+  '--color-11',
+  '--surface-card',
+  '--color-01',
+  '--color-02',
+  '--color-03',
+  '--ink-accent',
+  '--brand-accent-ink',
+] as const;
+
+function clearThemeBootInlineStyles(root: HTMLElement): void {
+  root.style.backgroundColor = '';
+  root.style.color = '';
+  for (const prop of THEME_BOOT_INLINE_PROPS) {
+    root.style.removeProperty(prop);
+  }
+}
+
 function applyDocumentTheme(
   resolved: ResolvedTheme,
   preset: ThemePresetId,
@@ -186,11 +206,10 @@ function applyDocumentTheme(
     return;
   }
 
-  if (preset !== DEFAULT_THEME_PRESET) {
-    ensureThemePresetsStylesheet();
-  }
-
   const root = document.documentElement;
+  const presetsReadyPromise =
+    preset !== DEFAULT_THEME_PRESET ? ensureThemePresetsStylesheet() : null;
+
   const shouldBeDark = resolved === 'dark';
   const alreadyMatchesDom =
     root.classList.contains('dark') === shouldBeDark &&
@@ -200,6 +219,17 @@ function applyDocumentTheme(
     if (root.style.colorScheme !== resolved) {
       root.style.colorScheme = resolved;
     }
+    if (presetsReadyPromise) {
+      void presetsReadyPromise.then(() => {
+        if (
+          document.documentElement.getAttribute('data-theme-preset') === preset
+        ) {
+          clearThemeBootInlineStyles(document.documentElement);
+        }
+      });
+    } else {
+      clearThemeBootInlineStyles(root);
+    }
     syncThemeColorMeta(resolved, preset);
     return;
   }
@@ -207,6 +237,8 @@ function applyDocumentTheme(
   const restoreTransitions = disableTransitionOnChange
     ? disableTransitionsTemporarily()
     : null;
+
+  clearThemeBootInlineStyles(root);
 
   if (shouldBeDark) {
     root.classList.add('dark');

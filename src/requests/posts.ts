@@ -1,4 +1,5 @@
 import axios from '@/lib/axios';
+import { invalidateClientPostCache } from '@/lib/posts-client-cache';
 
 import { API_URL } from '@/constants/api-config';
 
@@ -33,7 +34,10 @@ export const getPostDetailRequest = (parramDetail: string | string[]) => {
 };
 
 export const createPostRequest = (data: ICreatePostPayload) => {
-  return axios.post(API_URL.POSTS, data).then((res) => res.data);
+  return axios.post(API_URL.POSTS, data).then((res) => {
+    invalidateClientPostCache();
+    return res.data;
+  });
 };
 
 export const updatePostRequest = (
@@ -43,12 +47,18 @@ export const updatePostRequest = (
   const encoded = encodeURIComponent(postIdOrSlug.trim());
   return axios
     .put<IUpdatePostResponse>(`${API_URL.POSTS}/${encoded}`, data)
-    .then((res) => res.data);
+    .then((res) => {
+      invalidateClientPostCache();
+      return res.data;
+    });
 };
 
 export const deletePostRequest = (postIdOrSlug: string) => {
   const encoded = encodeURIComponent(postIdOrSlug.trim());
   return axios
     .delete<IDeletePostResponse>(`${API_URL.POSTS}/${encoded}`)
-    .then((res) => res.data);
+    .then((res) => {
+      invalidateClientPostCache();
+      return res.data;
+    });
 };

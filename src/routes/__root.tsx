@@ -33,9 +33,237 @@ import {
   getRootShellDataFn,
 } from '@/server/loaders';
 import appCssUrl from '@/styles/app.css?url';
+import { THEME_PRESETS_LINK_ID } from '@/styles/stylesheet-loader';
 import tokensPresetsCssUrl from '@/styles/tokens-presets.css?url';
 
 const DEFAULT_API_PRECONNECT_ORIGIN = 'https://api.codeandcafe.com';
+
+// Snapshot SSR inline CSS and bootstrap script at module load time (before
+// React hydrateRoot runs) so even if a hydration recovery or remount clears
+// <head>, core styles are never lost.
+const CLIENT_INITIAL_INLINE_APP_CSS =
+  typeof document !== 'undefined'
+    ? (document.getElementById('cnc-app-css')?.textContent ?? '')
+    : '';
+
+const CLIENT_INITIAL_BOOTSTRAP_SCRIPT =
+  typeof document !== 'undefined'
+    ? (document.getElementById('cnc-bootstrap-script')?.textContent ?? '')
+    : '';
+
+// Compact per-preset boot palette applied before first paint:
+// [lightBg, darkBg, lightFg, darkFg, lightBgHsl, darkBgHsl, lightCard, darkCard, lightAcc, darkAcc, lightAccStrong, darkAccStrong, lightInkAcc, darkInkAcc]
+const THEME_PRESET_BOOT_MAP: Record<string, readonly string[]> = {
+  'apple-glass': ['#f2f2f7', '#07080c', '#1c1c1e', '#f5f5f7'],
+  'espresso-roast': [
+    '#f6f1ea',
+    '#110d0b',
+    '#261b14',
+    '#f5ede4',
+    '35 38% 94%',
+    '20 21% 5%',
+    '#fffdf9',
+    '#1c1613',
+    '#b45318',
+    '#c4621d',
+    '#8c3d0e',
+    '#a34d14',
+    '#9a4310',
+    '#f0a35e',
+  ],
+  'cyber-indigo': [
+    '#f4f5fb',
+    '#090d1f',
+    '#111322',
+    '#f4f6ff',
+    '231 44% 97%',
+    '229 55% 8%',
+    '#ffffff',
+    '#12172f',
+    '#6344e6',
+    '#7c5cff',
+    '#4b31bd',
+    '#6344e6',
+    '#5538cf',
+    '#a78bfa',
+  ],
+  'matcha-zen': [
+    '#f2f5f0',
+    '#0b120e',
+    '#19241b',
+    '#ecf4ee',
+    '96 20% 95%',
+    '146 24% 6%',
+    '#fbfdf9',
+    '#131e18',
+    '#2e7d5b',
+    '#1f8a5f',
+    '#1f6647',
+    '#166e4b',
+    '#1f6647',
+    '#4ade80',
+  ],
+  'nordic-aurora': [
+    '#eef3f8',
+    '#0c131d',
+    '#14202e',
+    '#edf4fb',
+    '210 38% 95%',
+    '215 41% 8%',
+    '#ffffff',
+    '#15202e',
+    '#0277b5',
+    '#0284c7',
+    '#035f91',
+    '#0369a1',
+    '#0369a1',
+    '#7dd3fc',
+  ],
+  'rose-noir': [
+    '#faf2f4',
+    '#141019',
+    '#281820',
+    '#f7eef3',
+    '345 44% 96%',
+    '267 22% 8%',
+    '#fffcfd',
+    '#1f1927',
+    '#be2b60',
+    '#db3d78',
+    '#9a1f4c',
+    '#b82e63',
+    '#a82455',
+    '#f9a8d4',
+  ],
+  catppuccin: [
+    '#eff1f5',
+    '#181825',
+    '#353852',
+    '#cdd6f4',
+    '220 23% 95%',
+    '240 21% 12%',
+    '#fafbfe',
+    '#1e1e2e',
+    '#8839ef',
+    '#8f44f5',
+    '#7227d6',
+    '#7a2ee0',
+    '#7227d6',
+    '#cba6f7',
+  ],
+  'tokyo-night': [
+    '#eceef5',
+    '#1a1b26',
+    '#1f2c52',
+    '#c0caf5',
+    '227 31% 94%',
+    '235 19% 13%',
+    '#f8f9fc',
+    '#24283b',
+    '#2260c4',
+    '#396ce0',
+    '#194da3',
+    '#2b59c4',
+    '#1e55b3',
+    '#7aa2f7',
+  ],
+  dracula: [
+    '#f5f0dc',
+    '#21222c',
+    '#1f1f1f',
+    '#f8f8f2',
+    '48 56% 91%',
+    '235 14% 15%',
+    '#fffbeb',
+    '#282a36',
+    '#644ac9',
+    '#8558e6',
+    '#5038b0',
+    '#7043d4',
+    '#583ebd',
+    '#bd93f9',
+  ],
+  gruvbox: [
+    '#f5edcc',
+    '#1d2021',
+    '#282828',
+    '#ebdbb2',
+    '48 67% 88%',
+    '195 6% 12%',
+    '#fbf5d9',
+    '#282828',
+    '#af3a03',
+    '#c74e0e',
+    '#8f2e02',
+    '#ab3f09',
+    '#a33603',
+    '#fe8019',
+  ],
+  solarized: [
+    '#fdf6e3',
+    '#002b36',
+    '#173c47',
+    '#e4ecea',
+    '44 87% 94%',
+    '192 100% 11%',
+    '#f4eedb',
+    '#05313d',
+    '#1a6fa8',
+    '#1b7cb8',
+    '#135785',
+    '#156599',
+    '#156296',
+    '#49b4f2',
+  ],
+  kanagawa: [
+    '#f2ecbc',
+    '#1f1f28',
+    '#2d2d3d',
+    '#dcd7ba',
+    '53 67% 84%',
+    '240 13% 14%',
+    '#faf6dc',
+    '#2a2a37',
+    '#445f91',
+    '#5073b5',
+    '#334b78',
+    '#40609e',
+    '#385282',
+    '#7e9cd8',
+  ],
+  'monokai-pro': [
+    '#f5efec',
+    '#2d2a2e',
+    '#29242a',
+    '#fcfcfa',
+    '20 31% 94%',
+    '285 5% 17%',
+    '#ffffff',
+    '#221f22',
+    '#c72857',
+    '#d63363',
+    '#a61e47',
+    '#b82552',
+    '#bd2351',
+    '#ff6188',
+  ],
+  'geist-mono': [
+    '#fafafa',
+    '#000000',
+    '#171717',
+    '#ededed',
+    '0 0% 98%',
+    '0 0% 0%',
+    '#ffffff',
+    '#0a0a0a',
+    '#171717',
+    '#f5f5f5',
+    '#000000',
+    '#d4d4d4',
+    '#171717',
+    '#f5f5f5',
+  ],
+};
 
 function parseHttpOrigin(raw?: string): string | null {
   if (!raw || typeof raw !== 'string') return null;
@@ -50,12 +278,30 @@ function parseHttpOrigin(raw?: string): string | null {
   return null;
 }
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('theme');var d=t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var p=localStorage.getItem('themePreset');var valid={'apple-glass':1,'espresso-roast':1,'cyber-indigo':1,'matcha-zen':1,'nordic-aurora':1,'rose-noir':1,'catppuccin':1,'tokyo-night':1,'dracula':1,'gruvbox':1,'solarized':1,'kanagawa':1,'monokai-pro':1,'geist-mono':1};var preset=valid[p]?p:'apple-glass';var r=document.documentElement;if(d){r.classList.add('dark');}else{r.classList.remove('dark');}r.setAttribute('data-theme-preset',preset);r.style.colorScheme=d?'dark':'light';if(preset!=='apple-glass'&&!document.getElementById('cnc-theme-presets-css')){var l=document.createElement('link');l.id='cnc-theme-presets-css';l.rel='stylesheet';l.href=${JSON.stringify(tokensPresetsCssUrl)};document.head.appendChild(l);}}catch(e){}})();`;
+// Runs at the very top of <head> (before any CSS or render-blocking links) and
+// only mutates documentElement attributes/styles so React 18 <head> hydration
+// stays exact while eliminating white flashes on reload in Dark and custom presets.
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('theme');var d=t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var p=localStorage.getItem('themePreset');var m=${JSON.stringify(THEME_PRESET_BOOT_MAP)};var preset=Object.prototype.hasOwnProperty.call(m,p)?p:'apple-glass';var v=m[preset];var r=document.documentElement;if(d){r.classList.add('dark');}else{r.classList.remove('dark');}r.setAttribute('data-theme-preset',preset);r.style.colorScheme=d?'dark':'light';var bg=v[d?1:0];var fg=v[d?3:2];r.style.backgroundColor=bg;r.style.color=fg;if(preset!=='apple-glass'&&v.length>=14){r.style.setProperty('--background',v[d?5:4]);r.style.setProperty('--surface-page',bg);r.style.setProperty('--color-11',bg);r.style.setProperty('--surface-card',v[d?7:6]);r.style.setProperty('--color-01',fg);r.style.setProperty('--color-02',v[d?9:8]);if(preset!=='geist-mono'||!d){r.style.setProperty('--color-03',v[d?11:10]);}r.style.setProperty('--ink-accent',v[d?13:12]);r.style.setProperty('--brand-accent-ink',v[d?13:12]);}}catch(e){}})();`;
+
+// Runs at the end of <head> (after <HeadContent />) so any appended preset
+// stylesheet is a trailing <head> sibling (zero hydration mismatch) and sits
+// after cnc-app-css in the cascade.
+const THEME_PRESETS_INIT_SCRIPT = `(function(){try{var r=document.documentElement;var preset=r.getAttribute('data-theme-preset');if(!preset||preset==='apple-glass')return;var href=${JSON.stringify(tokensPresetsCssUrl)};var clear=function(){if(r.getAttribute('data-theme-preset')!==preset)return;var props=['--background','--surface-page','--color-11','--surface-card','--color-01','--color-02','--color-03','--ink-accent','--brand-accent-ink'];r.style.backgroundColor='';r.style.color='';for(var i=0;i<props.length;i++){r.style.removeProperty(props[i]);}};var existing=document.getElementById(${JSON.stringify(THEME_PRESETS_LINK_ID)})||document.querySelector('link[rel="stylesheet"][href="'+href+'"]');if(existing){if(existing.sheet){clear();}else{existing.addEventListener('load',clear,{once:true});}return;}var l=document.createElement('link');l.id=${JSON.stringify(THEME_PRESETS_LINK_ID)};l.rel='stylesheet';l.href=href;l.addEventListener('load',clear,{once:true});document.head.appendChild(l);}catch(e){}})();`;
 
 export const Route = createRootRoute({
   beforeLoad: async ({ location }) => {
     if (typeof window !== 'undefined' && location.pathname !== '/') {
-      await ensureLocaleLoaded();
+      // Core locale bundle already covers Home, About, and Blog Detail reading
+      // routes; warm full locale asynchronously so navigation never stalls.
+      const isCoreCoveredRoute =
+        location.pathname === '/about' ||
+        (location.pathname.startsWith('/blogs/') &&
+          !location.pathname.endsWith('/edit'));
+      if (isCoreCoveredRoute) {
+        void ensureLocaleLoaded();
+      } else {
+        await ensureLocaleLoaded();
+      }
     }
   },
   loader: () => getRootShellDataFn(),
@@ -68,27 +314,8 @@ export const Route = createRootRoute({
       SITE_METADATA_BY_LOCALE[locale] || SITE_METADATA_BY_LOCALE.vi;
     const defaultTitle = localeMeta.title;
     const defaultDesc = localeMeta.description;
-    const apiPreconnectOrigin =
-      parseHttpOrigin(data?.runtimeConfig?.apiUrl) ??
-      DEFAULT_API_PRECONNECT_ORIGIN;
-    const siteOrigin = parseHttpOrigin(data?.siteUrl || DEFAULT_SITE_URL);
-    const apiPreconnectLinks =
-      apiPreconnectOrigin && apiPreconnectOrigin !== siteOrigin
-        ? [
-            {
-              rel: 'preconnect',
-              href: apiPreconnectOrigin,
-              crossOrigin: 'anonymous' as const,
-            },
-          ]
-        : [];
     return {
       meta: [
-        { charSet: 'utf-8' },
-        {
-          name: 'viewport',
-          content: 'width=device-width, initial-scale=1, viewport-fit=cover',
-        },
         {
           name: 'theme-color',
           media: '(prefers-color-scheme: light)',
@@ -120,24 +347,6 @@ export const Route = createRootRoute({
         { name: 'twitter:description', content: defaultDesc },
       ],
       links: [
-        ...apiPreconnectLinks,
-        {
-          rel: 'preload',
-          as: 'font',
-          type: 'font/woff2',
-          href: interLatinWoff2,
-          crossOrigin: 'anonymous',
-        },
-        {
-          rel: 'preload',
-          as: 'font',
-          type: 'font/woff2',
-          href: interVietnameseWoff2,
-          crossOrigin: 'anonymous',
-        },
-        ...(import.meta.env.DEV
-          ? [{ rel: 'stylesheet', href: appCssUrl }]
-          : []),
         { rel: 'icon', href: '/favicon.ico', sizes: 'any' },
         { rel: 'icon', type: 'image/png', href: '/icon.png' },
         { rel: 'apple-touch-icon', href: '/apple-icon.png' },
@@ -163,22 +372,30 @@ function RootShell({ children }: { children: React.ReactNode }) {
   const initialLang = loaderData?.initialLang ?? 'vi';
   const siteUrl = loaderData?.siteUrl ?? DEFAULT_SITE_URL;
   const runtimeConfig = loaderData?.runtimeConfig ?? {};
+  const apiPreconnectOrigin =
+    parseHttpOrigin(loaderData?.runtimeConfig?.apiUrl) ??
+    DEFAULT_API_PRECONNECT_ORIGIN;
+  const siteOrigin = parseHttpOrigin(siteUrl);
 
   const [inlineAppCss] = useState<string>(() => {
     if (import.meta.env.DEV) {
       return '';
     }
     if (typeof document !== 'undefined') {
-      return document.getElementById('cnc-app-css')?.textContent ?? '';
+      return (
+        CLIENT_INITIAL_INLINE_APP_CSS ||
+        document.getElementById('cnc-app-css')?.textContent ||
+        ''
+      );
     }
     return ssrAppCssInline;
   });
 
   const [bootstrapScript] = useState<string>(() => {
     if (typeof document !== 'undefined') {
-      const existing = document.getElementById(
-        'cnc-bootstrap-script',
-      )?.textContent;
+      const existing =
+        CLIENT_INITIAL_BOOTSTRAP_SCRIPT ||
+        document.getElementById('cnc-bootstrap-script')?.textContent;
       if (existing) {
         return existing;
       }
@@ -196,23 +413,58 @@ function RootShell({ children }: { children: React.ReactNode }) {
   return (
     <html lang={initialLang} suppressHydrationWarning>
       <head>
-        <HeadContent />
-        {!import.meta.env.DEV && inlineAppCss && (
+        <meta charSet="utf-8" />
+        <meta
+          name="viewport"
+          content="width=device-width, initial-scale=1, viewport-fit=cover"
+        />
+        {apiPreconnectOrigin && apiPreconnectOrigin !== siteOrigin && (
+          <link
+            rel="preconnect"
+            href={apiPreconnectOrigin}
+            crossOrigin="anonymous"
+          />
+        )}
+        <link
+          rel="preload"
+          as="font"
+          type="font/woff2"
+          href={interLatinWoff2}
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          as="font"
+          type="font/woff2"
+          href={interVietnameseWoff2}
+          crossOrigin="anonymous"
+        />
+        <script
+          id="cnc-theme-init"
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
+        />
+        {import.meta.env.DEV ? (
+          <link rel="stylesheet" href={appCssUrl} />
+        ) : inlineAppCss ? (
           <style
             id="cnc-app-css"
             suppressHydrationWarning
             dangerouslySetInnerHTML={{ __html: inlineAppCss }}
           />
+        ) : (
+          <link rel="stylesheet" href={appCssUrl} />
         )}
+        <HeadContent />
         <script
           id="cnc-bootstrap-script"
           suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: bootstrapScript }}
         />
         <script
-          id="cnc-theme-init"
+          id="cnc-theme-presets-init"
           suppressHydrationWarning
-          dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
+          dangerouslySetInnerHTML={{ __html: THEME_PRESETS_INIT_SCRIPT }}
         />
       </head>
       <body className="font-sans antialiased">

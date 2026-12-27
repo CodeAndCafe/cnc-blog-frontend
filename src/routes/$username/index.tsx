@@ -1,5 +1,6 @@
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 
+import { preloadRouteStylesheets } from '@/lib/posts-client-cache';
 import { buildSeoHead } from '@/lib/seo/head';
 import {
   buildBreadcrumbJsonLd,
@@ -23,10 +24,26 @@ import routesExtraCss from '@/styles/routes-extra.css?url';
 import tokensPresetsCss from '@/styles/tokens-presets.css?url';
 
 export const Route = createFileRoute('/$username/')({
+  staleTime: 60_000,
+  preloadStaleTime: 60_000,
+  gcTime: 10 * 60_000,
   loader: async ({ params }) => {
-    const result = await getPublicCvDataFn({
+    const resultPromise = getPublicCvDataFn({
       data: { username: params.username },
     });
+    const result =
+      typeof window === 'undefined'
+        ? await resultPromise
+        : (
+            await Promise.all([
+              resultPromise,
+              preloadRouteStylesheets([
+                routesExtraCss,
+                tokensPresetsCss,
+                cvCss,
+              ]),
+            ])
+          )[0];
 
     if (
       result.isReserved ||

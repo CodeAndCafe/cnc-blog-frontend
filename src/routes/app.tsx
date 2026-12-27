@@ -4,6 +4,7 @@ import {
   type MobileAppLocale,
   MOBILE_APP_SEO_META,
 } from '@/lib/mobile-app/release';
+import { preloadRouteStylesheets } from '@/lib/posts-client-cache';
 import { buildSeoHead } from '@/lib/seo/head';
 import { buildBreadcrumbJsonLd, buildMobileAppJsonLd } from '@/lib/seo/jsonld';
 import { DEFAULT_SITE_URL, SITE_NAME } from '@/lib/seo/site';
@@ -33,7 +34,16 @@ const BREADCRUMB_LABELS: Record<
 };
 
 export const Route = createFileRoute('/app')({
-  loader: () => getMobileAppDataFn(),
+  loader: async () => {
+    if (typeof window === 'undefined') {
+      return getMobileAppDataFn();
+    }
+    const [data] = await Promise.all([
+      getMobileAppDataFn(),
+      preloadRouteStylesheets([routesExtraCss]),
+    ]);
+    return data;
+  },
   staleTime: 5 * 60_000,
   preloadStaleTime: 5 * 60_000,
   gcTime: 30 * 60_000,

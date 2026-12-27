@@ -1,7 +1,7 @@
 /* =============================================================================
    Global Core App Stylesheet (Inlined in SSR <head> for zero render-blocking)
    Cascade order: Inter (latin + vietnamese) -> core Tailwind -> default preset -> core blog pages
-   Non-default theme presets, blog-detail.css, and non-index route utilities are split and loaded on demand.
+   Non-default theme presets and non-blog route utilities are split and loaded on demand.
    ============================================================================= */
 
 @import './fonts-inter.css';
@@ -9,3 +9,4 @@
 @import './tokens.css';
 @import './common/post-card.css';
 @import './pages/home.css';
+@import './pages/blog-detail.css';

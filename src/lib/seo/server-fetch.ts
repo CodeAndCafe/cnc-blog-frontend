@@ -1,4 +1,4 @@
-import { getRuntimeApiUrl } from '@/lib/runtime-config';
+import { getRuntimeApiUrl, readServerRuntimeEnv } from '@/lib/runtime-config';
 import { isReservedUsername } from '@/lib/seo/site';
 
 import type { ICvEnvelopeResponse } from '@/types/model/cv';
@@ -12,8 +12,13 @@ const DEFAULT_FETCH_TIMEOUT_MS = 5000;
 const FALLBACK_CV_SCAN_PAGE_SIZE = 100;
 const FALLBACK_CV_SCAN_MAX_PAGES = 10;
 const PUBLIC_GET_FRESH_TTL_MS = 30_000;
-const PUBLIC_GET_STALE_TTL_MS = 300_000;
-const PUBLIC_GET_CACHE_MAX_ENTRIES = 120;
+const PUBLIC_GET_STALE_TTL_MS = 5 * 60_000;
+const POST_LIST_FRESH_TTL_MS = 30_000;
+const POST_LIST_STALE_TTL_MS = 10 * 60_000;
+const POST_DETAIL_FRESH_TTL_MS = 60_000;
+const POST_DETAIL_STALE_TTL_MS = 10 * 60_000;
+const PUBLIC_GET_CACHE_MAX_ENTRIES = 150;
+const RECENT_POSTS_CANONICAL_PAGE_SIZE = 6;
 
 interface ICacheEntry {
   freshUntil: number;
@@ -32,6 +37,39 @@ const inflightPublicGetRequests = new Map<
   string,
   Promise<IFetchJsonResult<unknown>>
 >();
+
+/**
+ * Resolve the backend API origin for server-to-server SSR fetches.
+ * Prefers `INTERNAL_API_URL` (for low-latency container/loopback networking
+ * that bypasses public edge round-trips) when configured with a valid http(s)
+ * origin, and falls back cleanly to `getRuntimeApiUrl()`.
+ */
+export function resolveServerApiUrl(): string {
+  if (typeof window === 'undefined') {
+    const internalRaw = readServerRuntimeEnv('INTERNAL_API_URL')
+      .trim()
+      .replace(/\/+$/, '');
+    if (internalRaw) {
+      try {
+        const parsed = new URL(internalRaw);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+          return internalRaw;
+        }
+      } catch {
+        // Ignore malformed INTERNAL_API_URL and fall back to public API URL
+      }
+    }
+  }
+  return getRuntimeApiUrl();
+}
+
+/**
+ * Clear in-memory server fetch cache and singleflight tracking (intended for unit tests).
+ */
+export function clearServerFetchCache(): void {
+  publicGetCache.clear();
+  inflightPublicGetRequests.clear();
+}
 
 function writePublicGetCache<T>(
   key: string,
@@ -260,45 +298,41 @@ async function fetchJsonWithTimeout<T>(
   }
 }
 
-async function fetchPostsServerInternal(
+function buildPostsListUrl(
+  apiUrl: string,
   pageNumber: number,
   pageSize: number,
-): Promise<IPostList | null> {
-  const apiUrl = getRuntimeApiUrl();
-  if (!apiUrl) {
-    return null;
-  }
-
+): string {
   const params = new URLSearchParams({
     pageNumber: String(pageNumber),
     pageSize: String(pageSize),
   });
+  return `${apiUrl}/api/posts?${params.toString()}`;
+}
 
-  const result = await fetchPublicJsonCached<IRawPostsResponse>(
-    `${apiUrl}/api/posts?${params.toString()}`,
-  );
-
-  if (!result.ok || !result.data || !Array.isArray(result.data.posts)) {
+function normalizePostListResponse(
+  raw: IRawPostsResponse | null,
+  pageNumber: number,
+  pageSize: number,
+): IPostList | null {
+  if (!raw || !Array.isArray(raw.posts)) {
     return null;
   }
 
-  const posts = result.data.posts;
+  const posts = raw.posts;
   const totalPosts =
-    typeof result.data.totalPosts === 'number' &&
-    Number.isFinite(result.data.totalPosts)
-      ? result.data.totalPosts
+    typeof raw.totalPosts === 'number' && Number.isFinite(raw.totalPosts)
+      ? raw.totalPosts
       : posts.length;
   const totalPage =
-    typeof result.data.totalPage === 'number' &&
-    Number.isFinite(result.data.totalPage)
-      ? result.data.totalPage
+    typeof raw.totalPage === 'number' && Number.isFinite(raw.totalPage)
+      ? raw.totalPage
       : totalPosts > 0
         ? Math.ceil(totalPosts / pageSize)
         : 0;
   const currentPage =
-    typeof result.data.currentPage === 'number' &&
-    Number.isFinite(result.data.currentPage)
-      ? result.data.currentPage
+    typeof raw.currentPage === 'number' && Number.isFinite(raw.currentPage)
+      ? raw.currentPage
       : pageNumber;
 
   return {
@@ -309,8 +343,33 @@ async function fetchPostsServerInternal(
   };
 }
 
+async function fetchPostsServerInternal(
+  pageNumber: number,
+  pageSize: number,
+): Promise<IPostList | null> {
+  const apiUrl = resolveServerApiUrl();
+  if (!apiUrl) {
+    return null;
+  }
+
+  const result = await fetchPublicJsonCached<IRawPostsResponse>(
+    buildPostsListUrl(apiUrl, pageNumber, pageSize),
+    DEFAULT_FETCH_TIMEOUT_MS,
+    {
+      freshMs: POST_LIST_FRESH_TTL_MS,
+      staleMs: POST_LIST_STALE_TTL_MS,
+    },
+  );
+
+  if (!result.ok || !result.data) {
+    return null;
+  }
+
+  return normalizePostListResponse(result.data, pageNumber, pageSize);
+}
+
 /**
- * Fetch paginated active posts on the server (request-safe, uncached).
+ * Fetch paginated active posts on the server with bounded LRU SWR + singleflight dedupe.
  */
 export async function fetchPostsServer(
   pageNumber = 1,
@@ -327,17 +386,92 @@ export async function fetchPostsServer(
 }
 
 /**
- * Fetch recent active posts on the server (request-safe, uncached).
+ * Synchronously peek cached recent posts from the canonical page-1 post list cache.
+ * When `allowStale` is true and a stale entry is found, returns it immediately and
+ * schedules a non-blocking background SWR refresh so callers never stall on sidebar data.
+ */
+export function peekCachedRecentPostsServer(
+  limit = 4,
+  options?: { allowStale?: boolean },
+): IPostItem[] | null {
+  const safeLimit =
+    Number.isFinite(limit) && limit >= 1 ? Math.min(Math.floor(limit), 50) : 4;
+  const apiUrl = resolveServerApiUrl();
+  if (!apiUrl) {
+    return null;
+  }
+
+  const fetchSize =
+    safeLimit <= RECENT_POSTS_CANONICAL_PAGE_SIZE
+      ? RECENT_POSTS_CANONICAL_PAGE_SIZE
+      : safeLimit;
+  const url = buildPostsListUrl(apiUrl, 1, fetchSize);
+  const cached = publicGetCache.get(url);
+  if (!cached) {
+    return null;
+  }
+
+  const now = Date.now();
+  const isFresh = now < cached.freshUntil;
+  const isUsableStale = Boolean(options?.allowStale) && now < cached.staleUntil;
+  if (!isFresh && !isUsableStale) {
+    return null;
+  }
+
+  // Refresh LRU recency
+  publicGetCache.delete(url);
+  publicGetCache.set(url, cached);
+
+  if (!isFresh && isUsableStale && !inflightPublicGetRequests.has(url)) {
+    const bgPromise = revalidatePublicJson<IRawPostsResponse>(
+      url,
+      DEFAULT_FETCH_TIMEOUT_MS,
+      cached,
+      {
+        freshMs: POST_LIST_FRESH_TTL_MS,
+        staleMs: POST_LIST_STALE_TTL_MS,
+      },
+    )
+      .catch(() => cached.result as IFetchJsonResult<IRawPostsResponse>)
+      .finally(() => {
+        inflightPublicGetRequests.delete(url);
+      });
+    inflightPublicGetRequests.set(
+      url,
+      bgPromise as Promise<IFetchJsonResult<unknown>>,
+    );
+  }
+
+  const rawResult = cached.result as IFetchJsonResult<IRawPostsResponse>;
+  if (
+    !rawResult.ok ||
+    !rawResult.data ||
+    !Array.isArray(rawResult.data.posts)
+  ) {
+    return null;
+  }
+
+  return rawResult.data.posts.slice(0, safeLimit);
+}
+
+/**
+ * Fetch recent active posts on the server with bounded LRU SWR + singleflight dedupe.
+ * For small limits (<= 6), shares the canonical page-1 Home cache key (`pageNumber=1&pageSize=6`)
+ * so Home and Blog Detail requests warm and reuse the exact same cache entry.
  */
 export async function fetchRecentPostsServer(limit = 3): Promise<IPostItem[]> {
   const safeLimit =
     Number.isFinite(limit) && limit >= 1 ? Math.min(Math.floor(limit), 50) : 3;
-  const list = await fetchPostsServerInternal(1, safeLimit);
-  return list?.posts ?? [];
+  const fetchSize =
+    safeLimit <= RECENT_POSTS_CANONICAL_PAGE_SIZE
+      ? RECENT_POSTS_CANONICAL_PAGE_SIZE
+      : safeLimit;
+  const list = await fetchPostsServerInternal(1, fetchSize);
+  return (list?.posts ?? []).slice(0, safeLimit);
 }
 
 /**
- * Fetch a single post detail by slug or ID on the server.
+ * Fetch a single post detail by slug or ID on the server with bounded LRU SWR + singleflight dedupe.
  * Preserves HTTP `status` so callers can distinguish HTTP 404 from transient network/upstream errors (`status === 0` or `>= 500`).
  */
 export async function fetchPostBySlugServer(
@@ -348,13 +482,18 @@ export async function fetchPostBySlugServer(
     return { status: 404, data: null };
   }
 
-  const apiUrl = getRuntimeApiUrl();
+  const apiUrl = resolveServerApiUrl();
   if (!apiUrl) {
     return { status: 0, data: null };
   }
 
   const result = await fetchPublicJsonCached<IPostItemDetail>(
     `${apiUrl}/api/posts/${encodeURIComponent(normalized)}`,
+    DEFAULT_FETCH_TIMEOUT_MS,
+    {
+      freshMs: POST_DETAIL_FRESH_TTL_MS,
+      staleMs: POST_DETAIL_STALE_TTL_MS,
+    },
   );
 
   if (
@@ -394,7 +533,7 @@ export async function fetchPublicCvServer(
     return { status: 404, data: null };
   }
 
-  const apiUrl = getRuntimeApiUrl();
+  const apiUrl = resolveServerApiUrl();
   if (!apiUrl) {
     return { status: 0, data: null };
   }
@@ -437,7 +576,7 @@ export async function fetchPublicCvServer(
 export async function fetchPublicCvIndexServer(): Promise<
   Array<{ username: string; updatedAt?: string }>
 > {
-  const apiUrl = getRuntimeApiUrl();
+  const apiUrl = resolveServerApiUrl();
   if (!apiUrl) {
     return [];
   }

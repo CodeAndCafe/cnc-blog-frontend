@@ -17,6 +17,11 @@
     overflow-x: clip;
   }
 
+  html {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+  }
+
   body {
     @apply bg-background text-foreground;
   }

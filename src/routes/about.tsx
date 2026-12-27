@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 
 import { type AboutLocale, ABOUT_METADATA } from '@/lib/about/meta';
+import { preloadRouteStylesheets } from '@/lib/posts-client-cache';
 import { buildSeoHead } from '@/lib/seo/head';
 import { buildAboutPageJsonLd, buildBreadcrumbJsonLd } from '@/lib/seo/jsonld';
 import { DEFAULT_SITE_URL, SITE_NAME } from '@/lib/seo/site';
@@ -26,7 +27,16 @@ const BREADCRUMB_LABELS: Record<AboutLocale, { home: string; about: string }> =
   };
 
 export const Route = createFileRoute('/about')({
-  loader: () => getAboutDataFn(),
+  loader: async () => {
+    if (typeof window === 'undefined') {
+      return getAboutDataFn();
+    }
+    const [data] = await Promise.all([
+      getAboutDataFn(),
+      preloadRouteStylesheets([routesExtraCss, aboutCss]),
+    ]);
+    return data;
+  },
   staleTime: 5 * 60_000,
   preloadStaleTime: 5 * 60_000,
   gcTime: 30 * 60_000,

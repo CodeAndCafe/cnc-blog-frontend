@@ -14,6 +14,15 @@ import {
   stampHtmlWithNonce,
   XFO_HEADER_VALUE,
 } from '@/server/security-headers';
+import {
+  type ISsrPageCacheEntry,
+  type ISsrPageCachePolicy,
+  DEFAULT_SSR_CACHE_MAX_BYTES,
+  DEFAULT_SSR_CACHE_MAX_ENTRIES,
+  resolveSsrFallbackCachePolicy,
+  resolveSsrPageCacheMatch,
+  SsrPageLruCache,
+} from '@/server/ssr-page-cache';
 
 const AUTH_SCREENS = new Set([
   '/login',
@@ -39,37 +48,6 @@ const NOINDEX_PREFIXES = ['/auth/', '/interviews/', '/messenger/', '/api/'];
 
 const SUPPORTED_LOCALES = new Set(['vi', 'en', 'ja']);
 
-interface ISsrPageCachePolicy {
-  freshMs: number;
-  staleMs: number;
-  publicCacheControl: string;
-  privateCacheControl: string;
-  anonymousOnly?: boolean;
-}
-
-const HOME_PAGE_POLICY: ISsrPageCachePolicy = {
-  freshMs: 30_000,
-  staleMs: 10 * 60_000,
-  publicCacheControl:
-    'public, max-age=30, s-maxage=60, stale-while-revalidate=600',
-  privateCacheControl: 'private, no-store',
-  anonymousOnly: true,
-};
-
-const STATIC_LIKE_PAGE_POLICY: ISsrPageCachePolicy = {
-  freshMs: 5 * 60_000,
-  staleMs: 24 * 60 * 60_000,
-  publicCacheControl:
-    'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400',
-  privateCacheControl: 'private, max-age=300, stale-while-revalidate=86400',
-};
-
-const CACHEABLE_SSR_PAGES = new Map<string, ISsrPageCachePolicy>([
-  ['/', HOME_PAGE_POLICY],
-  ['/app', STATIC_LIKE_PAGE_POLICY],
-  ['/about', STATIC_LIKE_PAGE_POLICY],
-]);
-
 const FORWARDED_SSR_HEADERS = [
   'accept',
   'accept-language',
@@ -81,16 +59,10 @@ const FORWARDED_SSR_HEADERS = [
 
 type HandlerFetchOpts = Parameters<typeof handler.fetch>[1];
 
-interface ISsrPageCacheEntry {
-  html: string;
-  stampedByteLength: number;
-  etag: string;
-  contentType: string;
-  freshUntil: number;
-  staleUntil: number;
-}
-
-const ssrPageCache = new Map<string, ISsrPageCacheEntry>();
+const ssrPageCache = new SsrPageLruCache({
+  maxEntries: DEFAULT_SSR_CACHE_MAX_ENTRIES,
+  maxBytes: DEFAULT_SSR_CACHE_MAX_BYTES,
+});
 const inflightSsrRenders = new Map<
   string,
   Promise<ISsrPageCacheEntry | null>
@@ -292,12 +264,13 @@ async function renderAndCacheSsrPage(
   const entry: ISsrPageCacheEntry = {
     html,
     stampedByteLength,
+    byteLength: rawBytes.byteLength,
     etag: computeWeakEtag(rawBytes, stampedByteLength),
     contentType,
     freshUntil: now + policy.freshMs,
     staleUntil: now + policy.staleMs,
   };
-  ssrPageCache.set(cacheKey, entry);
+  ssrPageCache.set(cacheKey, entry, now);
   return entry;
 }
 
@@ -431,7 +404,7 @@ function withSecurityHeaders(
     isHtml &&
     !headers.has('cache-control')
   ) {
-    const pagePolicy = CACHEABLE_SSR_PAGES.get(normalizedPath);
+    const pagePolicy = resolveSsrFallbackCachePolicy(normalizedPath);
     if (pagePolicy) {
       headers.set(
         'Cache-Control',
@@ -547,43 +520,41 @@ export default createServerEntry({
       }
     }
 
-    const pagePolicy = CACHEABLE_SSR_PAGES.get(normalizedPath);
+    const cacheMatch = resolveSsrPageCacheMatch(pathname, url.search);
     if (
-      pagePolicy &&
-      (!pagePolicy.anonymousOnly || !hasAuth) &&
-      url.search === '' &&
+      cacheMatch &&
+      (!cacheMatch.policy.anonymousOnly || !hasAuth) &&
       (request.method === 'GET' || request.method === 'HEAD')
     ) {
       const locale = resolveLocaleFromCookies(cookies);
-      const cacheKey = `${normalizedPath}:${locale}`;
-      const now = Date.now();
+      const cacheKey = `${cacheMatch.cacheKeyBase}:${locale}`;
       const cached = ssrPageCache.get(cacheKey);
 
-      if (cached && now < cached.freshUntil) {
+      if (cached && cached.status === 'HIT') {
         return buildCachedPageResponse(
-          cached,
+          cached.entry,
           request,
           url,
           normalizedPath,
-          pagePolicy,
+          cacheMatch.policy,
           hasAuth,
           'HIT',
         );
       }
 
-      if (cached && now < cached.staleUntil) {
+      if (cached && cached.status === 'STALE') {
         void scheduleSsrRevalidate(
           cacheKey,
           buildSanitizedGetRequest(request, locale),
           opts,
-          pagePolicy,
+          cacheMatch.policy,
         );
         return buildCachedPageResponse(
-          cached,
+          cached.entry,
           request,
           url,
           normalizedPath,
-          pagePolicy,
+          cacheMatch.policy,
           hasAuth,
           'STALE',
         );
@@ -594,7 +565,7 @@ export default createServerEntry({
           cacheKey,
           buildSanitizedGetRequest(request, locale),
           opts,
-          pagePolicy,
+          cacheMatch.policy,
         );
         if (rendered) {
           return buildCachedPageResponse(
@@ -602,7 +573,7 @@ export default createServerEntry({
             request,
             url,
             normalizedPath,
-            pagePolicy,
+            cacheMatch.policy,
             hasAuth,
             'MISS',
           );

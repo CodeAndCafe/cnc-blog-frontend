@@ -1,5 +1,10 @@
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
+import { useEffect } from 'react';
 
+import {
+  loadBlogDetailClient,
+  seedBlogDetailLoaderCache,
+} from '@/lib/posts-client-cache';
 import { buildSeoHead } from '@/lib/seo/head';
 import {
   buildBlogPostingJsonLd,
@@ -18,23 +23,35 @@ import {
 } from '@/lib/seo/site';
 
 import BlogDetailClient from '@/components/pages/BlogDetailClient';
+import BlogDetailPending from '@/components/pages/BlogDetailPending';
 import { JsonLd } from '@/components/seo/JsonLd';
 
 import {
   type IBlogDetailLoaderData,
   getBlogDetailDataFn,
 } from '@/server/loaders';
-import blogDetailCss from '@/styles/pages/blog-detail.css?url';
-import routesExtraCss from '@/styles/routes-extra.css?url';
 import { POST_LOCALE_META, resolveLocalizedPost } from '@/utils/post-i18n';
 
 import type { IPostItemDetail } from '@/types/model/posts';
 
 export const Route = createFileRoute('/blogs/$blogId/')({
+  staleTime: 60_000,
+  preloadStaleTime: 60_000,
+  gcTime: 10 * 60_000,
+  pendingMs: 120,
+  pendingMinMs: 200,
+  pendingComponent: BlogDetailPending,
   loader: async ({ params }) => {
-    const result = await getBlogDetailDataFn({
-      data: { blogId: params.blogId },
-    });
+    const result =
+      typeof window === 'undefined'
+        ? await getBlogDetailDataFn({
+            data: { blogId: params.blogId },
+          })
+        : await loadBlogDetailClient(params.blogId, () =>
+            getBlogDetailDataFn({
+              data: { blogId: params.blogId },
+            }),
+          );
 
     if (!result.slugParam || result.status === 404) {
       throw notFound();
@@ -57,10 +74,6 @@ export const Route = createFileRoute('/blogs/$blogId/')({
       return buildSeoHead({
         title: !data || data.status === 404 ? 'Article Not Found' : 'Article',
         noIndex: true,
-        extraLinks: [
-          { rel: 'stylesheet', href: routesExtraCss },
-          { rel: 'stylesheet', href: blogDetailCss },
-        ],
       });
     }
 
@@ -135,18 +148,19 @@ export const Route = createFileRoute('/blogs/$blogId/')({
         authors: [authorName],
         tags: categories.length > 0 ? categories : undefined,
       },
-      extraLinks: [
-        { rel: 'stylesheet', href: routesExtraCss },
-        { rel: 'stylesheet', href: blogDetailCss },
-      ],
     });
   },
   component: BlogDetailPage,
 });
 
 function BlogDetailPage() {
-  const { post, recentPosts, slugParam, siteUrl, initialLocale } =
-    Route.useLoaderData();
+  const loaderData = Route.useLoaderData();
+  const { post, recentPosts, slugParam, siteUrl, initialLocale } = loaderData;
+
+  useEffect(() => {
+    seedBlogDetailLoaderCache(loaderData);
+  }, [loaderData]);
+
   const baseUrl = siteUrl.replace(/\/+$/, '');
   const locale = normalizeSeoLocale(initialLocale);
   const localized = post ? resolveLocalizedPost(post, locale) : null;

@@ -1,5 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { useEffect } from 'react';
 
+import {
+  loadHomeDataClient,
+  seedHomeLoaderCache,
+} from '@/lib/posts-client-cache';
 import { type SeoLinkTag, buildSeoHead } from '@/lib/seo/head';
 import { buildHomeCollectionJsonLd } from '@/lib/seo/jsonld';
 import {
@@ -35,7 +40,17 @@ export const Route = createFileRoute('/')({
   loaderDeps: ({ search }) => ({
     page: search.page ?? 1,
   }),
-  loader: ({ deps }) => getHomeDataFn({ data: { page: deps.page } }),
+  staleTime: 30_000,
+  preloadStaleTime: 60_000,
+  gcTime: 10 * 60_000,
+  pendingMs: 120,
+  pendingMinMs: 200,
+  loader: ({ deps }) =>
+    typeof window === 'undefined'
+      ? getHomeDataFn({ data: { page: deps.page } })
+      : loadHomeDataClient(deps.page, () =>
+          getHomeDataFn({ data: { page: deps.page } }),
+        ),
   head: ({ loaderData }) => {
     const data = loaderData as IHomeLoaderData | undefined;
     const page = data?.initialPage ?? 1;
@@ -94,6 +109,11 @@ export const Route = createFileRoute('/')({
 
 function HomePage() {
   const data = Route.useLoaderData();
+
+  useEffect(() => {
+    seedHomeLoaderCache(data);
+  }, [data]);
+
   const baseUrl = (data.siteUrl || DEFAULT_SITE_URL).replace(/\/+$/, '');
   const locale = normalizeSeoLocale(data.initialLocale);
   const collectionPosts = data.initialPosts ?? data.initialRecentPosts ?? [];

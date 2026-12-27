@@ -21,6 +21,7 @@ import {
   fetchPostsServer,
   fetchPublicCvServer,
   fetchRecentPostsServer,
+  peekCachedRecentPostsServer,
 } from '@/lib/seo/server-fetch';
 import {
   type SeoLocale,
@@ -33,6 +34,28 @@ import type { ICvEnvelopeResponse } from '@/types/model/cv';
 import type { IPostItem, IPostItemDetail } from '@/types/model/posts';
 
 const SUPPORTED_HTML_LANGS = new Set(['vi', 'en', 'ja']);
+const RECENT_POSTS_GRACE_MS = 250;
+
+type RaceOutcome<T> = { settled: true; value: T } | { settled: false };
+
+async function raceWithTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+): Promise<RaceOutcome<T>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race<RaceOutcome<T>>([
+      promise.then((value) => ({ settled: true as const, value })),
+      new Promise<RaceOutcome<T>>((resolve) => {
+        timer = setTimeout(() => resolve({ settled: false }), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
 
 function resolveLangFromCookies(): string {
   const raw =
@@ -115,14 +138,26 @@ export const getHomeDataFn = createServerFn({ method: 'GET' })
       };
     }
 
-    const [recentPosts, postsResult] = await Promise.all([
-      fetchRecentPostsServer(3),
-      fetchPostsServer(page, 6),
-    ]);
+    const cachedRecent = peekCachedRecentPostsServer(3, { allowStale: true });
+    const recentPromise = cachedRecent
+      ? null
+      : fetchRecentPostsServer(3).catch(() => [] as IPostItem[]);
+    const postsResult = await fetchPostsServer(page, 6);
+
+    let initialRecentPosts: IPostItem[] | null = cachedRecent;
+    if (!initialRecentPosts && recentPromise) {
+      const raced = await raceWithTimeout(recentPromise, RECENT_POSTS_GRACE_MS);
+      if (raced.settled) {
+        initialRecentPosts =
+          postsResult !== null || raced.value.length > 0 ? raced.value : null;
+      } else {
+        initialRecentPosts = peekCachedRecentPostsServer(3, {
+          allowStale: true,
+        });
+      }
+    }
 
     const initialPosts = postsResult ? postsResult.posts : null;
-    const initialRecentPosts =
-      postsResult !== null || recentPosts.length > 0 ? recentPosts : null;
     const initialTotalPages = postsResult
       ? Math.max(
           1,
@@ -228,14 +263,27 @@ export const getBlogDetailDataFn = createServerFn({ method: 'GET' })
       };
     }
 
-    const [postResult, recentPosts] = await Promise.all([
-      fetchPostBySlugServer(decodedSlug),
-      fetchRecentPostsServer(4),
-    ]);
+    const postPromise = fetchPostBySlugServer(decodedSlug);
+    const cachedRecent = peekCachedRecentPostsServer(4, { allowStale: true });
+    const recentPromise = cachedRecent
+      ? null
+      : fetchRecentPostsServer(4).catch(() => [] as IPostItem[]);
 
+    const postResult = await postPromise;
     const post = postResult.data;
-    const initialRecentPosts =
-      post !== null || recentPosts.length > 0 ? recentPosts : null;
+
+    let initialRecentPosts: IPostItem[] | null = cachedRecent;
+    if (!initialRecentPosts && recentPromise) {
+      const raced = await raceWithTimeout(recentPromise, RECENT_POSTS_GRACE_MS);
+      if (raced.settled) {
+        initialRecentPosts =
+          post !== null || raced.value.length > 0 ? raced.value : null;
+      } else {
+        initialRecentPosts = peekCachedRecentPostsServer(4, {
+          allowStale: true,
+        });
+      }
+    }
 
     return {
       status: postResult.status,

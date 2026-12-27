@@ -21,6 +21,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { ensureLocaleLoaded } from '@/lib/i18n/loader';
 import { estimateReadingMinutes } from '@/lib/seo/keywords';
 import { isReservedUsername } from '@/lib/seo/site';
 import { useAuthViewer } from '@/hooks/useAuthViewer';
@@ -37,6 +38,7 @@ import {
   getPostDetailRequest,
   getPostsRequest,
 } from '@/requests/posts';
+import { ensureRoutesExtraStylesheetLoaded } from '@/styles/stylesheet-loader';
 import { getDeletePostErrorMessage } from '@/utils/delete-post-error';
 import {
   applyImageFallbackOnError,
@@ -60,12 +62,22 @@ export interface BlogDetailClientProps {
   slugParam: string;
 }
 
-const PostCommentsSection = lazy(
-  () => import('@/components/comments/PostCommentsSection'),
-);
-const DeletePostDialog = lazy(
-  () => import('@/components/posts/DeletePostDialog'),
-);
+const PostCommentsSection = lazy(async () => {
+  const [mod] = await Promise.all([
+    import('@/components/comments/PostCommentsSection'),
+    ensureLocaleLoaded(),
+    ensureRoutesExtraStylesheetLoaded(),
+  ]);
+  return mod;
+});
+const DeletePostDialog = lazy(async () => {
+  const [mod] = await Promise.all([
+    import('@/components/posts/DeletePostDialog'),
+    ensureLocaleLoaded(),
+    ensureRoutesExtraStylesheetLoaded(),
+  ]);
+  return mod;
+});
 
 function hasCommentDeepLinkHash(): boolean {
   return (
