@@ -467,7 +467,7 @@ export function ChatEmojiStickerPanel({
               role="tablist"
               aria-label={t('chat.pickerTabSticker')}
               onMouseDown={handlePreserveFocusMouseDown}
-              className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-foreground/15 px-2 py-1"
+              className="flex shrink-0 items-center gap-1 overflow-x-auto overscroll-x-contain scroll-smooth border-b border-foreground/15 px-2 py-1 [scrollbar-width:thin]"
             >
               {stickerPacks.map((pack) => {
                 const activePack = visibleStickerPack?.id === pack.id;
@@ -478,7 +478,14 @@ export function ChatEmojiStickerPanel({
                     role="tab"
                     aria-selected={activePack}
                     onMouseDown={handlePreserveFocusMouseDown}
-                    onClick={() => setActiveStickerPackId(pack.id)}
+                    onClick={(e) => {
+                      setActiveStickerPackId(pack.id);
+                      e.currentTarget.scrollIntoView?.({
+                        inline: 'nearest',
+                        block: 'nearest',
+                        behavior: 'smooth',
+                      });
+                    }}
                     className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
                       activePack
                         ? 'bg-primary/15 text-[var(--color-02)]'
