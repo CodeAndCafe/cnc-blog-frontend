@@ -30,6 +30,9 @@ import {
   normalizeSeoLocale,
 } from '@/lib/seo/site';
 
+import { isValidUuid } from '@/utils/auth';
+import { decodeJwtUser } from '@/utils/post-ownership';
+
 import type { ICvEnvelopeResponse } from '@/types/model/cv';
 import type { IPostItem, IPostItemDetail } from '@/types/model/posts';
 
@@ -77,8 +80,43 @@ function decodeRouteParam(raw: string): string {
   }
 }
 
+export interface IInitialAuthState {
+  isAuthenticated: boolean;
+  userId: string | null;
+  username: string;
+}
+
+function resolveInitialAuthFromCookies(): IInitialAuthState {
+  const rawToken = getCookie('accessToken') || getCookie('ssoToken');
+  const token = typeof rawToken === 'string' ? rawToken.trim() : '';
+  if (!token) {
+    return {
+      isAuthenticated: false,
+      userId: null,
+      username: '',
+    };
+  }
+
+  const jwtUser = decodeJwtUser(token);
+  const rawUserId = getCookie('userId');
+  const cookieUserId =
+    typeof rawUserId === 'string' && isValidUuid(rawUserId)
+      ? rawUserId.trim()
+      : null;
+  const rawUsername = getCookie('username');
+  const cookieUsername =
+    typeof rawUsername === 'string' ? rawUsername.trim() : '';
+
+  return {
+    isAuthenticated: true,
+    userId: jwtUser?.id || cookieUserId || null,
+    username: jwtUser?.username || cookieUsername || '',
+  };
+}
+
 export interface IRootShellLoaderData {
   initialLang: string;
+  initialAuth: IInitialAuthState;
   runtimeConfig: IRuntimeConfig;
   siteUrl: string;
 }
@@ -87,6 +125,7 @@ export const getRootShellDataFn = createServerFn({ method: 'GET' }).handler(
   async (): Promise<IRootShellLoaderData> => {
     return {
       initialLang: resolveLangFromCookies(),
+      initialAuth: resolveInitialAuthFromCookies(),
       runtimeConfig: getServerRuntimeConfig(),
       siteUrl: getSiteUrl(),
     };

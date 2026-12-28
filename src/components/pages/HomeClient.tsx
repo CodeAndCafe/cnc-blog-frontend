@@ -295,6 +295,7 @@ export default function HomeClient({
                   postItems={item}
                   customClass={`post-${index}`}
                   priority={index === 0}
+                  eagerLoad={index < 3}
                 />
               ))}
             </div>

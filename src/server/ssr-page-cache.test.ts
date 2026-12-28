@@ -112,11 +112,16 @@ describe('ssr-page-cache route matching', () => {
     }
   });
 
-  it('matches /about and /app static-like pages and excludes private/auth/dynamic paths', () => {
+  it('matches /about and /app static-like pages anonymously and excludes private/auth/dynamic paths', () => {
     assert.deepEqual(resolveSsrPageCacheMatch('/about', ''), {
       cacheKeyBase: '/about',
       policy: STATIC_LIKE_PAGE_POLICY,
     });
+    assert.equal(STATIC_LIKE_PAGE_POLICY.anonymousOnly, true);
+    assert.equal(
+      STATIC_LIKE_PAGE_POLICY.privateCacheControl,
+      'private, no-store',
+    );
     assert.deepEqual(resolveSsrPageCacheMatch('/app/', ''), {
       cacheKeyBase: '/app',
       policy: STATIC_LIKE_PAGE_POLICY,

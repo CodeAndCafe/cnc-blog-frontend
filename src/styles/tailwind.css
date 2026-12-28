@@ -20,9 +20,25 @@
   html {
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
+    scrollbar-gutter: stable;
   }
 
   body {
     @apply bg-background text-foreground;
+  }
+
+  html[data-cnc-booting='1'] *,
+  html[data-cnc-booting='1'] *::before,
+  html[data-cnc-booting='1'] *::after {
+    transition: none !important;
+  }
+
+  [data-brand-snow] {
+    display: none;
+  }
+
+  :root[data-winter-snow='1'] [data-brand-snow],
+  [data-brand-snow-force='1'] [data-brand-snow] {
+    display: inline;
   }
 }

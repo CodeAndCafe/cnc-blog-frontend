@@ -178,14 +178,36 @@ function syncThemeColorMeta(
 
 const THEME_BOOT_INLINE_PROPS = [
   '--background',
-  '--surface-page',
-  '--color-11',
-  '--surface-card',
+  '--foreground',
+  '--card',
+  '--card-foreground',
+  '--primary',
+  '--primary-foreground',
+  '--muted',
+  '--muted-foreground',
+  '--border',
   '--color-01',
   '--color-02',
   '--color-03',
+  '--color-05',
+  '--color-11',
+  '--color-12',
+  '--color-13',
+  '--border-color-01',
   '--ink-accent',
+  '--ink-muted',
+  '--surface-page',
+  '--surface-card',
+  '--surface-elevated',
+  '--surface-glass',
+  '--surface-accent-soft',
+  '--surface-media-placeholder',
+  '--border-subtle',
+  '--border-strong',
   '--brand-accent-ink',
+  '--brand-bracket-start',
+  '--brand-bracket-end',
+  '--brand-amp',
 ] as const;
 
 function clearThemeBootInlineStyles(root: HTMLElement): void {
@@ -193,6 +215,29 @@ function clearThemeBootInlineStyles(root: HTMLElement): void {
   root.style.color = '';
   for (const prop of THEME_BOOT_INLINE_PROPS) {
     root.style.removeProperty(prop);
+  }
+}
+
+function finishBootTransitionSuppress(root: HTMLElement): void {
+  if (root.getAttribute('data-cnc-booting') === '1') {
+    void window.getComputedStyle(root).color;
+    window.requestAnimationFrame(() => {
+      root.removeAttribute('data-cnc-booting');
+    });
+  }
+}
+
+function syncWinterSnowAttr(active: boolean): void {
+  if (typeof document === 'undefined') {
+    return;
+  }
+  const root = document.documentElement;
+  if (active) {
+    if (root.getAttribute('data-winter-snow') !== '1') {
+      root.setAttribute('data-winter-snow', '1');
+    }
+  } else if (root.hasAttribute('data-winter-snow')) {
+    root.removeAttribute('data-winter-snow');
   }
 }
 
@@ -225,10 +270,12 @@ function applyDocumentTheme(
           document.documentElement.getAttribute('data-theme-preset') === preset
         ) {
           clearThemeBootInlineStyles(document.documentElement);
+          finishBootTransitionSuppress(document.documentElement);
         }
       });
     } else {
       clearThemeBootInlineStyles(root);
+      finishBootTransitionSuppress(root);
     }
     syncThemeColorMeta(resolved, preset);
     return;
@@ -239,6 +286,7 @@ function applyDocumentTheme(
     : null;
 
   clearThemeBootInlineStyles(root);
+  root.removeAttribute('data-cnc-booting');
 
   if (shouldBeDark) {
     root.classList.add('dark');
@@ -398,6 +446,13 @@ export function ThemeProvider({
     );
   }, [attribute, disableTransitionOnChange, mounted, preset, resolvedTheme]);
 
+  useEffect(() => {
+    if (!mounted) {
+      return;
+    }
+    syncWinterSnowAttr(isWinterSeason && snowfallEnabled);
+  }, [isWinterSeason, mounted, snowfallEnabled]);
+
   const setTheme = useCallback(
     (nextTheme: Theme) => {
       setThemeState(nextTheme);
@@ -463,6 +518,7 @@ export function ThemeProvider({
   const setSnowfallEnabled = useCallback(
     (enabled: boolean) => {
       setSnowfallEnabledState(enabled);
+      syncWinterSnowAttr(isWinterSeason && enabled);
       if (typeof window !== 'undefined') {
         try {
           window.localStorage.setItem(
@@ -474,7 +530,7 @@ export function ThemeProvider({
         }
       }
     },
-    [snowfallStorageKey],
+    [isWinterSeason, snowfallStorageKey],
   );
 
   const value = useMemo<UseThemeResult>(

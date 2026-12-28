@@ -22,9 +22,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { useCookies } from 'react-cookie';
 import { useTranslation } from 'react-i18next';
-import { useSelector } from 'react-redux';
 
 import {
   type AboutLocale,
@@ -37,17 +35,15 @@ import {
   normalizeAboutLocale,
 } from '@/lib/about/team-data';
 import { cn } from '@/lib/utils';
+import { useAuthViewer } from '@/hooks/useAuthViewer';
 
 import { ScrollReveal3D } from '@/components/about/ScrollStage3D';
 import SpatialHeroCanvas from '@/components/about/SpatialHeroCanvas';
 
-import { isValidUuid } from '@/utils/auth';
 import {
   applyImageFallbackOnError,
   buildAvatarImageProps,
 } from '@/utils/image-opt';
-
-import type { IUserState } from '@/types/store';
 
 const TechLabs = lazy(() => import('@/components/about/TechLabs'));
 const ArchitectureExploded3D = lazy(
@@ -462,16 +458,8 @@ export default function AboutClient({
   initialTeam,
 }: AboutClientProps) {
   const { i18n } = useTranslation();
-  const userId = useSelector((state: IUserState) => state.user.userId);
-  const storeUsername = useSelector((state: IUserState) => state.user.username);
-  const [cookies] = useCookies([
-    'userId',
-    'username',
-    'accessToken',
-    'ssoToken',
-  ]);
+  const viewer = useAuthViewer();
 
-  const [mounted, setMounted] = useState(false);
   const [locale, setLocale] = useState<AboutLocale>(() =>
     normalizeAboutLocale(
       i18n.resolvedLanguage || i18n.language || initialLocale,
@@ -493,12 +481,6 @@ export default function AboutClient({
   const stageSectionRef = useRef<HTMLElement | null>(null);
   const heroScrollProgressRef = useRef<number>(0);
   const setActiveSectionRef = useRef<((id: SectionId) => void) | null>(null);
-
-  useEffect(() => {
-    startTransition(() => {
-      setMounted(true);
-    });
-  }, []);
 
   useEffect(() => {
     const syncExternalLang = (lng?: string) => {
@@ -602,20 +584,10 @@ export default function AboutClient({
 
   const copy = useMemo(() => getAboutCopy(locale), [locale]);
 
-  const hasAuthSession =
-    mounted && Boolean(cookies.accessToken || cookies.ssoToken);
-  const rawUserId = hasAuthSession ? cookies.userId || userId : null;
-  const resolvedUserId =
-    rawUserId !== null &&
-    rawUserId !== undefined &&
-    isValidUuid(String(rawUserId))
-      ? String(rawUserId)
-      : null;
+  const isAuthenticated = viewer.isAuthenticated;
+  const resolvedUserId = isAuthenticated ? viewer.userId : null;
   const resolvedUsername =
-    hasAuthSession && resolvedUserId
-      ? (cookies.username as string | undefined) || storeUsername || undefined
-      : undefined;
-  const isAuthenticated = hasAuthSession;
+    isAuthenticated && viewer.username ? viewer.username : undefined;
 
   const navItems = useMemo<ReadonlyArray<{ id: SectionId; label: string }>>(
     () => [

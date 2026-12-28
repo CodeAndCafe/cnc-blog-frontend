@@ -14,6 +14,81 @@ const RESOLVED_I18N_CORE_VI = `\0${VIRTUAL_I18N_CORE_VI}`;
 const VIRTUAL_I18N_SSR_RESOURCES = 'virtual:i18n-ssr-resources';
 const RESOLVED_I18N_SSR_RESOURCES = `\0${VIRTUAL_I18N_SSR_RESOURCES}`;
 
+const VIRTUAL_THEME_PRESET_BOOT_MAP = 'virtual:theme-preset-boot-map';
+const RESOLVED_THEME_PRESET_BOOT_MAP = `\0${VIRTUAL_THEME_PRESET_BOOT_MAP}`;
+
+const THEME_PRESET_BOOT_KEYS = [
+  '--background',
+  '--foreground',
+  '--card',
+  '--primary',
+  '--primary-foreground',
+  '--muted',
+  '--muted-foreground',
+  '--border',
+  '--color-01',
+  '--color-02',
+  '--color-03',
+  '--color-05',
+  '--color-11',
+  '--color-12',
+  '--color-13',
+  '--border-color-01',
+  '--ink-accent',
+  '--ink-muted',
+  '--surface-card',
+  '--surface-elevated',
+  '--surface-glass',
+  '--surface-accent-soft',
+  '--surface-media-placeholder',
+  '--border-subtle',
+  '--border-strong',
+  '--brand-bracket-end',
+  '--brand-amp',
+] as const;
+
+function extractThemePresetBootMap(cssText: string): {
+  keys: readonly string[];
+  presets: Record<string, [string[], string[]]>;
+} {
+  const blockRe =
+    /(:root\[data-theme-preset='([^']+)'\][^{]*\{([^}]+)\}|\.dark\[data-theme-preset='([^']+)'\][^{]*\{([^}]+)\})/g;
+  const parsed: Record<
+    string,
+    { light: Record<string, string>; dark: Record<string, string> }
+  > = {};
+
+  let match: RegExpExecArray | null;
+  while ((match = blockRe.exec(cssText)) !== null) {
+    const isDark = match[1].startsWith('.dark');
+    const id = match[2] || match[4];
+    const body = match[3] || match[5] || '';
+    if (!id) continue;
+    if (!parsed[id]) {
+      parsed[id] = { light: {}, dark: {} };
+    }
+    const target = isDark ? parsed[id].dark : parsed[id].light;
+    const varRe = /(--[a-z0-9-]+)\s*:\s*([^;]+);/gi;
+    let varMatch: RegExpExecArray | null;
+    while ((varMatch = varRe.exec(body)) !== null) {
+      target[varMatch[1]] = varMatch[2].replace(/\s+/g, ' ').trim();
+    }
+  }
+
+  const presets: Record<string, [string[], string[]]> = {};
+  for (const [id, modes] of Object.entries(parsed)) {
+    presets[id] = [
+      THEME_PRESET_BOOT_KEYS.map((key) => modes.light[key] || ''),
+      THEME_PRESET_BOOT_KEYS.map((key) => modes.dark[key] || ''),
+    ];
+  }
+
+  return {
+    keys: THEME_PRESET_BOOT_KEYS,
+    presets,
+  };
+}
+
 const HOME_CHAT_KEYS = [
   'authorPrefix',
   'dmAuthor',
@@ -81,6 +156,10 @@ function extractCoreLocaleSlice(
 
 function cncPerfVirtualModulesPlugin(): Plugin {
   const viLocalePath = path.resolve(process.cwd(), 'src/locales/vi.json');
+  const tokensPresetsPath = path.resolve(
+    process.cwd(),
+    'src/styles/tokens-presets.css',
+  );
 
   return {
     name: 'cnc-perf-virtual-modules',
@@ -88,6 +167,8 @@ function cncPerfVirtualModulesPlugin(): Plugin {
       if (id === VIRTUAL_APP_CSS_INLINE) return RESOLVED_APP_CSS_INLINE;
       if (id === VIRTUAL_I18N_CORE_VI) return RESOLVED_I18N_CORE_VI;
       if (id === VIRTUAL_I18N_SSR_RESOURCES) return RESOLVED_I18N_SSR_RESOURCES;
+      if (id === VIRTUAL_THEME_PRESET_BOOT_MAP)
+        return RESOLVED_THEME_PRESET_BOOT_MAP;
       return null;
     },
     load(id, options) {
@@ -119,6 +200,16 @@ function cncPerfVirtualModulesPlugin(): Plugin {
           ].join('\n');
         }
         return 'export default {};\n';
+      }
+
+      if (id === RESOLVED_THEME_PRESET_BOOT_MAP) {
+        if (isSsr) {
+          this.addWatchFile(tokensPresetsPath);
+          const cssText = fs.readFileSync(tokensPresetsPath, 'utf8');
+          const bootMap = extractThemePresetBootMap(cssText);
+          return `export default ${JSON.stringify(bootMap)};\n`;
+        }
+        return 'export default { keys: [], presets: {} };\n';
       }
 
       return null;

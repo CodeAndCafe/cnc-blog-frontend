@@ -13,6 +13,7 @@ import React, {
 import { useCookies } from 'react-cookie';
 
 import { ensureLocaleLoaded } from '@/lib/i18n/loader';
+import { useInitialAuth } from '@/hooks/useAuthViewer';
 
 import { ensureRoutesExtraStylesheetLoaded } from '@/styles/stylesheet-loader';
 
@@ -58,6 +59,7 @@ export function NotificationProvider({
 }: {
   children: React.ReactNode;
 }) {
+  const initialAuth = useInitialAuth();
   const [cookies] = useCookies(['accessToken', 'ssoToken']);
   const [mounted, setMounted] = useState(false);
   const [liveValue, setLiveValue] = useState<INotificationContextValue | null>(
@@ -82,10 +84,14 @@ export function NotificationProvider({
     }
   }, [hasToken]);
 
+  const isAuthenticatedFallback = mounted
+    ? hasToken
+    : initialAuth.isAuthenticated;
+
   const fallbackValue = useMemo<INotificationContextValue>(
     () => ({
       mounted,
-      isAuthenticated: false,
+      isAuthenticated: isAuthenticatedFallback,
       notifications: EMPTY_NOTIFICATIONS,
       unreadCount: 0,
       isLoading: false,
@@ -95,7 +101,7 @@ export function NotificationProvider({
       openNotification: NOOP_ASYNC,
       markAllRead: NOOP_ASYNC,
     }),
-    [mounted],
+    [mounted, isAuthenticatedFallback],
   );
 
   const contextValue = hasToken && liveValue ? liveValue : fallbackValue;

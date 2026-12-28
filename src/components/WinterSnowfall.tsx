@@ -462,6 +462,7 @@ const WinterSnowfall = React.memo(function WinterSnowfall() {
 
       if (sprites && sprites.length > 0) {
         const globalWind = Math.sin(elapsedSec * 0.16) * 4.5;
+        const entryFade = Math.min(1, elapsedSec / 0.35);
 
         for (let i = 0; i < flakes.length; i += 1) {
           const flake = flakes[i];
@@ -494,7 +495,7 @@ const WinterSnowfall = React.memo(function WinterSnowfall() {
           const baseOpacity = darkNow ? flake.opacityDark : flake.opacityLight;
           const laneScale = getReadingZoneAlphaScale(flake.x, flake.y, width);
 
-          ctx.globalAlpha = baseOpacity * laneScale;
+          ctx.globalAlpha = baseOpacity * laneScale * entryFade;
           if (flake.spriteIndex === 3) {
             ctx.save();
             ctx.translate(flake.x, flake.y);

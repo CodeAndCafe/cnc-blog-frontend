@@ -512,7 +512,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           lynxAndroid: {
             label: 'Android ReactLynx',
             summary:
-              'App Android APK v1.2.6 (ReactLynx + Kotlin) gọi thẳng Go 1.26 API và tải tệp media từ SeaweedFS S3.',
+              'App Android APK v1.2.7 (ReactLynx + Kotlin) gọi thẳng Go 1.26 API và tải tệp media từ SeaweedFS S3.',
             hops: [
               'Android APK',
               'ReactLynx + Kotlin',
@@ -547,7 +547,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       kicker: 'Sản phẩm chung',
       title: 'Kiến trúc 5 tầng của Code & Cafe',
       subtitle:
-        'Blog kỹ thuật, Messenger SSE kèm gọi Video LiveKit, mục phỏng vấn, CV Studio và App Android APK v1.2.6 chạy chung trên năm tầng hệ thống.',
+        'Blog kỹ thuật, Messenger SSE kèm gọi Video LiveKit, mục phỏng vấn, CV Studio và App Android APK v1.2.7 chạy chung trên năm tầng hệ thống.',
       explodeLabel: 'Độ tách tầng',
       interactionHint: 'Kéo để xoay mô hình, bấm từng tấm để xem thông số',
       presets: {
@@ -571,7 +571,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           code: 'L1',
           title: 'Giao diện web & Android',
           subtitle:
-            'TanStack Start SSR và App Android APK v1.2.6 (ReactLynx + Kotlin) đồng bộ 14 theme sáng/tối và 3 ngôn ngữ.',
+            'TanStack Start SSR và App Android APK v1.2.7 (ReactLynx + Kotlin) đồng bộ 14 theme sáng/tối và 3 ngôn ngữ.',
           protocol: 'HTTPS · SSR · ReactLynx',
           stackTags: [
             'TanStack Start',
@@ -1015,7 +1015,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           lynxAndroid: {
             label: 'Lynx Android APK',
             summary:
-              'Android APK v1.2.6 (ReactLynx + Kotlin) connects directly to the shared Go 1.26 API and SeaweedFS S3.',
+              'Android APK v1.2.7 (ReactLynx + Kotlin) connects directly to the shared Go 1.26 API and SeaweedFS S3.',
             hops: [
               'Android APK',
               'ReactLynx + Kotlin',
@@ -1050,7 +1050,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       kicker: 'Shared Product',
       title: 'Code & Cafe 5-layer architecture',
       subtitle:
-        'Technical blog, SSE Messenger with LiveKit HD calls, interview archive, CV Studio, and Android APK v1.2.6 run on one five-layer stack.',
+        'Technical blog, SSE Messenger with LiveKit HD calls, interview archive, CV Studio, and Android APK v1.2.7 run on one five-layer stack.',
       explodeLabel: 'Explode depth',
       interactionHint: 'Drag to orbit, click any plate to isolate layer specs',
       presets: {
@@ -1074,7 +1074,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           code: 'L1',
           title: 'Web & Android Clients',
           subtitle:
-            'TanStack Start SSR web app and Android APK v1.2.6 (ReactLynx + Kotlin) sharing 14 themes and 3 languages.',
+            'TanStack Start SSR web app and Android APK v1.2.7 (ReactLynx + Kotlin) sharing 14 themes and 3 languages.',
           protocol: 'HTTPS · SSR · ReactLynx',
           stackTags: [
             'TanStack Start',
@@ -1518,7 +1518,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           lynxAndroid: {
             label: 'Android ReactLynx',
             summary:
-              'Android APK v1.2.6（ReactLynx + Kotlin）が Web と共通の Go 1.26 API と SeaweedFS S3 へ接続します。',
+              'Android APK v1.2.7（ReactLynx + Kotlin）が Web と共通の Go 1.26 API と SeaweedFS S3 へ接続します。',
             hops: [
               'Android APK',
               'ReactLynx + Kotlin',
@@ -1553,7 +1553,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
       kicker: '共通プロダクト',
       title: 'Code & Cafe の5層アーキテクチャ',
       subtitle:
-        '技術ブログ、SSEメッセンジャーとLiveKit通話、面接体験記、CV Studio、Android APK v1.2.6 を共通の5層構成で運用しています。',
+        '技術ブログ、SSEメッセンジャーとLiveKit通話、面接体験記、CV Studio、Android APK v1.2.7 を共通の5層構成で運用しています。',
       explodeLabel: '層の展開度',
       interactionHint: 'ドラッグで回転、各プレートをクリックして詳細を表示',
       presets: {
@@ -1577,7 +1577,7 @@ const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
           code: 'L1',
           title: 'Web・Android クライアント',
           subtitle:
-            'TanStack Start SSR と Android APK v1.2.6（ReactLynx + Kotlin）が14テーマ・3言語で動作します。',
+            'TanStack Start SSR と Android APK v1.2.7（ReactLynx + Kotlin）が14テーマ・3言語で動作します。',
           protocol: 'HTTPS · SSR · ReactLynx',
           stackTags: [
             'TanStack Start',

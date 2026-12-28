@@ -3,6 +3,35 @@
    load only the compact vietnamese + latin woff2 files without downloading
    the overlapping 85 KB latin-ext subset. */
 
+/* Metric-matched system fallback faces calibrated to Inter Variable advance
+   widths and ascent/descent metrics so first paint before woff2 swap causes
+   zero line-wrap reflow or vertical layout shift. */
+@font-face {
+  font-family: 'Inter Fallback';
+  font-style: normal;
+  font-weight: 100 599;
+  src:
+    local('Arial'), local('Helvetica Neue'), local('Roboto'),
+    local('Liberation Sans');
+  size-adjust: 104.2%;
+  ascent-override: 93%;
+  descent-override: 23.2%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Inter Fallback';
+  font-style: normal;
+  font-weight: 600 900;
+  src:
+    local('Arial Bold'), local('Helvetica Neue Bold'), local('Roboto Bold'),
+    local('Liberation Sans Bold'), local('Arial');
+  size-adjust: 101.5%;
+  ascent-override: 95.4%;
+  descent-override: 23.8%;
+  line-gap-override: 0%;
+}
+
 /* inter-vietnamese-wght-normal */
 @font-face {
   font-family: 'Inter Variable';

@@ -4,8 +4,6 @@ import React, { useId } from 'react';
 
 import { cn } from '@/lib/utils';
 
-import { useTheme } from '@/providers/theme-provider';
-
 export type BrandLogoVariant = 'horizontal' | 'mark' | 'lockup' | 'monochrome';
 export type BrandLogoSize = 'sm' | 'md' | 'lg';
 
@@ -474,17 +472,23 @@ export default function BrandLogo({
   winterSnow,
   className,
 }: BrandLogoProps) {
-  const theme = useTheme();
-  const showWinterSnow =
-    variant !== 'monochrome' &&
-    (winterSnow ?? Boolean(theme?.isWinterSeason && theme?.snowfallEnabled));
+  // Always emit compact snow SVG markup unless explicitly disabled or monochrome;
+  // visibility is controlled on frame 1 by `:root[data-winter-snow="1"]` CSS
+  // (set synchronously in #cnc-theme-init) so there is zero hydration pop-in.
+  const renderWinterSnow = variant !== 'monochrome' && winterSnow !== false;
+  const forceWinterSnow = winterSnow === true ? '1' : undefined;
 
   if (variant === 'mark') {
     return (
-      <BrandEmblemSvg
-        showWinterSnow={showWinterSnow}
-        className={cn(MARK_SIZE_CLASSES[size], className)}
-      />
+      <span
+        data-brand-snow-force={forceWinterSnow}
+        className="inline-flex shrink-0"
+      >
+        <BrandEmblemSvg
+          showWinterSnow={renderWinterSnow}
+          className={cn(MARK_SIZE_CLASSES[size], className)}
+        />
+      </span>
     );
   }
 
@@ -501,6 +505,7 @@ export default function BrandLogo({
     const cfg = LOCKUP_CONFIG[size];
     return (
       <span
+        data-brand-snow-force={forceWinterSnow}
         className={cn(
           'inline-flex flex-col items-center text-center text-[var(--color-01)]',
           cfg.wrapper,
@@ -509,12 +514,12 @@ export default function BrandLogo({
       >
         <BrandEmblemSvg
           decorative
-          showWinterSnow={showWinterSnow}
+          showWinterSnow={renderWinterSnow}
           className={cfg.icon}
         />
         <span className="flex flex-col items-center gap-1">
           <BrandWordmarkText
-            showWinterSnow={showWinterSnow}
+            showWinterSnow={renderWinterSnow}
             className={cn(
               'font-sans font-bold tracking-tight text-current',
               cfg.wordmark,
@@ -539,6 +544,7 @@ export default function BrandLogo({
   const cfg = HORIZONTAL_CONFIG[size];
   return (
     <span
+      data-brand-snow-force={forceWinterSnow}
       className={cn(
         'inline-flex items-center text-[var(--color-01)]',
         cfg.wrapper,
@@ -547,12 +553,12 @@ export default function BrandLogo({
     >
       <BrandEmblemSvg
         decorative
-        showWinterSnow={showWinterSnow}
+        showWinterSnow={renderWinterSnow}
         className={cfg.icon}
       />
       <span className="flex flex-col">
         <BrandWordmarkText
-          showWinterSnow={showWinterSnow}
+          showWinterSnow={renderWinterSnow}
           className={cn(
             'whitespace-nowrap font-sans font-bold tracking-tight text-current',
             cfg.wordmark,

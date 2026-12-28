@@ -889,7 +889,7 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
         <span className="about-hero3d__metric">
           <span className="about-hero3d__metric-k">FPS</span>
           <span
-            className="about-hero3d__metric-v"
+            className="about-hero3d__metric-v about-hero3d__metric-v--sm"
             ref={(el) => {
               telemetryRefs.current.fps = el;
             }}
@@ -900,7 +900,7 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
         <span className="about-hero3d__metric about-hero3d__metric--detail">
           <span className="about-hero3d__metric-k">MS</span>
           <span
-            className="about-hero3d__metric-v"
+            className="about-hero3d__metric-v about-hero3d__metric-v--md"
             ref={(el) => {
               telemetryRefs.current.frameMs = el;
             }}
@@ -911,7 +911,7 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
         <span className="about-hero3d__metric">
           <span className="about-hero3d__metric-k">VERTS</span>
           <span
-            className="about-hero3d__metric-v"
+            className="about-hero3d__metric-v about-hero3d__metric-v--lg"
             ref={(el) => {
               telemetryRefs.current.verts = el;
             }}
@@ -922,7 +922,7 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
         <span className="about-hero3d__metric">
           <span className="about-hero3d__metric-k">TRIS</span>
           <span
-            className="about-hero3d__metric-v"
+            className="about-hero3d__metric-v about-hero3d__metric-v--lg"
             ref={(el) => {
               telemetryRefs.current.tris = el;
             }}
@@ -933,7 +933,7 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
         <span className="about-hero3d__metric about-hero3d__metric--detail">
           <span className="about-hero3d__metric-k">DRAWS</span>
           <span
-            className="about-hero3d__metric-v"
+            className="about-hero3d__metric-v about-hero3d__metric-v--sm"
             ref={(el) => {
               telemetryRefs.current.draws = el;
             }}
@@ -944,7 +944,7 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
         <span className="about-hero3d__metric about-hero3d__metric--detail">
           <span className="about-hero3d__metric-k">DPR</span>
           <span
-            className="about-hero3d__metric-v"
+            className="about-hero3d__metric-v about-hero3d__metric-v--sm"
             ref={(el) => {
               telemetryRefs.current.dpr = el;
             }}
@@ -955,7 +955,7 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
         <span className="about-hero3d__metric about-hero3d__metric--detail">
           <span className="about-hero3d__metric-k">AZ/EL</span>
           <span
-            className="about-hero3d__metric-v"
+            className="about-hero3d__metric-v about-hero3d__metric-v--angles"
             ref={(el) => {
               telemetryRefs.current.angles = el;
             }}

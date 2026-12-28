@@ -474,8 +474,8 @@ export default function BlogDetailClient({
           post &&
           localized && (
             <>
-              <div className="post-date flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <div className="post-date flex flex-col gap-2 sm:flex-row sm:flex-nowrap sm:items-start sm:justify-between sm:gap-3">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
                   {authorDisplayName && (
                     <>
                       {hasPublicAuthorProfile ? (
@@ -489,6 +489,7 @@ export default function BlogDetailClient({
                             fallbackName={authorDisplayName}
                             size="xs"
                             decorative
+                            priority
                           />
                           <span>{authorDisplayName}</span>
                         </Link>
@@ -499,6 +500,7 @@ export default function BlogDetailClient({
                             fallbackName={authorDisplayName}
                             size="xs"
                             decorative
+                            priority
                           />
                           <span>{authorDisplayName}</span>
                         </span>
@@ -544,7 +546,7 @@ export default function BlogDetailClient({
                   <div
                     role="group"
                     aria-label={t('pages.posts.available_languages')}
-                    className="inline-flex items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-0.5"
+                    className="inline-flex shrink-0 items-center gap-0.5 self-start rounded-full border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-0.5"
                   >
                     <Globe
                       className="ml-1.5 mr-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-05)]"
@@ -646,7 +648,7 @@ export default function BlogDetailClient({
                   width={1200}
                   height={675}
                   loading="eager"
-                  decoding="async"
+                  decoding="sync"
                   fetchPriority="high"
                   onError={(e) => {
                     if (coverImage.isOptimized && !useRawCoverFallback) {

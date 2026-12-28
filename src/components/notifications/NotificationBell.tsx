@@ -201,7 +201,7 @@ const NotificationBell = React.memo(function NotificationBell({
     return notifications;
   }, [notifications, activeTab]);
 
-  if (!mounted || !isAuthenticated) return null;
+  if (!isAuthenticated) return null;
 
   const badgeText = unreadCount > 99 ? '99+' : String(unreadCount);
 

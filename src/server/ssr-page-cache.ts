@@ -61,7 +61,8 @@ export const STATIC_LIKE_PAGE_POLICY: ISsrPageCachePolicy = {
   staleMs: 24 * 60 * 60_000,
   publicCacheControl:
     'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400',
-  privateCacheControl: 'private, max-age=300, stale-while-revalidate=86400',
+  privateCacheControl: 'private, no-store',
+  anonymousOnly: true,
 };
 
 function trimTrailingSlashes(pathname: string): string {

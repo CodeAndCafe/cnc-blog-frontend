@@ -1,10 +1,11 @@
 @layer components {
   .blog-detail {
-    @apply mx-auto flex w-full max-w-[1280px] items-start gap-12 px-12 pb-16 pt-8;
+    @apply mx-auto grid w-full max-w-[1280px] grid-cols-[minmax(0,1fr)_340px] items-start gap-12 px-12 pb-16 pt-8;
   }
 
   .blog-detail .post-detail {
-    @apply flex min-w-0 flex-1 flex-col gap-5;
+    @apply flex min-w-0 flex-col gap-5;
+    grid-column: 1;
   }
 
   .blog-detail .post-detail .back-link {
@@ -147,6 +148,7 @@
 
   .blog-detail .recent-post {
     @apply sticky top-24 flex w-[340px] shrink-0 flex-col gap-5;
+    grid-column: 2;
   }
 
   .blog-detail .recent-post .title {
@@ -177,15 +179,17 @@
 
   @media (max-width: 1079px) {
     .blog-detail {
-      @apply flex-col gap-10 px-12 pb-12 pt-7;
+      @apply grid-cols-1 gap-10 px-12 pb-12 pt-7;
     }
 
     .blog-detail .post-detail {
       @apply w-full;
+      grid-column: auto;
     }
 
     .blog-detail .recent-post {
       @apply static w-full pt-8;
+      grid-column: auto;
       border-top: 1px solid var(--border-divider);
     }
 

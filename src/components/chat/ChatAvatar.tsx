@@ -18,6 +18,7 @@ interface UserAvatarProps {
   size?: 'xs' | 'sm' | 'md' | 'lg';
   showOnlineDot?: boolean;
   decorative?: boolean;
+  priority?: boolean;
   className?: string;
 }
 
@@ -51,6 +52,7 @@ export function ChatUserAvatar({
   size = 'md',
   showOnlineDot = false,
   decorative = false,
+  priority = false,
   className = '',
 }: UserAvatarProps) {
   const resolvedUrl = resolveMediaUrl(user?.avatarUrl);
@@ -102,8 +104,8 @@ export function ChatUserAvatar({
         alt={decorative ? '' : displayName}
         width={sizePx}
         height={sizePx}
-        loading="lazy"
-        decoding="async"
+        loading={priority ? 'eager' : 'lazy'}
+        decoding={priority ? 'sync' : 'async'}
         onError={(e) => {
           if (useOptimized) {
             applyImageFallbackOnError(e.currentTarget, avatarImage.fallbackSrc);

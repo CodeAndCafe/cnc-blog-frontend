@@ -12,7 +12,7 @@
 [data-cv-theme-preset='apple-glass'].cv-polarity-light,
 .cv-canvas.cv-polarity-light:not([data-cv-theme-preset]) {
   /* Typography */
-  --font-sans: 'Inter Variable', 'Inter';
+  --font-sans: 'Inter Variable', 'Inter', 'Inter Fallback';
   --font-serif: 'Lora Variable', 'Lora';
 
   /* Tailwind / Radix HSL theme tokens (Light - Liquid Glass) */
@@ -107,7 +107,7 @@
 [data-cv-theme-preset='apple-glass'].cv-polarity-dark,
 .cv-canvas.cv-polarity-dark:not([data-cv-theme-preset]) {
   /* Tailwind / Radix HSL theme tokens (Dark - Liquid Glass) */
-  --background: 228 26% 4%;
+  --background: 228 26% 3.7%;
   --foreground: 240 11% 96%;
   --card: 231 14% 10%;
   --card-foreground: 240 11% 96%;

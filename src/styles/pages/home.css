@@ -24,7 +24,7 @@
 
   .blog-page .blog-body .recent-blog-post .recent-content {
     @apply grid w-full grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] items-stretch gap-7;
-    grid-template-rows: auto auto;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
   }
 
   .blog-page .blog-body .recent-blog-post .recent-content .post-0 {

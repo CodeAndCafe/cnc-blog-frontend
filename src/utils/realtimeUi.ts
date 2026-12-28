@@ -6,6 +6,7 @@ const INTL_LOCALE_MAP: Record<string, string> = {
   ja: 'ja-JP',
 };
 
+const EDITORIAL_DATE_TIMEZONE = 'Asia/Ho_Chi_Minh';
 const EDITORIAL_DATE_FORMATTER_CACHE = new Map<string, Intl.DateTimeFormat>();
 
 function getEditorialDateFormatter(
@@ -13,12 +14,22 @@ function getEditorialDateFormatter(
 ): Intl.DateTimeFormat {
   let formatter = EDITORIAL_DATE_FORMATTER_CACHE.get(locale);
   if (!formatter) {
-    formatter = new Intl.DateTimeFormat(INTL_LOCALE_MAP[locale], {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
+    try {
+      formatter = new Intl.DateTimeFormat(INTL_LOCALE_MAP[locale], {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: EDITORIAL_DATE_TIMEZONE,
+      });
+    } catch {
+      formatter = new Intl.DateTimeFormat(INTL_LOCALE_MAP[locale], {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
+    }
     EDITORIAL_DATE_FORMATTER_CACHE.set(locale, formatter);
   }
   return formatter;

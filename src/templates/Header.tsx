@@ -2,6 +2,7 @@
 
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
+  Bell,
   Globe,
   LogOut,
   Menu,
@@ -23,6 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 
 import { ensureLocaleLoaded } from '@/lib/i18n/loader';
+import { useInitialAuth } from '@/hooks/useAuthViewer';
 import { LOCALE_OPTIONS, useLocale } from '@/hooks/useLocale';
 
 import BrandLogo from '@/components/brand/BrandLogo';
@@ -36,6 +38,7 @@ import { useTheme } from '@/providers/theme-provider';
 import { ensureRoutesExtraStylesheetLoaded } from '@/styles/stylesheet-loader';
 import type { HeaderMobileNavItem } from '@/templates/HeaderMobileDrawer';
 import { isApiError } from '@/utils/error';
+import { decodeJwtUser } from '@/utils/post-ownership';
 import { isUuidV7 } from '@/utils/uuid';
 
 import type { IUserState } from '@/types/store';
@@ -247,8 +250,40 @@ const DeferredThemeSwitcher = React.memo(function DeferredThemeSwitcher() {
   );
 });
 
+const NotificationBellFallback = React.memo(function NotificationBellFallback({
+  compact = false,
+}: {
+  compact?: boolean;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-label={t('notifications.bellAria', {
+          defaultValue: 'Notifications',
+        })}
+        aria-expanded={false}
+        aria-haspopup="true"
+        className={
+          compact
+            ? 'relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--color-01)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]'
+            : 'relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--color-01)] transition-colors hover:border-[var(--brand-accent-ink)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]'
+        }
+      >
+        <Bell
+          className={compact ? 'h-4 w-4' : 'h-[18px] w-[18px]'}
+          aria-hidden="true"
+        />
+      </button>
+    </div>
+  );
+});
+
 const Header = React.memo(function Header() {
   const { t } = useTranslation();
+  const initialAuth = useInitialAuth();
   const dispatch = useDispatch();
   const reduxUser = useSelector((state: IUserState) => state.user);
   const hydratedTokenRef = useRef<string | null>(null);
@@ -276,10 +311,14 @@ const Header = React.memo(function Header() {
       : rawToken
         ? String(rawToken).trim()
         : '';
-  const isAuthenticated = mounted && Boolean(authToken);
+  const isAuthenticated = mounted
+    ? Boolean(authToken)
+    : initialAuth.isAuthenticated;
   const currentUsername = mounted
-    ? (cookies.username as string | undefined)
-    : undefined;
+    ? (cookies.username as string | undefined)?.trim() ||
+      decodeJwtUser(authToken)?.username ||
+      undefined
+    : initialAuth.username || undefined;
   const isDark = mounted && resolvedTheme === 'dark';
 
   const menuList: HeaderMobileNavItem[] = [
@@ -554,10 +593,12 @@ const Header = React.memo(function Header() {
                       </span>
                     )}
                   </Link>
-                  {isDesktop && (
-                    <Suspense fallback={null}>
+                  {mounted && isDesktop ? (
+                    <Suspense fallback={<NotificationBellFallback compact />}>
                       <LazyNotificationBell compact />
                     </Suspense>
+                  ) : (
+                    <NotificationBellFallback compact />
                   )}
                   <span
                     aria-hidden="true"
@@ -579,19 +620,17 @@ const Header = React.memo(function Header() {
                 }
                 title={isDark ? t('header.lightMode') : t('header.darkMode')}
                 onClick={onToggleThemeMode}
+                suppressHydrationWarning
                 className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--color-01)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
               >
-                {isDark ? (
-                  <Sun
-                    className="h-4 w-4 text-[var(--brand-amp)]"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Moon
-                    className="h-4 w-4 text-[var(--brand-accent-ink)]"
-                    aria-hidden="true"
-                  />
-                )}
+                <Sun
+                  className="hidden h-4 w-4 text-[var(--brand-amp)] dark:block"
+                  aria-hidden="true"
+                />
+                <Moon
+                  className="block h-4 w-4 text-[var(--brand-accent-ink)] dark:hidden"
+                  aria-hidden="true"
+                />
               </button>
 
               <DeferredThemeSwitcher />
@@ -622,6 +661,7 @@ const Header = React.memo(function Header() {
                           reduxUser.fullName || currentUsername || 'U'
                         }
                         size="xs"
+                        priority
                         className="h-5 w-5 text-[10px]"
                       />
                       <span className="max-w-[116px] truncate xl:max-w-[140px]">
@@ -688,10 +728,12 @@ const Header = React.memo(function Header() {
                     </span>
                   )}
                 </Link>
-                {!isDesktop && (
-                  <Suspense fallback={null}>
+                {mounted && !isDesktop ? (
+                  <Suspense fallback={<NotificationBellFallback />}>
                     <LazyNotificationBell />
                   </Suspense>
+                ) : (
+                  <NotificationBellFallback />
                 )}
               </>
             )}

@@ -1,9 +1,17 @@
 'use client';
 
-import { startTransition, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  startTransition,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { useCookies } from 'react-cookie';
 import { useSelector } from 'react-redux';
 
+import type { IInitialAuthState } from '@/server/loaders';
 import { isValidUuid } from '@/utils/auth';
 import { decodeJwtUser } from '@/utils/post-ownership';
 
@@ -17,12 +25,41 @@ export interface IAuthViewer {
   username: string;
 }
 
+const DEFAULT_INITIAL_AUTH: IInitialAuthState = {
+  isAuthenticated: false,
+  userId: null,
+  username: '',
+};
+
+const InitialAuthContext =
+  createContext<IInitialAuthState>(DEFAULT_INITIAL_AUTH);
+
+export function InitialAuthProvider({
+  value,
+  children,
+}: {
+  value?: IInitialAuthState;
+  children: React.ReactNode;
+}) {
+  return React.createElement(
+    InitialAuthContext.Provider,
+    { value: value ?? DEFAULT_INITIAL_AUTH },
+    children,
+  );
+}
+
+export function useInitialAuth(): IInitialAuthState {
+  return useContext(InitialAuthContext);
+}
+
 /**
  * Hydration-safe client auth viewer state.
- * Always returns unauthenticated defaults during SSR and before first client mount
- * so server and client trees never diverge on hydration.
+ * Uses request-scoped SSR `initialAuth` (anonymous defaults on cached public pages,
+ * cookie-derived identity on uncached authenticated pages) before first client mount
+ * so server and client trees match on frame 1 without post-hydration layout shifts.
  */
 export function useAuthViewer(): IAuthViewer {
+  const initialAuth = useInitialAuth();
   const [mounted, setMounted] = useState(false);
   const reduxUserIdRaw = useSelector((state: IUserState) => state.user?.userId);
   const reduxUsernameRaw = useSelector(
@@ -45,10 +82,10 @@ export function useAuthViewer(): IAuthViewer {
     if (!mounted) {
       return {
         mounted: false,
-        isAuthenticated: false,
+        isAuthenticated: initialAuth.isAuthenticated,
         token: '',
-        userId: null,
-        username: '',
+        userId: initialAuth.userId,
+        username: initialAuth.username,
       };
     }
 
@@ -98,6 +135,9 @@ export function useAuthViewer(): IAuthViewer {
     };
   }, [
     mounted,
+    initialAuth.isAuthenticated,
+    initialAuth.userId,
+    initialAuth.username,
     cookies.accessToken,
     cookies.ssoToken,
     cookies.userId,

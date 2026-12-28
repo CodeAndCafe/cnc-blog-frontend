@@ -598,7 +598,7 @@
 
 .about-hero-intro__copy {
   min-width: 0;
-  max-width: 68ch;
+  max-width: 42rem;
 }
 
 .about-hero-intro__title {
@@ -1046,8 +1046,26 @@
 }
 
 .about-hero3d__metric-v {
+  display: inline-block;
   color: var(--about-ink);
   font-weight: 700;
+  text-align: right;
+}
+
+.about-hero3d__metric-v--sm {
+  min-width: 2.5ch;
+}
+
+.about-hero3d__metric-v--md {
+  min-width: 5.5ch;
+}
+
+.about-hero3d__metric-v--lg {
+  min-width: 6.5ch;
+}
+
+.about-hero3d__metric-v--angles {
+  min-width: 7.5ch;
 }
 
 .about-hero3d__hint {

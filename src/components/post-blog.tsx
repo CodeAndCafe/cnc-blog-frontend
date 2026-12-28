@@ -34,6 +34,7 @@ import { IPostType } from '@/types/model/posts';
 
 interface IPostBlogProps extends IPostType {
   priority?: boolean;
+  eagerLoad?: boolean;
   showEditAction?: boolean;
 }
 
@@ -48,6 +49,7 @@ const PostBlog = React.memo(function PostBlog({
   customClass = '',
   onClick,
   priority = false,
+  eagerLoad = false,
   showEditAction = true,
 }: IPostBlogProps) {
   const { t, i18n } = useTranslation();
@@ -145,8 +147,8 @@ const PostBlog = React.memo(function PostBlog({
           alt={displayTitle || t('pages.posts.cover_alt')}
           width={800}
           height={500}
-          loading={priority ? 'eager' : 'lazy'}
-          decoding="async"
+          loading={priority || eagerLoad ? 'eager' : 'lazy'}
+          decoding={priority || eagerLoad ? 'sync' : 'async'}
           fetchPriority={priority ? 'high' : undefined}
           onError={(e) => {
             if (coverImage.isOptimized && !useRawCoverFallback) {
@@ -174,6 +176,7 @@ const PostBlog = React.memo(function PostBlog({
                     fallbackName={authorDisplayName}
                     size="xs"
                     decorative
+                    priority={priority || eagerLoad}
                   />
                   <span>{authorDisplayName}</span>
                 </Link>
