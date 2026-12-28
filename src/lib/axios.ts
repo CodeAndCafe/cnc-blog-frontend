@@ -140,8 +140,8 @@ function formatRejectedResponse(response: AxiosResponse<IErrorResponse>) {
   const data = response.data;
   if (data && typeof data === 'object' && !Array.isArray(data)) {
     const existingStatus = (data as { status?: unknown }).status;
-    return existingStatus !== undefined
-      ? data
+    return typeof existingStatus === 'number' && existingStatus > 0
+      ? { ...data }
       : { ...data, status: response.status };
   }
   return { status: response.status };

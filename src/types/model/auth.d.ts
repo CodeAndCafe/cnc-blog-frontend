@@ -37,3 +37,46 @@ export interface IUserProfile {
 export interface ILogoutResponse {
   message: string;
 }
+
+export interface IRegisterPayload {
+  username: string;
+  password: string | number;
+  confirmPassword: string | number;
+  fullName: string;
+  email: string;
+  dateOfBirth: string;
+  avatarImageUrl: string;
+  locale?: string;
+}
+
+export interface IRegisterResponse {
+  message: string;
+  requiresVerification?: boolean;
+  email?: string;
+  verificationSent?: boolean;
+  expiresInHours?: number;
+}
+
+export interface IVerifyEmailPayload {
+  token: string;
+  locale?: string;
+}
+
+export interface IVerifyEmailResponse {
+  message: string;
+  verified: boolean;
+  username?: string;
+  email?: string;
+}
+
+export interface IResendVerificationPayload {
+  email?: string;
+  username?: string;
+  identifier?: string;
+  locale?: string;
+}
+
+export interface IResendVerificationResponse {
+  message: string;
+  sent: boolean;
+}

@@ -103,6 +103,7 @@ export function extractRouteLocaleSlice(
     pathname === '/create-account' ||
     pathname === '/forgot-password' ||
     pathname === '/reset-password' ||
+    pathname === '/verify-email' ||
     pathname.startsWith('/auth/')
   ) {
     return {
@@ -114,6 +115,7 @@ export function extractRouteLocaleSlice(
         'register',
         'forgotPassword',
         'resetPassword',
+        'verifyEmail',
         'sso',
       ]),
     };

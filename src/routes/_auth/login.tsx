@@ -4,7 +4,17 @@ import {
   useNavigate,
   useRouter,
 } from '@tanstack/react-router';
-import { ArrowLeft, KeyRound, Lock, UserRound } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  KeyRound,
+  Loader2,
+  Lock,
+  MailWarning,
+  RefreshCw,
+  UserRound,
+} from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useCookies } from 'react-cookie';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +25,7 @@ import {
   getRuntimeSsoAccountUrl,
 } from '@/lib/runtime-config';
 import { useLocale } from '@/hooks/useLocale';
+import { useResendCooldown } from '@/hooks/useResendCooldown';
 
 import BaseDialog from '@/components/base/BaseDialog';
 import BrandLogo from '@/components/brand/BrandLogo';
@@ -37,8 +48,12 @@ import {
 
 import { login, setUsername } from '@/store/auth.store';
 
-import { getProfileRequest, loginRequest } from '@/requests/auth/loginRequest';
-import { isApiError } from '@/utils/error';
+import {
+  getProfileRequest,
+  loginRequest,
+  resendVerificationRequest,
+} from '@/requests/auth/loginRequest';
+import { extractApiError, isEmailNotVerifiedError } from '@/utils/error';
 
 import { ISelect } from '@/types/common/components';
 import { ILoginType } from '@/types/model/auth';
@@ -48,7 +63,24 @@ type LoginSearch = {
   token?: string;
   userId?: string;
   redirect?: string;
+  verified?: string | number;
 };
+
+interface IUnverifiedLoginNotice {
+  identifier: string;
+  maskedEmail?: string;
+}
+
+function normalizeVerifiedSearchParam(raw: unknown): 1 | undefined {
+  if (raw === 1 || raw === true) {
+    return 1;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim().toLowerCase();
+    return trimmed === '1' || trimmed === 'true' ? 1 : undefined;
+  }
+  return undefined;
+}
 
 export const Route = createFileRoute('/_auth/login')({
   validateSearch: (search: Record<string, unknown>): LoginSearch => ({
@@ -56,6 +88,7 @@ export const Route = createFileRoute('/_auth/login')({
     token: typeof search.token === 'string' ? search.token : undefined,
     userId: typeof search.userId === 'string' ? search.userId : undefined,
     redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
+    verified: normalizeVerifiedSearchParam(search.verified),
   }),
   head: () => ({
     meta: [{ title: 'Sign In | Code & Cafe' }],
@@ -72,6 +105,7 @@ function LoginPage() {
     token: ssoToken,
     userId: ssoUserId,
     redirect: redirectParam,
+    verified: verifiedParam,
   } = Route.useSearch();
 
   const [, setCookie] = useCookies([
@@ -92,6 +126,9 @@ function LoginPage() {
       ? redirectParam
       : '/';
 
+  const isAccountVerified =
+    verifiedParam === 1 || verifiedParam === '1' || verifiedParam === 'true';
+
   const [dataLogin, setDataLogin] = useState<ILoginType>({
     username: '',
     password: '',
@@ -102,7 +139,17 @@ function LoginPage() {
     title: '',
     submitBtn: 'Submit',
   });
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSSOLoading, setIsSSOLoading] = useState(false);
+  const [unverifiedNotice, setUnverifiedNotice] =
+    useState<IUnverifiedLoginNotice | null>(null);
+  const [isResendingActivation, setIsResendingActivation] = useState(false);
+  const [resendFeedback, setResendFeedback] = useState<{
+    kind: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const { cooldownSeconds, isCoolingDown, startCooldown, resetCooldown } =
+    useResendCooldown();
 
   const languageList = useMemo(
     () => [
@@ -164,7 +211,7 @@ function LoginPage() {
     changeLanguage(value);
   };
 
-  const handleSubmit = () => {
+  const handleCloseDialog = () => {
     setDialogList((prev) => ({
       ...prev,
       visible: false,
@@ -173,10 +220,17 @@ function LoginPage() {
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (isSubmitting) {
+      return;
+    }
+
     const payload = {
       username: dataLogin.username.trim(),
       password: dataLogin.password,
     };
+
+    setIsSubmitting(true);
+    setResendFeedback(null);
     try {
       const response = await loginRequest(payload);
       const userId = response.userId;
@@ -206,16 +260,29 @@ function LoginPage() {
 
       dispatch(login(userId));
       dispatch(setUsername(canonicalUsername));
+      setUnverifiedNotice(null);
+      resetCooldown();
       setDataLogin({
         username: '',
         password: '',
       });
       window.location.href = safeRedirectPath;
     } catch (error: unknown) {
-      let message = t('pages.login.login_failed');
-      if (isApiError(error) && error.message) {
-        message = error.message;
+      const errorInfo = extractApiError(error);
+      if (
+        (errorInfo.status === 403 || errorInfo.status === undefined) &&
+        isEmailNotVerifiedError(error)
+      ) {
+        setUnverifiedNotice({
+          identifier: payload.username,
+          maskedEmail: errorInfo.email,
+        });
+        setResendFeedback(null);
+        return;
       }
+
+      setUnverifiedNotice(null);
+      const message = errorInfo.message || t('pages.login.login_failed');
       setDialogList((prev) => ({
         ...prev,
         visible: true,
@@ -223,6 +290,41 @@ function LoginPage() {
         title: t('errors.errorBadge'),
         submitBtn: t('common.close'),
       }));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResendActivation = async () => {
+    if (!unverifiedNotice || isResendingActivation || isCoolingDown) {
+      return;
+    }
+
+    const identifier = dataLogin.username.trim() || unverifiedNotice.identifier;
+    if (!identifier) {
+      return;
+    }
+
+    setIsResendingActivation(true);
+    setResendFeedback(null);
+    try {
+      await resendVerificationRequest({
+        identifier,
+        locale: language,
+      });
+      setResendFeedback({
+        kind: 'success',
+        text: t('pages.login.resendActivationSent'),
+      });
+      startCooldown();
+    } catch (error: unknown) {
+      const errorInfo = extractApiError(error);
+      setResendFeedback({
+        kind: 'error',
+        text: errorInfo.message || t('pages.login.resendActivationError'),
+      });
+    } finally {
+      setIsResendingActivation(false);
     }
   };
 
@@ -266,6 +368,112 @@ function LoginPage() {
             </h1>
           </CardHeader>
           <CardContent className="px-4 sm:px-6">
+            {isAccountVerified && !unverifiedNotice && (
+              <div
+                role="status"
+                className="mb-5 flex items-start gap-3 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5 text-left"
+              >
+                <CheckCircle2
+                  className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                  aria-hidden="true"
+                />
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
+                    {t('pages.login.verifiedBannerTitle')}
+                  </p>
+                  <p className="text-xs text-emerald-700 dark:text-emerald-300">
+                    {t('pages.login.verifiedBannerDesc')}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {unverifiedNotice && (
+              <div
+                role="alert"
+                className="mb-5 space-y-3 rounded-xl border border-amber-500/45 bg-amber-500/10 p-4 text-left dark:border-amber-400/35 dark:bg-amber-500/15"
+              >
+                <div className="flex items-start gap-2.5">
+                  <MailWarning
+                    className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300"
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-sm font-semibold text-amber-900 dark:text-amber-100">
+                      {t('pages.login.unverifiedTitle')}
+                    </p>
+                    <p className="text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+                      {t('pages.login.unverifiedDesc')}
+                    </p>
+                    {unverifiedNotice.maskedEmail && (
+                      <p className="break-all pt-0.5 text-xs font-semibold text-amber-950 dark:text-amber-100">
+                        {t('pages.login.unverifiedEmailHint', {
+                          email: unverifiedNotice.maskedEmail,
+                        })}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {resendFeedback && (
+                  <div
+                    role={resendFeedback.kind === 'error' ? 'alert' : 'status'}
+                    className={
+                      resendFeedback.kind === 'success'
+                        ? 'flex items-start gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-3 py-2 text-xs font-medium text-emerald-800 dark:text-emerald-200'
+                        : 'flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-[var(--color-09)]'
+                    }
+                  >
+                    {resendFeedback.kind === 'success' ? (
+                      <CheckCircle2
+                        className="mt-0.5 h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <AlertCircle
+                        className="mt-0.5 h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>{resendFeedback.text}</span>
+                  </div>
+                )}
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="full"
+                  disabled={isResendingActivation || isCoolingDown}
+                  onClick={handleResendActivation}
+                  className="border-amber-600/40 bg-[var(--surface-card)] text-amber-900 hover:bg-amber-500/15 hover:text-amber-950 dark:border-amber-400/40 dark:text-amber-100 dark:hover:bg-amber-400/20"
+                >
+                  {isResendingActivation ? (
+                    <>
+                      <Loader2
+                        className="h-4 w-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                      <span>{t('pages.login.resendingActivation')}</span>
+                    </>
+                  ) : isCoolingDown ? (
+                    <>
+                      <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                      <span>
+                        {t('pages.login.resendCooldown', {
+                          seconds: cooldownSeconds,
+                        })}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                      <span>{t('pages.login.resendActivationBtn')}</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+            )}
+
             <form onSubmit={handleLogin} className="space-y-5">
               <div className="relative">
                 <UserRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-70" />
@@ -274,6 +482,7 @@ function LoginPage() {
                   name="username"
                   type="text"
                   required
+                  disabled={isSubmitting}
                   placeholder={t('pages.login.user_name')}
                   autoComplete="username"
                   value={dataLogin.username}
@@ -288,6 +497,7 @@ function LoginPage() {
                   name="password"
                   type="password"
                   required
+                  disabled={isSubmitting}
                   placeholder={t('pages.login.password')}
                   autoComplete="current-password"
                   value={dataLogin.password}
@@ -296,8 +506,18 @@ function LoginPage() {
                 />
               </div>
               <div>
-                <Button type="submit" size="full">
-                  {t('pages.login.submitBtn')}
+                <Button type="submit" size="full" disabled={isSubmitting}>
+                  {isSubmitting ? (
+                    <>
+                      <Loader2
+                        className="h-4 w-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                      <span>{t('pages.login.submitting')}</span>
+                    </>
+                  ) : (
+                    t('pages.login.submitBtn')
+                  )}
                 </Button>
               </div>
             </form>
@@ -391,7 +611,11 @@ function LoginPage() {
           </CardFooter>
         </Card>
       </div>
-      <BaseDialog dialogList={dialogList} onSubmit={handleSubmit} />
+      <BaseDialog
+        dialogList={dialogList}
+        onCancel={handleCloseDialog}
+        onSubmit={handleCloseDialog}
+      />
     </main>
   );
 }

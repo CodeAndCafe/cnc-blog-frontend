@@ -131,6 +131,7 @@ describe('ssr-page-cache route matching', () => {
     for (const nonCacheable of [
       '/login',
       '/create-account',
+      '/verify-email',
       '/new-post',
       '/cv-studio',
       '/messenger',

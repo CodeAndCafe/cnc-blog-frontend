@@ -44,6 +44,7 @@ export default function ChatMediaViewerModal({
   const [downloadError, setDownloadError] = useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
   const [videoError, setVideoError] = useState(false);
+  const [videoLoading, setVideoLoading] = useState(false);
   const [videoRetryKey, setVideoRetryKey] = useState(0);
 
   const isOpen =
@@ -66,8 +67,9 @@ export default function ChatMediaViewerModal({
     setIsZoomed(false);
     setDownloadError(false);
     setVideoError(false);
+    setVideoLoading(isVideo && Boolean(videoInlineUrl));
     setVideoRetryKey(0);
-  }, [activeIndex, isOpen]);
+  }, [activeIndex, isOpen, isVideo, videoInlineUrl]);
 
   const handlePrev = useCallback(() => {
     if (!hasMultiple || activeIndex === null) return;
@@ -289,6 +291,7 @@ export default function ChatMediaViewerModal({
                       type="button"
                       onClick={() => {
                         setVideoError(false);
+                        setVideoLoading(true);
                         setVideoRetryKey((prev) => prev + 1);
                       }}
                       className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/30"
@@ -308,17 +311,31 @@ export default function ChatMediaViewerModal({
                   </div>
                 </div>
               ) : (
-                <video
-                  key={`${current?.id ?? 'video'}-${videoRetryKey}`}
-                  src={videoInlineUrl}
-                  controls
-                  autoPlay
-                  playsInline
-                  preload="metadata"
-                  onError={() => setVideoError(true)}
+                <div
                   onClick={(e) => e.stopPropagation()}
-                  className="max-h-[78vh] max-w-[92vw] rounded-xl bg-black shadow-2xl outline-none"
-                />
+                  className="relative flex items-center justify-center"
+                >
+                  <video
+                    key={`${current?.id ?? 'video'}-${videoRetryKey}`}
+                    src={videoInlineUrl}
+                    controls
+                    autoPlay
+                    playsInline
+                    preload="metadata"
+                    onLoadedData={() => setVideoLoading(false)}
+                    onCanPlay={() => setVideoLoading(false)}
+                    onError={() => {
+                      setVideoLoading(false);
+                      setVideoError(true);
+                    }}
+                    className="max-h-[78vh] max-w-[92vw] rounded-xl bg-black shadow-2xl outline-none"
+                  />
+                  {videoLoading && (
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl bg-black/40">
+                      <Loader2 className="h-7 w-7 animate-spin text-white/90" />
+                    </div>
+                  )}
+                </div>
               )
             ) : loading ? (
               <div className="flex flex-col items-center gap-2 text-white/80">

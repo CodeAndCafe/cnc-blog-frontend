@@ -111,6 +111,30 @@ export interface IChatStickersCatalogResponse {
   packs: IChatStickerPack[];
 }
 
+export interface IChatReplyAttachmentPreview {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  kind: ChatAttachmentKind;
+  downloadUrl: string;
+}
+
+export interface IChatReplyPreview {
+  id: string;
+  sender: IChatUserDirectory;
+  content: string;
+  createdAt: string;
+  sticker?: IChatSticker | null;
+  sharedPostTitle?: string | null;
+  attachmentCount?: number;
+  firstAttachment?: IChatReplyAttachmentPreview | null;
+}
+
+export interface ISendChatReplyOptions {
+  replyToMessageId?: string | null;
+  replyTo?: IChatReplyPreview | null;
+}
+
 export interface IChatMessage {
   id: string;
   /** Client-only stable React key preserved when reconciling optimistic messages. */
@@ -123,6 +147,8 @@ export interface IChatMessage {
   sharedPost?: ISharedPostPreview;
   attachments?: IChatAttachment[];
   reactions?: IChatReactionSummary[];
+  replyToMessageId?: string | null;
+  replyTo?: IChatReplyPreview | null;
   createdAt: string;
 }
 

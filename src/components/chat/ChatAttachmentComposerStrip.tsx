@@ -8,20 +8,20 @@ import {
   FileCode,
   FileText,
   FileVideo,
+  Film,
   Loader2,
   Play,
   RotateCcw,
   X,
 } from 'lucide-react';
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { ChatTranslateFn } from '@/components/chat/chatHelpers';
-
 import {
-  isSafeInlineImageMime,
-  isSafeInlineVideoMime,
-} from '@/requests/chat';
+  isPreviewableChatImageFile,
+  isPreviewableChatVideoFile,
+} from '@/components/chat/chatQuoteHelpers';
 
 export const MAX_CHAT_ATTACHMENTS = 5;
 export const MAX_CHAT_ATTACHMENT_FILE_MB = 50;
@@ -42,12 +42,60 @@ export interface IPendingChatAttachment {
   status: PendingAttachmentStatus;
 }
 
-export function isPreviewableImageFile(file: File): boolean {
-  return isSafeInlineImageMime(file.type);
+export function isPreviewableImageFile(
+  file: Pick<File, 'type' | 'name'>,
+): boolean {
+  return isPreviewableChatImageFile(file);
 }
 
-export function isPreviewableVideoFile(file: File): boolean {
-  return isSafeInlineVideoMime(file.type);
+export function isPreviewableVideoFile(
+  file: Pick<File, 'type' | 'name'>,
+): boolean {
+  return isPreviewableChatVideoFile(file);
+}
+
+function ComposerVideoThumb({
+  previewUrl,
+  isUploading,
+  compact,
+}: {
+  previewUrl: string;
+  isUploading: boolean;
+  compact: boolean;
+}) {
+  const [decodeFailed, setDecodeFailed] = useState(false);
+
+  return (
+    <div
+      className={`relative shrink-0 overflow-hidden rounded-lg bg-black/85 ${
+        compact ? 'h-9 w-9' : 'h-11 w-11'
+      }`}
+    >
+      {!decodeFailed ? (
+        <video
+          src={`${previewUrl}#t=0.1`}
+          muted
+          playsInline
+          preload="metadata"
+          onError={() => setDecodeFailed(true)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <div className="flex h-full w-full items-center justify-center bg-neutral-900 text-white/75">
+          <Film className="h-4 w-4" />
+        </div>
+      )}
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30">
+        {isUploading ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-white" />
+        ) : (
+          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-white/30 bg-black/55 text-white shadow-sm">
+            <Play className="ml-0.5 h-2.5 w-2.5 fill-current" />
+          </span>
+        )}
+      </div>
+    </div>
+  );
 }
 
 export function formatAttachmentSize(bytes: number): string {
@@ -209,26 +257,11 @@ export default function ChatAttachmentComposerStrip({
                   )}
                 </div>
               ) : item.isVideo && item.previewUrl ? (
-                <div
-                  className={`relative shrink-0 overflow-hidden rounded-lg bg-black/85 ${
-                    compact ? 'h-9 w-9' : 'h-11 w-11'
-                  }`}
-                >
-                  <video
-                    src={`${item.previewUrl}#t=0.1`}
-                    muted
-                    playsInline
-                    preload="metadata"
-                    className="h-full w-full object-cover"
-                  />
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/35">
-                    {isItemUploading ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-white" />
-                    ) : (
-                      <Play className="ml-0.5 h-3.5 w-3.5 fill-current text-white" />
-                    )}
-                  </div>
-                </div>
+                <ComposerVideoThumb
+                  previewUrl={item.previewUrl}
+                  isUploading={isItemUploading}
+                  compact={compact}
+                />
               ) : (
                 <div
                   className={`flex shrink-0 items-center justify-center rounded-lg bg-primary/10 text-[var(--color-02)] ${
@@ -253,6 +286,11 @@ export default function ChatAttachmentComposerStrip({
                   {item.file.name}
                 </p>
                 <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-[var(--color-05)]">
+                  {item.isVideo && (
+                    <span className="rounded bg-primary/10 px-1 py-px font-semibold text-[var(--color-02)]">
+                      {t('chat.videoBadge')}
+                    </span>
+                  )}
                   <span>{formatAttachmentSize(item.file.size)}</span>
                   {isItemUploading && (
                     <span className="font-semibold text-[var(--color-02)]">

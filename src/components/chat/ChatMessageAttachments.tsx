@@ -293,7 +293,7 @@ export default function ChatMessageAttachments({
 
   return (
     <div
-      className={`flex flex-col gap-1.5 ${
+      className={`flex min-w-0 max-w-full flex-col gap-1.5 ${
         isOwnMessage ? 'items-end' : 'items-start'
       }`}
     >

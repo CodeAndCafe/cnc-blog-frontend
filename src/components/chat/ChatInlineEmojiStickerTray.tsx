@@ -62,6 +62,11 @@ const ChatInlineEmojiStickerTray = React.memo(
         data-chat-emoji-tray="inline"
         data-tray-height={height}
         style={{ height: `${height}px` }}
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) {
+            e.preventDefault();
+          }
+        }}
         className={`flex w-full shrink-0 flex-col overflow-hidden border-t border-foreground/15 bg-[var(--color-11)] text-[var(--color-01)] duration-150 animate-in fade-in-0 ${
           compact ? 'max-h-[58%]' : 'max-h-[52%]'
         } ${isKeyboardOverlay ? '' : 'pb-[env(safe-area-inset-bottom)]'}`}

@@ -14,6 +14,7 @@ export const Route = createFileRoute('/robots.txt')({
           'Disallow: /create-account',
           'Disallow: /forgot-password',
           'Disallow: /reset-password',
+          'Disallow: /verify-email',
           'Disallow: /auth/',
           'Disallow: /cv-studio',
           'Disallow: /new-post',

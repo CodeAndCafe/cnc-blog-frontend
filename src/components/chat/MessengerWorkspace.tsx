@@ -18,8 +18,6 @@ import {
   Plus,
   RotateCcw,
   Search,
-  SendHorizontal,
-  Smile,
   Upload,
   UserPlus,
   Users,
@@ -27,40 +25,29 @@ import {
   X,
 } from 'lucide-react';
 import React, {
-  forwardRef,
   startTransition,
   useCallback,
   useEffect,
-  useImperativeHandle,
   useMemo,
   useRef,
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isOptimisticChatMessageId } from '@/lib/chat-stickers';
 import {
-  extractStickerRateLimit,
-  isOptimisticStickerMessageId,
-  STICKER_COOLDOWN_MS,
-  useStickerCooldown,
-} from '@/lib/chat-stickers';
-import {
-  useChatKeyboardHeight,
   useChatKeyboardScroll,
   useMobileVisualViewport,
 } from '@/hooks/useChatKeyboardScroll';
 
 import ActiveCallBanner from '@/components/call/ActiveCallBanner';
-import ChatAttachmentComposerStrip, {
-  type IPendingChatAttachment,
-  isPreviewableImageFile,
-  isPreviewableVideoFile,
-  validateIncomingChatFiles,
-} from '@/components/chat/ChatAttachmentComposerStrip';
 import {
   ChatConversationAvatar,
   ChatUserAvatar,
 } from '@/components/chat/ChatAvatar';
+import ChatComposer, {
+  type ChatComposerHandle,
+} from '@/components/chat/ChatComposer';
 import {
   formatConversationLastMessagePreview,
   formatDirectPresenceLabel,
@@ -72,7 +59,6 @@ import {
   resolveMessageSenderOriginalIdentity,
   resolveUserPresence,
 } from '@/components/chat/chatHelpers';
-import ChatInlineEmojiStickerTray from '@/components/chat/ChatInlineEmojiStickerTray';
 import ChatMessageAttachments, {
   AuthenticatedImageTile,
   ChatFileCard,
@@ -80,12 +66,19 @@ import ChatMessageAttachments, {
   ChatVideoPreviewTile,
 } from '@/components/chat/ChatMessageAttachments';
 import {
+  ChatMessageQuoteTriggerButton,
+  ChatMessageSwipeRow,
+  ChatQuotedMessageBlock,
+  useQuoteJumpHighlight,
+} from '@/components/chat/ChatMessageQuote';
+import {
   ChatMessageReactionBar,
   ChatMessageReactionPills,
   ChatMessageReactionScrim,
   ChatMessageReactionTriggerButton,
   useMessageReactionLongPress,
 } from '@/components/chat/ChatMessageReactions';
+import { buildChatReplyPreview } from '@/components/chat/chatQuoteHelpers';
 import ChatStickerMessage from '@/components/chat/ChatStickerMessage';
 import GroupAddMembersPicker from '@/components/chat/GroupAddMembersPicker';
 import GroupAvatarControl from '@/components/chat/GroupAvatarControl';
@@ -106,717 +99,12 @@ import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
 
 import type {
   IChatAttachment,
-  IChatSticker,
+  IChatMessage,
   IChatUserDirectory,
-  ISendChatMessageResponse,
   ISharedPostPreview,
-  IUploadChatAttachmentsResponse,
 } from '@/types/model/chat';
 
 type MessengerFilter = 'all' | 'unread' | 'group';
-
-function normalizeClipboardFile(file: File, index: number): File {
-  if (file.name && file.name.trim()) return file;
-  const ext = (file.type || 'image/png').split('/')[1] || 'png';
-  return new File([file], `pasted-image-${Date.now()}-${index}.${ext}`, {
-    type: file.type || 'image/png',
-  });
-}
-
-interface MessengerChatComposerHandle {
-  addFiles: (files: File[]) => void;
-}
-
-interface MessengerChatComposerProps {
-  conversationId: string | null;
-  sendMessage: (
-    conversationId: string,
-    content: string,
-    sharedPostRef?: string,
-  ) => Promise<ISendChatMessageResponse | null>;
-  sendStickerMessage: (
-    conversationId: string,
-    stickerOrPackId: IChatSticker | string,
-    stickerId?: string,
-  ) => Promise<ISendChatMessageResponse | null>;
-  sendAttachmentsMessage: (
-    conversationId: string,
-    files: File[],
-    opts?: {
-      content?: string;
-      onUploadProgress?: (percent: number) => void;
-    },
-  ) => Promise<IUploadChatAttachmentsResponse | null>;
-  onFocus: () => void;
-  onBeforeSend: () => void;
-  onTrayOpen: () => void;
-  isKeyboardOverlay: boolean;
-  mobileViewportHeight: number | null;
-  isDesktop: boolean;
-}
-
-const MessengerChatComposer = React.memo(
-  forwardRef<MessengerChatComposerHandle, MessengerChatComposerProps>(
-    function MessengerChatComposer(
-      {
-        conversationId,
-        sendMessage,
-        sendStickerMessage,
-        sendAttachmentsMessage,
-        onFocus,
-        onBeforeSend,
-        onTrayOpen,
-        isKeyboardOverlay,
-        mobileViewportHeight,
-        isDesktop,
-      },
-      ref,
-    ) {
-      const { t } = useTranslation();
-      const [draftsByConversation, setDraftsByConversation] = useState<
-        Record<string, string>
-      >({});
-      const [pendingFilesByConversation, setPendingFilesByConversation] =
-        useState<Record<string, IPendingChatAttachment[]>>({});
-      const [uploadProgressByConversation, setUploadProgressByConversation] =
-        useState<Record<string, number | null>>({});
-      const [sendingByConversation, setSendingByConversation] = useState<
-        Record<string, boolean>
-      >({});
-      const [sendErrorByConversation, setSendErrorByConversation] = useState<
-        Record<string, string>
-      >({});
-      const [isEmojiTrayOpen, setIsEmojiTrayOpen] = useState(false);
-      const [isTraySearchFocused, setIsTraySearchFocused] = useState(false);
-
-      const composerRef = useRef<HTMLTextAreaElement | null>(null);
-      const fileInputRef = useRef<HTMLInputElement | null>(null);
-      const selectionRangeRef = useRef<{ start: number; end: number } | null>(
-        null,
-      );
-      const draftsRef = useRef<Record<string, string>>({});
-      draftsRef.current = draftsByConversation;
-      const pendingFilesRef = useRef<Record<string, IPendingChatAttachment[]>>(
-        {},
-      );
-      pendingFilesRef.current = pendingFilesByConversation;
-      const sendingConversationsRef = useRef<Set<string>>(new Set());
-      const {
-        cooldownRemainingMs,
-        cooldownTotalMs,
-        isCoolingDownNow,
-        startCooldown,
-      } = useStickerCooldown();
-      const { trayHeight } = useChatKeyboardHeight({
-        isMobile: !isDesktop,
-        desktopHeight: 300,
-        active: Boolean(conversationId),
-      });
-      const objectUrlsRef = useRef<Set<string>>(new Set());
-      const localIdSeqRef = useRef<number>(0);
-
-      useEffect(() => {
-        setIsEmojiTrayOpen(false);
-        setIsTraySearchFocused(false);
-        selectionRangeRef.current = null;
-      }, [conversationId]);
-
-      useEffect(() => {
-        const urls = objectUrlsRef.current;
-        return () => {
-          urls.forEach((url) => URL.revokeObjectURL(url));
-          urls.clear();
-        };
-      }, []);
-
-      const draft = conversationId
-        ? (draftsByConversation[conversationId] ?? '')
-        : '';
-      const pendingFiles = useMemo(
-        () =>
-          conversationId
-            ? (pendingFilesByConversation[conversationId] ?? [])
-            : [],
-        [conversationId, pendingFilesByConversation],
-      );
-      const uploadProgress = conversationId
-        ? (uploadProgressByConversation[conversationId] ?? null)
-        : null;
-      const isSending = conversationId
-        ? Boolean(sendingByConversation[conversationId])
-        : false;
-      const sendError = conversationId
-        ? (sendErrorByConversation[conversationId] ?? '')
-        : '';
-
-      useEffect(() => {
-        const el = composerRef.current;
-        if (!el) return;
-        if (!draft) {
-          el.style.height = '';
-          return;
-        }
-        const rafId = window.requestAnimationFrame(() => {
-          el.style.height = 'auto';
-          el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
-        });
-        return () => window.cancelAnimationFrame(rafId);
-      }, [draft, conversationId]);
-
-      const addFiles = useCallback(
-        (incoming: File[]) => {
-          const targetConvId = conversationId;
-          if (!targetConvId || incoming.length === 0) return;
-          if (sendingConversationsRef.current.has(targetConvId)) return;
-
-          const existing = pendingFilesRef.current[targetConvId] ?? [];
-          const { accepted, error } = validateIncomingChatFiles(
-            existing,
-            incoming,
-            t,
-          );
-
-          if (error) {
-            setSendErrorByConversation((prev) => ({
-              ...prev,
-              [targetConvId]: error,
-            }));
-          } else {
-            setSendErrorByConversation((prev) => {
-              if (!prev[targetConvId]) return prev;
-              const next = { ...prev };
-              delete next[targetConvId];
-              return next;
-            });
-          }
-
-          if (accepted.length === 0) return;
-
-          const nextItems: IPendingChatAttachment[] = accepted.map((file) => {
-            localIdSeqRef.current += 1;
-            const isImage = isPreviewableImageFile(file);
-            const isVideo = isPreviewableVideoFile(file);
-            let previewUrl: string | undefined;
-            if ((isImage || isVideo) && typeof URL !== 'undefined') {
-              previewUrl = URL.createObjectURL(file);
-              objectUrlsRef.current.add(previewUrl);
-            }
-            return {
-              localId: `pending-${Date.now()}-${localIdSeqRef.current}`,
-              file,
-              previewUrl,
-              isImage,
-              isVideo,
-              status: 'pending',
-            };
-          });
-
-          setPendingFilesByConversation((prev) => ({
-            ...prev,
-            [targetConvId]: [...(prev[targetConvId] ?? []), ...nextItems],
-          }));
-        },
-        [conversationId, t],
-      );
-
-      useImperativeHandle(ref, () => ({ addFiles }), [addFiles]);
-
-      const handleRemovePendingFile = useCallback(
-        (localId: string) => {
-          const targetConvId = conversationId;
-          if (!targetConvId) return;
-          if (sendingConversationsRef.current.has(targetConvId)) return;
-
-          const current = pendingFilesRef.current[targetConvId] ?? [];
-          const removed = current.find((item) => item.localId === localId);
-          if (removed?.previewUrl) {
-            URL.revokeObjectURL(removed.previewUrl);
-            objectUrlsRef.current.delete(removed.previewUrl);
-          }
-
-          setPendingFilesByConversation((prev) => {
-            const list = prev[targetConvId] ?? [];
-            const filtered = list.filter((item) => item.localId !== localId);
-            if (filtered.length === 0) {
-              const next = { ...prev };
-              delete next[targetConvId];
-              return next;
-            }
-            return { ...prev, [targetConvId]: filtered };
-          });
-        },
-        [conversationId],
-      );
-
-      const handleFileInputChange = (
-        e: React.ChangeEvent<HTMLInputElement>,
-      ) => {
-        const files = e.target.files ? Array.from(e.target.files) : [];
-        e.target.value = '';
-        if (files.length > 0) {
-          addFiles(files);
-        }
-      };
-
-      const syncSelectionRange = useCallback(() => {
-        const el = composerRef.current;
-        if (!el) return;
-        const start =
-          typeof el.selectionStart === 'number'
-            ? el.selectionStart
-            : el.value.length;
-        const end =
-          typeof el.selectionEnd === 'number' ? el.selectionEnd : start;
-        selectionRangeRef.current = { start, end };
-      }, []);
-
-      const handleDraftChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-        if (!conversationId) return;
-        const nextVal = e.target.value;
-        selectionRangeRef.current = {
-          start: e.target.selectionStart ?? nextVal.length,
-          end: e.target.selectionEnd ?? nextVal.length,
-        };
-        setDraftsByConversation((prev) => ({
-          ...prev,
-          [conversationId]: nextVal,
-        }));
-      };
-
-      const handleToggleEmojiTray = useCallback(() => {
-        if (!conversationId || isSending) return;
-        if (isEmojiTrayOpen) {
-          setIsEmojiTrayOpen(false);
-          setIsTraySearchFocused(false);
-          return;
-        }
-        syncSelectionRange();
-        composerRef.current?.blur();
-        setIsEmojiTrayOpen(true);
-        onTrayOpen();
-      }, [
-        conversationId,
-        isEmojiTrayOpen,
-        isSending,
-        onTrayOpen,
-        syncSelectionRange,
-      ]);
-
-      const handleTextareaFocus = useCallback(() => {
-        if (isEmojiTrayOpen) {
-          setIsEmojiTrayOpen(false);
-          setIsTraySearchFocused(false);
-        }
-        onFocus();
-      }, [isEmojiTrayOpen, onFocus]);
-
-      const handleInsertEmoji = useCallback(
-        (emoji: string) => {
-          const targetConvId = conversationId;
-          if (!targetConvId) return;
-          const currentText = draftsRef.current[targetConvId] ?? '';
-          const savedRange = selectionRangeRef.current;
-          const start = savedRange
-            ? Math.max(0, Math.min(savedRange.start, currentText.length))
-            : currentText.length;
-          const end = savedRange
-            ? Math.max(start, Math.min(savedRange.end, currentText.length))
-            : start;
-          const nextText = `${currentText.slice(0, start)}${emoji}${currentText.slice(end)}`;
-          const nextCaret = start + emoji.length;
-          selectionRangeRef.current = { start: nextCaret, end: nextCaret };
-
-          setDraftsByConversation((prev) => ({
-            ...prev,
-            [targetConvId]: nextText,
-          }));
-
-          // Keep inline tray open (do not refocus textarea, which would summon soft keyboard)
-          if (typeof window !== 'undefined') {
-            window.requestAnimationFrame(() => {
-              const inputEl = composerRef.current;
-              if (!inputEl) return;
-              inputEl.scrollTop = inputEl.scrollHeight;
-            });
-          }
-        },
-        [conversationId],
-      );
-
-      const handleSelectSticker = useCallback(
-        async (sticker: IChatSticker) => {
-          const targetConvId = conversationId;
-          if (!targetConvId || isCoolingDownNow()) {
-            return;
-          }
-
-          startCooldown(STICKER_COOLDOWN_MS);
-          onBeforeSend();
-
-          try {
-            await sendStickerMessage(targetConvId, sticker);
-          } catch (error: unknown) {
-            const rateLimit = extractStickerRateLimit(error);
-            if (rateLimit.isRateLimited && rateLimit.retryAfterMs > 0) {
-              startCooldown(
-                Math.max(STICKER_COOLDOWN_MS, rateLimit.retryAfterMs),
-              );
-            }
-          }
-        },
-        [
-          conversationId,
-          isCoolingDownNow,
-          onBeforeSend,
-          sendStickerMessage,
-          startCooldown,
-        ],
-      );
-
-      const handleComposerPaste = useCallback(
-        (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-          const clipboard = e.clipboardData;
-          if (!clipboard) return;
-          const pastedFiles: File[] = [];
-          if (clipboard.items && clipboard.items.length > 0) {
-            for (let i = 0; i < clipboard.items.length; i += 1) {
-              const item = clipboard.items[i];
-              if (item.kind === 'file') {
-                const file = item.getAsFile();
-                if (file) {
-                  pastedFiles.push(normalizeClipboardFile(file, i));
-                }
-              }
-            }
-          } else if (clipboard.files && clipboard.files.length > 0) {
-            for (let i = 0; i < clipboard.files.length; i += 1) {
-              pastedFiles.push(normalizeClipboardFile(clipboard.files[i], i));
-            }
-          }
-          if (pastedFiles.length === 0) return;
-          const plainText = clipboard.getData('text/plain');
-          if (!plainText) {
-            e.preventDefault();
-          }
-          addFiles(pastedFiles);
-        },
-        [addFiles],
-      );
-
-      const handleSendMessage = useCallback(async () => {
-        const targetConvId = conversationId;
-        if (!targetConvId) return;
-        if (sendingConversationsRef.current.has(targetConvId)) return;
-
-        const content = (draftsRef.current[targetConvId] || '').trim();
-        const queuedItems = pendingFilesRef.current[targetConvId] ?? [];
-        if (!content && queuedItems.length === 0) return;
-
-        sendingConversationsRef.current.add(targetConvId);
-        setSendingByConversation((prev) => ({ ...prev, [targetConvId]: true }));
-        setSendErrorByConversation((prev) => {
-          if (!prev[targetConvId]) return prev;
-          const next = { ...prev };
-          delete next[targetConvId];
-          return next;
-        });
-
-        if (queuedItems.length > 0) {
-          const uploadedIds = new Set(queuedItems.map((item) => item.localId));
-          setPendingFilesByConversation((prev) => ({
-            ...prev,
-            [targetConvId]: (prev[targetConvId] ?? []).map((item) =>
-              uploadedIds.has(item.localId)
-                ? { ...item, status: 'uploading' }
-                : item,
-            ),
-          }));
-          setUploadProgressByConversation((prev) => ({
-            ...prev,
-            [targetConvId]: 0,
-          }));
-          onBeforeSend();
-
-          try {
-            const res = await sendAttachmentsMessage(
-              targetConvId,
-              queuedItems.map((item) => item.file),
-              {
-                content: content || undefined,
-                onUploadProgress: (percent) => {
-                  setUploadProgressByConversation((prev) => ({
-                    ...prev,
-                    [targetConvId]: percent,
-                  }));
-                },
-              },
-            );
-
-            if (!res || !res.message) {
-              setPendingFilesByConversation((prev) => ({
-                ...prev,
-                [targetConvId]: (prev[targetConvId] ?? []).map((item) =>
-                  uploadedIds.has(item.localId)
-                    ? { ...item, status: 'error' }
-                    : item,
-                ),
-              }));
-              setSendErrorByConversation((prev) => ({
-                ...prev,
-                [targetConvId]: t('chat.attachmentSendFailed'),
-              }));
-            } else {
-              for (const item of queuedItems) {
-                if (item.previewUrl) {
-                  URL.revokeObjectURL(item.previewUrl);
-                  objectUrlsRef.current.delete(item.previewUrl);
-                }
-              }
-              setPendingFilesByConversation((prev) => {
-                const remaining = (prev[targetConvId] ?? []).filter(
-                  (item) => !uploadedIds.has(item.localId),
-                );
-                if (remaining.length === 0) {
-                  const next = { ...prev };
-                  delete next[targetConvId];
-                  return next;
-                }
-                return { ...prev, [targetConvId]: remaining };
-              });
-              if (content) {
-                setDraftsByConversation((prev) => {
-                  if (!prev[targetConvId]) return prev;
-                  const next = { ...prev };
-                  delete next[targetConvId];
-                  return next;
-                });
-              }
-            }
-          } catch (error: unknown) {
-            setPendingFilesByConversation((prev) => ({
-              ...prev,
-              [targetConvId]: (prev[targetConvId] ?? []).map((item) =>
-                uploadedIds.has(item.localId)
-                  ? { ...item, status: 'error' }
-                  : item,
-              ),
-            }));
-            setSendErrorByConversation((prev) => ({
-              ...prev,
-              [targetConvId]:
-                isApiError(error) && error.message.trim()
-                  ? error.message
-                  : t('chat.attachmentSendFailed'),
-            }));
-          } finally {
-            sendingConversationsRef.current.delete(targetConvId);
-            setSendingByConversation((prev) => {
-              if (!prev[targetConvId]) return prev;
-              const next = { ...prev };
-              delete next[targetConvId];
-              return next;
-            });
-            setUploadProgressByConversation((prev) => {
-              if (!(targetConvId in prev)) return prev;
-              const next = { ...prev };
-              delete next[targetConvId];
-              return next;
-            });
-          }
-          return;
-        }
-
-        selectionRangeRef.current = null;
-        setDraftsByConversation((prev) => {
-          if (!prev[targetConvId]) return prev;
-          const next = { ...prev };
-          delete next[targetConvId];
-          return next;
-        });
-        onBeforeSend();
-
-        try {
-          const res = await sendMessage(targetConvId, content);
-          if (!res || !res.message) {
-            setDraftsByConversation((prev) => ({
-              ...prev,
-              [targetConvId]: prev[targetConvId] ? prev[targetConvId] : content,
-            }));
-            setSendErrorByConversation((prev) => ({
-              ...prev,
-              [targetConvId]: t('chat.sendFailed'),
-            }));
-          }
-        } catch (error: unknown) {
-          setDraftsByConversation((prev) => ({
-            ...prev,
-            [targetConvId]: prev[targetConvId] ? prev[targetConvId] : content,
-          }));
-          setSendErrorByConversation((prev) => ({
-            ...prev,
-            [targetConvId]:
-              isApiError(error) && error.message.trim()
-                ? error.message
-                : t('chat.sendFailed'),
-          }));
-        } finally {
-          sendingConversationsRef.current.delete(targetConvId);
-          setSendingByConversation((prev) => {
-            if (!prev[targetConvId]) return prev;
-            const next = { ...prev };
-            delete next[targetConvId];
-            return next;
-          });
-        }
-      }, [
-        conversationId,
-        onBeforeSend,
-        sendAttachmentsMessage,
-        sendMessage,
-        t,
-      ]);
-
-      const handleComposerKeyDown = (
-        e: React.KeyboardEvent<HTMLTextAreaElement>,
-      ) => {
-        if (
-          e.nativeEvent.isComposing ||
-          (e.nativeEvent as KeyboardEvent).keyCode === 229
-        ) {
-          return;
-        }
-        if (e.key === 'Enter' && !e.shiftKey) {
-          e.preventDefault();
-          void handleSendMessage();
-        }
-      };
-
-      const canSend =
-        Boolean(conversationId) &&
-        !isSending &&
-        (Boolean(draft.trim()) || pendingFiles.length > 0);
-      const effectiveTrayHeight =
-        isKeyboardOverlay && isTraySearchFocused && mobileViewportHeight
-          ? Math.min(
-              trayHeight,
-              Math.max(156, Math.floor(mobileViewportHeight * 0.44)),
-            )
-          : trayHeight;
-
-      return (
-        <>
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            onChange={handleFileInputChange}
-            className="hidden"
-          />
-
-          <ChatAttachmentComposerStrip
-            items={pendingFiles}
-            uploadProgress={uploadProgress}
-            isUploading={isSending && pendingFiles.length > 0}
-            onRemove={handleRemovePendingFile}
-            onRetry={() => void handleSendMessage()}
-          />
-
-          {sendError && (
-            <div className="shrink-0 px-3 pb-1 pt-1 text-xs text-rose-500 sm:px-5">
-              {sendError}
-            </div>
-          )}
-
-          {/* Composer */}
-          <div
-            className={`flex shrink-0 items-end gap-1.5 border-t border-foreground/15 bg-[var(--color-11)] px-3 pt-2.5 sm:gap-2 sm:px-4 sm:pt-3 ${
-              isKeyboardOverlay || isEmojiTrayOpen
-                ? 'pb-2.5'
-                : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'
-            }`}
-          >
-            <button
-              type="button"
-              disabled={!conversationId || isSending}
-              onClick={() => fileInputRef.current?.click()}
-              title={t('chat.attachFileTitle')}
-              aria-label={t('chat.attachFileAria')}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Paperclip className="h-[18px] w-[18px]" />
-            </button>
-
-            <button
-              type="button"
-              disabled={!conversationId || isSending}
-              onClick={handleToggleEmojiTray}
-              aria-expanded={isEmojiTrayOpen}
-              aria-pressed={isEmojiTrayOpen}
-              title={t('chat.emojiPickerTitle')}
-              aria-label={t('chat.emojiPickerAria')}
-              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                isEmojiTrayOpen
-                  ? 'bg-primary/15 text-[var(--color-02)]'
-                  : 'text-[var(--color-05)] hover:bg-foreground/10 hover:text-[var(--color-02)]'
-              }`}
-            >
-              <Smile className="h-[18px] w-[18px]" />
-            </button>
-
-            <textarea
-              ref={composerRef}
-              rows={1}
-              value={draft}
-              onChange={handleDraftChange}
-              onFocus={handleTextareaFocus}
-              onBlur={syncSelectionRange}
-              onSelect={syncSelectionRange}
-              onKeyUp={syncSelectionRange}
-              onClick={syncSelectionRange}
-              onPaste={handleComposerPaste}
-              onKeyDown={handleComposerKeyDown}
-              placeholder={
-                isDesktop
-                  ? t('chat.messagePlaceholder')
-                  : t('chat.dockMessagePlaceholder')
-              }
-              className="max-h-32 min-h-[40px] flex-1 resize-none overflow-y-auto rounded-2xl border border-border bg-muted/60 px-3.5 py-2 text-base text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] focus:border-[var(--color-02)] focus:bg-[var(--color-11)] sm:px-4 sm:py-2.5 sm:text-sm"
-            />
-
-            <button
-              type="button"
-              disabled={!canSend}
-              onClick={() => void handleSendMessage()}
-              aria-label={t('chat.sendMessageAria')}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {isSending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <SendHorizontal className="h-4 w-4" />
-              )}
-            </button>
-          </div>
-
-          <ChatInlineEmojiStickerTray
-            open={isEmojiTrayOpen && Boolean(conversationId)}
-            height={effectiveTrayHeight}
-            isKeyboardOverlay={isKeyboardOverlay}
-            onClose={() => {
-              setIsEmojiTrayOpen(false);
-              setIsTraySearchFocused(false);
-            }}
-            onSelectEmoji={handleInsertEmoji}
-            onSelectSticker={(sticker) => void handleSelectSticker(sticker)}
-            stickerCooldownRemainingMs={cooldownRemainingMs}
-            stickerCooldownTotalMs={cooldownTotalMs}
-            onSearchFocusChange={setIsTraySearchFocused}
-          />
-        </>
-      );
-    },
-  ),
-);
 
 export default function MessengerWorkspace() {
   const { t, i18n } = useTranslation();
@@ -852,6 +140,7 @@ export default function MessengerWorkspace() {
     activeConversationId,
     activeConversation,
     chatNotice,
+    showChatNotice,
     clearChatNotice,
     setActiveConversationId,
     refreshConversations,
@@ -913,7 +202,22 @@ export default function MessengerWorkspace() {
 
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const composerHandleRef = useRef<MessengerChatComposerHandle | null>(null);
+  const composerHandleRef = useRef<ChatComposerHandle | null>(null);
+  const { highlightedMessageId, jumpToQuotedMessage } = useQuoteJumpHighlight({
+    scrollContainerSelector: '[data-chat-messages-scroll="messenger"]',
+    resetKey: activeConversationId,
+    onNotFound: () => showChatNotice(tRef.current('chat.quotedMessageNotInView')),
+  });
+
+  const handleQuoteMessage = useCallback(
+    (msg: IChatMessage) => {
+      if (!activeConversation || isOptimisticChatMessageId(msg.id)) return;
+      composerHandleRef.current?.setQuote(
+        buildChatReplyPreview(msg, activeConversation),
+      );
+    },
+    [activeConversation],
+  );
   const dragDepthRef = useRef<number>(0);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isDesktopRef = useRef(false);
@@ -962,12 +266,19 @@ export default function MessengerWorkspace() {
       });
     };
     syncDesktop();
+    window.addEventListener('resize', syncDesktop);
     if (typeof mq.addEventListener === 'function') {
       mq.addEventListener('change', syncDesktop);
-      return () => mq.removeEventListener('change', syncDesktop);
+      return () => {
+        window.removeEventListener('resize', syncDesktop);
+        mq.removeEventListener('change', syncDesktop);
+      };
     }
     mq.addListener(syncDesktop);
-    return () => mq.removeListener(syncDesktop);
+    return () => {
+      window.removeEventListener('resize', syncDesktop);
+      mq.removeListener(syncDesktop);
+    };
   }, []);
 
   // Only tick 60s relative-time clock while the Messenger tab is visible
@@ -1188,7 +499,7 @@ export default function MessengerWorkspace() {
       : null;
   const isLastMessageOwn = Boolean(
     (currentUserId && lastActiveMessage?.sender?.id === currentUserId) ||
-      isOptimisticStickerMessageId(lastActiveMessage?.id),
+      isOptimisticChatMessageId(lastActiveMessage?.id),
   );
 
   const {
@@ -1540,7 +851,7 @@ export default function MessengerWorkspace() {
     activeReactionMsg &&
       ((Boolean(currentUserId) &&
         activeReactionMsg.sender?.id === currentUserId) ||
-        isOptimisticStickerMessageId(activeReactionMsg.id)),
+        isOptimisticChatMessageId(activeReactionMsg.id)),
   );
   const isThreadLoading =
     !mounted ||
@@ -2595,7 +1906,7 @@ export default function MessengerWorkspace() {
                 handleMessagesScroll();
               }}
               data-chat-messages-scroll="messenger"
-              className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-5 sm:px-5"
+              className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-5 sm:px-5"
             >
               {isLoadingActiveMessages ? (
                 <div className="space-y-4 py-6">
@@ -2631,13 +1942,15 @@ export default function MessengerWorkspace() {
                 </div>
               ) : (
                 activeMessages.map((msg) => {
-                  const isOptimistic = isOptimisticStickerMessageId(msg.id);
+                  const isOptimistic = isOptimisticChatMessageId(msg.id);
                   const isOwn =
                     (Boolean(currentUserId) &&
                       msg.sender?.id === currentUserId) ||
                     isOptimistic;
                   const isReactionSelected =
                     !isOptimistic && activeReactionMsgId === msg.id;
+                  const isQuoteHighlighted =
+                    !isReactionSelected && highlightedMessageId === msg.id;
                   const senderName = resolveMessageSenderDisplayName(
                     msg,
                     activeConversation,
@@ -2666,14 +1979,20 @@ export default function MessengerWorkspace() {
                     msg.attachments.length > 0;
                   const hasReactions =
                     Array.isArray(msg.reactions) && msg.reactions.length > 0;
+                  const hasReplyTo = Boolean(msg.replyTo);
 
                   return (
-                    <div
+                    <ChatMessageSwipeRow
                       key={msg.clientKey || msg.id}
-                      className={`flex flex-col gap-1 ${
-                        isOwn ? 'items-end' : 'items-start'
-                      } ${hasReactions ? 'mb-1.5' : ''} ${
+                      enabled={!isDesktop}
+                      disabled={isOptimistic}
+                      onQuote={() => handleQuoteMessage(msg)}
+                      onSwipeEngage={cancelLongPress}
+                      className={`${hasReactions ? 'mb-1.5' : ''} ${
                         isReactionSelected ? 'relative z-[60]' : ''
+                      }`}
+                      contentClassName={`flex flex-col gap-1 ${
+                        isOwn ? 'items-end' : 'items-start'
                       }`}
                     >
                       {!isOwn && activeConversation.kind === 'group' && (
@@ -2714,12 +2033,14 @@ export default function MessengerWorkspace() {
                         )}
 
                         <div
-                          className={`group/msg relative flex min-w-0 max-w-[85%] flex-col sm:max-w-[75%] ${
-                            isOwn ? 'items-end' : 'items-start'
+                          className={`group/msg relative flex min-w-0 flex-col ${
+                            isOwn
+                              ? 'max-w-[88%] items-end sm:max-w-[78%]'
+                              : 'max-w-[calc(100%-2.75rem)] items-start sm:max-w-[78%]'
                           }`}
                         >
                           <div
-                            className={`flex max-w-full items-center gap-1.5 ${
+                            className={`flex min-w-0 max-w-full items-center gap-1.5 ${
                               isOwn ? 'flex-row-reverse' : 'flex-row'
                             }`}
                           >
@@ -2729,15 +2050,30 @@ export default function MessengerWorkspace() {
                               data-message-selected={
                                 isReactionSelected ? 'true' : undefined
                               }
+                              data-message-highlighted={
+                                isQuoteHighlighted ? 'true' : undefined
+                              }
                               {...getMessageGestureProps(msg.id, isOptimistic)}
-                              className={`flex max-w-full flex-col gap-1 transition-[transform,box-shadow,background-color,border-color] duration-150 [-webkit-touch-callout:none] [touch-action:pan-y] ${
+                              className={`flex min-w-0 max-w-full flex-col gap-1 transition-[transform,box-shadow,background-color,border-color] duration-150 [-webkit-touch-callout:none] [touch-action:pan-y] ${
                                 isOwn ? 'items-end' : 'items-start'
                               } ${
                                 isReactionSelected
                                   ? 'ring-[var(--color-02)]/75 scale-[1.015] rounded-2xl shadow-[0_12px_30px_-6px_hsl(var(--primary)/0.4)] ring-2'
-                                  : ''
+                                  : isQuoteHighlighted
+                                    ? 'animate-chat-quote-pulse rounded-2xl ring-2 ring-[var(--color-02)]'
+                                    : ''
                               }`}
                             >
+                              {hasReplyTo && !hasText && msg.replyTo && (
+                                <ChatQuotedMessageBlock
+                                  replyTo={msg.replyTo}
+                                  conversation={activeConversation}
+                                  isOwnMessage={isOwn}
+                                  variant="standalone"
+                                  onJumpToMessage={jumpToQuotedMessage}
+                                />
+                              )}
+
                               {hasSticker && msg.sticker && (
                                 <ChatStickerMessage
                                   sticker={msg.sticker}
@@ -2753,6 +2089,15 @@ export default function MessengerWorkspace() {
                                       : 'rounded-tl-md bg-muted text-[var(--color-01)]'
                                   }`}
                                 >
+                                  {hasReplyTo && msg.replyTo && (
+                                    <ChatQuotedMessageBlock
+                                      replyTo={msg.replyTo}
+                                      conversation={activeConversation}
+                                      isOwnMessage={isOwn}
+                                      variant="embedded"
+                                      onJumpToMessage={jumpToQuotedMessage}
+                                    />
+                                  )}
                                   {msg.content}
                                 </div>
                               )}
@@ -2773,12 +2118,20 @@ export default function MessengerWorkspace() {
                             </div>
 
                             {!isOptimistic && !isReactionSelected && (
-                              <ChatMessageReactionTriggerButton
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openReactionForMessage(msg.id);
-                                }}
-                              />
+                              <div className="hidden shrink-0 items-center gap-1 [@media(hover:hover)_and_(pointer:fine)]:flex">
+                                <ChatMessageQuoteTriggerButton
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleQuoteMessage(msg);
+                                  }}
+                                />
+                                <ChatMessageReactionTriggerButton
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openReactionForMessage(msg.id);
+                                  }}
+                                />
+                              </div>
                             )}
                           </div>
 
@@ -2815,7 +2168,7 @@ export default function MessengerWorkspace() {
                           </time>
                         </div>
                       </div>
-                    </div>
+                    </ChatMessageSwipeRow>
                   );
                 })
               )}
@@ -2838,12 +2191,18 @@ export default function MessengerWorkspace() {
                   emoji,
                 );
               }}
+              onQuote={
+                activeReactionMsg
+                  ? () => handleQuoteMessage(activeReactionMsg)
+                  : undefined
+              }
               onDismiss={closeReactionBar}
             />
 
-            <MessengerChatComposer
+            <ChatComposer
               ref={composerHandleRef}
               conversationId={activeConversationId}
+              conversation={activeConversation}
               sendMessage={sendMessage}
               sendStickerMessage={sendStickerMessage}
               sendAttachmentsMessage={sendAttachmentsMessage}

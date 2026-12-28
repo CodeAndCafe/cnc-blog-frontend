@@ -94,11 +94,26 @@ const config = {
           '0%, 100%': { left: '0' },
           '50%': { left: 'calc(100% - 100px)' },
         },
+        'chat-quote-pulse': {
+          '0%': {
+            boxShadow: '0 0 0 0 hsl(var(--primary) / 0.55)',
+          },
+          '35%': {
+            boxShadow: '0 0 0 6px hsl(var(--primary) / 0.25)',
+          },
+          '70%': {
+            boxShadow: '0 0 0 3px hsl(var(--primary) / 0.35)',
+          },
+          '100%': {
+            boxShadow: '0 0 0 0 hsl(var(--primary) / 0)',
+          },
+        },
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
         'cnc-loading-move': 'cnc-loading-move 4s linear infinite',
+        'chat-quote-pulse': 'chat-quote-pulse 1.5s ease-out',
       },
     },
     screens: {

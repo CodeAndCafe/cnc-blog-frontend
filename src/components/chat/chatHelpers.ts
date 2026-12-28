@@ -167,22 +167,46 @@ export function syncConversationMessagesNicknames(
   }
   let changed = false;
   const nextMessages = messages.map((msg) => {
+    let msgChanged = false;
+    let nextSender = msg.sender;
     const senderId = msg.sender?.id;
-    if (!senderId || !nicknameByMemberId.has(senderId)) {
-      return msg;
+    if (senderId && nicknameByMemberId.has(senderId)) {
+      const nextNickname = nicknameByMemberId.get(senderId) ?? null;
+      const currentNickname = getMemberNickname(msg.sender) || null;
+      if (currentNickname !== nextNickname) {
+        nextSender = {
+          ...msg.sender,
+          nickname: nextNickname,
+        };
+        msgChanged = true;
+      }
     }
-    const nextNickname = nicknameByMemberId.get(senderId) ?? null;
-    const currentNickname = getMemberNickname(msg.sender) || null;
-    if (currentNickname === nextNickname) {
+
+    let nextReplyTo = msg.replyTo;
+    const replySenderId = msg.replyTo?.sender?.id;
+    if (msg.replyTo && replySenderId && nicknameByMemberId.has(replySenderId)) {
+      const nextReplyNickname = nicknameByMemberId.get(replySenderId) ?? null;
+      const currentReplyNickname = getMemberNickname(msg.replyTo.sender) || null;
+      if (currentReplyNickname !== nextReplyNickname) {
+        nextReplyTo = {
+          ...msg.replyTo,
+          sender: {
+            ...msg.replyTo.sender,
+            nickname: nextReplyNickname,
+          },
+        };
+        msgChanged = true;
+      }
+    }
+
+    if (!msgChanged) {
       return msg;
     }
     changed = true;
     return {
       ...msg,
-      sender: {
-        ...msg.sender,
-        nickname: nextNickname,
-      },
+      sender: nextSender,
+      ...(nextReplyTo !== msg.replyTo ? { replyTo: nextReplyTo } : {}),
     };
   });
   return changed ? nextMessages : messages;
@@ -202,12 +226,26 @@ export function mergeMessagesDeduped(
   for (const msg of incoming) {
     if (msg?.id) {
       const prev = map.get(msg.id);
-      map.set(
-        msg.id,
-        prev?.clientKey && !msg.clientKey
-          ? { ...msg, clientKey: prev.clientKey }
-          : msg,
-      );
+      const preservedClientKey = prev?.clientKey && !msg.clientKey;
+      const preservedReplyTo =
+        Boolean(prev?.replyTo) &&
+        !msg.replyTo &&
+        (!msg.replyToMessageId || msg.replyToMessageId === prev?.replyTo?.id);
+      if (preservedClientKey || preservedReplyTo) {
+        map.set(msg.id, {
+          ...msg,
+          ...(preservedClientKey ? { clientKey: prev?.clientKey } : {}),
+          ...(preservedReplyTo
+            ? {
+                replyTo: prev?.replyTo,
+                replyToMessageId:
+                  msg.replyToMessageId ?? prev?.replyToMessageId ?? prev?.replyTo?.id,
+              }
+            : {}),
+        });
+      } else {
+        map.set(msg.id, msg);
+      }
     }
   }
   return Array.from(map.values()).sort((a, b) => {

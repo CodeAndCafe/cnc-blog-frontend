@@ -29,6 +29,7 @@ const AUTH_SCREENS = new Set([
   '/create-account',
   '/forgot-password',
   '/reset-password',
+  '/verify-email',
 ]);
 const PROTECTED_EXACT = new Set(['/new-post', '/cv-studio', '/interviews']);
 
@@ -37,6 +38,7 @@ const NOINDEX_EXACT = new Set([
   '/create-account',
   '/forgot-password',
   '/reset-password',
+  '/verify-email',
   '/new-post',
   '/cv-studio',
   '/interviews',
@@ -383,7 +385,9 @@ function withSecurityHeaders(
 
   if (
     normalizedPath === '/auth/sso-callback' ||
-    normalizedPath.startsWith('/auth/sso-callback/')
+    normalizedPath.startsWith('/auth/sso-callback/') ||
+    normalizedPath === '/verify-email' ||
+    normalizedPath === '/reset-password'
   ) {
     headers.set('Referrer-Policy', 'no-referrer');
   } else if (!headers.has('Referrer-Policy')) {

@@ -3,5 +3,6 @@ export const LIST_NO_HEADER = [
   '/create-account',
   '/forgot-password',
   '/reset-password',
+  '/verify-email',
   '/auth/sso-callback',
 ];

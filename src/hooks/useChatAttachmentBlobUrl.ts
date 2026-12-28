@@ -151,6 +151,15 @@ export function useChatAttachmentBlobUrl(
       return;
     }
 
+    if (/^(?:blob:|data:)/i.test(downloadUrl.trim())) {
+      startTransition(() => {
+        setBlobUrl(downloadUrl.trim());
+        setLoading(false);
+        setError(false);
+      });
+      return;
+    }
+
     let cancelled = false;
     const entry = acquireBlobEntry(downloadUrl);
 

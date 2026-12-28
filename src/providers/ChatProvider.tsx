@@ -24,12 +24,14 @@ import type {
   IChatMessage,
   IChatPostShareTarget,
   IChatPresenceStatus,
+  IChatReplyPreview,
   IChatSticker,
   IChatStreamEvent,
   IForwardModalOptions,
   IForwardPostPayload,
   IForwardPostResponse,
   ISendChatMessageResponse,
+  ISendChatReplyOptions,
   IToggleChatReactionResponse,
   IUploadChatAttachmentsResponse,
 } from '@/types/model/chat';
@@ -67,17 +69,21 @@ export interface IChatActionsContextValue {
     conversationId: string,
     content: string,
     sharedPostRef?: string,
+    opts?: ISendChatReplyOptions,
   ) => Promise<ISendChatMessageResponse | null>;
   sendStickerMessage: (
     conversationId: string,
     stickerOrPackId: IChatSticker | string,
     stickerId?: string,
+    opts?: ISendChatReplyOptions,
   ) => Promise<ISendChatMessageResponse | null>;
   sendAttachmentsMessage: (
     conversationId: string,
     files: File[],
     opts?: {
       content?: string;
+      replyToMessageId?: string | null;
+      replyTo?: IChatReplyPreview | null;
       onUploadProgress?: (percent: number) => void;
     },
   ) => Promise<IUploadChatAttachmentsResponse | null>;

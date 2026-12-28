@@ -6,9 +6,18 @@ import type { IChatSticker, IChatStickerPack } from '@/types/model/chat';
 
 export const STICKER_COOLDOWN_MS = 400;
 export const OPTIMISTIC_STICKER_ID_PREFIX = 'opt-sticker-';
+export const OPTIMISTIC_TEXT_ID_PREFIX = 'opt-msg-';
 
 export function isOptimisticStickerMessageId(id?: string | null): boolean {
   return typeof id === 'string' && id.startsWith(OPTIMISTIC_STICKER_ID_PREFIX);
+}
+
+export function isOptimisticChatMessageId(id?: string | null): boolean {
+  return (
+    typeof id === 'string' &&
+    (id.startsWith(OPTIMISTIC_STICKER_ID_PREFIX) ||
+      id.startsWith(OPTIMISTIC_TEXT_ID_PREFIX))
+  );
 }
 
 const STICKER_CDN_ROOT = 'https://s3.codeandcafe.com/cnc-blog/stickers';

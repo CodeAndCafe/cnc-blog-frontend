@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { QUICK_REACTION_EMOJIS } from '@/lib/chat/emojiCatalog';
 
 import ChatEmojiPickerPopover from '@/components/chat/ChatEmojiPickerPopover';
+import { TeamsQuoteIcon } from '@/components/chat/ChatMessageQuote';
 
 import type {
   IChatParticipant,
@@ -365,6 +366,7 @@ export interface ChatMessageReactionBarProps {
   compact?: boolean;
   reactions?: IChatReactionSummary[];
   onSelectEmoji: (emoji: string) => void;
+  onQuote?: () => void;
   onDismiss: () => void;
 }
 
@@ -376,6 +378,7 @@ export function ChatMessageReactionBar({
   compact = false,
   reactions,
   onSelectEmoji,
+  onQuote,
   onDismiss,
 }: ChatMessageReactionBarProps) {
   const { t } = useTranslation();
@@ -413,7 +416,9 @@ export function ChatMessageReactionBar({
     if (anchorRect.width === 0 && anchorRect.height === 0) return;
 
     const barRect = barRef.current?.getBoundingClientRect();
-    const barWidth = barRect?.width || (compact ? 228 : 264);
+    const extraQuoteWidth = onQuote ? (compact ? 34 : 40) : 0;
+    const barWidth =
+      barRect?.width || (compact ? 228 : 264) + extraQuoteWidth;
     const barHeight = barRect?.height || (compact ? 34 : 40);
 
     const minTop = boundaryEl
@@ -448,7 +453,7 @@ export function ChatMessageReactionBar({
     );
 
     setCoords({ top, left, placement });
-  }, [open, anchorEl, boundaryEl, compact, isOwnMessage]);
+  }, [open, anchorEl, boundaryEl, compact, isOwnMessage, onQuote]);
 
   useLayoutEffect(() => {
     if (!open || !anchorEl) return;
@@ -548,6 +553,30 @@ export function ChatMessageReactionBar({
           </button>
         }
       />
+
+      {onQuote && (
+        <>
+          <span
+            aria-hidden="true"
+            className="mx-0.5 h-5 w-px shrink-0 bg-foreground/15"
+          />
+          <button
+            type="button"
+            data-chat-reaction-bar-quote="true"
+            onClick={() => {
+              onQuote();
+              onDismiss();
+            }}
+            title={t('chat.quoteMessageTitle')}
+            aria-label={t('chat.quoteMessageAria')}
+            className={`flex items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-primary/15 hover:text-[var(--color-02)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] ${
+              compact ? 'h-7 w-7' : 'h-8 w-8'
+            }`}
+          >
+            <TeamsQuoteIcon className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+          </button>
+        </>
+      )}
     </div>,
     document.body,
   );

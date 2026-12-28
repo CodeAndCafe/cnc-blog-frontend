@@ -16,8 +16,9 @@ import {
   extractStickerRateLimit,
   findStickerById,
   getLocalizedStickerLabel,
-  isOptimisticStickerMessageId,
+  isOptimisticChatMessageId,
   OPTIMISTIC_STICKER_ID_PREFIX,
+  OPTIMISTIC_TEXT_ID_PREFIX,
   recordRecentSticker,
 } from '@/lib/chat-stickers';
 import { clearChatAttachmentBlobCache } from '@/hooks/useChatAttachmentBlobUrl';
@@ -64,6 +65,7 @@ import type {
   IChatPostShareTarget,
   IChatPresenceStatus,
   IChatReactionSummary,
+  IChatReplyPreview,
   IChatSticker,
   IChatStreamConnectedEvent,
   IChatStreamEvent,
@@ -72,6 +74,7 @@ import type {
   IForwardPostPayload,
   IForwardPostResponse,
   ISendChatMessageResponse,
+  ISendChatReplyOptions,
   IToggleChatReactionResponse,
   IUploadChatAttachmentsResponse,
 } from '@/types/model/chat';
@@ -240,6 +243,15 @@ interface PendingOptimisticSticker {
   conversationId: string;
   packId: string;
   stickerId: string;
+  replyToMessageId: string | null;
+  createdAtMs: number;
+}
+
+interface PendingOptimisticText {
+  optimisticId: string;
+  conversationId: string;
+  content: string;
+  replyToMessageId: string | null;
   createdAtMs: number;
 }
 
@@ -247,6 +259,7 @@ function replaceOptimisticMessage(
   existing: IChatMessage[],
   optimisticId: string | null,
   realMsg: IChatMessage,
+  fallbackReply?: ISendChatReplyOptions,
 ): IChatMessage[] {
   if (!realMsg?.id) return existing;
 
@@ -255,31 +268,55 @@ function replaceOptimisticMessage(
     ? existing.findIndex((m) => m.id === optimisticId)
     : -1;
 
-  if (existingRealIndex !== -1) {
-    const existingReal = existing[existingRealIndex];
+  const optItem = optimisticIndex !== -1 ? existing[optimisticIndex] : null;
+  const existingReal =
+    existingRealIndex !== -1 ? existing[existingRealIndex] : null;
+  const resolvedReplyTo =
+    realMsg.replyTo ??
+    optItem?.replyTo ??
+    existingReal?.replyTo ??
+    fallbackReply?.replyTo ??
+    undefined;
+  const resolvedReplyToMessageId =
+    realMsg.replyToMessageId ??
+    optItem?.replyToMessageId ??
+    existingReal?.replyToMessageId ??
+    fallbackReply?.replyToMessageId ??
+    resolvedReplyTo?.id ??
+    undefined;
+
+  const withReply: IChatMessage =
+    resolvedReplyTo !== undefined || resolvedReplyToMessageId !== undefined
+      ? {
+          ...realMsg,
+          ...(resolvedReplyTo !== undefined ? { replyTo: resolvedReplyTo } : {}),
+          ...(resolvedReplyToMessageId !== undefined
+            ? { replyToMessageId: resolvedReplyToMessageId }
+            : {}),
+        }
+      : realMsg;
+
+  if (existingRealIndex !== -1 && existingReal) {
     const clientKey =
       existingReal.clientKey ||
-      (optimisticIndex !== -1
-        ? existing[optimisticIndex].clientKey || existing[optimisticIndex].id
-        : undefined);
+      (optItem ? optItem.clientKey || optItem.id : undefined);
     const mergedReal: IChatMessage = clientKey
-      ? { ...realMsg, clientKey }
-      : realMsg;
+      ? { ...withReply, clientKey }
+      : withReply;
     return existing
       .map((item, idx) => (idx === existingRealIndex ? mergedReal : item))
       .filter((item) => !optimisticId || item.id !== optimisticId);
   }
 
-  if (optimisticIndex !== -1) {
-    const optItem = existing[optimisticIndex];
+  if (optimisticIndex !== -1 && optItem) {
     const clientKey = optItem.clientKey || optItem.id;
-    const mergedReal: IChatMessage = { ...realMsg, clientKey };
+    const mergedReal: IChatMessage = { ...withReply, clientKey };
     return existing.map((item, idx) =>
       idx === optimisticIndex ? mergedReal : item,
     );
   }
 
-  return mergeMessagesDeduped(existing, [realMsg]);
+  return mergeMessagesDeduped(existing, [withReply]);
 }
 
 function classifyLoadMessagesError(error: unknown): LoadMessagesStatus {
@@ -414,17 +451,21 @@ export interface IChatActionsContextValue {
     conversationId: string,
     content: string,
     sharedPostRef?: string,
+    opts?: ISendChatReplyOptions,
   ) => Promise<ISendChatMessageResponse | null>;
   sendStickerMessage: (
     conversationId: string,
     stickerOrPackId: IChatSticker | string,
     stickerId?: string,
+    opts?: ISendChatReplyOptions,
   ) => Promise<ISendChatMessageResponse | null>;
   sendAttachmentsMessage: (
     conversationId: string,
     files: File[],
     opts?: {
       content?: string;
+      replyToMessageId?: string | null;
+      replyTo?: IChatReplyPreview | null;
       onUploadProgress?: (percent: number) => void;
     },
   ) => Promise<IUploadChatAttachmentsResponse | null>;
@@ -592,11 +633,16 @@ export default function ChatRuntime({
   const lastAuthTokenRef = useRef<string>('');
   const presenceSessionIdRef = useRef<string>('');
   const optimisticStickerSeqRef = useRef<number>(0);
+  const optimisticTextSeqRef = useRef<number>(0);
   const lastOptimisticTimestampRef = useRef<number>(0);
   const pendingOptimisticStickersRef = useRef<
     Map<string, PendingOptimisticSticker>
   >(new Map());
+  const pendingOptimisticTextsRef = useRef<Map<string, PendingOptimisticText>>(
+    new Map(),
+  );
   const reconciledStickerMessageIdsRef = useRef<Set<string>>(new Set());
+  const reconciledTextMessageIdsRef = useRef<Set<string>>(new Set());
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const callEventListenersRef = useRef<Set<(event: IChatStreamEvent) => void>>(
     new Set(),
@@ -788,6 +834,17 @@ export default function ChatRuntime({
     [],
   );
 
+  const rememberReconciledTextMessageId = useCallback((messageId: string) => {
+    const set = reconciledTextMessageIdsRef.current;
+    set.add(messageId);
+    if (set.size > 100) {
+      const oldest = set.values().next().value;
+      if (oldest) {
+        set.delete(oldest);
+      }
+    }
+  }, []);
+
   const isIncomingFromCurrentUser = useCallback((msg: IChatMessage) => {
     if (currentUserIdRef.current && msg.sender?.id) {
       return msg.sender.id === currentUserIdRef.current;
@@ -824,6 +881,8 @@ export default function ChatRuntime({
       }
 
       const incomingCreatedAtMs = new Date(incomingMsg.createdAt).getTime();
+      const incomingReplyId =
+        incomingMsg.replyToMessageId || incomingMsg.replyTo?.id || null;
 
       for (const [optId, pending] of Array.from(
         pendingOptimisticStickersRef.current.entries(),
@@ -831,7 +890,10 @@ export default function ChatRuntime({
         if (
           pending.conversationId !== conversationId ||
           pending.packId !== incomingMsg.sticker.packId ||
-          pending.stickerId !== incomingMsg.sticker.id
+          pending.stickerId !== incomingMsg.sticker.id ||
+          (pending.replyToMessageId !== null &&
+            incomingReplyId !== null &&
+            pending.replyToMessageId !== incomingReplyId)
         ) {
           continue;
         }
@@ -849,6 +911,69 @@ export default function ChatRuntime({
       return null;
     },
     [isIncomingFromCurrentUser, rememberReconciledStickerMessageId],
+  );
+
+  const claimOptimisticTextForIncoming = useCallback(
+    (
+      conversationId: string,
+      incomingMsg: IChatMessage,
+      opts?: { requireRecentTimestamp?: boolean },
+    ): string | null => {
+      if (
+        !incomingMsg?.id ||
+        incomingMsg.sticker ||
+        incomingMsg.sharedPost ||
+        (Array.isArray(incomingMsg.attachments) &&
+          incomingMsg.attachments.length > 0)
+      ) {
+        return null;
+      }
+      const trimmedIncoming = (incomingMsg.content || '').trim();
+      if (!trimmedIncoming) {
+        return null;
+      }
+      if (reconciledTextMessageIdsRef.current.has(incomingMsg.id)) {
+        return null;
+      }
+      const currentList =
+        messagesByConversationRef.current[conversationId] || [];
+      if (currentList.some((m) => m.id === incomingMsg.id)) {
+        return null;
+      }
+      if (!isIncomingFromCurrentUser(incomingMsg)) {
+        return null;
+      }
+
+      const incomingCreatedAtMs = new Date(incomingMsg.createdAt).getTime();
+      const incomingReplyId =
+        incomingMsg.replyToMessageId || incomingMsg.replyTo?.id || null;
+
+      for (const [optId, pending] of Array.from(
+        pendingOptimisticTextsRef.current.entries(),
+      )) {
+        if (
+          pending.conversationId !== conversationId ||
+          pending.content !== trimmedIncoming ||
+          (pending.replyToMessageId !== null &&
+            incomingReplyId !== null &&
+            pending.replyToMessageId !== incomingReplyId)
+        ) {
+          continue;
+        }
+        if (
+          opts?.requireRecentTimestamp &&
+          Number.isFinite(incomingCreatedAtMs) &&
+          incomingCreatedAtMs < pending.createdAtMs - 30_000
+        ) {
+          continue;
+        }
+        pendingOptimisticTextsRef.current.delete(optId);
+        rememberReconciledTextMessageId(incomingMsg.id);
+        return optId;
+      }
+      return null;
+    },
+    [isIncomingFromCurrentUser, rememberReconciledTextMessageId],
   );
 
   const showNotice = useCallback((message: string) => {
@@ -1038,13 +1163,18 @@ export default function ChatRuntime({
             ? res.messages
             : [];
           const matchedPairs: Array<{ optId: string; msg: IChatMessage }> = [];
-          if (pendingOptimisticStickersRef.current.size > 0) {
+          if (
+            pendingOptimisticStickersRef.current.size > 0 ||
+            pendingOptimisticTextsRef.current.size > 0
+          ) {
             for (const incomingMsg of incomingMessages) {
-              const matchedOptId = claimOptimisticStickerForIncoming(
-                conversationId,
-                incomingMsg,
-                { requireRecentTimestamp: true },
-              );
+              const matchedOptId =
+                claimOptimisticStickerForIncoming(conversationId, incomingMsg, {
+                  requireRecentTimestamp: true,
+                }) ||
+                claimOptimisticTextForIncoming(conversationId, incomingMsg, {
+                  requireRecentTimestamp: true,
+                });
               if (matchedOptId) {
                 matchedPairs.push({ optId: matchedOptId, msg: incomingMsg });
               }
@@ -1109,6 +1239,7 @@ export default function ChatRuntime({
     },
     [
       claimOptimisticStickerForIncoming,
+      claimOptimisticTextForIncoming,
       seedPresenceFromConversations,
       updateConversations,
     ],
@@ -1206,7 +1337,9 @@ export default function ChatRuntime({
       convSseMessageSeqRef.current.clear();
       reactionReqSeqRef.current.clear();
       pendingOptimisticStickersRef.current.clear();
+      pendingOptimisticTextsRef.current.clear();
       reconciledStickerMessageIdsRef.current.clear();
+      reconciledTextMessageIdsRef.current.clear();
       lastOptimisticTimestampRef.current = 0;
       clearChatAttachmentBlobCache();
       conversationsErrorRef.current = null;
@@ -1400,10 +1533,15 @@ export default function ChatRuntime({
                   0) + 1,
               );
 
-              const matchedOptimisticId = claimOptimisticStickerForIncoming(
-                incomingMsg.conversationId,
-                incomingMsg,
-              );
+              const matchedOptimisticId =
+                claimOptimisticStickerForIncoming(
+                  incomingMsg.conversationId,
+                  incomingMsg,
+                ) ||
+                claimOptimisticTextForIncoming(
+                  incomingMsg.conversationId,
+                  incomingMsg,
+                );
 
               setMessagesByConversation((prev) => ({
                 ...prev,
@@ -1642,6 +1780,7 @@ export default function ChatRuntime({
     seedPresenceFromConversations,
     applyPresenceUpdates,
     claimOptimisticStickerForIncoming,
+    claimOptimisticTextForIncoming,
     getPresenceSessionId,
   ]);
 
@@ -1774,33 +1913,213 @@ export default function ChatRuntime({
       conversationId: string,
       content: string,
       sharedPostRef?: string,
+      opts?: ISendChatReplyOptions,
     ): Promise<ISendChatMessageResponse | null> => {
       if (!tokenRef.current || !conversationId) return null;
       const trimmed = content.trim();
       if (!trimmed && !sharedPostRef) return null;
 
-      const res = await sendChatMessageRequest(conversationId, {
-        ...(trimmed ? { content: trimmed } : {}),
-        ...(sharedPostRef ? { sharedPostRef } : {}),
+      const replyToMessageId =
+        (opts?.replyToMessageId || opts?.replyTo?.id || '').trim() || undefined;
+      const replyPreview = opts?.replyTo ?? null;
+
+      if (sharedPostRef) {
+        const res = await sendChatMessageRequest(conversationId, {
+          ...(trimmed ? { content: trimmed } : {}),
+          sharedPostRef,
+          ...(replyToMessageId ? { replyToMessageId } : {}),
+        });
+
+        if (res?.conversation) {
+          updateConversations((prev) =>
+            upsertConversations(prev, [res.conversation]),
+          );
+        }
+        if (res?.message) {
+          const hydratedMsg: IChatMessage =
+            !res.message.replyTo && replyPreview
+              ? {
+                  ...res.message,
+                  replyTo: replyPreview,
+                  replyToMessageId:
+                    res.message.replyToMessageId ?? replyToMessageId ?? null,
+                }
+              : res.message;
+          setMessagesByConversation((prev) => ({
+            ...prev,
+            [conversationId]: mergeMessagesDeduped(
+              prev[conversationId] || [],
+              [hydratedMsg],
+            ),
+          }));
+        }
+
+        return res;
+      }
+
+      const epoch = sessionEpochRef.current;
+      const nowMs = Date.now();
+      const existingMsgs =
+        messagesByConversationRef.current[conversationId] || [];
+      const lastExisting = existingMsgs[existingMsgs.length - 1];
+      const lastExistingMs = lastExisting
+        ? new Date(lastExisting.createdAt).getTime()
+        : 0;
+      const optimisticTimestampMs = Math.max(
+        nowMs,
+        Number.isFinite(lastExistingMs) ? lastExistingMs + 1 : 0,
+        lastOptimisticTimestampRef.current + 1,
+      );
+      lastOptimisticTimestampRef.current = optimisticTimestampMs;
+      const optimisticCreatedAt = new Date(optimisticTimestampMs).toISOString();
+      optimisticTextSeqRef.current += 1;
+      const optimisticId = `${OPTIMISTIC_TEXT_ID_PREFIX}${nowMs}-${optimisticTextSeqRef.current}`;
+
+      const existingConv =
+        conversationsRef.current.find((c) => c.id === conversationId) || null;
+      const prevConvSnapshot = existingConv;
+
+      const selfMember = currentUserIdRef.current
+        ? existingConv?.members?.find((m) => m.id === currentUserIdRef.current)
+        : undefined;
+      const reduxUser = store.getState().user;
+      const optimisticSender: IChatUserDirectory = {
+        id: currentUserIdRef.current,
+        username: selfMember?.username || currentUsernameRef.current || '',
+        fullName:
+          selfMember?.fullName ||
+          reduxUser?.fullName ||
+          currentUsernameRef.current ||
+          '',
+        avatarUrl: selfMember?.avatarUrl || reduxUser?.avatarImageUrl || '',
+        nickname: selfMember?.nickname ?? null,
+      };
+
+      const optimisticMessage: IChatMessage = {
+        id: optimisticId,
+        clientKey: optimisticId,
+        conversationId,
+        sender: optimisticSender,
+        content: trimmed,
+        messageType: 'text',
+        attachments: [],
+        reactions: [],
+        ...(replyToMessageId ? { replyToMessageId } : {}),
+        ...(replyPreview ? { replyTo: replyPreview } : {}),
+        createdAt: optimisticCreatedAt,
+      };
+
+      pendingOptimisticTextsRef.current.set(optimisticId, {
+        optimisticId,
+        conversationId,
+        content: trimmed,
+        replyToMessageId: replyToMessageId ?? null,
+        createdAtMs: nowMs,
       });
 
-      if (res?.conversation) {
+      setMessagesByConversation((prev) => ({
+        ...prev,
+        [conversationId]: [...(prev[conversationId] || []), optimisticMessage],
+      }));
+
+      if (existingConv) {
         updateConversations((prev) =>
-          upsertConversations(prev, [res.conversation]),
+          sortConversations(
+            prev.map((c) =>
+              c.id === conversationId
+                ? {
+                    ...c,
+                    lastMessagePreview: trimmed || c.lastMessagePreview,
+                    lastMessageSenderId:
+                      currentUserIdRef.current || c.lastMessageSenderId,
+                    lastMessageAt: optimisticCreatedAt,
+                    updatedAt: optimisticCreatedAt,
+                  }
+                : c,
+            ),
+          ),
         );
       }
-      if (res?.message) {
-        setMessagesByConversation((prev) => ({
-          ...prev,
-          [conversationId]: mergeMessagesDeduped(prev[conversationId] || [], [
-            res.message,
-          ]),
-        }));
-      }
 
-      return res;
+      try {
+        const res = await sendChatMessageRequest(conversationId, {
+          content: trimmed,
+          ...(replyToMessageId ? { replyToMessageId } : {}),
+        });
+
+        pendingOptimisticTextsRef.current.delete(optimisticId);
+
+        if (sessionEpochRef.current !== epoch) {
+          return null;
+        }
+
+        if (res?.conversation) {
+          updateConversations((prev) =>
+            upsertConversations(prev, [res.conversation]),
+          );
+        }
+        if (res?.message) {
+          if (res.message.id) {
+            rememberReconciledTextMessageId(res.message.id);
+          }
+          setMessagesByConversation((prev) => ({
+            ...prev,
+            [conversationId]: replaceOptimisticMessage(
+              prev[conversationId] || [],
+              optimisticId,
+              res.message,
+              { replyToMessageId: replyToMessageId ?? null, replyTo: replyPreview },
+            ),
+          }));
+        } else {
+          setMessagesByConversation((prev) => {
+            const list = prev[conversationId];
+            if (!list || !list.some((m) => m.id === optimisticId)) return prev;
+            return {
+              ...prev,
+              [conversationId]: list.filter((m) => m.id !== optimisticId),
+            };
+          });
+        }
+
+        return res;
+      } catch (error: unknown) {
+        pendingOptimisticTextsRef.current.delete(optimisticId);
+
+        if (sessionEpochRef.current === epoch) {
+          setMessagesByConversation((prev) => {
+            const list = prev[conversationId];
+            if (!list || !list.some((m) => m.id === optimisticId)) return prev;
+            return {
+              ...prev,
+              [conversationId]: list.filter((m) => m.id !== optimisticId),
+            };
+          });
+
+          if (prevConvSnapshot) {
+            updateConversations((prev) =>
+              sortConversations(
+                prev.map((c) =>
+                  c.id === conversationId &&
+                  c.lastMessageAt === optimisticCreatedAt
+                    ? {
+                        ...c,
+                        lastMessagePreview: prevConvSnapshot.lastMessagePreview,
+                        lastMessageSenderId:
+                          prevConvSnapshot.lastMessageSenderId,
+                        lastMessageAt: prevConvSnapshot.lastMessageAt,
+                        updatedAt: prevConvSnapshot.updatedAt,
+                      }
+                    : c,
+                ),
+              ),
+            );
+          }
+        }
+        throw error;
+      }
     },
-    [updateConversations],
+    [rememberReconciledTextMessageId, updateConversations],
   );
 
   const sendStickerMessage = useCallback(
@@ -1808,6 +2127,7 @@ export default function ChatRuntime({
       conversationId: string,
       stickerOrPackId: IChatSticker | string,
       stickerId?: string,
+      opts?: ISendChatReplyOptions,
     ): Promise<ISendChatMessageResponse | null> => {
       const resolvedSticker: IChatSticker | null =
         typeof stickerOrPackId === 'string'
@@ -1823,6 +2143,9 @@ export default function ChatRuntime({
           ? stickerId || ''
           : stickerOrPackId?.id || ''
       ).trim();
+      const replyToMessageId =
+        (opts?.replyToMessageId || opts?.replyTo?.id || '').trim() || undefined;
+      const replyPreview = opts?.replyTo ?? null;
 
       if (
         !tokenRef.current ||
@@ -1890,6 +2213,8 @@ export default function ChatRuntime({
           sticker: resolvedSticker,
           attachments: [],
           reactions: [],
+          ...(replyToMessageId ? { replyToMessageId } : {}),
+          ...(replyPreview ? { replyTo: replyPreview } : {}),
           createdAt: optimisticCreatedAt,
         };
 
@@ -1898,6 +2223,7 @@ export default function ChatRuntime({
           conversationId,
           packId,
           stickerId: normalizedStickerId,
+          replyToMessageId: replyToMessageId ?? null,
           createdAtMs: nowMs,
         });
 
@@ -1940,6 +2266,7 @@ export default function ChatRuntime({
         const res = await sendChatMessageRequest(conversationId, {
           stickerPackId: packId,
           stickerId: normalizedStickerId,
+          ...(replyToMessageId ? { replyToMessageId } : {}),
         });
 
         if (optimisticId) {
@@ -1966,6 +2293,10 @@ export default function ChatRuntime({
               prev[conversationId] || [],
               optimisticId,
               res.message,
+              {
+                replyToMessageId: replyToMessageId ?? null,
+                replyTo: replyPreview,
+              },
             ),
           }));
         } else if (optimisticId) {
@@ -2050,6 +2381,8 @@ export default function ChatRuntime({
       files: File[],
       opts?: {
         content?: string;
+        replyToMessageId?: string | null;
+        replyTo?: IChatReplyPreview | null;
         onUploadProgress?: (percent: number) => void;
       },
     ): Promise<IUploadChatAttachmentsResponse | null> => {
@@ -2057,11 +2390,15 @@ export default function ChatRuntime({
         return null;
       }
 
-      const res = await uploadChatAttachmentsRequest(
-        conversationId,
-        files,
-        opts,
-      );
+      const replyToMessageId =
+        (opts?.replyToMessageId || opts?.replyTo?.id || '').trim() || undefined;
+      const replyPreview = opts?.replyTo ?? null;
+
+      const res = await uploadChatAttachmentsRequest(conversationId, files, {
+        content: opts?.content,
+        replyToMessageId,
+        onUploadProgress: opts?.onUploadProgress,
+      });
 
       if (res?.conversation) {
         updateConversations((prev) =>
@@ -2069,10 +2406,19 @@ export default function ChatRuntime({
         );
       }
       if (res?.message) {
-        const mergedMessage: IChatMessage =
+        const withAttachments: IChatMessage =
           !res.message.attachments?.length && res.attachments?.length
             ? { ...res.message, attachments: res.attachments }
             : res.message;
+        const mergedMessage: IChatMessage =
+          !withAttachments.replyTo && replyPreview
+            ? {
+                ...withAttachments,
+                replyTo: replyPreview,
+                replyToMessageId:
+                  withAttachments.replyToMessageId ?? replyToMessageId ?? null,
+              }
+            : withAttachments;
         setMessagesByConversation((prev) => ({
           ...prev,
           [conversationId]: mergeMessagesDeduped(prev[conversationId] || [], [
@@ -2098,7 +2444,7 @@ export default function ChatRuntime({
         !conversationId ||
         !messageId ||
         !trimmedEmoji ||
-        isOptimisticStickerMessageId(messageId)
+        isOptimisticChatMessageId(messageId)
       ) {
         return null;
       }

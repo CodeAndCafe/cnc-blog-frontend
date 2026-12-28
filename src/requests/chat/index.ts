@@ -62,7 +62,35 @@ export const SAFE_INLINE_VIDEO_MIMES = new Set([
   'video/quicktime',
   'video/ogg',
   'video/x-m4v',
+  'video/3gpp',
+  'video/x-matroska',
 ]);
+
+export const SAFE_INLINE_IMAGE_EXTENSIONS = new Set([
+  'jpg',
+  'jpeg',
+  'png',
+  'webp',
+  'gif',
+  'avif',
+]);
+
+export const SAFE_INLINE_VIDEO_EXTENSIONS = new Set([
+  'mp4',
+  'webm',
+  'mov',
+  'm4v',
+  'ogv',
+  '3gp',
+  'mkv',
+]);
+
+export function getFileNameExtension(fileName?: string | null): string {
+  const trimmed = (fileName || '').trim();
+  const dotIdx = trimmed.lastIndexOf('.');
+  if (dotIdx <= 0 || dotIdx === trimmed.length - 1) return '';
+  return trimmed.slice(dotIdx + 1).toLowerCase();
+}
 
 export function normalizeAttachmentMime(mimeType?: string | null): string {
   return (mimeType || '').split(';')[0].trim().toLowerCase();
@@ -262,6 +290,7 @@ export const sendChatMessageRequest = (
     sharedPostRef?: string;
     stickerPackId?: string;
     stickerId?: string;
+    replyToMessageId?: string;
   },
 ) => {
   return axios
@@ -277,6 +306,7 @@ export const uploadChatAttachmentsRequest = (
   files: File[],
   opts?: {
     content?: string;
+    replyToMessageId?: string;
     onUploadProgress?: (percent: number) => void;
   },
 ) => {
@@ -287,6 +317,10 @@ export const uploadChatAttachmentsRequest = (
   const trimmedContent = opts?.content?.trim();
   if (trimmedContent) {
     formData.append('content', trimmedContent);
+  }
+  const trimmedReplyTo = opts?.replyToMessageId?.trim();
+  if (trimmedReplyTo) {
+    formData.append('replyToMessageId', trimmedReplyTo);
   }
 
   return axios

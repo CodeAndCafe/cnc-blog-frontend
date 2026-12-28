@@ -33,6 +33,8 @@ import {
   useStickerCatalog,
 } from '@/lib/chat-stickers';
 
+import { shouldPreventFocusStealOnMouseDown } from '@/components/chat/chatComposerHelpers';
+
 import type { IChatSticker } from '@/types/model/chat';
 
 export type ChatPickerTab = 'emoji' | 'sticker';
@@ -211,6 +213,15 @@ export function ChatEmojiStickerPanel({
     setQuery('');
   };
 
+  const handlePreserveFocusMouseDown =
+    mode === 'composer'
+      ? (e: React.MouseEvent<HTMLElement>) => {
+          if (shouldPreventFocusStealOnMouseDown(e.target, mode)) {
+            e.preventDefault();
+          }
+        }
+      : undefined;
+
   const emojiGridClassName = isInline
     ? compact
       ? 'grid grid-cols-8 gap-0.5'
@@ -231,7 +242,10 @@ export function ChatEmojiStickerPanel({
     >
       {/* Segmented Emoji / Sticker header (composer mode) */}
       {supportsStickers && (
-        <div className="flex shrink-0 items-center gap-1.5 border-b border-foreground/15 px-2 pb-1.5 pt-2">
+        <div
+          onMouseDown={handlePreserveFocusMouseDown}
+          className="flex shrink-0 items-center gap-1.5 border-b border-foreground/15 px-2 pb-1.5 pt-2"
+        >
           <div
             role="tablist"
             aria-label={t('chat.pickerTabsAria')}
@@ -241,6 +255,7 @@ export function ChatEmojiStickerPanel({
               type="button"
               role="tab"
               aria-selected={effectiveTab === 'emoji'}
+              onMouseDown={handlePreserveFocusMouseDown}
               onClick={() => handleSwitchTab('emoji')}
               className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors ${
                 effectiveTab === 'emoji'
@@ -255,6 +270,7 @@ export function ChatEmojiStickerPanel({
               type="button"
               role="tab"
               aria-selected={effectiveTab === 'sticker'}
+              onMouseDown={handlePreserveFocusMouseDown}
               onClick={() => handleSwitchTab('sticker')}
               className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors ${
                 effectiveTab === 'sticker'
@@ -270,6 +286,7 @@ export function ChatEmojiStickerPanel({
           {isInline && onClose && (
             <button
               type="button"
+              onMouseDown={handlePreserveFocusMouseDown}
               onClick={onClose}
               title={t('chat.emojiTrayCloseAria')}
               aria-label={t('chat.emojiTrayCloseAria')}
@@ -292,6 +309,7 @@ export function ChatEmojiStickerPanel({
           <input
             type="text"
             value={query}
+            data-chat-picker-search="true"
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => onSearchFocusChange?.(true)}
             onBlur={() => onSearchFocusChange?.(false)}
@@ -312,6 +330,7 @@ export function ChatEmojiStickerPanel({
           {query && (
             <button
               type="button"
+              onMouseDown={handlePreserveFocusMouseDown}
               onClick={() => setQuery('')}
               aria-label={t('chat.emojiClearSearchAria')}
               className="absolute right-2 rounded-full p-0.5 text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)]"
@@ -329,6 +348,7 @@ export function ChatEmojiStickerPanel({
             <div
               role="tablist"
               aria-label={t('chat.emojiCategoriesAria')}
+              onMouseDown={handlePreserveFocusMouseDown}
               className="grid shrink-0 grid-cols-6 gap-1 border-b border-foreground/15 px-2 py-1"
             >
               {EMOJI_CATEGORIES.map((cat) => {
@@ -343,6 +363,7 @@ export function ChatEmojiStickerPanel({
                     aria-selected={activeCat}
                     title={label}
                     aria-label={label}
+                    onMouseDown={handlePreserveFocusMouseDown}
                     onClick={() => setActiveCategory(cat.id)}
                     className={`flex h-7 items-center justify-center rounded-lg transition-colors ${
                       activeCat
@@ -358,7 +379,10 @@ export function ChatEmojiStickerPanel({
           )}
 
           {/* Section header */}
-          <div className="shrink-0 px-2.5 pb-1 pt-1.5">
+          <div
+            onMouseDown={handlePreserveFocusMouseDown}
+            className="shrink-0 px-2.5 pb-1 pt-1.5"
+          >
             <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-05)]">
               {trimmedQuery
                 ? t('chat.emojiSearchResults', {
@@ -380,19 +404,27 @@ export function ChatEmojiStickerPanel({
             }
           >
             {visibleEmojis.length === 0 ? (
-              <p className="py-6 text-center text-xs text-[var(--color-05)]">
+              <p
+                onMouseDown={handlePreserveFocusMouseDown}
+                className="py-6 text-center text-xs text-[var(--color-05)]"
+              >
                 {trimmedQuery
                   ? t('chat.emojiNoResults')
                   : t('chat.emojiRecentEmpty')}
               </p>
             ) : (
-              <div className={emojiGridClassName}>
+              <div
+                onMouseDown={handlePreserveFocusMouseDown}
+                className={emojiGridClassName}
+              >
                 {visibleEmojis.map((item, idx) => (
                   <button
                     key={`${item.emoji}-${idx}`}
                     type="button"
+                    data-chat-emoji-btn={item.emoji}
                     title={item.label}
                     aria-label={item.label}
+                    onMouseDown={handlePreserveFocusMouseDown}
                     onClick={() => handlePickEmoji(item.emoji)}
                     className={`flex items-center justify-center rounded-lg leading-none transition-transform hover:scale-110 hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] ${
                       isInline && !compact
@@ -413,6 +445,7 @@ export function ChatEmojiStickerPanel({
           {isStickerCoolingDown && (
             <div
               role="status"
+              onMouseDown={handlePreserveFocusMouseDown}
               className="shrink-0 border-b border-foreground/10 bg-primary/[0.06] px-2.5 py-1.5"
             >
               <div className="mb-1 flex items-center justify-between text-[10px] font-medium text-[var(--color-02)]">
@@ -433,6 +466,7 @@ export function ChatEmojiStickerPanel({
             <div
               role="tablist"
               aria-label={t('chat.pickerTabSticker')}
+              onMouseDown={handlePreserveFocusMouseDown}
               className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-foreground/15 px-2 py-1"
             >
               {stickerPacks.map((pack) => {
@@ -443,6 +477,7 @@ export function ChatEmojiStickerPanel({
                     type="button"
                     role="tab"
                     aria-selected={activePack}
+                    onMouseDown={handlePreserveFocusMouseDown}
                     onClick={() => setActiveStickerPackId(pack.id)}
                     className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
                       activePack
@@ -479,7 +514,10 @@ export function ChatEmojiStickerPanel({
           >
             {trimmedQuery ? (
               <>
-                <div className="px-0.5">
+                <div
+                  onMouseDown={handlePreserveFocusMouseDown}
+                  className="px-0.5"
+                >
                   <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-05)]">
                     {t('chat.emojiSearchResults', {
                       count: searchedStickers.length,
@@ -487,11 +525,17 @@ export function ChatEmojiStickerPanel({
                   </span>
                 </div>
                 {searchedStickers.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-[var(--color-05)]">
+                  <p
+                    onMouseDown={handlePreserveFocusMouseDown}
+                    className="py-6 text-center text-xs text-[var(--color-05)]"
+                  >
                     {t('chat.stickerNoResults')}
                   </p>
                 ) : (
-                  <div className={stickerGridClassName}>
+                  <div
+                    onMouseDown={handlePreserveFocusMouseDown}
+                    className={stickerGridClassName}
+                  >
                     {searchedStickers.map((sticker) => {
                       const label = getLocalizedStickerLabel(
                         sticker,
@@ -504,6 +548,7 @@ export function ChatEmojiStickerPanel({
                           disabled={isStickerDisabled}
                           title={label}
                           aria-label={label}
+                          onMouseDown={handlePreserveFocusMouseDown}
                           onClick={() => handlePickSticker(sticker)}
                           className="group flex aspect-square items-center justify-center rounded-xl p-1 transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-foreground/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0"
                         >
@@ -528,13 +573,19 @@ export function ChatEmojiStickerPanel({
                 {/* Recently used stickers row */}
                 {recentStickers.length > 0 && (
                   <div className="space-y-1.5">
-                    <div className="flex items-center gap-1.5 px-0.5">
+                    <div
+                      onMouseDown={handlePreserveFocusMouseDown}
+                      className="flex items-center gap-1.5 px-0.5"
+                    >
                       <Clock className="h-3 w-3 text-[var(--color-05)]" />
                       <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-05)]">
                         {t('chat.emojiCatRecent')}
                       </span>
                     </div>
-                    <div className={stickerGridClassName}>
+                    <div
+                      onMouseDown={handlePreserveFocusMouseDown}
+                      className={stickerGridClassName}
+                    >
                       {recentStickers.slice(0, 4).map((sticker) => {
                         const label = getLocalizedStickerLabel(
                           sticker,
@@ -547,6 +598,7 @@ export function ChatEmojiStickerPanel({
                             disabled={isStickerDisabled}
                             title={label}
                             aria-label={label}
+                            onMouseDown={handlePreserveFocusMouseDown}
                             onClick={() => handlePickSticker(sticker)}
                             className="group flex aspect-square items-center justify-center rounded-xl p-1 transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-foreground/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0"
                           >
@@ -570,7 +622,10 @@ export function ChatEmojiStickerPanel({
                 {/* Active sticker pack */}
                 {visibleStickerPack && (
                   <div key={visibleStickerPack.id} className="space-y-1.5">
-                    <div className="flex items-center justify-between px-0.5">
+                    <div
+                      onMouseDown={handlePreserveFocusMouseDown}
+                      className="flex items-center justify-between px-0.5"
+                    >
                       <div className="flex items-center gap-1.5">
                         {visibleStickerPack.iconUrl && (
                           <img
@@ -591,7 +646,10 @@ export function ChatEmojiStickerPanel({
                         {visibleStickerPack.stickers.length}
                       </span>
                     </div>
-                    <div className={stickerGridClassName}>
+                    <div
+                      onMouseDown={handlePreserveFocusMouseDown}
+                      className={stickerGridClassName}
+                    >
                       {visibleStickerPack.stickers.map((sticker) => {
                         const label = getLocalizedStickerLabel(
                           sticker,
@@ -604,6 +662,7 @@ export function ChatEmojiStickerPanel({
                             disabled={isStickerDisabled}
                             title={label}
                             aria-label={label}
+                            onMouseDown={handlePreserveFocusMouseDown}
                             onClick={() => handlePickSticker(sticker)}
                             className="group flex aspect-square items-center justify-center rounded-xl p-1 transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-foreground/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0"
                           >
