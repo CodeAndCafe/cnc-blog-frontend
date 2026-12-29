@@ -37,10 +37,12 @@ interface DropdownCoords {
 
 export interface NotificationBellProps {
   compact?: boolean;
+  defaultOpen?: boolean;
 }
 
 const NotificationBell = React.memo(function NotificationBell({
   compact = false,
+  defaultOpen = false,
 }: NotificationBellProps) {
   const { t, i18n } = useTranslation();
   const activeLang = i18n.resolvedLanguage || i18n.language || 'vi';
@@ -57,7 +59,7 @@ const NotificationBell = React.memo(function NotificationBell({
     markAllRead,
   } = useNotifications();
 
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(defaultOpen);
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [dropdownCoords, setDropdownCoords] = useState<DropdownCoords | null>(
@@ -177,17 +179,14 @@ const NotificationBell = React.memo(function NotificationBell({
     };
   }, [isOpen]);
 
+  useEffect(() => {
+    if (isOpen && isAuthenticated) {
+      void fetchNotifications();
+    }
+  }, [isOpen, isAuthenticated, fetchNotifications]);
+
   const handleToggleDropdown = () => {
-    setIsOpen((prev) => {
-      const next = !prev;
-      if (next) {
-        updateDropdownPosition();
-        if (isAuthenticated) {
-          void fetchNotifications();
-        }
-      }
-      return next;
-    });
+    setIsOpen((prev) => !prev);
   };
 
   const handleNotificationClick = async (item: INotificationItem) => {

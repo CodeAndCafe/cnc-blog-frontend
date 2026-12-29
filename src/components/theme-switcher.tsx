@@ -2,7 +2,6 @@
 
 import { Check, Monitor, Moon, Palette, Snowflake, Sun, X } from 'lucide-react';
 import React, {
-  startTransition,
   useCallback,
   useEffect,
   useMemo,
@@ -360,24 +359,24 @@ export function ThemePresetPickerInline() {
 
 export interface ThemeSwitcherProps {
   compact?: boolean;
+  defaultOpen?: boolean;
 }
 
 const ThemeSwitcher = React.memo(function ThemeSwitcher({
   compact = false,
+  defaultOpen = false,
 }: ThemeSwitcherProps) {
   const { t } = useTranslation();
   const { preset, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [coords, setCoords] = useState<PopoverCoords | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const rafIdRef = useRef<number | null>(null);
 
   useEffect(() => {
-    startTransition(() => {
-      setMounted(true);
-    });
+    setMounted(true);
   }, []);
 
   const activeMeta = useMemo(() => getThemePresetMeta(preset), [preset]);
@@ -483,11 +482,7 @@ const ThemeSwitcher = React.memo(function ThemeSwitcher({
         onClick={() => setOpen((prev) => !prev)}
         className={
           compact
-            ? `relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
-                open
-                  ? 'bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
-                  : 'text-[var(--color-01)] hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)]'
-              }`
+            ? 'cnc-icon-btn'
             : `relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-11)] ${
                 open
                   ? 'border-[var(--brand-accent-ink)] bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
@@ -495,22 +490,24 @@ const ThemeSwitcher = React.memo(function ThemeSwitcher({
               }`
         }
       >
-        <Palette
-          className={compact ? 'h-4 w-4' : 'h-[18px] w-[18px]'}
-          aria-hidden="true"
-        />
-        <span
-          aria-hidden="true"
-          className={
-            compact
-              ? 'absolute bottom-0.5 right-0.5 h-2 w-2 rounded-full'
-              : 'absolute bottom-1.5 right-1.5 h-2.5 w-2.5 rounded-full'
-          }
-          style={{
-            backgroundColor: swatchAccent,
-            boxShadow: `0 0 0 1.5px ${swatchCanvas}`,
-          }}
-        />
+        {compact ? (
+          <span className="cnc-th-ic">
+            <Palette className="h-4 w-4" aria-hidden="true" />
+            <span aria-hidden="true" className="cnc-th-dot" />
+          </span>
+        ) : (
+          <>
+            <Palette className="h-[18px] w-[18px]" aria-hidden="true" />
+            <span
+              aria-hidden="true"
+              className="absolute bottom-1.5 right-1.5 h-2.5 w-2.5 rounded-full"
+              style={{
+                backgroundColor: swatchAccent,
+                boxShadow: `0 0 0 1.5px ${swatchCanvas}`,
+              }}
+            />
+          </>
+        )}
       </button>
 
       {mounted &&

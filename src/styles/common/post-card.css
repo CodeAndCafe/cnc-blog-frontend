@@ -104,19 +104,58 @@
   }
 
   .cnc-icon-btn {
-    @apply relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-01)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)];
+    @apply relative isolate inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-01)] transition-colors hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--brand-accent-ink)];
+  }
+
+  .cnc-icon-btn::before {
+    content: '';
+    @apply pointer-events-none absolute inset-1 -z-10 rounded-full transition-colors;
+  }
+
+  .cnc-icon-btn:hover::before {
+    background-color: var(--surface-media-placeholder);
+  }
+
+  .cnc-icon-btn[aria-expanded='true'] {
+    color: var(--brand-accent-ink);
+  }
+
+  .cnc-icon-btn[aria-expanded='true']::before {
+    background-color: var(--surface-accent-soft);
   }
 
   .cnc-lang-btn {
-    @apply relative inline-flex h-11 min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-full px-2 text-[11px] font-semibold tracking-wide text-[var(--color-01)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)];
+    @apply relative isolate inline-flex h-11 min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-full px-2 text-[11px] font-semibold tracking-wide text-[var(--color-01)] transition-colors hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--brand-accent-ink)];
+  }
+
+  .cnc-lang-btn::before {
+    content: '';
+    @apply pointer-events-none absolute inset-x-0.5 inset-y-1 -z-10 rounded-full transition-colors;
+  }
+
+  .cnc-lang-btn:hover::before {
+    background-color: var(--surface-media-placeholder);
+  }
+
+  .cnc-lang-btn[aria-expanded='true'] {
+    color: var(--brand-accent-ink);
+  }
+
+  .cnc-lang-btn[aria-expanded='true']::before {
+    background-color: var(--surface-accent-soft);
   }
 
   .cnc-sep {
     @apply mx-0.5 h-4 w-px bg-[var(--border-subtle)];
   }
 
+  .cnc-th-ic {
+    @apply relative inline-flex h-7 w-7 items-center justify-center;
+  }
+
   .cnc-th-dot {
-    @apply absolute bottom-0.5 right-0.5 h-2 w-2 rounded-full bg-[var(--color-02)] ring-[1.5px] ring-[var(--color-11)];
+    @apply absolute bottom-0.5 right-0.5 h-2 w-2 rounded-full bg-[var(--color-02)];
+    box-shadow: 0 0 0 1.5px var(--surface-card);
   }
 
   .cnc-bw {
@@ -151,22 +190,54 @@
     @apply inline-flex w-fit max-w-full items-center break-words rounded-full bg-black/[0.06] px-[10px] py-[3px] text-xs font-semibold leading-5 dark:bg-white/[0.09];
   }
 
-  .cnc-tag-0 { color: #2c2c2e; }
-  .dark .cnc-tag-0 { color: #e5e5ea; }
-  .cnc-tag-1 { color: #1e3a5f; }
-  .dark .cnc-tag-1 { color: #bfdbfe; }
-  .cnc-tag-2 { color: #4a2545; }
-  .dark .cnc-tag-2 { color: #e9d5ff; }
-  .cnc-tag-3 { color: #164e63; }
-  .dark .cnc-tag-3 { color: #bae6fd; }
-  .cnc-tag-4 { color: #5c3419; }
-  .dark .cnc-tag-4 { color: #fed7aa; }
-  .cnc-tag-5 { color: #14532d; }
-  .dark .cnc-tag-5 { color: #bbf7d0; }
-  .cnc-tag-6 { color: #581c2e; }
-  .dark .cnc-tag-6 { color: #fecdd3; }
-  .cnc-tag-7 { color: #334155; }
-  .dark .cnc-tag-7 { color: #cbd5e1; }
+  .cnc-tag-0 {
+    color: #2c2c2e;
+  }
+  .dark .cnc-tag-0 {
+    color: #e5e5ea;
+  }
+  .cnc-tag-1 {
+    color: #1e3a5f;
+  }
+  .dark .cnc-tag-1 {
+    color: #bfdbfe;
+  }
+  .cnc-tag-2 {
+    color: #4a2545;
+  }
+  .dark .cnc-tag-2 {
+    color: #e9d5ff;
+  }
+  .cnc-tag-3 {
+    color: #164e63;
+  }
+  .dark .cnc-tag-3 {
+    color: #bae6fd;
+  }
+  .cnc-tag-4 {
+    color: #5c3419;
+  }
+  .dark .cnc-tag-4 {
+    color: #fed7aa;
+  }
+  .cnc-tag-5 {
+    color: #14532d;
+  }
+  .dark .cnc-tag-5 {
+    color: #bbf7d0;
+  }
+  .cnc-tag-6 {
+    color: #581c2e;
+  }
+  .dark .cnc-tag-6 {
+    color: #fecdd3;
+  }
+  .cnc-tag-7 {
+    color: #334155;
+  }
+  .dark .cnc-tag-7 {
+    color: #cbd5e1;
+  }
 
   .cnc-ic {
     @apply h-3 w-3 shrink-0;

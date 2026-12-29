@@ -1,13 +1,7 @@
 'use client';
 
 import { Check, Globe } from 'lucide-react';
-import React, {
-  startTransition,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useTranslation } from '@/lib/i18n/engine';
@@ -24,6 +18,7 @@ interface PopoverCoords {
 
 export interface LanguageSwitcherProps {
   compact?: boolean;
+  defaultOpen?: boolean;
 }
 
 export function LanguagePickerInline() {
@@ -66,20 +61,19 @@ export function LanguagePickerInline() {
 
 const LanguageSwitcher = React.memo(function LanguageSwitcher({
   compact = false,
+  defaultOpen = false,
 }: LanguageSwitcherProps) {
   const { t } = useTranslation();
   const { currentLocale, changeLanguage } = useLocale();
   const [mounted, setMounted] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [coords, setCoords] = useState<PopoverCoords | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const rafIdRef = useRef<number | null>(null);
 
   useEffect(() => {
-    startTransition(() => {
-      setMounted(true);
-    });
+    setMounted(true);
   }, []);
 
   const activeOption =
@@ -177,11 +171,7 @@ const LanguageSwitcher = React.memo(function LanguageSwitcher({
         onClick={() => setOpen((prev) => !prev)}
         className={
           compact
-            ? `inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-semibold tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
-                open
-                  ? 'bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
-                  : 'text-[var(--color-01)] hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)]'
-              }`
+            ? 'cnc-lang-btn'
             : `inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
                 open
                   ? 'border-[var(--brand-accent-ink)] bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'

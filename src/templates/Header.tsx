@@ -23,7 +23,14 @@ import { LOCALE_OPTIONS, useLocale } from '@/hooks/useLocale';
 
 import BrandLogo from '@/components/brand/BrandLogo';
 
-import { login, logout, setProfileMeta, setUsername, useDispatch, useSelector } from '@/store/auth.store';
+import {
+  login,
+  logout,
+  setProfileMeta,
+  setUsername,
+  useDispatch,
+  useSelector,
+} from '@/store/auth.store';
 
 import * as httpCode from '@/constants/enum/httpStatus';
 import { useChatTotalUnread } from '@/providers/ChatProvider';
@@ -52,9 +59,7 @@ function HeaderUserAvatar({
 }) {
   const [failed, setFailed] = useState(false);
   const rawUrl = resolvePostCoverUrl(avatarUrl || undefined);
-  const src = rawUrl
-    ? buildOptimizedImageUrl(rawUrl, 64, { quality: 75 })
-    : '';
+  const src = rawUrl ? buildOptimizedImageUrl(rawUrl, 64, { quality: 75 }) : '';
   useEffect(() => {
     setFailed(false);
   }, [src]);
@@ -83,46 +88,90 @@ function HeaderUserAvatar({
   );
 }
 
-const loadNotificationBellModule = async () => {
-  const [mod] = await Promise.all([
-    import('@/components/notifications/NotificationBell'),
-    ensureLocaleLoaded(),
-    ensureRoutesExtraStylesheetLoaded(),
-  ]);
-  return mod;
+let notificationBellModulePromise: Promise<
+  typeof import('@/components/notifications/NotificationBell')
+> | null = null;
+
+const loadNotificationBellModule = () => {
+  if (!notificationBellModulePromise) {
+    notificationBellModulePromise = Promise.all([
+      import('@/components/notifications/NotificationBell'),
+      ensureLocaleLoaded(),
+      ensureRoutesExtraStylesheetLoaded(),
+    ])
+      .then(([mod]) => mod)
+      .catch((error) => {
+        notificationBellModulePromise = null;
+        throw error;
+      });
+  }
+  return notificationBellModulePromise;
 };
 
 const LazyNotificationBell = lazy(loadNotificationBellModule);
 
-const loadLanguageSwitcherModule = async () => {
-  const [mod] = await Promise.all([
-    import('@/components/language-switcher'),
-    ensureLocaleLoaded(),
-    ensureRoutesExtraStylesheetLoaded(),
-  ]);
-  return mod;
+let languageSwitcherModulePromise: Promise<
+  typeof import('@/components/language-switcher')
+> | null = null;
+
+const loadLanguageSwitcherModule = () => {
+  if (!languageSwitcherModulePromise) {
+    languageSwitcherModulePromise = Promise.all([
+      import('@/components/language-switcher'),
+      ensureLocaleLoaded(),
+      ensureRoutesExtraStylesheetLoaded(),
+    ])
+      .then(([mod]) => mod)
+      .catch((error) => {
+        languageSwitcherModulePromise = null;
+        throw error;
+      });
+  }
+  return languageSwitcherModulePromise;
 };
 
 const LazyLanguageSwitcher = lazy(loadLanguageSwitcherModule);
 
-const loadThemeSwitcherModule = async () => {
-  const [mod] = await Promise.all([
-    import('@/components/theme-switcher'),
-    ensureLocaleLoaded(),
-    ensureRoutesExtraStylesheetLoaded(),
-  ]);
-  return mod;
+let themeSwitcherModulePromise: Promise<
+  typeof import('@/components/theme-switcher')
+> | null = null;
+
+const loadThemeSwitcherModule = () => {
+  if (!themeSwitcherModulePromise) {
+    themeSwitcherModulePromise = Promise.all([
+      import('@/components/theme-switcher'),
+      ensureLocaleLoaded(),
+      ensureRoutesExtraStylesheetLoaded(),
+    ])
+      .then(([mod]) => mod)
+      .catch((error) => {
+        themeSwitcherModulePromise = null;
+        throw error;
+      });
+  }
+  return themeSwitcherModulePromise;
 };
 
 const LazyThemeSwitcher = lazy(loadThemeSwitcherModule);
 
-const loadMobileDrawerModule = async () => {
-  const [mod] = await Promise.all([
-    import('@/templates/HeaderMobileDrawer'),
-    ensureLocaleLoaded(),
-    ensureRoutesExtraStylesheetLoaded(),
-  ]);
-  return mod;
+let mobileDrawerModulePromise: Promise<
+  typeof import('@/templates/HeaderMobileDrawer')
+> | null = null;
+
+const loadMobileDrawerModule = () => {
+  if (!mobileDrawerModulePromise) {
+    mobileDrawerModulePromise = Promise.all([
+      import('@/templates/HeaderMobileDrawer'),
+      ensureLocaleLoaded(),
+      ensureRoutesExtraStylesheetLoaded(),
+    ])
+      .then(([mod]) => mod)
+      .catch((error) => {
+        mobileDrawerModulePromise = null;
+        throw error;
+      });
+  }
+  return mobileDrawerModulePromise;
 };
 
 const LazyHeaderMobileDrawer = lazy(loadMobileDrawerModule);
@@ -150,27 +199,15 @@ const DeferredLanguageSwitcher = React.memo(
     const { t } = useTranslation();
     const { currentLocale } = useLocale();
     const [activated, setActivated] = useState(false);
-    const pendingOpenRef = useRef(false);
-    const hostRef = useRef<HTMLSpanElement | null>(null);
+    const [openOnMount, setOpenOnMount] = useState(false);
 
     const activeOption =
       LOCALE_OPTIONS.find((item) => item.code === currentLocale) ??
       LOCALE_OPTIONS[0];
 
-    const triggerAutoOpen = () => {
-      if (!pendingOpenRef.current || !hostRef.current) return;
-      const btn = hostRef.current.querySelector('button');
-      if (btn && btn.getAttribute('aria-expanded') === 'false') {
-        pendingOpenRef.current = false;
-        btn.click();
-      }
+    const preload = () => {
+      void loadLanguageSwitcherModule();
     };
-
-    useEffect(() => {
-      if (!activated || !pendingOpenRef.current) return;
-      const rafId = window.requestAnimationFrame(triggerAutoOpen);
-      return () => window.cancelAnimationFrame(rafId);
-    }, [activated]);
 
     const fallbackButton = (
       <button
@@ -179,14 +216,11 @@ const DeferredLanguageSwitcher = React.memo(
         aria-expanded={false}
         aria-label={`${activeOption.shortLabel} - ${t('common.language.switchAria')} (${activeOption.nativeLabel})`}
         title={`${t('common.language.label')}: ${activeOption.nativeLabel}`}
-        onMouseEnter={() => {
-          void loadLanguageSwitcherModule();
-        }}
-        onFocus={() => {
-          void loadLanguageSwitcherModule();
-        }}
+        onMouseEnter={preload}
+        onFocus={preload}
+        onPointerDown={preload}
         onClick={() => {
-          pendingOpenRef.current = true;
+          setOpenOnMount(true);
           setActivated(true);
         }}
         className="cnc-lang-btn"
@@ -203,19 +237,9 @@ const DeferredLanguageSwitcher = React.memo(
     }
 
     return (
-      <span
-        ref={(node) => {
-          hostRef.current = node;
-          if (node && pendingOpenRef.current) {
-            window.requestAnimationFrame(triggerAutoOpen);
-          }
-        }}
-        className="inline-flex"
-      >
-        <Suspense fallback={fallbackButton}>
-          <LazyLanguageSwitcher compact />
-        </Suspense>
-      </span>
+      <Suspense fallback={fallbackButton}>
+        <LazyLanguageSwitcher compact defaultOpen={openOnMount} />
+      </Suspense>
     );
   },
 );
@@ -224,27 +248,15 @@ const DeferredThemeSwitcher = React.memo(function DeferredThemeSwitcher() {
   const { t } = useTranslation();
   const { preset } = useTheme();
   const [activated, setActivated] = useState(false);
-  const pendingOpenRef = useRef(false);
-  const hostRef = useRef<HTMLSpanElement | null>(null);
+  const [openOnMount, setOpenOnMount] = useState(false);
 
   const activePresetName = t(`theme.presets.${preset}.name`, {
     defaultValue: preset,
   });
 
-  const triggerAutoOpen = () => {
-    if (!pendingOpenRef.current || !hostRef.current) return;
-    const btn = hostRef.current.querySelector('button');
-    if (btn && btn.getAttribute('aria-expanded') === 'false') {
-      pendingOpenRef.current = false;
-      btn.click();
-    }
+  const preload = () => {
+    void loadThemeSwitcherModule();
   };
-
-  useEffect(() => {
-    if (!activated || !pendingOpenRef.current) return;
-    const rafId = window.requestAnimationFrame(triggerAutoOpen);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [activated]);
 
   const fallbackButton = (
     <button
@@ -253,22 +265,21 @@ const DeferredThemeSwitcher = React.memo(function DeferredThemeSwitcher() {
       aria-expanded={false}
       aria-label={t('theme.triggerAria', { name: activePresetName })}
       title={t('theme.triggerTitle', { name: activePresetName })}
-      onMouseEnter={() => {
-        void loadThemeSwitcherModule();
-      }}
-      onFocus={() => {
-        void loadThemeSwitcherModule();
-      }}
+      onMouseEnter={preload}
+      onFocus={preload}
+      onPointerDown={preload}
       onClick={() => {
-        pendingOpenRef.current = true;
+        setOpenOnMount(true);
         setActivated(true);
       }}
       className="cnc-icon-btn"
     >
-      <svg className="h-4 w-4" aria-hidden="true">
-        <use href="/s.svg#pal" />
-      </svg>
-      <span aria-hidden="true" className="cnc-th-dot" />
+      <span className="cnc-th-ic">
+        <svg className="h-4 w-4" aria-hidden="true">
+          <use href="/s.svg#pal" />
+        </svg>
+        <span aria-hidden="true" className="cnc-th-dot" />
+      </span>
     </button>
   );
 
@@ -277,19 +288,9 @@ const DeferredThemeSwitcher = React.memo(function DeferredThemeSwitcher() {
   }
 
   return (
-    <span
-      ref={(node) => {
-        hostRef.current = node;
-        if (node && pendingOpenRef.current) {
-          window.requestAnimationFrame(triggerAutoOpen);
-        }
-      }}
-      className="inline-flex"
-    >
-      <Suspense fallback={fallbackButton}>
-        <LazyThemeSwitcher compact />
-      </Suspense>
-    </span>
+    <Suspense fallback={fallbackButton}>
+      <LazyThemeSwitcher compact defaultOpen={openOnMount} />
+    </Suspense>
   );
 });
 
@@ -302,25 +303,14 @@ const DeferredNotificationBell = React.memo(function DeferredNotificationBell({
   const unreadCount = useNotificationUnreadCount();
   const requestNotificationRuntime = useRequestNotificationRuntime();
   const [activated, setActivated] = useState(false);
-  const pendingOpenRef = useRef(false);
-  const hostRef = useRef<HTMLSpanElement | null>(null);
-
-  const triggerAutoOpen = () => {
-    if (!pendingOpenRef.current || !hostRef.current) return;
-    const btn = hostRef.current.querySelector('button');
-    if (btn && btn.getAttribute('aria-expanded') === 'false') {
-      pendingOpenRef.current = false;
-      btn.click();
-    }
-  };
-
-  useEffect(() => {
-    if (!activated || !pendingOpenRef.current) return;
-    const rafId = window.requestAnimationFrame(triggerAutoOpen);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [activated]);
+  const [openOnMount, setOpenOnMount] = useState(false);
 
   const badgeText = formatUnreadCount(unreadCount);
+
+  const preload = () => {
+    requestNotificationRuntime();
+    void loadNotificationBellModule();
+  };
 
   const fallbackButton = (
     <div className="relative">
@@ -338,17 +328,12 @@ const DeferredNotificationBell = React.memo(function DeferredNotificationBell({
         }
         aria-expanded={false}
         aria-haspopup="true"
-        onMouseEnter={() => {
-          requestNotificationRuntime();
-          void loadNotificationBellModule();
-        }}
-        onFocus={() => {
-          requestNotificationRuntime();
-          void loadNotificationBellModule();
-        }}
+        onMouseEnter={preload}
+        onFocus={preload}
+        onPointerDown={preload}
         onClick={() => {
           requestNotificationRuntime();
-          pendingOpenRef.current = true;
+          setOpenOnMount(true);
           setActivated(true);
         }}
         className={
@@ -390,19 +375,9 @@ const DeferredNotificationBell = React.memo(function DeferredNotificationBell({
   }
 
   return (
-    <span
-      ref={(node) => {
-        hostRef.current = node;
-        if (node && pendingOpenRef.current) {
-          window.requestAnimationFrame(triggerAutoOpen);
-        }
-      }}
-      className="inline-flex"
-    >
-      <Suspense fallback={fallbackButton}>
-        <LazyNotificationBell compact={compact} />
-      </Suspense>
-    </span>
+    <Suspense fallback={fallbackButton}>
+      <LazyNotificationBell compact={compact} defaultOpen={openOnMount} />
+    </Suspense>
   );
 });
 
@@ -552,7 +527,9 @@ const Header = React.memo(function Header() {
       return;
     }
 
-    const cookieUserIdStr = hasValidV7UserId ? String(cookies.userId).trim() : '';
+    const cookieUserIdStr = hasValidV7UserId
+      ? String(cookies.userId).trim()
+      : '';
     const cookieUsernameStr =
       typeof cookies.username === 'string' ? cookies.username.trim() : '';
     const hasIdentityCookies = Boolean(hasValidV7UserId && cookieUsernameStr);
@@ -565,10 +542,7 @@ const Header = React.memo(function Header() {
       return;
     }
 
-    if (
-      !hasIdentityCookies ||
-      hydratedTokenRef.current !== token
-    ) {
+    if (!hasIdentityCookies || hydratedTokenRef.current !== token) {
       let cancelled = false;
       let idleId: number | null = null;
       let timerId: ReturnType<typeof setTimeout> | null = null;
@@ -671,11 +645,7 @@ const Header = React.memo(function Header() {
       <header className="cv-no-print cnc-hdr">
         <div className="cnc-hdr-in">
           {/* Left: Brand */}
-          <Link
-            to="/"
-            aria-label="Code & Cafe - Home"
-            className="cnc-brand-a"
-          >
+          <Link to="/" aria-label="Code & Cafe - Home" className="cnc-brand-a">
             <BrandLogo variant="horizontal" size="md" />
           </Link>
 

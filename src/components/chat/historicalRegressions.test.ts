@@ -111,6 +111,39 @@ describe('All 16 historical Web git bug classes + architectural invariants', () 
     assert.match(css, /\.cnc-hdr-in[\s\S]*h-16/);
     assert.match(css, /\.cnc-mob-btn[\s\S]*h-11 w-11/);
     assert.match(css, /\.cnc-icon-btn[\s\S]*h-11 w-11/);
+    assert.match(css, /\.cnc-th-ic[\s\S]*h-7 w-7/);
+    assert.match(css, /\.cnc-th-dot[\s\S]*var\(--surface-card\)/);
+
+    const headerSrc = readRepoFile('src/templates/Header.tsx');
+    assert.equal(
+      /triggerAutoOpen|pendingOpenRef/.test(headerSrc),
+      false,
+      'Header deferred popovers must pass defaultOpen instead of brittle rAF button.click() hacks',
+    );
+    assert.match(
+      headerSrc,
+      /<LazyThemeSwitcher compact defaultOpen=\{openOnMount\} \/>/,
+    );
+    assert.match(
+      headerSrc,
+      /<LazyLanguageSwitcher compact defaultOpen=\{openOnMount\} \/>/,
+    );
+    assert.match(
+      headerSrc,
+      /<LazyNotificationBell compact=\{compact\} defaultOpen=\{openOnMount\} \/>/,
+    );
+
+    const themeSwitcherSrc = readRepoFile('src/components/theme-switcher.tsx');
+    assert.match(themeSwitcherSrc, /defaultOpen = false/);
+    assert.match(themeSwitcherSrc, /compact\s*\?\s*'cnc-icon-btn'/);
+    assert.match(themeSwitcherSrc, /className="cnc-th-ic"/);
+    assert.match(themeSwitcherSrc, /className="cnc-th-dot"/);
+
+    const langSwitcherSrc = readRepoFile(
+      'src/components/language-switcher.tsx',
+    );
+    assert.match(langSwitcherSrc, /defaultOpen = false/);
+    assert.match(langSwitcherSrc, /compact\s*\?\s*'cnc-lang-btn'/);
   });
 
   it('7. f4bbfb5 - MessengerWorkspace establishes stacking context z-20 above WinterSnowfall', () => {
@@ -125,7 +158,10 @@ describe('All 16 historical Web git bug classes + architectural invariants', () 
       'src/components/chat/ChatMessageReactions.tsx',
     );
     assert.match(reactionsSrc, /LONG_PRESS_DURATION_MS = 380/);
-    assert.match(reactionsSrc, /suppressClickUntilRef\.current = Date\.now\(\) \+ 450/);
+    assert.match(
+      reactionsSrc,
+      /suppressClickUntilRef\.current = Date\.now\(\) \+ 450/,
+    );
     assert.match(reactionsSrc, /h-11 w-11/);
   });
 
@@ -222,9 +258,18 @@ describe('All 16 historical Web git bug classes + architectural invariants', () 
   it('15 & 16. 7285ba7 / b044743 - accessible focus-trap, nested scroll-lock refcount, and Radix confirm dialog replace window.confirm', () => {
     // Cyclic Tab / Shift+Tab focus trap verification
     const items = ['btn-close', 'input-search', 'btn-submit'];
-    assert.equal(computeNextFocusTrapTarget(items, 'btn-submit', false), 'btn-close');
-    assert.equal(computeNextFocusTrapTarget(items, 'btn-close', true), 'btn-submit');
-    assert.equal(computeNextFocusTrapTarget(items, 'input-search', false), 'btn-submit');
+    assert.equal(
+      computeNextFocusTrapTarget(items, 'btn-submit', false),
+      'btn-close',
+    );
+    assert.equal(
+      computeNextFocusTrapTarget(items, 'btn-close', true),
+      'btn-submit',
+    );
+    assert.equal(
+      computeNextFocusTrapTarget(items, 'input-search', false),
+      'btn-submit',
+    );
     assert.equal(computeNextFocusTrapTarget(items, null, false), 'btn-close');
 
     // Reference-counted body scroll lock for nested dialogs
@@ -314,7 +359,11 @@ describe('All 16 historical Web git bug classes + architectural invariants', () 
       'src/components/chat/composer/useComposerViewport.ts',
     ]) {
       const src = readRepoFile(file);
-      assert.equal(/setTimeout\s*\(/.test(src), false, `Unexpected setTimeout in ${file}`);
+      assert.equal(
+        /setTimeout\s*\(/.test(src),
+        false,
+        `Unexpected setTimeout in ${file}`,
+      );
       assert.equal(
         /requestAnimationFrame\s*\(/.test(src),
         false,
@@ -372,9 +421,21 @@ describe('All 16 historical Web git bug classes + architectural invariants', () 
     }
 
     for (const key of ['deleteModalTitle', 'deleting']) {
-      assert.equal(typeof vi.comments[key], 'string', `Missing vi.comments.${key}`);
-      assert.equal(typeof en.comments[key], 'string', `Missing en.comments.${key}`);
-      assert.equal(typeof ja.comments[key], 'string', `Missing ja.comments.${key}`);
+      assert.equal(
+        typeof vi.comments[key],
+        'string',
+        `Missing vi.comments.${key}`,
+      );
+      assert.equal(
+        typeof en.comments[key],
+        'string',
+        `Missing en.comments.${key}`,
+      );
+      assert.equal(
+        typeof ja.comments[key],
+        'string',
+        `Missing ja.comments.${key}`,
+      );
     }
 
     // Verify uncommitted slug-lifecycle keys are preserved untouched
