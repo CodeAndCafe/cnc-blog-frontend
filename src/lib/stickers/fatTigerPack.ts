@@ -32,6 +32,9 @@ export const FAT_TIGER_STICKER_PACK: IChatStickerPack = {
       'cuoi lan',
       'laugh',
       'ho beo',
+      'ho',
+      'tiger',
+      '笑顔',
     ]),
     makeSticker('fat_tiger', 'love', 'Yêu quá', 'Love', '大好き', [
       'love',
@@ -72,6 +75,9 @@ export const FAT_TIGER_STICKER_PACK: IChatStickerPack = {
       'chuan',
       'thumbs up',
       'ho beo',
+      'cam on',
+      'thanks',
+      'ありがとう',
     ]),
     makeSticker('fat_tiger', 'eat', 'Ăn thôi', 'Nom Nom', 'もぐもぐ', [
       'eat',

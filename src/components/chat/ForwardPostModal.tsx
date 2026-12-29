@@ -13,10 +13,11 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useTranslation } from '@/lib/i18n/engine';
+import { useAccessibleDialog } from '@/hooks/useAccessibleDialog';
 
 import {
   ChatConversationAvatar,
@@ -29,13 +30,11 @@ import {
   getPostShareRef,
   resolveUserPresence,
 } from '@/components/chat/chatHelpers';
+import { useDebouncedChatUserSearch } from '@/components/chat/shared/useDebouncedChatUserSearch';
 
 import { useChat } from '@/providers/ChatProvider';
-import { searchChatUsersRequest } from '@/requests/chat';
 import { isApiError } from '@/utils/error';
 import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
-
-import type { IChatUserDirectory } from '@/types/model/chat';
 
 type ForwardTab = 'groups' | 'direct';
 
@@ -65,21 +64,24 @@ export default function ForwardPostModal() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // Inline "+ Tạo nhóm mới" accordion state
+  // Inline "+ Create Group" accordion state
   const [showCreateGroup, setShowCreateGroup] = useState(false);
   const [newGroupTitle, setNewGroupTitle] = useState('');
   const [newGroupUserQuery, setNewGroupUserQuery] = useState('');
-  const [newGroupUsers, setNewGroupUsers] = useState<IChatUserDirectory[]>([]);
   const [newGroupMemberIds, setNewGroupMemberIds] = useState<string[]>([]);
-  const [loadingGroupUsers, setLoadingGroupUsers] = useState(false);
   const [creatingGroup, setCreatingGroup] = useState(false);
-
-  // Direct tab user directory search
-  const [directUsers, setDirectUsers] = useState<IChatUserDirectory[]>([]);
-  const [loadingDirectUsers, setLoadingDirectUsers] = useState(false);
   const [previewImgFailed, setPreviewImgFailed] = useState(false);
+  const dialogPanelRef = useRef<HTMLDivElement | null>(null);
 
   const isOpen = Boolean(mounted && forwardModalPost);
+
+  useAccessibleDialog({
+    open: isOpen,
+    containerRef: dialogPanelRef,
+    onClose: closeForwardModal,
+    disableEscape: submitting,
+    lockScroll: true,
+  });
 
   // Reset form state whenever modal opens for a new post
   useEffect(() => {
@@ -98,67 +100,25 @@ export default function ForwardPostModal() {
     setPreviewImgFailed(false);
   }, [isOpen, forwardModalPost]);
 
-  // Escape key closes modal
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !submitting) {
-        closeForwardModal();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, submitting, closeForwardModal]);
+  const { users: newGroupUsers, loading: loadingGroupUsers } =
+    useDebouncedChatUserSearch({
+      enabled: isOpen && showCreateGroup,
+      query: newGroupUserQuery,
+      limit: 20,
+      debounceMs: 200,
+      allowEmptyQuery: true,
+      excludeUserIds: currentUserId,
+    });
 
-  // Load directory users when "+ Tạo nhóm mới" accordion is open
-  useEffect(() => {
-    if (!isOpen || !showCreateGroup) return;
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setLoadingGroupUsers(true);
-      try {
-        const res = await searchChatUsersRequest(newGroupUserQuery.trim(), 20);
-        if (!cancelled) {
-          const users = Array.isArray(res?.users) ? res.users : [];
-          setNewGroupUsers(users.filter((u) => u.id !== currentUserId));
-        }
-      } catch {
-        if (!cancelled) setNewGroupUsers([]);
-      } finally {
-        if (!cancelled) setLoadingGroupUsers(false);
-      }
-    }, 200);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [isOpen, showCreateGroup, newGroupUserQuery, currentUserId]);
-
-  // Load directory users when "Tin nhắn riêng" tab is active
-  useEffect(() => {
-    if (!isOpen || activeTab !== 'direct') return;
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setLoadingDirectUsers(true);
-      try {
-        const res = await searchChatUsersRequest(searchQuery.trim(), 20);
-        if (!cancelled) {
-          const users = Array.isArray(res?.users) ? res.users : [];
-          setDirectUsers(users.filter((u) => u.id !== currentUserId));
-        }
-      } catch {
-        if (!cancelled) setDirectUsers([]);
-      } finally {
-        if (!cancelled) setLoadingDirectUsers(false);
-      }
-    }, 220);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [isOpen, activeTab, searchQuery, currentUserId]);
+  const { users: directUsers, loading: loadingDirectUsers } =
+    useDebouncedChatUserSearch({
+      enabled: isOpen && activeTab === 'direct',
+      query: searchQuery,
+      limit: 20,
+      debounceMs: 220,
+      allowEmptyQuery: true,
+      excludeUserIds: currentUserId,
+    });
 
   const groupConversations = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -305,11 +265,13 @@ export default function ForwardPostModal() {
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4"
     >
       <div
+        ref={dialogPanelRef}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-[520px] flex-col overflow-hidden rounded-2xl border border-foreground/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl supports-[height:100dvh]:max-h-[90dvh]"
+        className="flex max-h-[90vh] w-full max-w-[520px] flex-col overflow-hidden rounded-2xl border border-foreground/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl outline-none supports-[height:100dvh]:max-h-[90dvh]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-foreground/15 px-4 py-3 sm:px-5 sm:py-3.5">
+        <div className="flex items-center justify-between border-b border-foreground/15 px-4 py-2.5 sm:px-5 sm:py-3">
           <div className="flex items-center gap-2">
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 text-[var(--color-02)]">
               <Send className="h-4 w-4" />
@@ -323,7 +285,7 @@ export default function ForwardPostModal() {
             disabled={submitting}
             onClick={closeForwardModal}
             aria-label={t('chat.closeForwardAria')}
-            className="rounded-full p-1.5 text-[var(--color-05)] transition-colors hover:bg-foreground/15 hover:text-[var(--color-01)]"
+            className="inline-flex h-11 w-11 -mr-2 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/15 hover:text-[var(--color-01)]"
           >
             <X className="h-4 w-4" />
           </button>

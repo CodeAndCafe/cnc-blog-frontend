@@ -11,6 +11,7 @@ import {
   escapeAttributeSelectorValue,
   getReplyPreviewSummary,
   resolveReplySenderDisplayName,
+  shouldAllowSwipeToQuote,
   SWIPE_QUOTE_THRESHOLD_PX,
 } from '@/components/chat/chatQuoteHelpers';
 
@@ -120,11 +121,15 @@ export function ChatMessageQuoteTriggerButton({
       onClick={onClick}
       title={t('chat.quoteMessageTitle')}
       aria-label={t('chat.quoteMessageAria')}
-      className={`pointer-events-none invisible hidden shrink-0 items-center justify-center rounded-full border border-foreground/15 bg-[var(--surface-card)]/90 text-[var(--color-05)] opacity-0 shadow-sm transition-[opacity,border-color,background-color,color] duration-150 hover:border-[var(--color-02)]/40 hover:bg-foreground/10 hover:text-[var(--color-02)] focus-visible:pointer-events-auto focus-visible:visible focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] [@media(hover:hover)_and_(pointer:fine)]:inline-flex [@media(hover:hover)_and_(pointer:fine)]:group-hover/msg:pointer-events-auto [@media(hover:hover)_and_(pointer:fine)]:group-hover/msg:visible [@media(hover:hover)_and_(pointer:fine)]:group-hover/msg:opacity-100 ${
-        compact ? 'h-6 w-6' : 'h-7 w-7'
-      }`}
+      className="pointer-events-none invisible -m-2 hidden h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] opacity-0 transition-[opacity,color] duration-150 hover:text-[var(--color-02)] focus-visible:pointer-events-auto focus-visible:visible focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] [@media(hover:hover)_and_(pointer:fine)]:inline-flex [@media(hover:hover)_and_(pointer:fine)]:group-hover/msg:pointer-events-auto [@media(hover:hover)_and_(pointer:fine)]:group-hover/msg:visible [@media(hover:hover)_and_(pointer:fine)]:group-hover/msg:opacity-100"
     >
-      <TeamsQuoteIcon className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+      <span
+        className={`inline-flex items-center justify-center rounded-full border border-foreground/15 bg-[var(--surface-card)]/90 shadow-sm transition-colors hover:border-[var(--color-02)]/40 hover:bg-foreground/10 ${
+          compact ? 'h-6 w-6' : 'h-7 w-7'
+        }`}
+      >
+        <TeamsQuoteIcon className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+      </span>
     </button>
   );
 }
@@ -219,12 +224,16 @@ export function ChatComposerQuotePreview({
       <button
         type="button"
         data-chat-composer-quote-cancel="true"
+        onMouseDown={(e) => e.preventDefault()}
+        onPointerDown={(e) => e.preventDefault()}
         onClick={onCancel}
         title={t('chat.cancelQuoteAria')}
         aria-label={t('chat.cancelQuoteAria')}
-        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)]"
+        className="-mr-2 -my-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:text-[var(--color-01)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)]"
       >
-        <X className="h-3.5 w-3.5" />
+        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full hover:bg-foreground/10">
+          <X className="h-3.5 w-3.5" />
+        </span>
       </button>
     </div>
   );
@@ -285,7 +294,7 @@ export function ChatQuotedMessageBlock({
       }}
       title={t('chat.jumpToQuotedAria')}
       aria-label={`${t('chat.jumpToQuotedAria')}: ${senderName} - ${summary.text}`}
-      className={`flex min-w-0 max-w-full items-center gap-2 rounded-xl text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] ${containerToneClass} ${
+      className={`flex min-h-[44px] min-w-0 max-w-full items-center gap-2 rounded-xl text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] ${containerToneClass} ${
         variant === 'embedded'
           ? compact
             ? 'mb-1.5 w-full px-2 py-1.5'
@@ -385,9 +394,12 @@ export function ChatMessageSwipeRow({
   contentClassName = '',
   children,
 }: ChatMessageSwipeRowProps) {
+  const rowRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const badgeRef = useRef<HTMLDivElement | null>(null);
   const touchStateRef = useRef<SwipeTouchState | null>(null);
+  const onSwipeEngageRef = useRef(onSwipeEngage);
+  onSwipeEngageRef.current = onSwipeEngage;
 
   const applyVisualOffset = useCallback(
     (offset: number, animateBack: boolean) => {
@@ -441,6 +453,7 @@ export function ChatMessageSwipeRow({
       if (isSwipeIgnoredElement(e.target)) return;
       const touch = e.touches[0];
       if (!touch) return;
+      if (!shouldAllowSwipeToQuote(touch.clientX)) return;
 
       touchStateRef.current = {
         startX: touch.clientX,
@@ -453,10 +466,16 @@ export function ChatMessageSwipeRow({
     [disabled, enabled, resetGesture],
   );
 
-  const handleTouchMove = useCallback(
-    (e: React.TouchEvent<HTMLDivElement>) => {
+  // Use a non-passive native touchmove listener so horizontal swipe-to-quote can
+  // cleanly call preventDefault() without fighting vertical scroll or triggering
+  // passive-listener browser warnings.
+  useEffect(() => {
+    const rowEl = rowRef.current;
+    if (!rowEl || !enabled || disabled) return;
+
+    const handleNativeTouchMove = (e: TouchEvent) => {
       const state = touchStateRef.current;
-      if (!state || !enabled || disabled) return;
+      if (!state) return;
       if (e.touches.length !== 1) {
         resetGesture(false);
         return;
@@ -483,10 +502,14 @@ export function ChatMessageSwipeRow({
         }
         if (dx > SWIPE_LOCK_DISTANCE_PX && dx > Math.abs(dy) * 1.25) {
           state.axis = 'horizontal';
-          onSwipeEngage?.();
+          onSwipeEngageRef.current?.();
         } else {
           return;
         }
+      }
+
+      if (e.cancelable) {
+        e.preventDefault();
       }
 
       const nextOffset = computeSwipeQuoteOffset(dx);
@@ -507,9 +530,15 @@ export function ChatMessageSwipeRow({
       }
 
       applyVisualOffset(nextOffset, false);
-    },
-    [applyVisualOffset, disabled, enabled, onSwipeEngage, resetGesture],
-  );
+    };
+
+    rowEl.addEventListener('touchmove', handleNativeTouchMove, {
+      passive: false,
+    });
+    return () => {
+      rowEl.removeEventListener('touchmove', handleNativeTouchMove);
+    };
+  }, [applyVisualOffset, disabled, enabled, resetGesture]);
 
   const handleTouchEnd = useCallback(() => {
     const state = touchStateRef.current;
@@ -534,8 +563,8 @@ export function ChatMessageSwipeRow({
 
   return (
     <div
+      ref={rowRef}
       onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchCancel}
       className={`relative w-full ${className}`.trim()}
@@ -578,18 +607,22 @@ export interface UseQuoteJumpHighlightResult {
 export function useQuoteJumpHighlight(opts?: {
   scrollContainerSelector?: string;
   resetKey?: string | null;
+  loadAroundMessage?: (messageId: string) => Promise<boolean>;
   onNotFound?: () => void;
 }): UseQuoteJumpHighlightResult {
   const scrollContainerSelector = opts?.scrollContainerSelector;
   const resetKey = opts?.resetKey;
   const onNotFoundRef = useRef(opts?.onNotFound);
   onNotFoundRef.current = opts?.onNotFound;
+  const loadAroundRef = useRef(opts?.loadAroundMessage);
+  loadAroundRef.current = opts?.loadAroundMessage;
 
   const [highlightedMessageId, setHighlightedMessageId] = useState<
     string | null
   >(null);
   const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rafRef = useRef<number | null>(null);
+  const jumpSeqRef = useRef<number>(0);
 
   const clearTimers = useCallback(() => {
     if (clearTimerRef.current !== null) {
@@ -603,32 +636,20 @@ export function useQuoteJumpHighlight(opts?: {
   }, []);
 
   useEffect(() => {
+    jumpSeqRef.current += 1;
     clearTimers();
     setHighlightedMessageId(null);
   }, [resetKey, clearTimers]);
 
   useEffect(() => {
     return () => {
+      jumpSeqRef.current += 1;
       clearTimers();
     };
   }, [clearTimers]);
 
-  const jumpToQuotedMessage = useCallback(
-    (targetMessageId: string) => {
-      if (!targetMessageId || typeof document === 'undefined') return;
-      const root: ParentNode = scrollContainerSelector
-        ? document.querySelector(scrollContainerSelector) || document
-        : document;
-      const safeId = escapeAttributeSelectorValue(targetMessageId);
-      const targetEl = root.querySelector<HTMLElement>(
-        `[data-message-id="${safeId}"]`,
-      );
-
-      if (!targetEl) {
-        onNotFoundRef.current?.();
-        return;
-      }
-
+  const focusAndHighlight = useCallback(
+    (targetMessageId: string, targetEl: HTMLElement) => {
       if (typeof targetEl.scrollIntoView === 'function') {
         targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
@@ -644,7 +665,55 @@ export function useQuoteJumpHighlight(opts?: {
         }, HIGHLIGHT_PULSE_DURATION_MS);
       });
     },
-    [clearTimers, scrollContainerSelector],
+    [clearTimers],
+  );
+
+  const jumpToQuotedMessage = useCallback(
+    (targetMessageId: string) => {
+      if (!targetMessageId || typeof document === 'undefined') return;
+      const findTarget = (): HTMLElement | null => {
+        const root: ParentNode = scrollContainerSelector
+          ? document.querySelector(scrollContainerSelector) || document
+          : document;
+        const safeId = escapeAttributeSelectorValue(targetMessageId);
+        return root.querySelector<HTMLElement>(`[data-message-id="${safeId}"]`);
+      };
+
+      const existing = findTarget();
+      if (existing) {
+        focusAndHighlight(targetMessageId, existing);
+        return;
+      }
+
+      const loadAround = loadAroundRef.current;
+      if (!loadAround) {
+        onNotFoundRef.current?.();
+        return;
+      }
+
+      const seq = ++jumpSeqRef.current;
+      void loadAround(targetMessageId).then((found) => {
+        if (jumpSeqRef.current !== seq) return;
+        if (!found) {
+          onNotFoundRef.current?.();
+          return;
+        }
+        // Wait for React to commit the loaded window into the DOM, then scroll & highlight
+        rafRef.current = window.requestAnimationFrame(() => {
+          rafRef.current = window.requestAnimationFrame(() => {
+            rafRef.current = null;
+            if (jumpSeqRef.current !== seq) return;
+            const loadedEl = findTarget();
+            if (!loadedEl) {
+              onNotFoundRef.current?.();
+              return;
+            }
+            focusAndHighlight(targetMessageId, loadedEl);
+          });
+        });
+      });
+    },
+    [focusAndHighlight, scrollContainerSelector],
   );
 
   return {

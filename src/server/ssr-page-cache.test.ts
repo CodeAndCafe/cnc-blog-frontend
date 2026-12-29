@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { afterEach, describe, it } from 'node:test';
 
+import {
+  clearServerFetchCache,
+  fetchPostBySlugServer,
+  fetchPostsServer,
+} from '@/lib/seo/server-fetch';
+import {
+  getSsrPostBodyHtml,
+  invalidateSsrPostBodyHtml,
+  setSsrPostBodyHtml,
+} from '@/lib/ssr-post-body';
+
+import {
+  executeAuthenticatedPostCacheInvalidation,
+  sanitizePostCacheInvalidationRefs,
+} from '@/server/post-cache-invalidation';
 import {
   compileHtmlNonceTemplate,
   generateCspNonce,
@@ -11,12 +26,36 @@ import {
 import {
   type ISsrPageCacheEntry,
   BLOG_DETAIL_PAGE_POLICY,
+  evictSsrCacheOnNonOkResponse,
+  getSharedSsrPageCache,
   HOME_PAGE_POLICY,
+  invalidateSsrPostCache,
   resolveSsrFallbackCachePolicy,
   resolveSsrPageCacheMatch,
   SsrPageLruCache,
   STATIC_LIKE_PAGE_POLICY,
 } from '@/server/ssr-page-cache';
+
+const originalFetch = globalThis.fetch;
+const originalApiUrl = process.env.NEXT_PUBLIC_API_URL;
+const originalInternalApiUrl = process.env.INTERNAL_API_URL;
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+  clearServerFetchCache();
+  invalidateSsrPostBodyHtml();
+  getSharedSsrPageCache().clear();
+  if (originalApiUrl === undefined) {
+    delete process.env.NEXT_PUBLIC_API_URL;
+  } else {
+    process.env.NEXT_PUBLIC_API_URL = originalApiUrl;
+  }
+  if (originalInternalApiUrl === undefined) {
+    delete process.env.INTERNAL_API_URL;
+  } else {
+    process.env.INTERNAL_API_URL = originalInternalApiUrl;
+  }
+});
 
 function makeEntry(
   html: string,
@@ -248,5 +287,295 @@ describe('SsrPageLruCache', () => {
     assert.equal(fastA, stampedA);
     assert.equal(fastB, stampedB);
     assert.notEqual(fastA, fastB);
+  });
+
+  it('evicts stale 200 HTML entries when revalidation returns 308/301/302/307/404/410', () => {
+    const cache = new SsrPageLruCache({ maxEntries: 20, maxBytes: 100_000 });
+    const t0 = 2_000_000;
+
+    cache.set('/blogs/old-slug:vi', makeEntry('<html>vi</html>', t0), t0);
+    cache.set('/blogs/old-slug:en', makeEntry('<html>en</html>', t0), t0);
+    cache.set('/blogs/old-slug:ja', makeEntry('<html>ja</html>', t0), t0);
+    cache.set('/blogs/other-post:vi', makeEntry('<html>other</html>', t0), t0);
+
+    // 200 leaves cache untouched
+    assert.equal(
+      evictSsrCacheOnNonOkResponse(
+        cache,
+        '/blogs/old-slug:vi',
+        200,
+        '/blogs/old-slug',
+      ),
+      0,
+    );
+    assert.equal(cache.size, 4);
+
+    // 308 Permanent Redirect evicts the key and all locale siblings
+    const evicted308 = evictSsrCacheOnNonOkResponse(
+      cache,
+      '/blogs/old-slug:vi',
+      308,
+      '/blogs/old-slug',
+    );
+    assert.equal(evicted308, 3);
+    assert.equal(cache.get('/blogs/old-slug:vi', t0 + 1), null);
+    assert.equal(cache.get('/blogs/old-slug:en', t0 + 1), null);
+    assert.equal(cache.get('/blogs/old-slug:ja', t0 + 1), null);
+    assert.equal(cache.get('/blogs/other-post:vi', t0 + 1)?.status, 'HIT');
+
+    // 404 Not Found evicts stale 200 entry cleanly
+    cache.set('/blogs/deleted-post:vi', makeEntry('<html>del</html>', t0), t0);
+    const evicted404 = evictSsrCacheOnNonOkResponse(
+      cache,
+      '/blogs/deleted-post:vi',
+      404,
+      '/blogs/deleted-post',
+    );
+    assert.equal(evicted404, 1);
+    assert.equal(cache.get('/blogs/deleted-post:vi', t0 + 1), null);
+  });
+
+  it('invalidates all locales for oldSlug, newSlug, home, and paginated home while preserving unrelated pages', () => {
+    const cache = getSharedSsrPageCache();
+    assert.equal(cache, getSharedSsrPageCache());
+    cache.clear();
+
+    const t0 = 3_000_000;
+    const keysToEvict = [
+      '/:vi',
+      '/:en',
+      '/:ja',
+      '/?page=2:vi',
+      '/?page=3:en',
+      '/blogs/old-slug:vi',
+      '/blogs/old-slug:en',
+      '/blogs/old-slug:ja',
+      '/blogs/Old-Slug:vi',
+      '/blogs/new-slug:vi',
+      '/blogs/new-slug:en',
+    ];
+    const keysToPreserve = ['/blogs/unrelated-post:vi', '/about:vi', '/app:en'];
+
+    for (const k of [...keysToEvict, ...keysToPreserve]) {
+      cache.set(k, makeEntry(`<html>${k}</html>`, t0), t0);
+    }
+
+    const epochBefore = cache.invalidationEpoch;
+    const removed = invalidateSsrPostCache(['old-slug', 'new-slug'], cache);
+    assert.equal(removed, keysToEvict.length);
+    assert.equal(cache.invalidationEpoch, epochBefore + 1);
+
+    for (const k of keysToEvict) {
+      assert.equal(cache.get(k, t0 + 1), null, `expected ${k} to be evicted`);
+    }
+    for (const k of keysToPreserve) {
+      assert.equal(
+        cache.get(k, t0 + 1)?.status,
+        'HIT',
+        `expected ${k} to be preserved`,
+      );
+    }
+  });
+});
+
+describe('authenticated server post cache invalidation', () => {
+  function makeUnsignedTestJwt(userId: string): string {
+    const header = Buffer.from(
+      JSON.stringify({ alg: 'HS256', typ: 'JWT' }),
+    ).toString('base64url');
+    const payload = Buffer.from(
+      JSON.stringify({ id: userId, username: 'alice' }),
+    ).toString('base64url');
+    return `${header}.${payload}.sig`;
+  }
+
+  it('sanitizes and deduplicates invalidation refs safely', () => {
+    assert.deepEqual(
+      sanitizePostCacheInvalidationRefs({
+        oldSlug: '  old-slug ',
+        newSlug: 'new-slug',
+        postId: '0195f12a-3b4c-7d8e-9f0a-1b2c3d4e5f60',
+        slugs: ['OLD-SLUG', '', '   ', 'a'.repeat(300), 'extra-slug'],
+      }),
+      [
+        'old-slug',
+        'new-slug',
+        '0195f12a-3b4c-7d8e-9f0a-1b2c3d4e5f60',
+        'extra-slug',
+      ],
+    );
+  });
+
+  it('rejects unauthenticated or forged tokens without touching caches and purges all layers when verified', async () => {
+    process.env.NEXT_PUBLIC_API_URL = 'https://api.codeandcafe.com';
+    delete process.env.INTERNAL_API_URL;
+
+    const ssrCache = new SsrPageLruCache({ maxEntries: 20, maxBytes: 100_000 });
+    const t0 = 4_000_000;
+    ssrCache.set('/blogs/old-slug:vi', makeEntry('<html>old</html>', t0), t0);
+    ssrCache.set('/:vi', makeEntry('<html>home</html>', t0), t0);
+    setSsrPostBodyHtml('old-slug:vi', '<p>old body</p>');
+
+    let fetchCount = 0;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      fetchCount += 1;
+      const url = String(input);
+      if (url.includes('/api/posts?')) {
+        return new Response(
+          JSON.stringify({
+            posts: [
+              {
+                id: '0195f12a-3b4c-7d8e-9f0a-1b2c3d4e5f60',
+                slug: 'old-slug',
+                title: 'Old Title',
+                description: 'Desc',
+                image: '',
+                categories: ['rust'],
+                createdAt: '2026-12-20T00:00:00Z',
+              },
+            ],
+            currentPage: 1,
+            totalPage: 1,
+            totalPosts: 1,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          id: '0195f12a-3b4c-7d8e-9f0a-1b2c3d4e5f60',
+          slug: 'old-slug',
+          title: 'Old Title',
+          description: 'Desc',
+          content: '<p>Body</p>',
+          author: 'Alice',
+          image: '',
+          categories: ['rust'],
+          createdAt: '2026-12-20T00:00:00Z',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }) as typeof fetch;
+
+    await fetchPostBySlugServer('old-slug');
+    await fetchPostsServer(1, 6);
+    assert.equal(fetchCount, 2);
+
+    // 1. Missing token rejected
+    const missingRes = await executeAuthenticatedPostCacheInvalidation({
+      token: null,
+      refs: ['old-slug', 'new-slug'],
+      verifyToken: async () => true,
+      ssrCache,
+    });
+    assert.equal(missingRes.authorized, false);
+    assert.equal(ssrCache.get('/blogs/old-slug:vi', t0 + 1)?.status, 'HIT');
+    assert.equal(getSsrPostBodyHtml('old-slug:vi'), '<p>old body</p>');
+
+    // 2. Malformed token rejected without calling verifyToken
+    let verifyCalled = false;
+    const malformedRes = await executeAuthenticatedPostCacheInvalidation({
+      token: 'not-a-jwt',
+      refs: ['old-slug', 'new-slug'],
+      verifyToken: async () => {
+        verifyCalled = true;
+        return true;
+      },
+      ssrCache,
+    });
+    assert.equal(malformedRes.authorized, false);
+    assert.equal(verifyCalled, false);
+    assert.equal(ssrCache.get('/blogs/old-slug:vi', t0 + 1)?.status, 'HIT');
+
+    // 3. Forged JWT rejected by backend verification
+    const validShapeJwt = makeUnsignedTestJwt(
+      '0195f12a-3b4c-7d8e-9f0a-1b2c3d4e5f60',
+    );
+    const rejectedRes = await executeAuthenticatedPostCacheInvalidation({
+      token: validShapeJwt,
+      refs: ['old-slug', 'new-slug'],
+      verifyToken: async () => false,
+      ssrCache,
+    });
+    assert.equal(rejectedRes.authorized, false);
+    assert.equal(ssrCache.get('/blogs/old-slug:vi', t0 + 1)?.status, 'HIT');
+
+    // 4. Verified session purges SSR HTML cache, server-fetch LRU, and SSR body HTML
+    const okRes = await executeAuthenticatedPostCacheInvalidation({
+      token: validShapeJwt,
+      refs: ['old-slug', 'new-slug', '0195f12a-3b4c-7d8e-9f0a-1b2c3d4e5f60'],
+      verifyToken: async () => true,
+      ssrCache,
+    });
+    assert.equal(okRes.ok, true);
+    assert.equal(okRes.authorized, true);
+    assert.equal(okRes.invalidatedSsr, 2);
+    assert.equal(okRes.invalidatedFetch, 2);
+    assert.equal(okRes.invalidatedBodies, 1);
+    assert.equal(ssrCache.get('/blogs/old-slug:vi', t0 + 1), null);
+    assert.equal(ssrCache.get('/:vi', t0 + 1), null);
+    assert.equal(getSsrPostBodyHtml('old-slug:vi'), undefined);
+
+    // Next fetchPostBySlugServer must hit network (cache miss)
+    await fetchPostBySlugServer('old-slug');
+    assert.equal(fetchCount, 3);
+  });
+
+  it('discovers and purges historical slug aliases across SSR HTML, server-fetch, and SSR body caches on A -> B -> C', async () => {
+    process.env.NEXT_PUBLIC_API_URL = 'https://api.codeandcafe.com';
+    delete process.env.INTERNAL_API_URL;
+
+    const postId = '0195f12a-3b4c-7d8e-9f0a-1b2c3d4e5f60';
+    const ssrCache = new SsrPageLruCache({ maxEntries: 20, maxBytes: 100_000 });
+    const t0 = 5_000_000;
+    ssrCache.set('/blogs/slug-a:vi', makeEntry('<html>a</html>', t0), t0);
+    ssrCache.set('/blogs/slug-b:vi', makeEntry('<html>b</html>', t0), t0);
+    ssrCache.set('/blogs/other:vi', makeEntry('<html>other</html>', t0), t0);
+    setSsrPostBodyHtml('slug-a:vi', '<p>body a</p>');
+
+    let fetchCount = 0;
+    globalThis.fetch = (async () => {
+      fetchCount += 1;
+      return new Response(
+        JSON.stringify({
+          id: postId,
+          slug: 'slug-b',
+          title: 'Title B',
+          description: 'Desc',
+          content: '<p>Body B</p>',
+          author: 'Alice',
+          image: '',
+          categories: ['rust'],
+          createdAt: '2026-12-20T00:00:00Z',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }) as typeof fetch;
+
+    // Historical slug-a is cached in publicGetCache resolving to { id: postId, slug: 'slug-b' }
+    await fetchPostBySlugServer('slug-a');
+    assert.equal(fetchCount, 1);
+
+    const validJwt = makeUnsignedTestJwt(postId);
+    // Rename B -> C passes ONLY [slug-b, slug-c, postId] (no slug-a)
+    const res = await executeAuthenticatedPostCacheInvalidation({
+      token: validJwt,
+      refs: ['slug-b', 'slug-c', postId],
+      verifyToken: async () => true,
+      ssrCache,
+    });
+
+    assert.equal(res.ok, true);
+    assert.equal(res.invalidatedSsr, 2);
+    assert.equal(res.invalidatedFetch, 1);
+    assert.equal(res.invalidatedBodies, 1);
+    assert.equal(ssrCache.get('/blogs/slug-a:vi', t0 + 1), null);
+    assert.equal(ssrCache.get('/blogs/slug-b:vi', t0 + 1), null);
+    assert.equal(ssrCache.get('/blogs/other:vi', t0 + 1)?.status, 'HIT');
+    assert.equal(getSsrPostBodyHtml('slug-a:vi'), undefined);
+
+    // Next fetchPostBySlugServer('slug-a') must miss cache and re-fetch
+    await fetchPostBySlugServer('slug-a');
+    assert.equal(fetchCount, 2);
   });
 });

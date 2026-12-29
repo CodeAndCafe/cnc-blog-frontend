@@ -38,6 +38,10 @@ export const HUSKY_STICKER_PACK: IChatStickerPack = {
       'vui',
       'excited',
       'husky',
+      'cuoi',
+      '笑顔',
+      'cho',
+      'dog',
     ]),
     makeSticker('husky', 'shock', 'Cái gì cơ?!', 'Whaaat?!', 'マジで！？', [
       'shock',
@@ -102,6 +106,9 @@ export const HUSKY_STICKER_PACK: IChatStickerPack = {
       'ro thua sep',
       'yes',
       'husky',
+      'cam on',
+      'thanks',
+      'ありがとう',
     ]),
   ],
 };

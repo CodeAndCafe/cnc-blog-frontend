@@ -2,19 +2,13 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { useCallback } from 'react';
 
 import {
-  extractStickerRateLimit,
-  findStickerById,
-  getLocalizedStickerLabel,
+  extractStickerRateLimitLite,
+  getLocalizedStickerLabelLite,
   isOptimisticChatMessageId,
   OPTIMISTIC_STICKER_ID_PREFIX,
   OPTIMISTIC_TEXT_ID_PREFIX,
-  recordRecentSticker,
-} from '@/lib/chat-stickers';
-
-import {
-  mergeMessagesDeduped,
-  upsertConversations,
-} from '@/components/chat/chatHelpers';
+  recordRecentStickerLite,
+} from '@/components/chat/shared/stickerLite';
 
 import {
   sendChatMessageRequest,
@@ -24,14 +18,20 @@ import {
 import { isApiError } from '@/utils/error';
 
 import {
+  patchMessageReactionsInMap,
+  replaceOptimisticMessage,
+} from './helpers';
+import {
   applyOptimisticConversationPreview,
   applyOptimisticReactionToggle,
   buildOptimisticSender,
-  patchMessageReactionsInMap,
   removeMessageFromConversationMap,
-  replaceOptimisticMessage,
   rollbackOptimisticConversationPreview,
-} from './helpers';
+} from './interactiveHelpers';
+import {
+  mergeMessagesDeduped,
+  upsertConversations,
+} from './runtimeHelpers';
 import type {
   ChatTranslateFn,
   PendingOptimisticSticker,
@@ -173,6 +173,12 @@ export function useChatMessageActions({
       const optimisticMessage: IChatMessage = {
         id: optimisticId,
         clientKey: optimisticId,
+        sendStatus: 'pending',
+        retryPayload: {
+          content: trimmed,
+          replyToMessageId: replyToMessageId ?? null,
+          replyTo: replyPreview,
+        },
         conversationId,
         sender: buildOptimisticSender(
           existingConv,
@@ -247,13 +253,18 @@ export function useChatMessageActions({
             ),
           }));
         } else {
-          setMessagesByConversation((prev) =>
-            removeMessageFromConversationMap(
-              prev,
-              conversationId,
-              optimisticId,
+          setMessagesByConversation((prev) => ({
+            ...prev,
+            [conversationId]: (prev[conversationId] || []).map((m) =>
+              m.id === optimisticId
+                ? {
+                    ...m,
+                    sendStatus: 'failed',
+                    sendError: tRef.current('chat.sendFailed'),
+                  }
+                : m,
             ),
-          );
+          }));
         }
 
         return res;
@@ -261,13 +272,22 @@ export function useChatMessageActions({
         pendingOptimisticTextsRef.current.delete(optimisticId);
 
         if (sessionEpochRef.current === epoch) {
-          setMessagesByConversation((prev) =>
-            removeMessageFromConversationMap(
-              prev,
-              conversationId,
-              optimisticId,
+          const errMessage =
+            isApiError(error) && error.message.trim()
+              ? error.message.trim()
+              : tRef.current('chat.sendFailed');
+          setMessagesByConversation((prev) => ({
+            ...prev,
+            [conversationId]: (prev[conversationId] || []).map((m) =>
+              m.id === optimisticId
+                ? {
+                    ...m,
+                    sendStatus: 'failed',
+                    sendError: errMessage,
+                  }
+                : m,
             ),
-          );
+          }));
 
           if (prevConvSnapshot) {
             updateConversations((prev) =>
@@ -294,6 +314,7 @@ export function useChatMessageActions({
       rememberReconciledTextMessageId,
       sessionEpochRef,
       setMessagesByConversation,
+      tRef,
       tokenRef,
       updateConversations,
     ],
@@ -306,10 +327,12 @@ export function useChatMessageActions({
       stickerId?: string,
       opts?: ISendChatReplyOptions,
     ): Promise<ISendChatMessageResponse | null> => {
-      const resolvedSticker: IChatSticker | null =
-        typeof stickerOrPackId === 'string'
-          ? findStickerById(stickerOrPackId, stickerId || '')
-          : stickerOrPackId;
+      let resolvedSticker: IChatSticker | null =
+        typeof stickerOrPackId === 'string' ? null : stickerOrPackId;
+      if (typeof stickerOrPackId === 'string') {
+        const { findStickerById } = await import('@/lib/chat-stickers');
+        resolvedSticker = findStickerById(stickerOrPackId, stickerId || '');
+      }
       const packId = (
         typeof stickerOrPackId === 'string'
           ? stickerOrPackId
@@ -334,7 +357,7 @@ export function useChatMessageActions({
       }
 
       const epoch = sessionEpochRef.current;
-      recordRecentSticker(packId, normalizedStickerId);
+      recordRecentStickerLite(packId, normalizedStickerId);
 
       let optimisticId: string | null = null;
       let optimisticCreatedAt: string | null = null;
@@ -400,7 +423,7 @@ export function useChatMessageActions({
 
         if (existingConv) {
           const preview = tRef.current('chat.stickerPreviewWithLabel', {
-            label: getLocalizedStickerLabel(
+            label: getLocalizedStickerLabelLite(
               resolvedSticker,
               activeLangRef.current,
             ),
@@ -493,7 +516,7 @@ export function useChatMessageActions({
             );
           }
 
-          const rateLimit = extractStickerRateLimit(error);
+          const rateLimit = extractStickerRateLimitLite(error);
           if (rateLimit.isRateLimited) {
             const seconds = Math.max(
               1,
@@ -541,6 +564,7 @@ export function useChatMessageActions({
         replyToMessageId?: string | null;
         replyTo?: IChatReplyPreview | null;
         onUploadProgress?: (percent: number) => void;
+        signal?: AbortSignal;
       },
     ): Promise<IUploadChatAttachmentsResponse | null> => {
       if (!tokenRef.current || !conversationId || files.length === 0) {
@@ -555,6 +579,7 @@ export function useChatMessageActions({
         content: opts?.content,
         replyToMessageId,
         onUploadProgress: opts?.onUploadProgress,
+        signal: opts?.signal,
       });
 
       if (res?.conversation) {
@@ -686,10 +711,137 @@ export function useChatMessageActions({
     ],
   );
 
+  const dismissFailedMessage = useCallback(
+    (conversationId: string, optimisticId: string) => {
+      if (!conversationId || !optimisticId) return;
+      pendingOptimisticTextsRef.current.delete(optimisticId);
+      setMessagesByConversation((prev) =>
+        removeMessageFromConversationMap(prev, conversationId, optimisticId),
+      );
+    },
+    [pendingOptimisticTextsRef, setMessagesByConversation],
+  );
+
+  const retryFailedMessage = useCallback(
+    async (conversationId: string, optimisticId: string) => {
+      if (!tokenRef.current || !conversationId || !optimisticId) return;
+      const list = messagesByConversationRef.current[conversationId] || [];
+      const failedMsg = list.find((m) => m.id === optimisticId);
+      if (!failedMsg) return;
+
+      const content = (
+        failedMsg.retryPayload?.content ??
+        failedMsg.content ??
+        ''
+      ).trim();
+      if (!content) return;
+
+      const replyToMessageId =
+        (
+          failedMsg.retryPayload?.replyToMessageId ||
+          failedMsg.replyToMessageId ||
+          failedMsg.replyTo?.id ||
+          ''
+        ).trim() || undefined;
+      const replyPreview =
+        failedMsg.retryPayload?.replyTo ?? failedMsg.replyTo ?? null;
+      const epoch = sessionEpochRef.current;
+
+      pendingOptimisticTextsRef.current.set(optimisticId, {
+        optimisticId,
+        conversationId,
+        content,
+        replyToMessageId: replyToMessageId ?? null,
+        createdAtMs: Date.now(),
+      });
+
+      setMessagesByConversation((prev) => ({
+        ...prev,
+        [conversationId]: (prev[conversationId] || []).map((m) =>
+          m.id === optimisticId
+            ? { ...m, sendStatus: 'pending', sendError: undefined }
+            : m,
+        ),
+      }));
+
+      try {
+        const res = await sendChatMessageRequest(conversationId, {
+          content,
+          ...(replyToMessageId ? { replyToMessageId } : {}),
+        });
+        pendingOptimisticTextsRef.current.delete(optimisticId);
+        if (sessionEpochRef.current !== epoch) return;
+
+        if (res?.conversation) {
+          updateConversations((prev) =>
+            upsertConversations(prev, [res.conversation]),
+          );
+        }
+        if (res?.message) {
+          if (res.message.id) {
+            rememberReconciledTextMessageId(res.message.id);
+          }
+          setMessagesByConversation((prev) => ({
+            ...prev,
+            [conversationId]: replaceOptimisticMessage(
+              prev[conversationId] || [],
+              optimisticId,
+              res.message,
+              {
+                replyToMessageId: replyToMessageId ?? null,
+                replyTo: replyPreview,
+              },
+            ),
+          }));
+        } else {
+          setMessagesByConversation((prev) => ({
+            ...prev,
+            [conversationId]: (prev[conversationId] || []).map((m) =>
+              m.id === optimisticId
+                ? {
+                    ...m,
+                    sendStatus: 'failed',
+                    sendError: tRef.current('chat.sendFailed'),
+                  }
+                : m,
+            ),
+          }));
+        }
+      } catch (error: unknown) {
+        pendingOptimisticTextsRef.current.delete(optimisticId);
+        if (sessionEpochRef.current !== epoch) return;
+        const errMessage =
+          isApiError(error) && error.message.trim()
+            ? error.message.trim()
+            : tRef.current('chat.sendFailed');
+        setMessagesByConversation((prev) => ({
+          ...prev,
+          [conversationId]: (prev[conversationId] || []).map((m) =>
+            m.id === optimisticId
+              ? { ...m, sendStatus: 'failed', sendError: errMessage }
+              : m,
+          ),
+        }));
+      }
+    },
+    [
+      messagesByConversationRef,
+      pendingOptimisticTextsRef,
+      rememberReconciledTextMessageId,
+      sessionEpochRef,
+      setMessagesByConversation,
+      tRef,
+      tokenRef,
+      updateConversations,
+    ],
+  );
+
   return {
     sendMessage,
     sendStickerMessage,
     sendAttachmentsMessage,
     toggleMessageReaction,
+    retryFailedMessage,
+    dismissFailedMessage,
   };
 }

@@ -12,15 +12,22 @@ import {
   isPreviewableVideoFile,
   validateIncomingChatFiles,
 } from '@/components/chat/ChatAttachmentComposerStrip';
+import {
+  getPendingAttachmentsForConversation,
+  getPendingAttachmentsStore,
+  setPendingAttachmentsForConversation,
+  subscribeDraftStore,
+} from '@/components/chat/composer/draftStore';
 import { extractClipboardFiles } from '@/components/chat/composer/types';
 
 export interface UseComposerAttachmentsParams {
   conversationId: string | null;
   compact: boolean;
-  sendingConversationsRef: React.MutableRefObject<Set<string>>;
+  uploadingConversationsRef: React.MutableRefObject<Set<string>>;
   setSendErrorByConversation: React.Dispatch<
     React.SetStateAction<Record<string, string>>
   >;
+  onMediaPasted?: () => void;
 }
 
 export interface UseComposerAttachmentsResult {
@@ -33,6 +40,12 @@ export interface UseComposerAttachmentsResult {
   uploadProgress: number | null;
   addFiles: (incoming: File[]) => void;
   handleRemovePendingFile: (localId: string) => void;
+  handleCancelUpload: (targetConvId?: string | null) => void;
+  registerUploadController: (targetConvId: string) => AbortController;
+  clearUploadController: (
+    targetConvId: string,
+    controller: AbortController,
+  ) => void;
   handleFileInputChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   handleComposerPaste: (e: React.ClipboardEvent<HTMLTextAreaElement>) => void;
   markAttachmentsStatus: (
@@ -52,47 +65,132 @@ export interface UseComposerAttachmentsResult {
 export function useComposerAttachments({
   conversationId,
   compact,
-  sendingConversationsRef,
+  uploadingConversationsRef,
   setSendErrorByConversation,
+  onMediaPasted,
 }: UseComposerAttachmentsParams): UseComposerAttachmentsResult {
   const { t } = useTranslation();
-  const [pendingFilesByConversation, setPendingFilesByConversation] = useState<
-    Record<string, IPendingChatAttachment[]>
-  >({});
+  const [storeVersion, setStoreVersion] = useState(0);
   const [uploadProgressByConversation, setUploadProgressByConversation] =
     useState<Record<string, number | null>>({});
 
   const mediaInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const pendingFilesRef = useRef<Record<string, IPendingChatAttachment[]>>({});
-  pendingFilesRef.current = pendingFilesByConversation;
-  const objectUrlsRef = useRef<Set<string>>(new Set());
+  const pendingFilesRef = useRef<Record<string, IPendingChatAttachment[]>>(
+    getPendingAttachmentsStore(),
+  );
+  const abortControllersRef = useRef<Map<string, AbortController>>(new Map());
   const localIdSeqRef = useRef<number>(0);
 
   useEffect(() => {
-    const urls = objectUrlsRef.current;
-    return () => {
-      urls.forEach((url) => URL.revokeObjectURL(url));
-      urls.clear();
-    };
+    return subscribeDraftStore(() => {
+      pendingFilesRef.current = getPendingAttachmentsStore();
+      setStoreVersion((v) => v + 1);
+    });
   }, []);
 
-  const pendingFiles = useMemo(
-    () =>
-      conversationId ? (pendingFilesByConversation[conversationId] ?? []) : [],
-    [conversationId, pendingFilesByConversation],
-  );
+  const pendingFiles = useMemo(() => {
+    void storeVersion;
+    pendingFilesRef.current = getPendingAttachmentsStore();
+    return getPendingAttachmentsForConversation(conversationId);
+  }, [conversationId, storeVersion]);
+
   const uploadProgress = conversationId
     ? (uploadProgressByConversation[conversationId] ?? null)
     : null;
+
+  const setUploadProgress = useCallback(
+    (targetConvId: string, percent: number) => {
+      setUploadProgressByConversation((prev) => ({
+        ...prev,
+        [targetConvId]: percent,
+      }));
+    },
+    [],
+  );
+
+  const clearUploadProgress = useCallback((targetConvId: string) => {
+    setUploadProgressByConversation((prev) => {
+      if (!(targetConvId in prev)) return prev;
+      const next = { ...prev };
+      delete next[targetConvId];
+      return next;
+    });
+  }, []);
+
+  const markAttachmentsStatus = useCallback(
+    (
+      targetConvId: string,
+      uploadedIds: Set<string>,
+      status: PendingAttachmentStatus,
+    ) => {
+      setPendingAttachmentsForConversation(targetConvId, (prev) =>
+        prev.map((item) =>
+          uploadedIds.has(item.localId) ? { ...item, status } : item,
+        ),
+      );
+      pendingFilesRef.current = getPendingAttachmentsStore();
+    },
+    [],
+  );
+
+  const registerUploadController = useCallback((targetConvId: string) => {
+    const existing = abortControllersRef.current.get(targetConvId);
+    if (existing) {
+      existing.abort();
+    }
+    const controller = new AbortController();
+    abortControllersRef.current.set(targetConvId, controller);
+    return controller;
+  }, []);
+
+  const clearUploadController = useCallback(
+    (targetConvId: string, controller: AbortController) => {
+      if (abortControllersRef.current.get(targetConvId) === controller) {
+        abortControllersRef.current.delete(targetConvId);
+      }
+    },
+    [],
+  );
+
+  const handleCancelUpload = useCallback(
+    (overrideConvId?: string | null) => {
+      const targetConvId = overrideConvId ?? conversationId;
+      if (!targetConvId) return;
+      const controller = abortControllersRef.current.get(targetConvId);
+      if (controller) {
+        abortControllersRef.current.delete(targetConvId);
+        controller.abort();
+      }
+      uploadingConversationsRef.current.delete(targetConvId);
+      setPendingAttachmentsForConversation(targetConvId, (prev) =>
+        prev.map((item) =>
+          item.status === 'uploading' ? { ...item, status: 'pending' } : item,
+        ),
+      );
+      pendingFilesRef.current = getPendingAttachmentsStore();
+      clearUploadProgress(targetConvId);
+      setSendErrorByConversation((prev) => {
+        if (!prev[targetConvId]) return prev;
+        const next = { ...prev };
+        delete next[targetConvId];
+        return next;
+      });
+    },
+    [
+      clearUploadProgress,
+      conversationId,
+      setSendErrorByConversation,
+      uploadingConversationsRef,
+    ],
+  );
 
   const addFiles = useCallback(
     (incoming: File[]) => {
       const targetConvId = conversationId;
       if (!targetConvId || incoming.length === 0) return;
-      if (sendingConversationsRef.current.has(targetConvId)) return;
 
-      const existing = pendingFilesRef.current[targetConvId] ?? [];
+      const existing = getPendingAttachmentsForConversation(targetConvId);
       const { accepted, error } = validateIncomingChatFiles(
         existing,
         incoming,
@@ -122,7 +220,6 @@ export function useComposerAttachments({
         let previewUrl: string | undefined;
         if ((isImage || isVideo) && typeof URL !== 'undefined') {
           previewUrl = URL.createObjectURL(file);
-          objectUrlsRef.current.add(previewUrl);
         }
         return {
           localId: `${compact ? 'dock-' : ''}pending-${Date.now()}-${localIdSeqRef.current}`,
@@ -134,45 +231,46 @@ export function useComposerAttachments({
         };
       });
 
-      setPendingFilesByConversation((prev) => ({
+      setPendingAttachmentsForConversation(targetConvId, (prev) => [
         ...prev,
-        [targetConvId]: [...(prev[targetConvId] ?? []), ...nextItems],
-      }));
+        ...nextItems,
+      ]);
+      pendingFilesRef.current = getPendingAttachmentsStore();
     },
-    [
-      compact,
-      conversationId,
-      sendingConversationsRef,
-      setSendErrorByConversation,
-      t,
-    ],
+    [compact, conversationId, setSendErrorByConversation, t],
   );
 
   const handleRemovePendingFile = useCallback(
     (localId: string) => {
       const targetConvId = conversationId;
       if (!targetConvId) return;
-      if (sendingConversationsRef.current.has(targetConvId)) return;
 
-      const current = pendingFilesRef.current[targetConvId] ?? [];
+      const current = getPendingAttachmentsForConversation(targetConvId);
       const removed = current.find((item) => item.localId === localId);
-      if (removed?.previewUrl) {
-        URL.revokeObjectURL(removed.previewUrl);
-        objectUrlsRef.current.delete(removed.previewUrl);
+      if (!removed) return;
+
+      // Always allow removing an in-flight upload item by aborting the upload cleanly
+      if (
+        removed.status === 'uploading' ||
+        uploadingConversationsRef.current.has(targetConvId)
+      ) {
+        handleCancelUpload(targetConvId);
       }
 
-      setPendingFilesByConversation((prev) => {
-        const list = prev[targetConvId] ?? [];
-        const filtered = list.filter((item) => item.localId !== localId);
-        if (filtered.length === 0) {
-          const next = { ...prev };
-          delete next[targetConvId];
-          return next;
+      if (removed.previewUrl && typeof URL !== 'undefined') {
+        try {
+          URL.revokeObjectURL(removed.previewUrl);
+        } catch {
+          // Ignore revoke errors
         }
-        return { ...prev, [targetConvId]: filtered };
-      });
+      }
+
+      setPendingAttachmentsForConversation(targetConvId, (prev) =>
+        prev.filter((item) => item.localId !== localId),
+      );
+      pendingFilesRef.current = getPendingAttachmentsStore();
     },
-    [conversationId, sendingConversationsRef],
+    [conversationId, handleCancelUpload, uploadingConversationsRef],
   );
 
   const handleFileInputChange = useCallback(
@@ -197,24 +295,9 @@ export function useComposerAttachments({
         e.preventDefault();
       }
       addFiles(pastedFiles);
+      onMediaPasted?.();
     },
-    [addFiles],
-  );
-
-  const markAttachmentsStatus = useCallback(
-    (
-      targetConvId: string,
-      uploadedIds: Set<string>,
-      status: PendingAttachmentStatus,
-    ) => {
-      setPendingFilesByConversation((prev) => ({
-        ...prev,
-        [targetConvId]: (prev[targetConvId] ?? []).map((item) =>
-          uploadedIds.has(item.localId) ? { ...item, status } : item,
-        ),
-      }));
-    },
-    [],
+    [addFiles, onMediaPasted],
   );
 
   const clearUploadedAttachments = useCallback(
@@ -224,44 +307,21 @@ export function useComposerAttachments({
       uploadedIds: Set<string>,
     ) => {
       for (const item of queuedItems) {
-        if (item.previewUrl) {
-          URL.revokeObjectURL(item.previewUrl);
-          objectUrlsRef.current.delete(item.previewUrl);
+        if (item.previewUrl && typeof URL !== 'undefined') {
+          try {
+            URL.revokeObjectURL(item.previewUrl);
+          } catch {
+            // Ignore revoke errors
+          }
         }
       }
-      setPendingFilesByConversation((prev) => {
-        const remaining = (prev[targetConvId] ?? []).filter(
-          (item) => !uploadedIds.has(item.localId),
-        );
-        if (remaining.length === 0) {
-          const next = { ...prev };
-          delete next[targetConvId];
-          return next;
-        }
-        return { ...prev, [targetConvId]: remaining };
-      });
+      setPendingAttachmentsForConversation(targetConvId, (prev) =>
+        prev.filter((item) => !uploadedIds.has(item.localId)),
+      );
+      pendingFilesRef.current = getPendingAttachmentsStore();
     },
     [],
   );
-
-  const setUploadProgress = useCallback(
-    (targetConvId: string, percent: number) => {
-      setUploadProgressByConversation((prev) => ({
-        ...prev,
-        [targetConvId]: percent,
-      }));
-    },
-    [],
-  );
-
-  const clearUploadProgress = useCallback((targetConvId: string) => {
-    setUploadProgressByConversation((prev) => {
-      if (!(targetConvId in prev)) return prev;
-      const next = { ...prev };
-      delete next[targetConvId];
-      return next;
-    });
-  }, []);
 
   return {
     mediaInputRef,
@@ -271,6 +331,9 @@ export function useComposerAttachments({
     uploadProgress,
     addFiles,
     handleRemovePendingFile,
+    handleCancelUpload,
+    registerUploadController,
+    clearUploadController,
     handleFileInputChange,
     handleComposerPaste,
     markAttachmentsStatus,

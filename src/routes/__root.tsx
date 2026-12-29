@@ -10,10 +10,19 @@ import {
   useLocation,
 } from '@tanstack/react-router';
 import React, { useEffect, useState } from 'react';
+import ssrAboutCopy from 'virtual:about-ssr-copy';
 import ssrThemePresetBootMap from 'virtual:theme-preset-boot-map';
 
-import { useTranslation } from '@/lib/i18n/engine';
-import { ensureLocaleLoaded, getSsrLocaleSeed } from '@/lib/i18n/loader';
+import {
+  loadAboutCopy,
+  registerAboutCopyMap,
+} from '@/lib/about/team/copy-store';
+import { sharedI18nInstance, useTranslation } from '@/lib/i18n/engine';
+import {
+  ensureLocaleLoaded,
+  getSsrLocaleSeed,
+  isRouteLocaleCovered,
+} from '@/lib/i18n/loader';
 import { buildWebSiteOrganizationJsonLd } from '@/lib/seo/jsonld-root';
 import {
   DEFAULT_SITE_URL,
@@ -21,6 +30,11 @@ import {
   SITE_METADATA_BY_LOCALE,
   SITE_NAME,
 } from '@/lib/seo/site';
+import {
+  buildThemeInitScript,
+  buildThemePresetsInitScript,
+  CRITICAL_THEME_BG_CSS,
+} from '@/lib/theme-boot';
 
 import { JsonLd, serializeJsonLd } from '@/components/seo/JsonLd';
 import { Button } from '@/components/ui/button';
@@ -47,12 +61,22 @@ const CLIENT_INITIAL_THEME_INIT_SCRIPT =
     ? (document.getElementById('cnc-theme-init')?.textContent ?? '')
     : '';
 
-function buildThemeInitScript(): string {
+const CLIENT_INITIAL_THEME_PRESETS_SCRIPT =
+  typeof document !== 'undefined'
+    ? (document.getElementById('cnc-theme-presets-init')?.textContent ?? '')
+    : '';
+
+function buildSsrThemeInitScript(): string {
   if (!import.meta.env.SSR) return '';
-  const m = JSON.stringify(ssrThemePresetBootMap.presets);
-  const h = JSON.stringify(tokensPresetsCssUrl);
-  const id = JSON.stringify(THEME_PRESETS_LINK_ID);
-  return `(function(){try{var l=localStorage,t=l.getItem('theme'),d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme:dark)').matches),p=l.getItem('themePreset'),m=${m},pr=p&&m[p]?p:'apple-glass',r=document.documentElement,s=r.style;r.classList.toggle('dark',d);r.setAttribute('data-theme-preset',pr);s.colorScheme=d?'dark':'light';var n=new Date(),mo=n.getMonth()+1,dy=n.getDate();if(((mo===12&&dy>=10)||(mo===1&&dy<=6))&&l.getItem('snowfallEnabled')!=='false')r.setAttribute('data-winter-snow','1');else r.removeAttribute('data-winter-snow');if(pr==='apple-glass'){s.backgroundColor=d?'#07080c':'#f2f2f7';s.color=d?'#f5f5f7':'#1c1c1e';return;}r.setAttribute('data-cnc-booting','1');var c=l.getItem('cncThemeBootCache'),ok=0;if(c){try{var j=JSON.parse(c);if(j&&j.p===pr&&j.d===(d?1:0)&&j.v){for(var x in j.v)s.setProperty(x,j.v[x]);if(j.v['--color-11'])s.backgroundColor=j.v['--color-11'];if(j.v['--color-01'])s.color=j.v['--color-01'];ok=1;}}catch(_){}}if(!ok){var v=m[pr].split(',');var fg=v[d?2:0],bg=v[d?3:1];if(fg){s.setProperty('--color-01',fg);s.color=fg;}if(bg){s.setProperty('--color-11',bg);s.backgroundColor=bg;}}var done=0,fin=function(){if(done)return;done=1;if(r.getAttribute('data-theme-preset')===pr){r.removeAttribute('style');s.colorScheme=r.classList.contains('dark')?'dark':'light';void getComputedStyle(r).color;}requestAnimationFrame(function(){r.removeAttribute('data-cnc-booting');});};var lk=document.getElementById(${id});if(!lk){lk=document.createElement('link');lk.id=${id};lk.rel='stylesheet';lk.href=${h};document.head.appendChild(lk);}if(lk.sheet)fin();else{lk.onload=lk.onerror=fin;setTimeout(fin,2000);}}catch(_){try{document.documentElement.removeAttribute('data-cnc-booting');}catch(__){}}})();`;
+  return buildThemeInitScript(ssrThemePresetBootMap.presets);
+}
+
+function buildSsrThemePresetsInitScript(): string {
+  if (!import.meta.env.SSR) return '';
+  return buildThemePresetsInitScript(
+    tokensPresetsCssUrl,
+    THEME_PRESETS_LINK_ID,
+  );
 }
 
 function parseHttpOrigin(raw?: string): string | null {
@@ -68,17 +92,23 @@ function parseHttpOrigin(raw?: string): string | null {
   return null;
 }
 
+if (import.meta.env.SSR) {
+  registerAboutCopyMap(ssrAboutCopy);
+}
+
 export const Route = createRootRoute({
   beforeLoad: async ({ location }) => {
-    if (typeof window !== 'undefined' && location.pathname !== '/') {
-      const isCoreCoveredRoute =
-        location.pathname === '/about' ||
-        (location.pathname.startsWith('/blogs/') &&
-          !location.pathname.endsWith('/edit'));
-      if (isCoreCoveredRoute) {
-        void ensureLocaleLoaded();
-      } else {
-        await ensureLocaleLoaded();
+    if (typeof window !== 'undefined') {
+      const activeLang =
+        sharedI18nInstance.resolvedLanguage || sharedI18nInstance.language;
+      if (location.pathname === '/about') {
+        const aboutLocale = normalizeSeoLocale(activeLang);
+        if (aboutLocale !== 'vi') {
+          await loadAboutCopy(aboutLocale);
+        }
+      }
+      if (!isRouteLocaleCovered(location.pathname, activeLang)) {
+        await ensureLocaleLoaded(activeLang);
       }
     }
   },
@@ -164,7 +194,19 @@ function RootShell({ children }: { children: React.ReactNode }) {
         return existing;
       }
     }
-    return buildThemeInitScript();
+    return buildSsrThemeInitScript();
+  });
+
+  const [themePresetsInitScript] = useState<string>(() => {
+    if (typeof document !== 'undefined') {
+      const existing =
+        CLIENT_INITIAL_THEME_PRESETS_SCRIPT ||
+        document.getElementById('cnc-theme-presets-init')?.textContent;
+      if (existing) {
+        return existing;
+      }
+    }
+    return buildSsrThemePresetsInitScript();
   });
 
   const [bootstrapScript] = useState<string>(() => {
@@ -176,14 +218,25 @@ function RootShell({ children }: { children: React.ReactNode }) {
         return existing;
       }
     }
-    const base = `window.__CNC_RUNTIME_CONFIG__=window.__CNC_RUNTIME_CONFIG__||${serializeJsonLd(
+    let script = `window.__CNC_RUNTIME_CONFIG__=window.__CNC_RUNTIME_CONFIG__||${serializeJsonLd(
       runtimeConfig,
     )};`;
     const localeSeed = getSsrLocaleSeed(initialLang, pathname);
-    if (!localeSeed) {
-      return base;
+    if (localeSeed) {
+      script += `window.__CNC_I18N_SEED__=${serializeJsonLd(localeSeed)};`;
     }
-    return `${base}window.__CNC_I18N_SEED__=${serializeJsonLd(localeSeed)};`;
+    if (import.meta.env.SSR && pathname === '/about') {
+      const aboutLocale = normalizeSeoLocale(initialLang);
+      const aboutCopy =
+        aboutLocale !== 'vi' ? ssrAboutCopy[aboutLocale] : undefined;
+      if (aboutCopy) {
+        script += `window.__CNC_ABOUT_COPY__=${serializeJsonLd({
+          locale: aboutLocale,
+          copy: aboutCopy,
+        })};`;
+      }
+    }
+    return script;
   });
 
   return (
@@ -193,6 +246,12 @@ function RootShell({ children }: { children: React.ReactNode }) {
         <meta
           name="viewport"
           content="width=device-width, initial-scale=1, viewport-fit=cover"
+        />
+        <meta name="color-scheme" content="light dark" />
+        <style
+          id="cnc-critical-bg"
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: CRITICAL_THEME_BG_CSS }}
         />
         {apiPreconnectOrigin && apiPreconnectOrigin !== siteOrigin && (
           <link
@@ -226,6 +285,11 @@ function RootShell({ children }: { children: React.ReactNode }) {
           id="cnc-bootstrap-script"
           suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: bootstrapScript }}
+        />
+        <script
+          id="cnc-theme-presets-init"
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: themePresetsInitScript }}
         />
       </head>
       <body className="font-sans antialiased">

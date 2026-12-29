@@ -6,7 +6,7 @@ import React, { useRef, useState } from 'react';
 
 import { useTranslation } from '@/lib/i18n/engine';
 
-import { formatUnreadBadge } from '@/components/chat/chatHelpers';
+import { formatUnreadBadge } from '@/components/chat/chatCoreHelpers';
 import {
   ChatMessageReactionBar,
   ChatMessageReactionScrim,
@@ -15,7 +15,6 @@ import {
 import { useCallActions, useCallDirectory } from '@/providers/CallProvider';
 import { useChat } from '@/providers/ChatProvider';
 
-import DockCollapsedTrigger from './dock/DockCollapsedTrigger';
 import DockConversationListView from './dock/DockConversationListView';
 import DockHeader from './dock/DockHeader';
 import DockThreadView from './dock/DockThreadView';
@@ -43,6 +42,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
     presenceByUserId,
     messagesByConversation,
     loadingMessagesByConversation,
+    messagePaginationByConversation,
     activeConversationId,
     activeConversation,
     dockOpen,
@@ -54,6 +54,10 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
     setDockView,
     refreshConversations,
     loadMessages,
+    loadOlderMessages,
+    loadMessagesAround,
+    retryFailedMessage,
+    dismissFailedMessage,
     sendMessage,
     sendStickerMessage,
     sendAttachmentsMessage,
@@ -61,7 +65,6 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
     markRead,
     openDirectChat,
     createGroup,
-    openDock,
     closeDock,
   } = useChat();
 
@@ -101,9 +104,12 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
     activeConversation,
     messagesByConversation,
     loadingMessagesByConversation,
+    messagePaginationByConversation,
     presenceByUserId,
     nowMs,
     loadMessages,
+    loadOlderMessages,
+    loadMessagesAround,
     markRead,
     showChatNotice,
     t,
@@ -121,12 +127,11 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
     });
   };
 
-  if (!mounted || isMessengerRoute) {
+  if (!mounted || isMessengerRoute || !dockOpen || !isAuthenticated) {
     return null;
   }
 
   const unreadBadge = formatUnreadBadge(totalUnread);
-  const recentPreviewConversations = conversations.slice(0, 2);
   const { activeReactionMsg } = threadState;
 
   return (
@@ -142,28 +147,15 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
             type="button"
             onClick={clearChatNotice}
             aria-label={t('chat.dismissNoticeAria')}
-            className="shrink-0 rounded-full p-0.5 text-[var(--color-05)] hover:text-[var(--color-01)]"
+            className="inline-flex h-11 w-11 -my-2 -mr-2 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] hover:text-[var(--color-01)]"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
       )}
 
-      {/* COLLAPSED TRIGGER: compact 48x48 FAB on mobile, right-edge pill on >= sm */}
-      {!dockOpen && (
-        <DockCollapsedTrigger
-          isAuthenticated={isAuthenticated}
-          isConnected={isConnected}
-          totalUnread={totalUnread}
-          unreadBadge={unreadBadge}
-          recentPreviewConversations={recentPreviewConversations}
-          onOpenDock={() => openDock()}
-        />
-      )}
-
       {/* EXPANDED FLOATING CHAT BOX (bottom sheet on mobile, right dock on >= sm) */}
-      {dockOpen && isAuthenticated && (
-        <section
+      <section
           ref={dockSectionRef}
           aria-label={t('chat.chatBoxAria')}
           style={
@@ -258,6 +250,7 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
               activeConversationId={activeConversationId}
               activeConversation={activeConversation}
               activeMessages={threadState.activeMessages}
+              activePagination={threadState.activePagination}
               isLoadingActiveMessages={threadState.isLoadingActiveMessages}
               conversationsLoading={conversationsLoading}
               conversationsError={conversationsError}
@@ -274,6 +267,8 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
               nowMs={nowMs}
               activeReactionMsgId={threadState.activeReactionMsgId}
               highlightedMessageId={threadState.highlightedMessageId}
+              isScrolledUp={threadState.isScrolledUp}
+              unreadNewCount={threadState.unreadNewCount}
               messagesContainerRef={threadState.messagesContainerRef}
               dockComposerRef={threadState.dockComposerRef}
               onDragEnter={threadState.handleDockDragEnter}
@@ -302,11 +297,15 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
                 }
               }}
               onMessagesScroll={threadState.handleMessagesScroll}
+              onLoadOlder={threadState.handleLoadOlder}
+              onJumpToLatest={threadState.jumpToLatest}
               onCancelLongPress={threadState.cancelLongPress}
               onQuoteMessage={threadState.handleQuoteMessage}
               onOpenReaction={threadState.openReactionForMessage}
               onJumpToQuotedMessage={threadState.jumpToQuotedMessage}
               onToggleMessageReaction={toggleMessageReaction}
+              onRetryFailedMessage={retryFailedMessage}
+              onDismissFailedMessage={dismissFailedMessage}
               registerBubbleRef={threadState.registerBubbleRef}
               getMessageGestureProps={threadState.getMessageGestureProps}
               sendMessage={sendMessage}
@@ -347,7 +346,6 @@ const BlogChatRightDock = React.memo(function BlogChatRightDock() {
             onDismiss={threadState.closeReactionBar}
           />
         </section>
-      )}
     </div>
   );
 });

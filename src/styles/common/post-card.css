@@ -12,15 +12,15 @@
   }
 
   .cnc-pill-cap {
-    @apply inline-flex h-9 items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-1 shadow-sm;
+    @apply inline-flex h-11 items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-1 shadow-sm;
   }
 
   .cnc-login-btn {
-    @apply inline-flex h-9 items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-03)] px-4 text-[13px] font-semibold text-[hsl(var(--primary-foreground))] shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-11)];
+    @apply inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-03)] px-4 text-[13px] font-semibold text-[hsl(var(--primary-foreground))] shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-11)];
   }
 
   .cnc-mob-btn {
-    @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--color-01)] transition-colors hover:border-[var(--brand-accent-ink)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)];
+    @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--color-01)] transition-colors hover:border-[var(--brand-accent-ink)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)];
   }
 
   .cnc-ftr {
@@ -64,11 +64,11 @@
   }
 
   .cnc-icon-btn {
-    @apply relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--color-01)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)];
+    @apply relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-01)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)];
   }
 
   .cnc-lang-btn {
-    @apply relative inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-semibold tracking-wide text-[var(--color-01)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)];
+    @apply relative inline-flex h-11 min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-full px-2.5 text-[11px] font-semibold tracking-wide text-[var(--color-01)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)];
   }
 
   .cnc-sep {

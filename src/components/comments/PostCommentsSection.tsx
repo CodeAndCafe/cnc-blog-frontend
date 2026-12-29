@@ -25,6 +25,7 @@ import {
 } from './section/CommentComposer';
 import { CommentNode } from './section/CommentNode';
 import { CommentSectionHeader } from './section/CommentSectionHeader';
+import DeleteCommentDialog from './section/DeleteCommentDialog';
 import {
   computeNextReplyText,
   countTreeComments,
@@ -95,6 +96,8 @@ export default function PostCommentsSection({
   // Action busy states
   const [likingIds, setLikingIds] = useState<Record<string, boolean>>({});
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [pendingDeleteComment, setPendingDeleteComment] =
+    useState<ICommentItem | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -384,9 +387,14 @@ export default function PostCommentsSection({
     }
   };
 
-  const handleDeleteComment = async (comment: ICommentItem) => {
+  const handleRequestDeleteComment = (comment: ICommentItem) => {
     if (deletingId) return;
-    if (!window.confirm(t('comments.confirmDelete'))) return;
+    setPendingDeleteComment(comment);
+  };
+
+  const handleConfirmDeleteComment = async () => {
+    const comment = pendingDeleteComment;
+    if (!comment || deletingId) return;
 
     setDeletingId(comment.id);
     setErrorMessage('');
@@ -409,6 +417,7 @@ export default function PostCommentsSection({
         setEditingCommentId(null);
         setEditText('');
       }
+      setPendingDeleteComment(null);
     } catch (error: unknown) {
       const message = isApiError(error)
         ? error.message
@@ -502,7 +511,7 @@ export default function PostCommentsSection({
                   onSaveEdit={handleSaveEdit}
                   onToggleLike={handleToggleLike}
                   onOpenReply={handleOpenReply}
-                  onDeleteComment={handleDeleteComment}
+                  onDeleteComment={handleRequestDeleteComment}
                   t={t}
                 />
 
@@ -533,7 +542,7 @@ export default function PostCommentsSection({
                         onSaveEdit={handleSaveEdit}
                         onToggleLike={handleToggleLike}
                         onOpenReply={handleOpenReply}
-                        onDeleteComment={handleDeleteComment}
+                        onDeleteComment={handleRequestDeleteComment}
                         t={t}
                       />
                     ))}
@@ -559,6 +568,16 @@ export default function PostCommentsSection({
           })}
         </div>
       )}
+
+      <DeleteCommentDialog
+        open={Boolean(pendingDeleteComment)}
+        deleting={Boolean(deletingId)}
+        previewText={pendingDeleteComment?.content}
+        onCancel={() => {
+          if (!deletingId) setPendingDeleteComment(null);
+        }}
+        onConfirm={() => void handleConfirmDeleteComment()}
+      />
     </section>
   );
 }

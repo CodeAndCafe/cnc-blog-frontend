@@ -31,12 +31,15 @@ import {
   type StackLayerId,
   type TeamMemberKey,
   getAboutCopy,
+  hasAboutCopyLoaded,
+  loadAboutCopy,
   normalizeAboutLocale,
 } from '@/lib/about/team-data';
 import { useTranslation } from '@/lib/i18n/engine';
 import { cn } from '@/lib/utils';
 import { useAuthViewer } from '@/hooks/useAuthViewer';
 
+import { scheduleAfterAboutScrollIdle } from '@/components/about/scroll-activity';
 import { ScrollReveal3D } from '@/components/about/ScrollStage3D';
 import SpatialHeroCanvas from '@/components/about/SpatialHeroCanvas';
 
@@ -143,6 +146,8 @@ const MemberAvatar = React.memo(function MemberAvatar({
   );
 });
 
+const DEFERRED_SCROLL_SETTLE_MS = 260;
+
 const DeferredSection = React.memo(function DeferredSection({
   eager,
   minHeight,
@@ -163,19 +168,28 @@ const DeferredSection = React.memo(function DeferredSection({
       setIsNearViewport(true);
       return;
     }
+
+    let cancelIdleWait: (() => void) | null = null;
+
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        cancelIdleWait = scheduleAfterAboutScrollIdle(() => {
+          cancelIdleWait = null;
           startTransition(() => {
             setIsNearViewport(true);
           });
-          observer.disconnect();
-        }
+        }, DEFERRED_SCROLL_SETTLE_MS);
       },
-      { rootMargin: '0px', threshold: 0.01 },
+      { rootMargin: '220px 0px', threshold: 0.01 },
     );
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      cancelIdleWait?.();
+      cancelIdleWait = null;
+    };
   }, [shouldRender]);
 
   const fallback = (
@@ -187,7 +201,7 @@ const DeferredSection = React.memo(function DeferredSection({
   );
 
   return (
-    <div ref={anchorRef}>
+    <div ref={anchorRef} style={{ contain: 'layout style' }}>
       {shouldRender ? (
         <Suspense fallback={fallback}>{children}</Suspense>
       ) : (
@@ -248,7 +262,9 @@ const AboutGlassDock = React.memo(function AboutGlassDock({
           }
         }
         if (bestId) {
-          setActiveSection((prev) => (prev === bestId ? prev : bestId));
+          startTransition(() => {
+            setActiveSection((prev) => (prev === bestId ? prev : bestId));
+          });
         }
       },
       {
@@ -266,12 +282,14 @@ const AboutGlassDock = React.memo(function AboutGlassDock({
       ref={dockWrapRef}
       className="about-glass-dock-wrap"
       data-visible="false"
+      style={{ willChange: 'transform, opacity' }}
     >
       <div className="about-glass-dock">
         <div
           ref={progressBarRef}
           aria-hidden="true"
           className="about-glass-dock__progress"
+          style={{ willChange: 'transform' }}
         />
 
         <nav className="about-glass-dock__nav" aria-label={navAriaLabel}>
@@ -494,29 +512,35 @@ export default function AboutClient({
     };
   }, [i18n]);
 
-  // Passive scroll progress bar + hero 3D scroll waypoint ref (zero React setState, reads batched before writes)
+  // Passive scroll progress bar + hero 3D scroll waypoint ref (zero React setState, zero forced layout reads during scroll)
   useEffect(() => {
     let rafId = 0;
     let lastProgressTransform = '';
     let lastDockVisible = '';
+    let cachedMaxScroll = 1;
+    let cachedStageTop = 0;
+    let cachedStageTravel = 480;
+
+    const measureScrollMetrics = () => {
+      const docEl = document.documentElement;
+      cachedMaxScroll = Math.max(1, docEl.scrollHeight - window.innerHeight);
+      const stageEl = stageSectionRef.current;
+      if (stageEl) {
+        const rect = stageEl.getBoundingClientRect();
+        cachedStageTop = rect.top + window.scrollY;
+        cachedStageTravel = Math.max(240, rect.height * 0.85);
+      }
+    };
 
     const syncScroll = () => {
       rafId = 0;
-      const docEl = document.documentElement;
-      const scrollHeight = docEl.scrollHeight;
-      const innerHeight = window.innerHeight;
       const scrollY = window.scrollY;
-      const stageEl = stageSectionRef.current;
-      const stageRect = stageEl ? stageEl.getBoundingClientRect() : null;
-
-      const maxScroll = Math.max(1, scrollHeight - innerHeight);
-      const pageProgress = Math.min(1, Math.max(0, scrollY / maxScroll));
-
-      if (stageRect) {
-        const travel = Math.max(240, stageRect.height * 0.85);
-        const raw = Math.min(1, Math.max(0, -stageRect.top / travel));
-        heroScrollProgressRef.current = raw;
-      }
+      const pageProgress = Math.min(1, Math.max(0, scrollY / cachedMaxScroll));
+      const heroOffset = scrollY - cachedStageTop;
+      heroScrollProgressRef.current = Math.min(
+        1,
+        Math.max(0, heroOffset / cachedStageTravel),
+      );
 
       const nextDockVisible = scrollY > 120 ? 'true' : 'false';
       if (dockWrapRef.current && lastDockVisible !== nextDockVisible) {
@@ -537,12 +561,26 @@ export default function AboutClient({
       }
     };
 
+    const onResize = () => {
+      measureScrollMetrics();
+      onScroll();
+    };
+
+    measureScrollMetrics();
     syncScroll();
+    const resizeObs =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(measureScrollMetrics)
+        : null;
+    if (document.body) {
+      resizeObs?.observe(document.body);
+    }
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
     return () => {
+      resizeObs?.disconnect();
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
+      window.removeEventListener('resize', onResize);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, []);
@@ -582,7 +620,26 @@ export default function AboutClient({
     scrollToSection('architecture');
   }, [scrollToSection]);
 
-  const copy = useMemo(() => getAboutCopy(locale), [locale]);
+  const [copy, setCopy] = useState<IAboutCopy>(() => getAboutCopy(locale));
+
+  useEffect(() => {
+    let cancelled = false;
+    if (hasAboutCopyLoaded(locale)) {
+      const next = getAboutCopy(locale);
+      setCopy((prev) => (prev === next ? prev : next));
+      return;
+    }
+    void loadAboutCopy(locale).then((loaded) => {
+      if (!cancelled) {
+        startTransition(() => {
+          setCopy(loaded);
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [locale]);
 
   const isAuthenticated = viewer.isAuthenticated;
   const resolvedUserId = isAuthenticated ? viewer.userId : null;
@@ -761,6 +818,7 @@ export default function AboutClient({
                 locale={locale}
                 members={copy.team.members}
                 isAuthenticated={isAuthenticated}
+                briefCopy={copy.brief}
               />
             </DeferredSection>
           </ScrollReveal3D>

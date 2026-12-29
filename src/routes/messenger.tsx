@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { Loader2 } from 'lucide-react';
 import React, { Suspense } from 'react';
 
+import { MessengerWorkspaceSkeleton } from '@/components/chat/messenger/MessengerEmptyState';
 import MessengerWorkspace from '@/components/chat/MessengerWorkspace';
 
 import routesExtraCss from '@/styles/routes-extra.css?url';
@@ -26,13 +26,7 @@ export const Route = createFileRoute('/messenger')({
 
 function MessengerPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-0 w-full flex-1 items-center justify-center bg-[var(--color-11)]">
-          <Loader2 className="h-6 w-6 animate-spin text-[var(--color-02)]" />
-        </div>
-      }
-    >
+    <Suspense fallback={<MessengerWorkspaceSkeleton />}>
       <MessengerWorkspace />
     </Suspense>
   );

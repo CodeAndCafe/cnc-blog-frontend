@@ -1,12 +1,29 @@
-export interface IComposerSelectionRange {
-  start: number;
-  end: number;
-}
+import {
+  type IComposerSelectionRange,
+  type IDeleteGraphemeResult,
+  type IInsertTextResult,
+  clampSelectionRange,
+  deleteGraphemeBeforeSelection,
+  getGraphemeBoundaries,
+  hasBrokenSurrogatePair,
+  insertTextAtSelection,
+  snapOffsetToGraphemeBoundary,
+} from '@/components/chat/composer/graphemeCaret';
 
-export interface IInsertTextResult {
-  nextText: string;
-  nextCaret: number;
-}
+export type {
+  IComposerSelectionRange,
+  IDeleteGraphemeResult,
+  IInsertTextResult,
+};
+
+export {
+  clampSelectionRange,
+  deleteGraphemeBeforeSelection,
+  getGraphemeBoundaries,
+  hasBrokenSurrogatePair,
+  insertTextAtSelection,
+  snapOffsetToGraphemeBoundary,
+};
 
 export interface IEditableSelectionSnapshot {
   value: string;
@@ -33,22 +50,6 @@ export interface IApplyTextareaCaretOptions {
 }
 
 /**
- * Clamps a UTF-16 selection range cleanly within [0, textLength] with end >= start.
- */
-export function clampSelectionRange(
-  range: IComposerSelectionRange | null | undefined,
-  textLength: number,
-): IComposerSelectionRange {
-  const safeLength = Math.max(0, textLength);
-  if (!range) {
-    return { start: safeLength, end: safeLength };
-  }
-  const start = Math.max(0, Math.min(range.start, safeLength));
-  const end = Math.max(start, Math.min(range.end, safeLength));
-  return { start, end };
-}
-
-/**
  * Resolves the authoritative caret range before mutating the draft or toggling the tray.
  * Reads live DOM selection only when the textarea is actively focused and already
  * synchronized with the latest draft string (protecting against rapid back-to-back clicks
@@ -71,26 +72,10 @@ export function resolveActiveSelectionRange(
         : rawStart;
     return clampSelectionRange(
       { start: rawStart, end: rawEnd },
-      currentText.length,
+      currentText,
     );
   }
-  return clampSelectionRange(savedRange, currentText.length);
-}
-
-/**
- * Inserts text (including surrogate-pair and ZWJ emoji sequences) at the selection range
- * and returns the updated draft plus the new UTF-16 caret offset immediately after the
- * inserted text.
- */
-export function insertTextAtSelection(
-  currentText: string,
-  insertion: string,
-  range: IComposerSelectionRange | null,
-): IInsertTextResult {
-  const { start, end } = clampSelectionRange(range, currentText.length);
-  const nextText = `${currentText.slice(0, start)}${insertion}${currentText.slice(end)}`;
-  const nextCaret = start + insertion.length;
-  return { nextText, nextCaret };
+  return clampSelectionRange(savedRange, currentText);
 }
 
 /**
@@ -122,9 +107,9 @@ interface IClosableElement {
 }
 
 /**
- * Returns true when `mousedown` on a picker control should call `preventDefault()` to keep
- * DOM focus inside the composer textarea. Never blocks focusing editable inputs (such as
- * the emoji/sticker search box) or reaction popovers.
+ * Returns true when `mousedown` / `pointerdown` on a picker control should call
+ * `preventDefault()` to keep DOM focus inside the composer textarea. Never blocks
+ * focusing editable inputs (such as the emoji/sticker search box) or reaction popovers.
  */
 export function shouldPreventFocusStealOnMouseDown(
   target: EventTarget | null,
@@ -143,8 +128,8 @@ export function shouldPreventFocusStealOnMouseDown(
 }
 
 /**
- * Synchronizes inputMode, focus, UTF-16 caret selection, and scroll visibility on a
- * composer textarea element.
+ * Synchronizes inputMode, focus, grapheme-safe UTF-16 caret selection, and scroll
+ * visibility on a composer textarea element.
  */
 export function applyTextareaCaret(
   inputEl: IApplyTextareaCaretTarget,
@@ -168,7 +153,7 @@ export function applyTextareaCaret(
     }
   }
 
-  const clamped = clampSelectionRange({ start, end }, inputEl.value.length);
+  const clamped = clampSelectionRange({ start, end }, inputEl.value);
   try {
     inputEl.setSelectionRange(clamped.start, clamped.end);
   } catch {

@@ -8,10 +8,11 @@ import {
   Play,
   RotateCcw,
 } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { lazy, Suspense, useMemo, useState } from 'react';
 
 import { useTranslation } from '@/lib/i18n/engine';
 import {
+  clearChatAttachmentBlobCache,
   downloadChatAttachmentFile,
   useChatAttachmentBlobUrl,
   useChatAttachmentInlineUrl,
@@ -21,14 +22,18 @@ import {
   formatAttachmentSize,
   getFileMimeIcon,
 } from '@/components/chat/ChatAttachmentComposerStrip';
-import ChatMediaViewerModal from '@/components/chat/ChatMediaViewerModal';
 import { Skeleton } from '@/components/ui/skeleton';
 
+import { registerChatSessionCleanup } from '@/providers/chat/chatExternalStore';
 import { isChatMediaAttachment, isChatVideoAttachment } from '@/requests/chat';
 
 import type { IChatAttachment } from '@/types/model/chat';
 
-export { ChatMediaViewerModal };
+registerChatSessionCleanup(clearChatAttachmentBlobCache);
+
+const LazyChatMediaViewerModal = lazy(
+  () => import('@/components/chat/ChatMediaViewerModal'),
+);
 
 export interface AuthenticatedImageTileProps {
   attachment: IChatAttachment;
@@ -370,12 +375,14 @@ export default function ChatMessageAttachments({
         </div>
       )}
 
-      {mediaAttachments.length > 0 && (
-        <ChatMediaViewerModal
-          items={mediaAttachments}
-          activeIndex={lightboxIndex}
-          onChangeIndex={setLightboxIndex}
-        />
+      {mediaAttachments.length > 0 && lightboxIndex !== null && (
+        <Suspense fallback={null}>
+          <LazyChatMediaViewerModal
+            items={mediaAttachments}
+            activeIndex={lightboxIndex}
+            onChangeIndex={setLightboxIndex}
+          />
+        </Suspense>
       )}
     </div>
   );

@@ -1,9 +1,12 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { startTransition, useEffect } from 'react';
 
-import { clearChatAttachmentBlobCache } from '@/hooks/useChatAttachmentBlobUrl';
-
-import type { ChatDockView, ILoadMessagesResult } from './types';
+import { runChatSessionCleanups } from './chatExternalStore';
+import type {
+  ChatDockView,
+  IChatMessagePagination,
+  ILoadMessagesResult,
+} from './types';
 
 import type {
   IChatConversation,
@@ -24,6 +27,7 @@ interface UseChatSessionSyncParams {
   inFlightMessagesRef: MutableRefObject<
     Map<string, Promise<ILoadMessagesResult>>
   >;
+  inFlightOlderRef: MutableRefObject<Map<string, Promise<number>>>;
   markingReadRef: MutableRefObject<Set<string>>;
   globalSseMessageSeqRef: MutableRefObject<number>;
   convSseMessageSeqRef: MutableRefObject<Map<string, number>>;
@@ -48,6 +52,9 @@ interface UseChatSessionSyncParams {
   setLoadingMessagesByConversation: Dispatch<
     SetStateAction<Record<string, boolean>>
   >;
+  setMessagePaginationByConversation: Dispatch<
+    SetStateAction<Record<string, IChatMessagePagination>>
+  >;
   setActiveConversationId: (conversationId: string | null) => void;
   setDockOpen: Dispatch<SetStateAction<boolean>>;
   setDockView: Dispatch<SetStateAction<ChatDockView>>;
@@ -67,6 +74,7 @@ export function useChatSessionSync({
   inFlightRefreshRef,
   loadedConversationsRef,
   inFlightMessagesRef,
+  inFlightOlderRef,
   markingReadRef,
   globalSseMessageSeqRef,
   convSseMessageSeqRef,
@@ -83,6 +91,7 @@ export function useChatSessionSync({
   setPresenceByUserId,
   setMessagesByConversation,
   setLoadingMessagesByConversation,
+  setMessagePaginationByConversation,
   setActiveConversationId,
   setDockOpen,
   setDockView,
@@ -118,12 +127,13 @@ export function useChatSessionSync({
       inFlightRefreshRef.current = null;
       loadedConversationsRef.current.clear();
       inFlightMessagesRef.current.clear();
+      inFlightOlderRef.current.clear();
       markingReadRef.current.clear();
       globalSseMessageSeqRef.current = 0;
       convSseMessageSeqRef.current.clear();
       reactionReqSeqRef.current.clear();
       resetOptimisticTracking();
-      clearChatAttachmentBlobCache();
+      runChatSessionCleanups();
       conversationsErrorRef.current = null;
       startTransition(() => {
         setSessionVersion((v) => v + 1);
@@ -136,6 +146,7 @@ export function useChatSessionSync({
         setPresenceByUserId({});
         setMessagesByConversation({});
         setLoadingMessagesByConversation({});
+        setMessagePaginationByConversation({});
         setActiveConversationId(null);
         setDockOpen(false);
         setDockView('list');
@@ -167,6 +178,7 @@ export function useChatSessionSync({
     inFlightRefreshRef,
     loadedConversationsRef,
     inFlightMessagesRef,
+    inFlightOlderRef,
     markingReadRef,
     globalSseMessageSeqRef,
     convSseMessageSeqRef,
@@ -183,6 +195,7 @@ export function useChatSessionSync({
     setPresenceByUserId,
     setMessagesByConversation,
     setLoadingMessagesByConversation,
+    setMessagePaginationByConversation,
     setActiveConversationId,
     setDockOpen,
     setDockView,

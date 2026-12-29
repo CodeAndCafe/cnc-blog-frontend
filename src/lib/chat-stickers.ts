@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import {
+  normalizeSearchText,
+  scoreSearchMatch,
+} from '@/lib/chat/searchNormalize';
 import { FALLBACK_STICKER_PACKS } from '@/lib/stickers/fallbackPacks';
 
 import { getChatStickersRequest } from '@/requests/chat';
@@ -12,6 +16,12 @@ export const STICKER_COOLDOWN_MS = 400;
 export const OPTIMISTIC_STICKER_ID_PREFIX = 'opt-sticker-';
 export const OPTIMISTIC_TEXT_ID_PREFIX = 'opt-msg-';
 
+export const RECENT_STICKERS_STORAGE_KEY = 'cnc_chat_recent_stickers_v1';
+export const MAX_RECENT_STICKERS = 8;
+
+const SHORT_COOLDOWN_SINGLE_SHOT_THRESHOLD_MS = 1000;
+const LONG_COOLDOWN_COARSE_TICK_MS = 500;
+
 export function isOptimisticStickerMessageId(id?: string | null): boolean {
   return typeof id === 'string' && id.startsWith(OPTIMISTIC_STICKER_ID_PREFIX);
 }
@@ -23,9 +33,6 @@ export function isOptimisticChatMessageId(id?: string | null): boolean {
       id.startsWith(OPTIMISTIC_TEXT_ID_PREFIX))
   );
 }
-
-const RECENT_STICKERS_STORAGE_KEY = 'cnc_chat_recent_stickers_v1';
-const MAX_RECENT_STICKERS = 8;
 
 let cachedStickerPacks: IChatStickerPack[] | null = null;
 let inFlightStickerPacksPromise: Promise<IChatStickerPack[]> | null = null;
@@ -147,9 +154,20 @@ export function recordRecentSticker(
   return next;
 }
 
+export function clearRecentStickers(): string[] {
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(RECENT_STICKERS_STORAGE_KEY);
+    } catch {
+      // Ignore storage quota or private-mode errors
+    }
+  }
+  return [];
+}
+
 export function resolveRecentStickers(
-  packs: IChatStickerPack[],
-  keys: string[],
+  packs: readonly IChatStickerPack[],
+  keys: readonly string[],
 ): IChatSticker[] {
   if (!keys.length || !packs.length) return [];
   const lookup = new Map<string, IChatSticker>();
@@ -163,7 +181,7 @@ export function resolveRecentStickers(
     const found = lookup.get(key);
     if (found) result.push(found);
   }
-  return result;
+  return result.slice(0, MAX_RECENT_STICKERS);
 }
 
 export function getLocalizedStickerLabel(
@@ -186,37 +204,47 @@ export function getLocalizedStickerLabel(
   );
 }
 
-function normalizeSearchText(value: string): string {
-  return value
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd');
-}
-
 export function searchStickers(
-  packs: IChatStickerPack[],
+  packs: readonly IChatStickerPack[],
   query: string,
 ): IChatSticker[] {
-  const q = normalizeSearchText(query.trim());
-  const all = packs.flatMap((pack) => pack.stickers);
-  if (!q) return all;
+  const trimmed = query.trim();
+  if (!trimmed) {
+    return packs.flatMap((pack) => pack.stickers);
+  }
 
-  return all.filter((sticker) => {
-    if (normalizeSearchText(sticker.id).includes(q)) return true;
-    if (normalizeSearchText(sticker.label?.vi || '').includes(q)) return true;
-    if (normalizeSearchText(sticker.label?.en || '').includes(q)) return true;
-    if (
-      (sticker.label?.ja || '')
-        .toLowerCase()
-        .includes(query.trim().toLowerCase())
-    ) {
-      return true;
+  const scored: Array<{
+    sticker: IChatSticker;
+    score: number;
+    index: number;
+  }> = [];
+  let seq = 0;
+
+  for (const pack of packs) {
+    const packName = pack.name || '';
+    const packIdSpaced = (pack.id || '').replace(/[_-]+/g, ' ');
+    for (const sticker of pack.stickers) {
+      const idSpaced = (sticker.id || '').replace(/[_-]+/g, ' ');
+      const fields = [
+        sticker.id,
+        idSpaced,
+        sticker.label?.vi || '',
+        sticker.label?.en || '',
+        sticker.label?.ja || '',
+        ...(sticker.keywords || []),
+        packName,
+        packIdSpaced,
+      ];
+      const score = scoreSearchMatch(fields, trimmed);
+      if (score > 0) {
+        scored.push({ sticker, score, index: seq });
+      }
+      seq += 1;
     }
-    return (sticker.keywords || []).some((kw) =>
-      normalizeSearchText(kw).includes(q),
-    );
-  });
+  }
+
+  scored.sort((a, b) => b.score - a.score || a.index - b.index);
+  return scored.map((entry) => entry.sticker);
 }
 
 export function findStickerById(
@@ -247,6 +275,14 @@ export function findStickerByViLabel(viLabel: string): IChatSticker | null {
   for (const pack of source) {
     for (const sticker of pack.stickers) {
       if ((sticker.label?.vi || '').trim().toLowerCase() === trimmed) {
+        return sticker;
+      }
+    }
+  }
+  const normalized = normalizeSearchText(trimmed);
+  for (const pack of source) {
+    for (const sticker of pack.stickers) {
+      if (normalizeSearchText(sticker.label?.vi || '') === normalized) {
         return sticker;
       }
     }
@@ -318,48 +354,163 @@ export function extractStickerRateLimit(error: unknown): StickerRateLimitInfo {
   };
 }
 
+/**
+ * Computes the next timeout delay for a deadline-based cooldown.
+ * Short cooldowns (<= 1000ms, including default 400ms) fire a single completion
+ * timer with zero intermediate React ticks; long server 429 cooldowns tick at
+ * a coarse 500ms interval (<= 2Hz) rather than 20Hz.
+ */
+export function computeNextCooldownTickDelayMs(remainingMs: number): number {
+  if (remainingMs <= 0) return 0;
+  if (remainingMs <= SHORT_COOLDOWN_SINGLE_SHOT_THRESHOLD_MS) {
+    return remainingMs;
+  }
+  return Math.min(LONG_COOLDOWN_COARSE_TICK_MS, remainingMs);
+}
+
+export interface ICooldownTimerEnv {
+  now: () => number;
+  setTimeout: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>;
+  clearTimeout: (id: ReturnType<typeof setTimeout>) => void;
+}
+
+export interface ICooldownController {
+  start: (durationMs?: number) => void;
+  isCoolingDownNow: () => boolean;
+  getRemainingMs: () => number;
+  getExpiresAt: () => number;
+  dispose: () => void;
+}
+
+/**
+ * Pure deadline-based cooldown scheduler with deterministic timer cleanup and
+ * zero `setInterval` churn.
+ */
+export function createCooldownController(
+  onUpdate: (state: {
+    remainingMs: number;
+    totalMs: number;
+    expiresAt: number;
+  }) => void,
+  env?: ICooldownTimerEnv,
+): ICooldownController {
+  const clock: ICooldownTimerEnv = env ?? {
+    now: () => Date.now(),
+    setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
+    clearTimeout: (id) => globalThis.clearTimeout(id),
+  };
+
+  let expiresAt = 0;
+  let totalMs = STICKER_COOLDOWN_MS;
+  let timerId: ReturnType<typeof setTimeout> | null = null;
+  let disposed = false;
+
+  const clearTimer = () => {
+    if (timerId !== null) {
+      clock.clearTimeout(timerId);
+      timerId = null;
+    }
+  };
+
+  const scheduleNext = () => {
+    clearTimer();
+    if (disposed || expiresAt <= 0) return;
+    const left = Math.max(0, expiresAt - clock.now());
+    if (left <= 0) {
+      expiresAt = 0;
+      onUpdate({ remainingMs: 0, totalMs, expiresAt: 0 });
+      return;
+    }
+    const delay = computeNextCooldownTickDelayMs(left);
+    timerId = clock.setTimeout(() => {
+      timerId = null;
+      if (disposed) return;
+      const nextLeft = Math.max(0, expiresAt - clock.now());
+      if (nextLeft <= 0) {
+        expiresAt = 0;
+        onUpdate({ remainingMs: 0, totalMs, expiresAt: 0 });
+        return;
+      }
+      onUpdate({ remainingMs: nextLeft, totalMs, expiresAt });
+      scheduleNext();
+    }, delay);
+  };
+
+  return {
+    start(durationMs = STICKER_COOLDOWN_MS) {
+      if (disposed) return;
+      const safeDuration = Math.max(200, Math.round(durationMs));
+      const now = clock.now();
+      const nextExpires = now + safeDuration;
+      if (nextExpires > expiresAt) {
+        expiresAt = nextExpires;
+        totalMs = safeDuration;
+        onUpdate({ remainingMs: safeDuration, totalMs, expiresAt });
+        scheduleNext();
+      }
+    },
+    isCoolingDownNow() {
+      return expiresAt > clock.now();
+    },
+    getRemainingMs() {
+      return Math.max(0, expiresAt - clock.now());
+    },
+    getExpiresAt() {
+      return expiresAt;
+    },
+    dispose() {
+      disposed = true;
+      clearTimer();
+      expiresAt = 0;
+    },
+  };
+}
+
 export function useStickerCooldown() {
-  const [remainingMs, setRemainingMs] = useState(0);
-  const [totalMs, setTotalMs] = useState(STICKER_COOLDOWN_MS);
-  const expiresAtRef = useRef<number>(0);
+  const [state, setState] = useState<{
+    remainingMs: number;
+    totalMs: number;
+    expiresAt: number;
+  }>({
+    remainingMs: 0,
+    totalMs: STICKER_COOLDOWN_MS,
+    expiresAt: 0,
+  });
+
+  const controllerRef = useRef<ICooldownController | null>(null);
+
+  useEffect(() => {
+    const controller = createCooldownController((next) => {
+      setState(next);
+    });
+    controllerRef.current = controller;
+    return () => {
+      controller.dispose();
+      if (controllerRef.current === controller) {
+        controllerRef.current = null;
+      }
+    };
+  }, []);
 
   const startCooldown = useCallback((durationMs = STICKER_COOLDOWN_MS) => {
-    const safeDuration = Math.max(200, Math.round(durationMs));
-    const nextExpires = Date.now() + safeDuration;
-    if (nextExpires > expiresAtRef.current) {
-      expiresAtRef.current = nextExpires;
-      setTotalMs(safeDuration);
-      setRemainingMs(safeDuration);
+    if (!controllerRef.current) {
+      controllerRef.current = createCooldownController((next) => {
+        setState(next);
+      });
     }
+    controllerRef.current.start(durationMs);
   }, []);
 
   const isCoolingDownNow = useCallback(
-    () => expiresAtRef.current > Date.now(),
+    () => controllerRef.current?.isCoolingDownNow() ?? false,
     [],
   );
 
-  const isActive = remainingMs > 0;
-
-  useEffect(() => {
-    if (!isActive) return;
-    const timer = window.setInterval(() => {
-      const left = Math.max(0, expiresAtRef.current - Date.now());
-      setRemainingMs(left);
-      if (left <= 0) {
-        expiresAtRef.current = 0;
-        window.clearInterval(timer);
-      }
-    }, 50);
-
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, [isActive]);
-
   return {
-    cooldownRemainingMs: remainingMs,
-    cooldownTotalMs: totalMs,
-    isCoolingDown: remainingMs > 0,
+    cooldownRemainingMs: state.remainingMs,
+    cooldownTotalMs: state.totalMs,
+    cooldownExpiresAt: state.expiresAt,
+    isCoolingDown: state.remainingMs > 0,
     isCoolingDownNow,
     startCooldown,
   };

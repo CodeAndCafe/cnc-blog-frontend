@@ -201,6 +201,30 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
 
       setLoadedPost(fetched);
       applyHydratedPost(fetched);
+
+      const canonicalSlug = fetched.slug?.trim();
+      let decodedBlogId = blogId.trim();
+      try {
+        decodedBlogId = decodeURIComponent(decodedBlogId).trim();
+      } catch {
+        // Keep raw blogId if percent-encoding is malformed
+      }
+      if (
+        typeof window !== 'undefined' &&
+        canonicalSlug &&
+        decodedBlogId &&
+        canonicalSlug !== decodedBlogId
+      ) {
+        try {
+          window.history.replaceState(
+            window.history.state,
+            '',
+            `/blogs/${encodeURIComponent(canonicalSlug)}/edit`,
+          );
+        } catch {
+          // Ignore History API restrictions
+        }
+      }
     } catch (error: unknown) {
       if (isAuthError(error)) {
         redirectToLogin();
@@ -372,6 +396,8 @@ export default function PostEditor({ mode, blogId = '' }: PostEditorProps) {
           <PostEditMetaSection
             loadedPost={loadedPost}
             backToPostRef={backToPostRef}
+            drafts={draftsApi.drafts}
+            defaultLocale={draftsApi.defaultLocale}
             canDeleteLoadedPost={canDeleteLoadedPost}
             isSubmitting={submission.isSubmitting}
             isDeleting={submission.isDeleting}

@@ -4,12 +4,14 @@ import { useState } from 'react';
 
 import { Cookies } from '@/lib/cookies';
 import { useTranslation } from '@/lib/i18n/engine';
+import { invalidatePostsClientCache } from '@/lib/posts-client-cache';
 
 import {
   createPostRequest,
   deletePostRequest,
   updatePostRequest,
 } from '@/requests/posts';
+import { invalidatePostCachesFn } from '@/server/loaders';
 import { getDeletePostErrorMessage } from '@/utils/delete-post-error';
 import { isApiError } from '@/utils/error';
 import {
@@ -170,6 +172,28 @@ export function usePostSubmission({
 
     try {
       const response = await createPostRequest(payload);
+      const createdSlug = response?.post?.slug
+        ? String(response.post.slug).trim()
+        : '';
+      const createdId = response?.post?.id
+        ? String(response.post.id).trim()
+        : '';
+      const createdRef = createdSlug || createdId;
+      const affectedRefs = [createdSlug, createdId].filter(Boolean);
+
+      invalidatePostsClientCache(affectedRefs);
+      try {
+        await invalidatePostCachesFn({
+          data: {
+            newSlug: createdSlug || undefined,
+            postId: createdId || undefined,
+            slugs: affectedRefs,
+          },
+        });
+      } catch {
+        // Never block publishing UX on best-effort server cache purge
+      }
+
       setModalList((prev) => ({
         ...prev,
         visible: false,
@@ -177,19 +201,18 @@ export function usePostSubmission({
       }));
       resetCreateForm();
       await router.invalidate();
-      const createdSlug = response?.post?.slug || response?.post?.id;
       setDialogList({
         title: t('pages.newPost.publishedTitle'),
         visible: true,
         message: response?.message || t('pages.newPost.publishedSuccess'),
-        cancelBtn: createdSlug ? t('common.close') : '',
-        submitBtn: createdSlug ? t('pages.newPost.viewPost') : 'OK',
+        cancelBtn: createdRef ? t('common.close') : '',
+        submitBtn: createdRef ? t('pages.newPost.viewPost') : 'OK',
         onSubmit: () => {
           handleCancelDialog();
-          if (createdSlug) {
+          if (createdRef) {
             void navigate({
               to: '/blogs/$blogId',
-              params: { blogId: String(createdSlug) },
+              params: { blogId: createdRef },
             });
           }
         },
@@ -234,6 +257,10 @@ export function usePostSubmission({
     setFormError('');
 
     const targetRef = getPostEditRef(loadedPost) || blogId.trim();
+    const oldSlug = loadedPost.slug?.trim() || '';
+    const postId = String(
+      loadedPost.id || loadedPost._id || loadedPost.post_id || '',
+    ).trim();
     const cleanedCategories = normalizeCategories(sharedMeta.categoryList);
 
     try {
@@ -249,6 +276,31 @@ export function usePostSubmission({
 
       const canonicalSlug =
         response?.post?.slug?.trim() || loadedPost.slug?.trim() || targetRef;
+      const updatedId = String(
+        response?.post?.id || response?.post?._id || postId,
+      ).trim();
+      const affectedRefs = [
+        oldSlug,
+        canonicalSlug,
+        updatedId,
+        postId,
+        blogId.trim(),
+        targetRef,
+      ].filter(Boolean);
+
+      invalidatePostsClientCache(affectedRefs);
+      try {
+        await invalidatePostCachesFn({
+          data: {
+            oldSlug: oldSlug || undefined,
+            newSlug: canonicalSlug || undefined,
+            postId: updatedId || undefined,
+            slugs: affectedRefs,
+          },
+        });
+      } catch {
+        // Never block edit completion navigation on best-effort server cache purge
+      }
 
       try {
         window.sessionStorage.setItem(POST_UPDATED_FLASH_KEY, canonicalSlug);
@@ -316,11 +368,39 @@ export function usePostSubmission({
     const targetRef = getPostEditRef(loadedPost) || blogId.trim();
     if (!targetRef) return;
 
+    const oldSlug = loadedPost.slug?.trim() || '';
+    const postId = String(
+      loadedPost.id || loadedPost._id || loadedPost.post_id || '',
+    ).trim();
+
     setIsDeleting(true);
     setDeleteError('');
 
     try {
-      await deletePostRequest(targetRef);
+      const res = await deletePostRequest(targetRef);
+      const affectedRefs = [
+        oldSlug,
+        res?.slug,
+        postId,
+        res?.postId,
+        blogId.trim(),
+        targetRef,
+      ].filter((value): value is string => Boolean(value));
+
+      invalidatePostsClientCache(affectedRefs);
+      try {
+        await invalidatePostCachesFn({
+          data: {
+            oldSlug: oldSlug || undefined,
+            newSlug: res?.slug || undefined,
+            postId: res?.postId || postId || undefined,
+            slugs: affectedRefs,
+          },
+        });
+      } catch {
+        // Never block delete completion navigation on best-effort server cache purge
+      }
+
       const localizedTitle =
         deletePostTitle.trim() || loadedPost.title?.trim() || '';
       try {

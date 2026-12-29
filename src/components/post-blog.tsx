@@ -88,9 +88,9 @@ const PostBlog = React.memo(function PostBlog({
   const coverImage = useMemo(
     () =>
       coverImageSrc
-        ? buildPostCoverImageProps(coverImageSrc, priority ? 'hero' : 'grid')
+        ? buildPostCoverImageProps(coverImageSrc, 'hero')
         : null,
-    [coverImageSrc, priority],
+    [coverImageSrc],
   );
   const [useRawCoverFallback, setUseRawCoverFallback] = useState(false);
   const coverImgRef = useRef<HTMLImageElement | null>(null);
@@ -147,12 +147,8 @@ const PostBlog = React.memo(function PostBlog({
           ref={coverImgRef}
           className="post-image"
           src={useRawCoverFallback ? coverImage.fallbackSrc : coverImage.src}
-          srcSet={
-            priority && !useRawCoverFallback ? coverImage.srcSet : undefined
-          }
-          sizes={
-            priority && !useRawCoverFallback ? coverImage.sizes : undefined
-          }
+          srcSet={!useRawCoverFallback ? coverImage.srcSet : undefined}
+          sizes={!useRawCoverFallback ? coverImage.sizes : undefined}
           alt={displayTitle || t('pages.posts.cover_alt')}
           width={800}
           height={500}

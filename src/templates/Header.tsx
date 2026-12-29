@@ -13,7 +13,12 @@ import React, {
 import { useCookies } from '@/lib/cookies';
 import { useTranslation } from '@/lib/i18n/engine';
 import { ensureLocaleLoaded } from '@/lib/i18n/loader';
-import { useInitialAuth } from '@/hooks/useAuthViewer';
+import {
+  clearProfileSyncRecord,
+  hasFreshProfileSync,
+  useAuthViewer,
+  writeProfileSyncRecord,
+} from '@/hooks/useAuthViewer';
 import { LOCALE_OPTIONS, useLocale } from '@/hooks/useLocale';
 
 import BrandLogo from '@/components/brand/BrandLogo';
@@ -21,13 +26,17 @@ import BrandLogo from '@/components/brand/BrandLogo';
 import { login, logout, setProfileMeta, setUsername, useDispatch, useSelector } from '@/store/auth.store';
 
 import * as httpCode from '@/constants/enum/httpStatus';
-import { useChatMeta } from '@/providers/ChatProvider';
+import { useChatTotalUnread } from '@/providers/ChatProvider';
+import {
+  useNotificationUnreadCount,
+  useRequestNotificationRuntime,
+} from '@/providers/NotificationProvider';
 import { useTheme } from '@/providers/theme-provider';
 import { ensureRoutesExtraStylesheetLoaded } from '@/styles/stylesheet-loader';
 import type { HeaderMobileNavItem } from '@/templates/HeaderMobileDrawer';
 import { isApiError } from '@/utils/error';
 import { buildOptimizedImageUrl } from '@/utils/image-opt';
-import { decodeJwtUser, resolvePostCoverUrl } from '@/utils/post-ownership';
+import { resolvePostCoverUrl } from '@/utils/post-ownership';
 import { getAvatarInitials } from '@/utils/realtimeUi';
 import { isUuidV7 } from '@/utils/uuid';
 
@@ -73,14 +82,16 @@ function HeaderUserAvatar({
   );
 }
 
-const LazyNotificationBell = lazy(async () => {
+const loadNotificationBellModule = async () => {
   const [mod] = await Promise.all([
     import('@/components/notifications/NotificationBell'),
     ensureLocaleLoaded(),
     ensureRoutesExtraStylesheetLoaded(),
   ]);
   return mod;
-});
+};
+
+const LazyNotificationBell = lazy(loadNotificationBellModule);
 
 const loadLanguageSwitcherModule = async () => {
   const [mod] = await Promise.all([
@@ -281,22 +292,64 @@ const DeferredThemeSwitcher = React.memo(function DeferredThemeSwitcher() {
   );
 });
 
-const NotificationBellFallback = React.memo(function NotificationBellFallback({
+const DeferredNotificationBell = React.memo(function DeferredNotificationBell({
   compact = false,
 }: {
   compact?: boolean;
 }) {
   const { t } = useTranslation();
+  const unreadCount = useNotificationUnreadCount();
+  const requestNotificationRuntime = useRequestNotificationRuntime();
+  const [activated, setActivated] = useState(false);
+  const pendingOpenRef = useRef(false);
+  const hostRef = useRef<HTMLSpanElement | null>(null);
 
-  return (
+  const triggerAutoOpen = () => {
+    if (!pendingOpenRef.current || !hostRef.current) return;
+    const btn = hostRef.current.querySelector('button');
+    if (btn && btn.getAttribute('aria-expanded') === 'false') {
+      pendingOpenRef.current = false;
+      btn.click();
+    }
+  };
+
+  useEffect(() => {
+    if (!activated || !pendingOpenRef.current) return;
+    const rafId = window.requestAnimationFrame(triggerAutoOpen);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [activated]);
+
+  const badgeText = formatUnreadCount(unreadCount);
+
+  const fallbackButton = (
     <div className="relative">
       <button
         type="button"
-        aria-label={t('notifications.bellAria', {
-          defaultValue: 'Notifications',
-        })}
+        aria-label={
+          unreadCount > 0
+            ? t('notifications.bellUnreadAria', {
+                count: unreadCount,
+                defaultValue: `Notifications (${unreadCount} unread)`,
+              })
+            : t('notifications.bellAria', {
+                defaultValue: 'Notifications',
+              })
+        }
         aria-expanded={false}
         aria-haspopup="true"
+        onMouseEnter={() => {
+          requestNotificationRuntime();
+          void loadNotificationBellModule();
+        }}
+        onFocus={() => {
+          requestNotificationRuntime();
+          void loadNotificationBellModule();
+        }}
+        onClick={() => {
+          requestNotificationRuntime();
+          pendingOpenRef.current = true;
+          setActivated(true);
+        }}
         className={
           compact
             ? 'relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--color-01)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]'
@@ -316,49 +369,64 @@ const NotificationBellFallback = React.memo(function NotificationBellFallback({
           <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
           <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
         </svg>
+        {unreadCount > 0 && (
+          <span
+            className={`absolute inline-flex items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-none text-white shadow-sm ring-2 ring-[var(--surface-card)] ${
+              compact
+                ? '-right-0.5 -top-0.5 min-h-[16px] min-w-[16px]'
+                : '-right-1 -top-1 min-h-[18px] min-w-[18px]'
+            }`}
+          >
+            {badgeText}
+          </span>
+        )}
       </button>
     </div>
+  );
+
+  if (!activated) {
+    return fallbackButton;
+  }
+
+  return (
+    <span
+      ref={(node) => {
+        hostRef.current = node;
+        if (node && pendingOpenRef.current) {
+          window.requestAnimationFrame(triggerAutoOpen);
+        }
+      }}
+      className="inline-flex"
+    >
+      <Suspense fallback={fallbackButton}>
+        <LazyNotificationBell compact={compact} />
+      </Suspense>
+    </span>
   );
 });
 
 const Header = React.memo(function Header() {
   const { t } = useTranslation();
-  const initialAuth = useInitialAuth();
+  const viewer = useAuthViewer();
   const dispatch = useDispatch();
   const reduxUser = useSelector((state: IUserState) => state.user);
   const hydratedTokenRef = useRef<string | null>(null);
   const pathName = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
-  const { totalUnread: chatUnreadCount } = useChatMeta();
+  const chatUnreadCount = useChatTotalUnread();
   const { setTheme, resolvedTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
   const [cookies, setCookie, removeCookie] = useCookies([
     'userId',
     'userRole',
     'isLoggedIn',
-    'accessToken',
-    'ssoToken',
-    'refreshToken',
     'username',
   ]);
   const [showMenu, setShowMenu] = useState(false);
-  const [isDesktop, setIsDesktop] = useState(true);
 
-  const rawToken = cookies.accessToken || cookies.ssoToken;
-  const authToken =
-    typeof rawToken === 'string'
-      ? rawToken.trim()
-      : rawToken
-        ? String(rawToken).trim()
-        : '';
-  const isAuthenticated = mounted
-    ? Boolean(authToken)
-    : initialAuth.isAuthenticated;
-  const currentUsername = mounted
-    ? (cookies.username as string | undefined)?.trim() ||
-      decodeJwtUser(authToken)?.username ||
-      undefined
-    : initialAuth.username || undefined;
+  const mounted = viewer.mounted;
+  const authToken = viewer.token;
+  const isAuthenticated = viewer.isAuthenticated;
+  const currentUsername = viewer.username || undefined;
   const isDark = mounted && resolvedTheme === 'dark';
 
   const menuList: HeaderMobileNavItem[] = [
@@ -420,6 +488,7 @@ const Header = React.memo(function Header() {
       removeCookie('userRole', { path: '/' });
       removeCookie('username', { path: '/' });
       removeCookie('isLoggedIn', { path: '/' });
+      clearProfileSyncRecord();
       dispatch(logout());
       setShowMenu(false);
       void navigate({ to: '/login' });
@@ -434,31 +503,6 @@ const Header = React.memo(function Header() {
   const handleCloseMenu = () => {
     setShowMenu(false);
   };
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) {
-      startTransition(() => {
-        setMounted(true);
-      });
-      return;
-    }
-    const mq = window.matchMedia('(min-width: 1024px)');
-    const syncViewport = () => {
-      startTransition(() => {
-        setIsDesktop(mq.matches);
-      });
-    };
-    startTransition(() => {
-      setMounted(true);
-      setIsDesktop(mq.matches);
-    });
-    if (typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', syncViewport);
-      return () => mq.removeEventListener('change', syncViewport);
-    }
-    mq.addListener(syncViewport);
-    return () => mq.removeListener(syncViewport);
-  }, []);
 
   useEffect(() => {
     if (!showMenu || typeof document === 'undefined') return;
@@ -488,6 +532,7 @@ const Header = React.memo(function Header() {
 
     const clearStaleSession = () => {
       hydratedTokenRef.current = null;
+      clearProfileSyncRecord();
       removeCookie('accessToken', { path: '/' });
       removeCookie('ssoToken', { path: '/' });
       removeCookie('refreshToken', { path: '/' });
@@ -506,46 +551,92 @@ const Header = React.memo(function Header() {
       return;
     }
 
+    const cookieUserIdStr = hasValidV7UserId ? String(cookies.userId).trim() : '';
+    const cookieUsernameStr =
+      typeof cookies.username === 'string' ? cookies.username.trim() : '';
+    const hasIdentityCookies = Boolean(hasValidV7UserId && cookieUsernameStr);
+
     if (
-      !cookies.username ||
-      !hasValidV7UserId ||
+      hasIdentityCookies &&
+      hasFreshProfileSync(cookieUserIdStr, cookieUsernameStr, token)
+    ) {
+      hydratedTokenRef.current = token;
+      return;
+    }
+
+    if (
+      !hasIdentityCookies ||
       hydratedTokenRef.current !== token
     ) {
       let cancelled = false;
+      let idleId: number | null = null;
+      let timerId: ReturnType<typeof setTimeout> | null = null;
       hydratedTokenRef.current = token;
-      void import('@/requests/auth/loginRequest')
-        .then(({ getProfileRequest }) => getProfileRequest())
-        .then((profile) => {
-          if (cancelled) return;
-          const cookieOpts = { path: '/', maxAge: 30 * 24 * 60 * 60 };
-          startTransition(() => {
-            if (profile?.id && isUuidV7(profile.id)) {
-              setCookie('userId', profile.id, cookieOpts);
-              dispatch(login(profile.id));
-            }
-            if (profile?.username) {
-              setCookie('username', profile.username, cookieOpts);
-              dispatch(setUsername(profile.username));
-            }
-            if (profile) {
-              dispatch(
-                setProfileMeta({
-                  username: profile.username ?? null,
-                  fullName: profile.fullName ?? null,
-                  avatarImageUrl: profile.avatarImageUrl ?? null,
-                }),
-              );
+
+      const runProfileSync = () => {
+        if (cancelled) return;
+        void import('@/requests/auth/loginRequest')
+          .then(({ getProfileRequest }) => getProfileRequest())
+          .then((profile) => {
+            if (cancelled) return;
+            const cookieOpts = { path: '/', maxAge: 30 * 24 * 60 * 60 };
+            startTransition(() => {
+              if (profile?.id && isUuidV7(profile.id)) {
+                setCookie('userId', profile.id, cookieOpts);
+                dispatch(login(profile.id));
+              }
+              if (profile?.username) {
+                setCookie('username', profile.username, cookieOpts);
+                dispatch(setUsername(profile.username));
+              }
+              if (profile) {
+                dispatch(
+                  setProfileMeta({
+                    username: profile.username ?? null,
+                    fullName: profile.fullName ?? null,
+                    avatarImageUrl: profile.avatarImageUrl ?? null,
+                  }),
+                );
+                if (profile.id && isUuidV7(profile.id) && profile.username) {
+                  writeProfileSyncRecord(profile.id, profile.username, token);
+                }
+              }
+            });
+          })
+          .catch((error: unknown) => {
+            if (cancelled) return;
+            if (isUnauthorizedError(error)) {
+              clearStaleSession();
             }
           });
-        })
-        .catch((error: unknown) => {
-          if (cancelled) return;
-          if (isUnauthorizedError(error)) {
-            clearStaleSession();
-          }
-        });
+      };
+
+      if (!hasIdentityCookies || typeof window === 'undefined') {
+        runProfileSync();
+      } else {
+        // Identity cookies are already valid; defer optional avatar/name sync past first paint
+        const win = window as Window & {
+          requestIdleCallback?: (
+            cb: IdleRequestCallback,
+            opts?: IdleRequestOptions,
+          ) => number;
+          cancelIdleCallback?: (id: number) => void;
+        };
+        if (typeof win.requestIdleCallback === 'function') {
+          idleId = win.requestIdleCallback(runProfileSync, { timeout: 2500 });
+        } else {
+          timerId = setTimeout(runProfileSync, 1500);
+        }
+      }
+
       return () => {
         cancelled = true;
+        if (idleId !== null && typeof window !== 'undefined') {
+          (
+            window as Window & { cancelIdleCallback?: (id: number) => void }
+          ).cancelIdleCallback?.(idleId);
+        }
+        if (timerId !== null) clearTimeout(timerId);
       };
     }
   }, [
@@ -631,13 +722,7 @@ const Header = React.memo(function Header() {
                       </span>
                     )}
                   </Link>
-                  {mounted && isDesktop ? (
-                    <Suspense fallback={<NotificationBellFallback compact />}>
-                      <LazyNotificationBell compact />
-                    </Suspense>
-                  ) : (
-                    <NotificationBellFallback compact />
-                  )}
+                  <DeferredNotificationBell compact />
                   <span
                     aria-hidden="true"
                     className="mx-0.5 h-4 w-px bg-[var(--border-subtle)]"
@@ -772,13 +857,7 @@ const Header = React.memo(function Header() {
                     </span>
                   )}
                 </Link>
-                {mounted && !isDesktop ? (
-                  <Suspense fallback={<NotificationBellFallback />}>
-                    <LazyNotificationBell />
-                  </Suspense>
-                ) : (
-                  <NotificationBellFallback />
-                )}
+                <DeferredNotificationBell />
               </>
             )}
 

@@ -1,6 +1,8 @@
 import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
 
+import { useImeCompositionGuard } from '@/hooks/useImeCompositionGuard';
+
 import { getCategoriesRequest } from '@/requests/common/categories';
 
 import { normalizeCategories } from './helpers';
@@ -13,6 +15,8 @@ export function usePostCategoryPicker(
   const [category, setCategory] = useState<string>('');
   const [categoryMenu, setCategoryMenu] = useState<string[]>([]);
   const [categoryDisable, setCategoryDisable] = useState(false);
+  const { onCompositionStart, onCompositionEnd, isImeEnterGuarded } =
+    useImeCompositionGuard({ trackDocumentComposition: true });
 
   useEffect(() => {
     setCategoryDisable(sharedMeta.categoryList.length >= MAX_POST_CATEGORIES);
@@ -91,6 +95,9 @@ export function usePostCategoryPicker(
   const handleCategoryKeyDown = (
     event: React.KeyboardEvent<HTMLInputElement>,
   ) => {
+    if (isImeEnterGuarded(event)) {
+      return;
+    }
     if (event.key === 'Enter' && category.trim()) {
       event.preventDefault();
       handleAddCurrentCategory();
@@ -115,6 +122,8 @@ export function usePostCategoryPicker(
     handleAddItemCategoryMenu,
     handleAddCurrentCategory,
     handleCategoryKeyDown,
+    onCategoryCompositionStart: onCompositionStart,
+    onCategoryCompositionEnd: onCompositionEnd,
     deleteCategory,
     resetCategoryInput,
   };

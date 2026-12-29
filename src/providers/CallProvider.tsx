@@ -3,191 +3,273 @@
 import React, {
   createContext,
   lazy,
+  startTransition,
   Suspense,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 
-import { ensureLocaleLoaded } from '@/lib/i18n/loader';
+import { useAuthViewer } from '@/hooks/useAuthViewer';
 
-import { useChatMeta } from '@/providers/ChatProvider';
-import { ensureRoutesExtraStylesheetLoaded } from '@/styles/stylesheet-loader';
-
+import {
+  type CallExternalStore,
+  createCallExternalStore,
+} from '@/providers/call/callExternalStore';
 import type {
-  CallDeviceKind,
-  CallType,
-  IActiveCallSession,
-  IChatCall,
-} from '@/types/model/call';
+  ICallActionsContextValue,
+  ICallContextValue,
+  ICallDirectoryContextValue,
+  ICallSessionContextValue,
+} from '@/providers/call/types';
+import { useChatRuntimeActive } from '@/providers/ChatProvider';
 
-export interface ICallDirectoryContextValue {
-  activeCallsByConversation: Record<string, IChatCall>;
-  incomingCall: IChatCall | null;
-  activeSessionCallId: string | null;
-  activeSessionConversationId: string | null;
-  activeSessionMinimized: boolean;
-  isBusyStarting: boolean;
-  callNotice: string | null;
-}
+export type {
+  ICallActionsContextValue,
+  ICallContextValue,
+  ICallDirectoryContextValue,
+  ICallSessionContextValue,
+};
 
-export interface ICallSessionContextValue {
-  activeSession: IActiveCallSession | null;
-}
+const CallExternalStoreContext = createContext<CallExternalStore | null>(null);
 
-export interface ICallActionsContextValue {
-  startCall: (conversationId: string, callType: CallType) => Promise<void>;
-  joinCall: (
-    call: IChatCall,
-    opts?: { initialVideo?: boolean },
-  ) => Promise<void>;
-  acceptIncomingCall: (mode: CallType) => Promise<void>;
-  declineIncomingCall: () => Promise<void>;
-  leaveCall: () => Promise<void>;
-  endCallForAll: () => Promise<void>;
-  toggleMic: () => Promise<void>;
-  toggleCam: () => Promise<void>;
-  toggleScreenShare: () => Promise<void>;
-  switchDevice: (kind: CallDeviceKind, deviceId: string) => Promise<void>;
-  refreshDevices: () => Promise<void>;
-  resumeAudioPlayback: () => Promise<void>;
-  setMinimized: (minimized: boolean) => void;
-  clearCallNotice: () => void;
-  clearSessionWarning: () => void;
-  dismissErrorSession: () => void;
-  retryErrorSession: () => Promise<void>;
-  canEndCallForAll: (call: IChatCall) => boolean;
-  refreshActiveCalls: () => Promise<void>;
-}
-
-export type ICallContextValue = ICallDirectoryContextValue &
-  ICallSessionContextValue &
-  ICallActionsContextValue;
-
-const CallDirectoryContext = createContext<ICallDirectoryContextValue | null>(
-  null,
+const LazyCallSignalingBridge = lazy(
+  () => import('@/providers/call/CallSignalingBridge'),
 );
-const CallSessionContext = createContext<ICallSessionContextValue | null>(null);
-const CallActionsContext = createContext<ICallActionsContextValue | null>(null);
-
-const LazyCallRuntime = lazy(async () => {
-  const [mod] = await Promise.all([
-    import('@/providers/CallProviderImpl'),
-    ensureLocaleLoaded(),
-    ensureRoutesExtraStylesheetLoaded(),
-  ]);
-  return mod;
-});
+const LazyCallRuntime = lazy(() => import('@/providers/CallProviderImpl'));
 
 const NOOP = () => {};
 const NOOP_ASYNC = async (): Promise<void> => {};
 const RETURN_FALSE = () => false;
 
-const FALLBACK_DIRECTORY: ICallDirectoryContextValue = {
-  activeCallsByConversation: {},
-  incomingCall: null,
-  activeSessionCallId: null,
-  activeSessionConversationId: null,
-  activeSessionMinimized: false,
-  isBusyStarting: false,
-  callNotice: null,
-};
+function CallSessionRuntimeGate({
+  store,
+  eagerRequested,
+  dismissedIncomingIdsRef,
+  refreshActiveCallsRef,
+}: {
+  store: CallExternalStore;
+  eagerRequested: boolean;
+  dismissedIncomingIdsRef: React.MutableRefObject<Set<string>>;
+  refreshActiveCallsRef: React.MutableRefObject<() => Promise<void>>;
+}) {
+  const subscribeOverlay = useCallback(
+    (onStoreChange: () => void) => store.subscribe('overlay', onStoreChange),
+    [store],
+  );
+  const hasOverlay = useSyncExternalStore(
+    subscribeOverlay,
+    store.getHasOverlaySnapshot,
+    store.getHasOverlaySnapshot,
+  );
 
-const FALLBACK_SESSION: ICallSessionContextValue = {
-  activeSession: null,
-};
+  if (!hasOverlay && !eagerRequested) {
+    return null;
+  }
 
-const FALLBACK_ACTIONS: ICallActionsContextValue = {
-  startCall: NOOP_ASYNC,
-  joinCall: NOOP_ASYNC,
-  acceptIncomingCall: NOOP_ASYNC,
-  declineIncomingCall: NOOP_ASYNC,
-  leaveCall: NOOP_ASYNC,
-  endCallForAll: NOOP_ASYNC,
-  toggleMic: NOOP_ASYNC,
-  toggleCam: NOOP_ASYNC,
-  toggleScreenShare: NOOP_ASYNC,
-  switchDevice: NOOP_ASYNC,
-  refreshDevices: NOOP_ASYNC,
-  resumeAudioPlayback: NOOP_ASYNC,
-  setMinimized: NOOP,
-  clearCallNotice: NOOP,
-  clearSessionWarning: NOOP,
-  dismissErrorSession: NOOP,
-  retryErrorSession: NOOP_ASYNC,
-  canEndCallForAll: RETURN_FALSE,
-  refreshActiveCalls: NOOP_ASYNC,
-};
+  return (
+    <Suspense fallback={null}>
+      <LazyCallRuntime
+        store={store}
+        dismissedIncomingIdsRef={dismissedIncomingIdsRef}
+        refreshActiveCallsRef={refreshActiveCallsRef}
+      />
+    </Suspense>
+  );
+}
 
 export function CallProvider({ children }: { children: React.ReactNode }) {
-  const { mounted, isAuthenticated } = useChatMeta();
-  const shouldActivate = mounted && isAuthenticated;
+  const viewer = useAuthViewer();
+  const chatRuntimeActive = useChatRuntimeActive();
+  const shouldActivate = viewer.mounted && viewer.isAuthenticated;
+  const [eagerSessionRequested, setEagerSessionRequested] = useState(false);
 
-  const [liveDirectory, setLiveDirectory] =
-    useState<ICallDirectoryContextValue | null>(null);
-  const [liveSession, setLiveSession] =
-    useState<ICallSessionContextValue | null>(null);
-  const [liveActions, setLiveActions] =
-    useState<ICallActionsContextValue | null>(null);
+  const dismissedIncomingIdsRef = useRef<Set<string>>(new Set());
+  const refreshActiveCallsRef = useRef<() => Promise<void>>(NOOP_ASYNC);
+  const liveActionsRef = useRef<ICallActionsContextValue | null>(null);
+  const pendingResolversRef = useRef<
+    Array<(actions: ICallActionsContextValue) => void>
+  >([]);
+
+  const handleRefreshReady = useCallback((fn: () => Promise<void>) => {
+    refreshActiveCallsRef.current = fn;
+  }, []);
+
+  const waitForLiveActions =
+    useCallback((): Promise<ICallActionsContextValue | null> => {
+      if (liveActionsRef.current) {
+        return Promise.resolve(liveActionsRef.current);
+      }
+      startTransition(() => {
+        setEagerSessionRequested(true);
+      });
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => resolve(liveActionsRef.current), 5000);
+        pendingResolversRef.current.push((actions) => {
+          clearTimeout(timer);
+          resolve(actions);
+        });
+      });
+    }, []);
+
+  const fallbackActions = useMemo<ICallActionsContextValue>(
+    () => ({
+      startCall: async (conversationId, callType) => {
+        const actions = await waitForLiveActions();
+        await actions?.startCall(conversationId, callType);
+      },
+      joinCall: async (call, opts) => {
+        const actions = await waitForLiveActions();
+        await actions?.joinCall(call, opts);
+      },
+      acceptIncomingCall: async (mode) => {
+        const actions = await waitForLiveActions();
+        await actions?.acceptIncomingCall(mode);
+      },
+      declineIncomingCall: async () => {
+        const actions = await waitForLiveActions();
+        await actions?.declineIncomingCall();
+      },
+      leaveCall: NOOP_ASYNC,
+      endCallForAll: NOOP_ASYNC,
+      toggleMic: NOOP_ASYNC,
+      toggleCam: NOOP_ASYNC,
+      toggleScreenShare: NOOP_ASYNC,
+      switchDevice: NOOP_ASYNC,
+      refreshDevices: NOOP_ASYNC,
+      resumeAudioPlayback: NOOP_ASYNC,
+      setMinimized: NOOP,
+      clearCallNotice: NOOP,
+      clearSessionWarning: NOOP,
+      dismissErrorSession: NOOP,
+      retryErrorSession: NOOP_ASYNC,
+      canEndCallForAll: RETURN_FALSE,
+      refreshActiveCalls: () => refreshActiveCallsRef.current(),
+    }),
+    [waitForLiveActions],
+  );
+
+  const [store] = useState<CallExternalStore>(() =>
+    createCallExternalStore(fallbackActions),
+  );
+
+  useEffect(() => {
+    return store.subscribe('actions', () => {
+      const current = store.getActionsSnapshot();
+      if (current !== fallbackActions) {
+        liveActionsRef.current = current;
+        if (pendingResolversRef.current.length > 0) {
+          const resolvers = pendingResolversRef.current;
+          pendingResolversRef.current = [];
+          for (const resolve of resolvers) {
+            resolve(current);
+          }
+        }
+      } else {
+        liveActionsRef.current = null;
+      }
+    });
+  }, [store, fallbackActions]);
 
   useEffect(() => {
     if (!shouldActivate) {
-      setLiveDirectory(null);
-      setLiveSession(null);
-      setLiveActions(null);
+      liveActionsRef.current = null;
+      refreshActiveCallsRef.current = NOOP_ASYNC;
+      dismissedIncomingIdsRef.current.clear();
+      store.reset(fallbackActions);
+      setEagerSessionRequested(false);
     }
-  }, [shouldActivate]);
+  }, [shouldActivate, store, fallbackActions]);
 
-  const activeDirectory =
-    shouldActivate && liveDirectory ? liveDirectory : FALLBACK_DIRECTORY;
-  const activeSession =
-    shouldActivate && liveSession ? liveSession : FALLBACK_SESSION;
-  const activeActions =
-    shouldActivate && liveActions ? liveActions : FALLBACK_ACTIONS;
+  const signalingActive =
+    shouldActivate && (chatRuntimeActive || eagerSessionRequested);
 
   return (
-    <CallActionsContext.Provider value={activeActions}>
-      <CallDirectoryContext.Provider value={activeDirectory}>
-        <CallSessionContext.Provider value={activeSession}>
-          {children}
-          {shouldActivate && (
-            <Suspense fallback={null}>
-              <LazyCallRuntime
-                onDirectory={setLiveDirectory}
-                onSession={setLiveSession}
-                onActions={setLiveActions}
-              />
-            </Suspense>
-          )}
-        </CallSessionContext.Provider>
-      </CallDirectoryContext.Provider>
-    </CallActionsContext.Provider>
+    <CallExternalStoreContext.Provider value={store}>
+      {children}
+      {signalingActive && (
+        <>
+          <Suspense fallback={null}>
+            <LazyCallSignalingBridge
+              store={store}
+              dismissedIncomingIdsRef={dismissedIncomingIdsRef}
+              onRefreshHandleReady={handleRefreshReady}
+            />
+          </Suspense>
+          <CallSessionRuntimeGate
+            store={store}
+            eagerRequested={eagerSessionRequested}
+            dismissedIncomingIdsRef={dismissedIncomingIdsRef}
+            refreshActiveCallsRef={refreshActiveCallsRef}
+          />
+        </>
+      )}
+    </CallExternalStoreContext.Provider>
+  );
+}
+
+function useCallExternalStore(): CallExternalStore {
+  const store = useContext(CallExternalStoreContext);
+  if (!store) {
+    throw new Error('useCall hooks must be used within a CallProvider');
+  }
+  return store;
+}
+
+export function useHasCallOverlay(): boolean {
+  const store = useCallExternalStore();
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => store.subscribe('overlay', onStoreChange),
+    [store],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    store.getHasOverlaySnapshot,
+    store.getHasOverlaySnapshot,
   );
 }
 
 export function useCallDirectory(): ICallDirectoryContextValue {
-  const ctx = useContext(CallDirectoryContext);
-  if (!ctx) {
-    throw new Error('useCallDirectory must be used within a CallProvider');
-  }
-  return ctx;
+  const store = useCallExternalStore();
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => store.subscribe('directory', onStoreChange),
+    [store],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    store.getDirectorySnapshot,
+    store.getDirectorySnapshot,
+  );
 }
 
 export function useCallSession(): ICallSessionContextValue {
-  const ctx = useContext(CallSessionContext);
-  if (!ctx) {
-    throw new Error('useCallSession must be used within a CallProvider');
-  }
-  return ctx;
+  const store = useCallExternalStore();
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => store.subscribe('session', onStoreChange),
+    [store],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    store.getSessionSnapshot,
+    store.getSessionSnapshot,
+  );
 }
 
 export function useCallActions(): ICallActionsContextValue {
-  const ctx = useContext(CallActionsContext);
-  if (!ctx) {
-    throw new Error('useCallActions must be used within a CallProvider');
-  }
-  return ctx;
+  const store = useCallExternalStore();
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => store.subscribe('actions', onStoreChange),
+    [store],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    store.getActionsSnapshot,
+    store.getActionsSnapshot,
+  );
 }
 
 export function useCall(): ICallContextValue {

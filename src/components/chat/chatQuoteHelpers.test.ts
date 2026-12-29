@@ -9,6 +9,8 @@ import {
   isPreviewableChatImageFile,
   isPreviewableChatVideoFile,
   resolveReplySenderDisplayName,
+  shouldAllowSwipeToQuote,
+  SWIPE_LEFT_EDGE_GUARD_PX,
   SWIPE_QUOTE_MAX_OFFSET_PX,
   SWIPE_QUOTE_THRESHOLD_PX,
 } from '@/components/chat/chatQuoteHelpers';
@@ -80,6 +82,8 @@ describe('chatQuoteHelpers', () => {
     assert.ok(pastThreshold < 80);
 
     assert.equal(computeSwipeQuoteOffset(300), SWIPE_QUOTE_MAX_OFFSET_PX);
+    assert.equal(shouldAllowSwipeToQuote(SWIPE_LEFT_EDGE_GUARD_PX - 1), false);
+    assert.equal(shouldAllowSwipeToQuote(SWIPE_LEFT_EDGE_GUARD_PX), true);
   });
 
   it('builds a reply preview with hydrated group nickname and attachment metadata', () => {

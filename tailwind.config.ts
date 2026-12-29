@@ -3,7 +3,29 @@ const defaultTheme = require('tailwindcss/defaultTheme');
 
 const config = {
   darkMode: ['class'],
-  content: ['./src/**/*.{ts,tsx}'],
+  content: [
+    './src/**/*.{ts,tsx}',
+    '!./src/**/*.test.{ts,tsx}',
+    '!./src/routes/__root.tsx',
+    '!./src/routes/index.tsx',
+    '!./src/layouts/**/*.{ts,tsx}',
+    '!./src/templates/Header.tsx',
+    '!./src/templates/HeaderMobileDrawer.tsx',
+    '!./src/templates/Footer.tsx',
+    '!./src/components/pages/HomeClient.tsx',
+    '!./src/components/pages/BlogDetailClient.tsx',
+    '!./src/components/pages/BlogDetailPending.tsx',
+    '!./src/components/post-blog.tsx',
+    '!./src/components/base/BaseTab.tsx',
+    '!./src/components/brand/**/*.{ts,tsx}',
+    '!./src/components/ui/button.tsx',
+    '!./src/components/ui/pagination*.{ts,tsx}',
+    '!./src/components/ui/skeleton.tsx',
+    '!./src/components/chat/PostShareActions.tsx',
+    '!./src/components/chat/ChatAvatar.tsx',
+    '!./src/components/share/**/*.{ts,tsx}',
+    '!./src/components/WinterSnowfall.tsx',
+  ],
   prefix: '',
   theme: {
     container: {

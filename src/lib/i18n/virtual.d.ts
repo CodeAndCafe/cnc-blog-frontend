@@ -13,6 +13,12 @@ declare module 'virtual:i18n-ssr-resources' {
   export default resources;
 }
 
+declare module 'virtual:about-ssr-copy' {
+  import type { AboutLocale, IAboutCopy } from '@/lib/about/team-data';
+  const aboutSsrCopy: Partial<Record<AboutLocale, IAboutCopy>>;
+  export default aboutSsrCopy;
+}
+
 declare module 'virtual:theme-preset-boot-map' {
   const bootMap: {
     keys: readonly string[];

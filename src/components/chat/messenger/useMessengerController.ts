@@ -1,16 +1,8 @@
 'use client';
 
 import { useLocation, useNavigate } from '@tanstack/react-router';
-import React, {
-  startTransition,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { isOptimisticChatMessageId } from '@/lib/chat-stickers';
 import { useTranslation } from '@/lib/i18n/engine';
 import {
   useChatKeyboardScroll,
@@ -18,26 +10,36 @@ import {
 } from '@/hooks/useChatKeyboardScroll';
 
 import { type ChatComposerHandle } from '@/components/chat/ChatComposer';
-import {
-  formatDirectPresenceLabel,
-  getConversationDisplayTitle,
-  getGroupPresenceSubtitle,
-  resolveUserPresence,
-} from '@/components/chat/chatHelpers';
 import { useQuoteJumpHighlight } from '@/components/chat/ChatMessageQuote';
 import { useMessageReactionLongPress } from '@/components/chat/ChatMessageReactions';
 import { buildChatReplyPreview } from '@/components/chat/chatQuoteHelpers';
 import { type MessengerFilter } from '@/components/chat/messenger/MessengerSidebar';
+import {
+  CHAT_DESKTOP_MEDIA_QUERY,
+  CHAT_WIDE_BREAKPOINT_PX,
+  useMediaQueryMatch,
+} from '@/components/chat/shared/chatBreakpoints';
+import { isOptimisticChatMessageId } from '@/components/chat/shared/stickerLite';
+import { useChatFileDrop } from '@/components/chat/shared/useChatFileDrop';
+import {
+  filterChatConversations,
+  useDebouncedChatUserSearch,
+} from '@/components/chat/shared/useDebouncedChatUserSearch';
+import { useSharedMinuteClock } from '@/components/chat/shared/useSharedClock';
+import { useTemporaryNotice } from '@/components/chat/shared/useTemporaryNotice';
 
 import { useCallActions, useCallDirectory } from '@/providers/CallProvider';
-import { useChat } from '@/providers/ChatProvider';
-import { isChatMediaAttachment, searchChatUsersRequest } from '@/requests/chat';
+import {
+  useChatActions,
+  useChatConversations,
+  useChatMessagesState,
+} from '@/providers/ChatProvider';
+import { isChatMediaAttachment } from '@/requests/chat';
 import { isApiError } from '@/utils/error';
 
 import type {
   IChatAttachment,
   IChatMessage,
-  IChatUserDirectory,
   ISharedPostPreview,
 } from '@/types/model/chat';
 
@@ -69,17 +71,25 @@ export function useMessengerController() {
     sessionVersion,
     totalUnread,
     isConnected,
-    presenceByUserId,
-    messagesByConversation,
-    loadingMessagesByConversation,
     activeConversationId,
     activeConversation,
     chatNotice,
+  } = useChatConversations();
+  const {
+    messagesByConversation,
+    loadingMessagesByConversation,
+    messagePaginationByConversation,
+  } = useChatMessagesState();
+  const {
     showChatNotice,
     clearChatNotice,
     setActiveConversationId,
     refreshConversations,
     loadMessages,
+    loadOlderMessages,
+    loadMessagesAround,
+    retryFailedMessage,
+    dismissFailedMessage,
     sendMessage,
     sendStickerMessage,
     sendAttachmentsMessage,
@@ -87,17 +97,13 @@ export function useMessengerController() {
     markRead,
     openDirectChat,
     createGroup,
-  } = useChat();
+  } = useChatActions();
 
   const [filter, setFilter] = useState<MessengerFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [directoryUsers, setDirectoryUsers] = useState<IChatUserDirectory[]>(
-    [],
-  );
-  const [searchingUsers, setSearchingUsers] = useState(false);
   const [showInfoPane, setShowInfoPane] = useState(true);
   const [mobileShowInfo, setMobileShowInfo] = useState(false);
-  const [isDesktop, setIsDesktop] = useState(false);
+  const isDesktop = useMediaQueryMatch(CHAT_DESKTOP_MEDIA_QUERY, false);
   const [mobileShowThread, setMobileShowThread] = useState(() =>
     Boolean(queryConversationId),
   );
@@ -106,11 +112,25 @@ export function useMessengerController() {
 
   const [showCreateGroupPanel, setShowCreateGroupPanel] = useState(false);
   const [showAddMembers, setShowAddMembers] = useState(false);
-  const [memberFeedback, setMemberFeedback] = useState('');
-  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [infoLightboxIndex, setInfoLightboxIndex] = useState<number | null>(
     null,
   );
+
+  const nowMs = useSharedMinuteClock(true);
+
+  const {
+    notice: memberFeedback,
+    setNotice: setMemberFeedback,
+    showNotice: showTempMemberFeedback,
+  } = useTemporaryNotice(activeConversationId);
+
+  const composerHandleRef = useRef<ChatComposerHandle | null>(null);
+
+  const { isDraggingFiles, dragHandlers } = useChatFileDrop({
+    enabled: Boolean(activeConversation),
+    resetKey: activeConversationId,
+    onDropFiles: (files) => composerHandleRef.current?.addFiles(files),
+  });
 
   const {
     activeReactionMsgId,
@@ -122,12 +142,18 @@ export function useMessengerController() {
     getMessageGestureProps,
   } = useMessageReactionLongPress(activeConversationId);
 
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const handleLoadAroundQuoted = useCallback(
+    async (messageId: string) => {
+      if (!activeConversationId) return false;
+      return loadMessagesAround(activeConversationId, messageId);
+    },
+    [activeConversationId, loadMessagesAround],
+  );
 
-  const composerHandleRef = useRef<ChatComposerHandle | null>(null);
   const { highlightedMessageId, jumpToQuotedMessage } = useQuoteJumpHighlight({
     scrollContainerSelector: '[data-chat-messages-scroll="messenger"]',
     resetKey: activeConversationId,
+    loadAroundMessage: handleLoadAroundQuoted,
     onNotFound: () =>
       showChatNotice(tRef.current('chat.quotedMessageNotInView')),
   });
@@ -142,20 +168,16 @@ export function useMessengerController() {
     [activeConversation],
   );
 
-  const dragDepthRef = useRef<number>(0);
-  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isDesktopRef = useRef(false);
+  const isDesktopRef = useRef(isDesktop);
+  isDesktopRef.current = isDesktop;
   const conversationsRef = useRef(conversations);
+  conversationsRef.current = conversations;
   const activeConversationIdRef = useRef(activeConversationId);
   activeConversationIdRef.current = activeConversationId;
   const dismissingQueryRef = useRef<string | null>(null);
   const autoRetriedErrorRef = useRef(false);
   const mobileViewport = useMobileVisualViewport(!isDesktop);
   const isKeyboardOverlay = Boolean(mobileViewport?.isKeyboardOverlay);
-
-  useEffect(() => {
-    conversationsRef.current = conversations;
-  }, [conversations]);
 
   // Auto-retry loading conversations once when entering Messenger if a previous load failed
   useEffect(() => {
@@ -180,53 +202,6 @@ export function useMessengerController() {
     refreshConversations,
   ]);
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(min-width: 768px)');
-    const syncDesktop = () => {
-      isDesktopRef.current = mq.matches;
-      startTransition(() => {
-        setIsDesktop(mq.matches);
-      });
-    };
-    syncDesktop();
-    window.addEventListener('resize', syncDesktop);
-    if (typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', syncDesktop);
-      return () => {
-        window.removeEventListener('resize', syncDesktop);
-        mq.removeEventListener('change', syncDesktop);
-      };
-    }
-    mq.addListener(syncDesktop);
-    return () => {
-      window.removeEventListener('resize', syncDesktop);
-      mq.removeListener(syncDesktop);
-    };
-  }, []);
-
-  // Only tick 60s relative-time clock while the Messenger tab is visible
-  useEffect(() => {
-    const interval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      setNowMs(Date.now());
-    }, 60_000);
-    const handleVisibility = () => {
-      if (typeof document !== 'undefined' && !document.hidden) {
-        setNowMs(Date.now());
-      }
-    };
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', handleVisibility);
-    }
-    return () => {
-      clearInterval(interval);
-      if (typeof document !== 'undefined') {
-        document.removeEventListener('visibilitychange', handleVisibility);
-      }
-    };
-  }, []);
-
   // Return to conversation list on mobile when navigating back to /messenger (no ?c=)
   useEffect(() => {
     if (!queryConversationId && !isDesktop) {
@@ -235,8 +210,6 @@ export function useMessengerController() {
   }, [queryConversationId, isDesktop]);
 
   // Sync ?c=<conversationId> into activeConversationId and resolve gracefully.
-  // Intentionally omits activeConversationId from deps so clicking another conversation
-  // never snaps back to the old ?c= value while async navigate() settles.
   useEffect(() => {
     if (!mounted || !isAuthenticated) return;
 
@@ -345,43 +318,20 @@ export function useMessengerController() {
     loadMessages,
   ]);
 
-  // Reset add-members picker & mobile info drawer when switching conversations
   useEffect(() => {
     setShowAddMembers(false);
     setMobileShowInfo(false);
-    setMemberFeedback('');
     setInfoLightboxIndex(null);
-    setIsDraggingFiles(false);
-    dragDepthRef.current = 0;
-    if (feedbackTimerRef.current) {
-      clearTimeout(feedbackTimerRef.current);
-      feedbackTimerRef.current = null;
-    }
   }, [activeConversationId]);
-
-  useEffect(() => {
-    return () => {
-      if (feedbackTimerRef.current) {
-        clearTimeout(feedbackTimerRef.current);
-      }
-    };
-  }, []);
-
-  const showTempMemberFeedback = useCallback((message: string) => {
-    if (feedbackTimerRef.current) {
-      clearTimeout(feedbackTimerRef.current);
-    }
-    setMemberFeedback(message);
-    feedbackTimerRef.current = setTimeout(() => {
-      setMemberFeedback('');
-      feedbackTimerRef.current = null;
-    }, 3500);
-  }, []);
 
   const activeMessages = useMemo(() => {
     if (!activeConversationId) return [];
     return messagesByConversation[activeConversationId] || [];
   }, [messagesByConversation, activeConversationId]);
+
+  const activePagination = activeConversationId
+    ? messagePaginationByConversation[activeConversationId]
+    : undefined;
 
   const isLoadingActiveMessages = Boolean(
     activeConversationId &&
@@ -389,14 +339,12 @@ export function useMessengerController() {
       activeMessages.length === 0,
   );
 
-  // Load messages when activeConversationId changes
   useEffect(() => {
     if (isAuthenticated && activeConversationId) {
       void loadMessages(activeConversationId);
     }
   }, [isAuthenticated, activeConversationId, loadMessages]);
 
-  // Auto-mark-read active conversation ONLY when thread pane is visible
   useEffect(() => {
     if (
       isAuthenticated &&
@@ -417,6 +365,8 @@ export function useMessengerController() {
     markRead,
   ]);
 
+  const firstActiveMessage =
+    activeMessages.length > 0 ? activeMessages[0] : null;
   const lastActiveMessage =
     activeMessages.length > 0
       ? activeMessages[activeMessages.length - 1]
@@ -426,78 +376,51 @@ export function useMessengerController() {
       isOptimisticChatMessageId(lastActiveMessage?.id),
   );
 
+  const handleLoadOlder = useCallback(() => {
+    if (!activeConversationId) return;
+    if (!activePagination?.hasMore || activePagination.loadingOlder) return;
+    void loadOlderMessages(activeConversationId);
+  }, [activeConversationId, activePagination, loadOlderMessages]);
+
   const {
     containerRef: messagesContainerRef,
     handleScroll: handleMessagesScroll,
     handleComposerFocus,
     pinToBottomOnSend,
     pinToBottomOnTrayOpen,
+    jumpToLatest,
+    isScrolledUp,
+    unreadNewCount,
   } = useChatKeyboardScroll({
     conversationId: activeConversationId,
     isVisible: Boolean(activeConversation) && (isDesktop || mobileShowThread),
     messageCount: activeMessages.length,
+    firstMessageId:
+      firstActiveMessage?.clientKey || firstActiveMessage?.id || null,
     lastMessageId:
       lastActiveMessage?.clientKey || lastActiveMessage?.id || null,
     isLastMessageOwn,
+    onReachTop: handleLoadOlder,
   });
 
-  // Search directory users for starting new 1-on-1 DMs
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    const trimmed = searchQuery.trim();
-    if (!trimmed) {
-      setDirectoryUsers([]);
-      setSearchingUsers(false);
-      return;
-    }
+  const {
+    users: directoryUsers,
+    loading: searchingUsers,
+    clearUsers: clearDirectoryUsers,
+  } = useDebouncedChatUserSearch({
+    enabled: isAuthenticated,
+    query: searchQuery,
+    limit: 20,
+    debounceMs: 240,
+    allowEmptyQuery: false,
+    excludeUserIds: currentUserId,
+  });
 
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setSearchingUsers(true);
-      try {
-        const res = await searchChatUsersRequest(trimmed, 20);
-        if (!cancelled) {
-          const users = Array.isArray(res?.users) ? res.users : [];
-          setDirectoryUsers(users.filter((u) => u.id !== currentUserId));
-        }
-      } catch {
-        if (!cancelled) setDirectoryUsers([]);
-      } finally {
-        if (!cancelled) setSearchingUsers(false);
-      }
-    }, 240);
+  const filteredConversations = useMemo(
+    () => filterChatConversations(conversations, filter, searchQuery, t),
+    [conversations, filter, searchQuery, t],
+  );
 
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [isAuthenticated, searchQuery, currentUserId]);
-
-  const filteredConversations = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return conversations.filter((conv) => {
-      if (filter === 'group' && conv.kind !== 'group') return false;
-      if (filter === 'unread' && (conv.unreadCount || 0) <= 0) return false;
-      if (!q) return true;
-      const title = getConversationDisplayTitle(conv, t).toLowerCase();
-      const username = (conv.peerUser?.username || '').toLowerCase();
-      const preview = (conv.lastMessagePreview || '').toLowerCase();
-      const memberMatch = (conv.members || []).some(
-        (m) =>
-          (m.nickname || '').toLowerCase().includes(q) ||
-          (m.fullName || '').toLowerCase().includes(q) ||
-          (m.username || '').toLowerCase().includes(q),
-      );
-      return (
-        title.includes(q) ||
-        username.includes(q) ||
-        preview.includes(q) ||
-        memberMatch
-      );
-    });
-  }, [conversations, filter, searchQuery, t]);
-
-  // Shared media & files extracted from active thread messages
   const { sharedMediaInThread, sharedFilesInThread } = useMemo(() => {
     const seenIds = new Set<string>();
     const media: IChatAttachment[] = [];
@@ -518,7 +441,6 @@ export function useMessengerController() {
     return { sharedMediaInThread: media, sharedFilesInThread: files };
   }, [activeMessages]);
 
-  // Shared posts extracted from active thread messages
   const sharedPostsInThread = useMemo<ISharedPostPreview[]>(() => {
     const seen = new Set<string>();
     const list: ISharedPostPreview[] = [];
@@ -569,7 +491,7 @@ export function useMessengerController() {
         dismissingQueryRef.current = null;
         setQueryNotice(null);
         setSearchQuery('');
-        setDirectoryUsers([]);
+        clearDirectoryUsers();
         setMobileShowThread(true);
         void navigate({
           to: '/messenger',
@@ -600,84 +522,29 @@ export function useMessengerController() {
     });
   };
 
-  useEffect(() => {
-    if (!mobileShowInfo || infoLightboxIndex !== null) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) {
-        setMobileShowInfo(false);
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [mobileShowInfo, infoLightboxIndex]);
-
-  const handleThreadDragEnter = (e: React.DragEvent<HTMLElement>) => {
-    if (!activeConversation) return;
-    if (!Array.from(e.dataTransfer?.types || []).includes('Files')) return;
-    e.preventDefault();
-    dragDepthRef.current += 1;
-    setIsDraggingFiles(true);
-  };
-
-  const handleThreadDragOver = (e: React.DragEvent<HTMLElement>) => {
-    if (!activeConversation) return;
-    if (!Array.from(e.dataTransfer?.types || []).includes('Files')) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'copy';
-  };
-
-  const handleThreadDragLeave = (e: React.DragEvent<HTMLElement>) => {
-    if (!activeConversation) return;
-    if (!Array.from(e.dataTransfer?.types || []).includes('Files')) return;
-    e.preventDefault();
-    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
-    if (dragDepthRef.current === 0) {
-      setIsDraggingFiles(false);
-    }
-  };
-
-  const handleThreadDrop = (e: React.DragEvent<HTMLElement>) => {
-    if (!activeConversation) return;
-    e.preventDefault();
-    dragDepthRef.current = 0;
-    setIsDraggingFiles(false);
-    const files = e.dataTransfer?.files ? Array.from(e.dataTransfer.files) : [];
-    if (files.length > 0) {
-      composerHandleRef.current?.addFiles(files);
-    }
-  };
-
-  const handleOpenAddMembers = () => {
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+  const handleOpenAddMembers = useCallback(() => {
+    if (
+      typeof window !== 'undefined' &&
+      window.innerWidth < CHAT_WIDE_BREAKPOINT_PX
+    ) {
       setMobileShowInfo(true);
     } else {
       setShowInfoPane(true);
     }
     setShowAddMembers(true);
-  };
+  }, []);
 
-  const handleLoginRedirect = (redirectTarget: string) => {
-    void navigate({
-      to: '/login',
-      search: { redirect: redirectTarget },
-    });
-  };
+  const handleLoginRedirect = useCallback(
+    (redirectTarget: string) => {
+      void navigate({
+        to: '/login',
+        search: { redirect: redirectTarget },
+      });
+    },
+    [navigate],
+  );
 
   const peerUsername = activeConversation?.peerUser?.username || '';
-  const activePeerPresence =
-    activeConversation?.kind === 'direct'
-      ? resolveUserPresence(activeConversation.peerUser, presenceByUserId)
-      : null;
-  const activePeerIsOnline = Boolean(activePeerPresence?.isOnline);
-  const activeDirectPresenceLabel = formatDirectPresenceLabel(
-    activePeerPresence,
-    t,
-    nowMs,
-  );
-  const activeGroupPresence =
-    activeConversation?.kind === 'group'
-      ? getGroupPresenceSubtitle(activeConversation, presenceByUserId, t)
-      : null;
 
   const isThreadLoading =
     !mounted ||
@@ -705,13 +572,14 @@ export function useMessengerController() {
     hasLoadedConversations,
     totalUnread,
     isConnected,
-    presenceByUserId,
     activeConversationId,
     activeConversation,
     chatNotice,
     clearChatNotice,
     refreshConversations,
     loadMessages,
+    retryFailedMessage,
+    dismissFailedMessage,
     sendMessage,
     sendStickerMessage,
     sendAttachmentsMessage,
@@ -757,12 +625,17 @@ export function useMessengerController() {
     isKeyboardOverlay,
     showTempMemberFeedback,
     activeMessages,
+    activePagination,
     isLoadingActiveMessages,
     messagesContainerRef,
     handleMessagesScroll,
     handleComposerFocus,
     pinToBottomOnSend,
     pinToBottomOnTrayOpen,
+    jumpToLatest,
+    isScrolledUp,
+    unreadNewCount,
+    handleLoadOlder,
     filteredConversations,
     sharedMediaInThread,
     sharedFilesInThread,
@@ -771,16 +644,13 @@ export function useMessengerController() {
     handleSelectConversation,
     handleStartDirect,
     handleGroupCreated,
-    handleThreadDragEnter,
-    handleThreadDragOver,
-    handleThreadDragLeave,
-    handleThreadDrop,
+    handleThreadDragEnter: dragHandlers.onDragEnter,
+    handleThreadDragOver: dragHandlers.onDragOver,
+    handleThreadDragLeave: dragHandlers.onDragLeave,
+    handleThreadDrop: dragHandlers.onDrop,
     handleOpenAddMembers,
     handleLoginRedirect,
     peerUsername,
-    activePeerIsOnline,
-    activeDirectPresenceLabel,
-    activeGroupPresence,
     isThreadLoading,
   };
 }

@@ -3,6 +3,16 @@ import { Check, Heart, Loader2, Pencil, ThumbsUp, Trash2 } from 'lucide-react';
 import type { MutableRefObject } from 'react';
 import React from 'react';
 
+import {
+  useAutoGrowTextarea,
+  useImeCompositionGuard,
+} from '@/hooks/useImeCompositionGuard';
+
+import { shouldSendOnEnterKey } from '@/components/chat/composer/composerFsm';
+import {
+  CHAT_DESKTOP_MEDIA_QUERY,
+  useMediaQueryMatch,
+} from '@/components/chat/shared/chatBreakpoints';
 import { Button } from '@/components/ui/button';
 
 import { formatFullTimestamp, formatRelativeTime } from '@/utils/realtimeUi';
@@ -67,6 +77,16 @@ export function CommentNode({
   onDeleteComment,
   t,
 }: CommentNodeProps) {
+  const isDesktop = useMediaQueryMatch(CHAT_DESKTOP_MEDIA_QUERY, true);
+  const isCoarsePointer = useMediaQueryMatch(
+    '(pointer: coarse) and (hover: none)',
+    false,
+  );
+  const { onCompositionStart, onCompositionEnd, isImeEnterGuarded } =
+    useImeCompositionGuard();
+
+  useAutoGrowTextarea(editTextareaRef, isEditing ? editText : '', 200);
+
   const authorName =
     comment.author?.fullName || comment.author?.username || 'Người dùng';
   const authorUsername = comment.author?.username || '';
@@ -103,9 +123,20 @@ export function CommentNode({
             <textarea
               ref={editTextareaRef}
               value={editText}
+              enterKeyHint={isDesktop && !isCoarsePointer ? 'send' : 'enter'}
               onChange={(e) => onEditTextChange(e.target.value)}
+              onCompositionStart={onCompositionStart}
+              onCompositionEnd={onCompositionEnd}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
+                if (isImeEnterGuarded(e)) return;
+                if (
+                  e.key === 'Enter' &&
+                  shouldSendOnEnterKey({
+                    isDesktop,
+                    isCoarsePointer,
+                    shiftKey: e.shiftKey,
+                  })
+                ) {
                   e.preventDefault();
                   onSaveEdit(comment.id);
                 } else if (e.key === 'Escape') {
@@ -116,7 +147,7 @@ export function CommentNode({
               maxLength={MAX_COMMENT_LENGTH}
               rows={2}
               placeholder={t('comments.edit')}
-              className="w-full resize-none bg-transparent text-base leading-relaxed text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] sm:text-sm"
+              className="max-h-[200px] w-full resize-none overflow-y-auto bg-transparent text-base leading-relaxed text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] sm:text-sm"
             />
             <div className="mt-2 flex flex-wrap items-center justify-end gap-2 border-t border-foreground/15 pt-2 sm:justify-between">
               <span className="hidden text-[11px] text-[var(--color-05)] sm:inline">
@@ -129,7 +160,7 @@ export function CommentNode({
                   size="sm"
                   onClick={onCancelEdit}
                   disabled={isSavingEdit}
-                  className="h-10 min-h-[40px] px-3 text-xs sm:h-7 sm:min-h-0 sm:px-2.5"
+                  className="min-h-[44px] px-3 text-xs"
                 >
                   {t('common.cancel')}
                 </Button>
@@ -138,7 +169,7 @@ export function CommentNode({
                   size="sm"
                   onClick={() => onSaveEdit(comment.id)}
                   disabled={isSavingEdit || !editText.trim()}
-                  className="h-10 min-h-[40px] gap-1 bg-[var(--color-02)] px-3.5 text-xs text-[hsl(var(--primary-foreground))] hover:bg-primary/90 sm:h-7 sm:min-h-0 sm:px-3"
+                  className="min-h-[44px] gap-1 bg-[var(--color-02)] px-4 text-xs text-[hsl(var(--primary-foreground))] hover:bg-primary/90"
                 >
                   {isSavingEdit ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />

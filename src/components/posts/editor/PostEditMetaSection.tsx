@@ -1,6 +1,15 @@
 import { Link } from '@tanstack/react-router';
-import { ArrowLeft, Globe, Save, Trash2, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Globe,
+  Link2,
+  Save,
+  Trash2,
+  X,
+} from 'lucide-react';
 import type React from 'react';
+import { useMemo } from 'react';
 
 import { useTranslation } from '@/lib/i18n/engine';
 
@@ -8,13 +17,22 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import UploadImage from '@/components/uploadImage';
 
-import type { SharedPostMeta } from './types';
+import { POST_LOCALES } from '@/utils/post-i18n';
+import { previewUpdatedPostSlug } from '@/utils/post-slug';
 
-import type { IPostItemDetail } from '@/types/model/posts';
+import type { LocaleDraftsMap, SharedPostMeta } from './types';
+
+import type {
+  IPostItemDetail,
+  IPostTranslations,
+  PostLocale,
+} from '@/types/model/posts';
 
 export interface PostEditMetaSectionProps {
   loadedPost: IPostItemDetail;
   backToPostRef: string;
+  drafts: LocaleDraftsMap;
+  defaultLocale: PostLocale;
   canDeleteLoadedPost: boolean;
   isSubmitting: boolean;
   isDeleting: boolean;
@@ -38,6 +56,8 @@ export interface PostEditMetaSectionProps {
 export function PostEditMetaSection({
   loadedPost,
   backToPostRef,
+  drafts,
+  defaultLocale,
   canDeleteLoadedPost,
   isSubmitting,
   isDeleting,
@@ -59,10 +79,47 @@ export function PostEditMetaSection({
 }: PostEditMetaSectionProps) {
   const { t } = useTranslation();
 
+  const currentSlug = (loadedPost.slug || backToPostRef).trim();
+
+  const previewSlug = useMemo(() => {
+    const nextDefaultTitle = drafts[defaultLocale]?.title ?? '';
+    if (!nextDefaultTitle.trim()) {
+      return currentSlug;
+    }
+
+    const nextTranslations: IPostTranslations = {};
+    for (const loc of POST_LOCALES) {
+      const trimmedTitle = drafts[loc].title.trim();
+      if (trimmedTitle) {
+        nextTranslations[loc] = {
+          title: trimmedTitle,
+          description: drafts[loc].description.trim(),
+        };
+      }
+    }
+
+    return previewUpdatedPostSlug({
+      existingId: String(
+        loadedPost.id || loadedPost._id || loadedPost.post_id || '',
+      ),
+      existingSlug: currentSlug,
+      existingTitle: loadedPost.title || '',
+      existingTranslations: loadedPost.translations,
+      existingDefaultLocale: loadedPost.defaultLocale,
+      nextTitle: nextDefaultTitle.trim(),
+      nextTranslations,
+      nextDefaultLocale: defaultLocale,
+    });
+  }, [currentSlug, defaultLocale, drafts, loadedPost]);
+
+  const slugChanged = Boolean(
+    previewSlug && currentSlug && previewSlug !== currentSlug,
+  );
+
   return (
     <section className="edit-post-details">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 space-y-1">
+        <div className="min-w-0 flex-1 space-y-1.5">
           <Link
             to="/blogs/$blogId"
             params={{ blogId: backToPostRef }}
@@ -74,12 +131,48 @@ export function PostEditMetaSection({
           <h1 className="text-xl font-bold tracking-tight text-[var(--color-01)] sm:text-2xl">
             {t('pages.editPost.title')}
           </h1>
-          <p className="text-xs text-[var(--color-05)] sm:text-sm">
-            {t('pages.editPost.slugPreservedHint')}{' '}
-            <code className="rounded bg-foreground/10 px-1.5 py-0.5 text-xs font-medium text-[var(--color-01)]">
-              /blogs/{loadedPost.slug || backToPostRef}
-            </code>
-          </p>
+
+          {slugChanged ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mt-1.5 space-y-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2.5 text-xs dark:border-amber-400/35 dark:bg-amber-500/15"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                  <Link2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>{t('pages.editPost.slugWillUpdateBadge')}</span>
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 break-all">
+                <code className="rounded bg-foreground/10 px-1.5 py-0.5 text-xs text-[var(--color-05)] line-through">
+                  /blogs/{currentSlug}
+                </code>
+                <ArrowRight
+                  className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-300"
+                  aria-hidden="true"
+                />
+                <code className="rounded bg-primary/15 px-1.5 py-0.5 text-xs font-semibold text-[var(--color-01)]">
+                  /blogs/{previewSlug}
+                </code>
+              </div>
+              <p className="text-[11px] leading-relaxed text-[var(--color-05)]">
+                {t('pages.editPost.slugRedirectNote')}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-1">
+              <p className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--color-05)] sm:text-sm">
+                <span>{t('pages.editPost.slugPreservedHint')}</span>
+                <code className="break-all rounded bg-foreground/10 px-1.5 py-0.5 text-xs font-medium text-[var(--color-01)]">
+                  /blogs/{currentSlug}
+                </code>
+              </p>
+              <p className="text-xs text-[var(--color-05)]">
+                {t('pages.editPost.slugAutoUpdateHint')}
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

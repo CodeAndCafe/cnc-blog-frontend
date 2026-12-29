@@ -12,186 +12,68 @@ import React, {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 
-import { useCookies } from '@/lib/cookies';
-import { ensureLocaleLoaded } from '@/lib/i18n/loader';
+import { useAuthViewer, useInitialAuth } from '@/hooks/useAuthViewer';
 
-import { ensureRoutesExtraStylesheetLoaded } from '@/styles/stylesheet-loader';
+import {
+  type ChatExternalStore,
+  type IChatConversationsStateSlice,
+  type IChatDockStateSlice,
+  type IChatMessagesStateSlice,
+  createChatExternalStore,
+} from '@/providers/chat/chatExternalStore';
+import type {
+  ChatDockView,
+  IChatActionsContextValue,
+  IChatContextValue,
+  IChatMessagePagination,
+  IChatMetaContextValue,
+  IChatStoreContextValue,
+  ILoadMessagesResult,
+  LoadMessagesStatus,
+} from '@/providers/chat/types';
 
 import type {
   IChatConversation,
-  IChatMessage,
-  IChatPostShareTarget,
   IChatPresenceStatus,
-  IChatReplyPreview,
-  IChatSticker,
-  IChatStreamEvent,
-  IForwardModalOptions,
-  IForwardPostPayload,
-  IForwardPostResponse,
-  ISendChatMessageResponse,
-  ISendChatReplyOptions,
-  IToggleChatReactionResponse,
-  IUploadChatAttachmentsResponse,
 } from '@/types/model/chat';
 
-export type ChatDockView = 'list' | 'thread';
+export type {
+  ChatDockView,
+  IChatActionsContextValue,
+  IChatContextValue,
+  IChatConversationsStateSlice,
+  IChatDockStateSlice,
+  IChatMessagePagination,
+  IChatMessagesStateSlice,
+  IChatMetaContextValue,
+  IChatStoreContextValue,
+  ILoadMessagesResult,
+  LoadMessagesStatus,
+};
 
-export type LoadMessagesStatus = 'ok' | 'not_found' | 'forbidden' | 'error';
+const ChatExternalStoreContext = createContext<ChatExternalStore | null>(null);
+const ChatRuntimeActiveContext = createContext<boolean>(false);
 
-export interface ILoadMessagesResult {
-  conversation: IChatConversation | null;
-  status: LoadMessagesStatus;
-}
-
-export interface IChatMetaContextValue {
-  mounted: boolean;
-  isAuthenticated: boolean;
-  currentUserId: string;
-  sessionVersion: number;
-  totalUnread: number;
-  forwardModalPost: IChatPostShareTarget | null;
-}
-
-export interface IChatActionsContextValue {
-  getConversations: () => IChatConversation[];
-  setActiveConversationId: (conversationId: string | null) => void;
-  setDockView: (view: ChatDockView) => void;
-  showChatNotice: (message: string) => void;
-  clearChatNotice: () => void;
-  refreshConversations: () => Promise<void>;
-  loadMessages: (
-    conversationId: string,
-    opts?: { force?: boolean },
-  ) => Promise<ILoadMessagesResult>;
-  sendMessage: (
-    conversationId: string,
-    content: string,
-    sharedPostRef?: string,
-    opts?: ISendChatReplyOptions,
-  ) => Promise<ISendChatMessageResponse | null>;
-  sendStickerMessage: (
-    conversationId: string,
-    stickerOrPackId: IChatSticker | string,
-    stickerId?: string,
-    opts?: ISendChatReplyOptions,
-  ) => Promise<ISendChatMessageResponse | null>;
-  sendAttachmentsMessage: (
-    conversationId: string,
-    files: File[],
-    opts?: {
-      content?: string;
-      replyToMessageId?: string | null;
-      replyTo?: IChatReplyPreview | null;
-      onUploadProgress?: (percent: number) => void;
-    },
-  ) => Promise<IUploadChatAttachmentsResponse | null>;
-  toggleMessageReaction: (
-    conversationId: string,
-    messageId: string,
-    emoji: string,
-  ) => Promise<IToggleChatReactionResponse | null>;
-  markRead: (conversationId: string) => Promise<void>;
-  openDirectChat: (
-    recipientUserId: string,
-    opts?: { openInDock?: boolean },
-  ) => Promise<IChatConversation | null>;
-  createGroup: (
-    title: string,
-    memberIds: string[],
-    opts?: { openInDock?: boolean; select?: boolean },
-  ) => Promise<IChatConversation | null>;
-  addGroupMembers: (
-    conversationId: string,
-    memberIds: string[],
-  ) => Promise<IChatConversation | null>;
-  uploadGroupAvatar: (
-    conversationId: string,
-    file: File,
-  ) => Promise<IChatConversation | null>;
-  removeGroupAvatar: (
-    conversationId: string,
-  ) => Promise<IChatConversation | null>;
-  updateMemberNickname: (
-    conversationId: string,
-    memberId: string,
-    nickname: string | null,
-  ) => Promise<IChatConversation | null>;
-  openDock: (conversationId?: string) => void;
-  closeDock: () => void;
-  openForwardModal: (
-    post: IChatPostShareTarget,
-    opts?: IForwardModalOptions,
-  ) => void;
-  closeForwardModal: () => void;
-  forwardPost: (
-    payload: IForwardPostPayload,
-  ) => Promise<IForwardPostResponse | null>;
-  dmPostAuthor: (
-    post: IChatPostShareTarget,
-  ) => Promise<IForwardPostResponse | null>;
-  subscribeCallEvents: (
-    listener: (event: IChatStreamEvent) => void,
-  ) => () => void;
-  subscribeCallResync: (listener: () => void) => () => void;
-}
-
-export interface IChatStoreContextValue {
-  mounted: boolean;
-  isAuthenticated: boolean;
-  currentUserId: string;
-  currentUsername: string;
-  conversations: IChatConversation[];
-  conversationsLoading: boolean;
-  conversationsError: string | null;
-  hasLoadedConversations: boolean;
-  sessionVersion: number;
-  totalUnread: number;
-  isConnected: boolean;
-  presenceByUserId: Record<string, IChatPresenceStatus>;
-  messagesByConversation: Record<string, IChatMessage[]>;
-  loadingMessagesByConversation: Record<string, boolean>;
-  activeConversationId: string | null;
-  activeConversation: IChatConversation | null;
-  dockOpen: boolean;
-  dockView: ChatDockView;
-  forwardModalPost: IChatPostShareTarget | null;
-  forwardModalHint: string | null;
-  dmLoadingPostRef: string | null;
-  chatNotice: string | null;
-}
-
-export type IChatContextValue = IChatStoreContextValue &
-  IChatActionsContextValue;
-
-const ChatActionsContext = createContext<IChatActionsContextValue | null>(null);
-const ChatMetaContext = createContext<IChatMetaContextValue | null>(null);
-const ChatStoreContext = createContext<IChatStoreContextValue | null>(null);
-
-const LazyChatRuntime = lazy(async () => {
-  const [mod] = await Promise.all([
-    import('@/providers/ChatProviderImpl'),
-    ensureLocaleLoaded(),
-    ensureRoutesExtraStylesheetLoaded(),
-  ]);
-  return mod;
-});
+const LazyChatRuntime = lazy(() => import('@/providers/ChatProviderImpl'));
 
 const EMPTY_CONVERSATIONS: IChatConversation[] = [];
-const EMPTY_PRESENCE: Record<string, IChatPresenceStatus> = {};
-const EMPTY_MESSAGES: Record<string, IChatMessage[]> = {};
-const EMPTY_LOADING: Record<string, boolean> = {};
 const NOOP = () => {};
 const NOOP_UNSUB = () => NOOP;
 const NOOP_VOID_ASYNC = async (): Promise<void> => {};
 const NOOP_NULL_ASYNC = async (): Promise<null> => null;
+const NOOP_ZERO_ASYNC = async (): Promise<number> => 0;
+const NOOP_FALSE_ASYNC = async (): Promise<boolean> => false;
 const NOOP_LOAD_MESSAGES = async (): Promise<ILoadMessagesResult> => ({
   conversation: null,
   status: 'error',
 });
 
 export function ChatProvider({ children }: { children: React.ReactNode }) {
+  const initialAuth = useInitialAuth();
+  const viewer = useAuthViewer();
   const navigate = useNavigate();
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
@@ -200,74 +82,27 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const pathnameRef = useRef(pathname);
   pathnameRef.current = pathname;
 
-  const [cookies] = useCookies(['accessToken', 'ssoToken']);
-  const [mounted, setMounted] = useState(false);
-  const [liveActions, setLiveActions] =
-    useState<IChatActionsContextValue | null>(null);
-  const [liveMeta, setLiveMeta] = useState<IChatMetaContextValue | null>(null);
-  const [liveStore, setLiveStore] = useState<IChatStoreContextValue | null>(
-    null,
-  );
-
-  const liveActionsRef = useRef<IChatActionsContextValue | null>(null);
-  liveActionsRef.current = liveActions;
-  const pendingRuntimeResolversRef = useRef<
-    Array<(actions: IChatActionsContextValue) => void>
-  >([]);
-
-  useEffect(() => {
-    startTransition(() => {
-      setMounted(true);
-    });
-  }, []);
-
-  const hasToken = useMemo(() => {
-    if (!mounted) return false;
-    const raw = cookies.accessToken || cookies.ssoToken;
-    return typeof raw === 'string' ? Boolean(raw.trim()) : Boolean(raw);
-  }, [mounted, cookies.accessToken, cookies.ssoToken]);
-
+  const hasToken = viewer.mounted && viewer.isAuthenticated;
   const hasTokenRef = useRef(hasToken);
   hasTokenRef.current = hasToken;
 
   const isMessengerRoute =
-    pathname === '/messenger' || pathname.startsWith('/messenger/');
-  const shouldActivate = mounted && (hasToken || isMessengerRoute);
+    pathname === '/messenger' || Boolean(pathname?.startsWith('/messenger/'));
+  const shouldActivate = viewer.mounted && (hasToken || isMessengerRoute);
 
-  useEffect(() => {
-    if (!shouldActivate) {
-      setLiveActions(null);
-      setLiveMeta(null);
-      setLiveStore(null);
-    }
-  }, [shouldActivate]);
+  const [idleReady, setIdleReady] = useState(false);
+  const [eagerRequested, setEagerRequested] = useState(false);
 
-  useEffect(() => {
-    if (liveActions && pendingRuntimeResolversRef.current.length > 0) {
-      const resolvers = pendingRuntimeResolversRef.current;
-      pendingRuntimeResolversRef.current = [];
-      for (const resolve of resolvers) {
-        resolve(liveActions);
-      }
-    }
-  }, [liveActions]);
+  const liveActionsRef = useRef<IChatActionsContextValue | null>(null);
+  const pendingRuntimeResolversRef = useRef<
+    Array<(actions: IChatActionsContextValue) => void>
+  >([]);
 
-  const waitForLiveActions =
-    useCallback((): Promise<IChatActionsContextValue | null> => {
-      if (liveActionsRef.current) {
-        return Promise.resolve(liveActionsRef.current);
-      }
-      if (!hasTokenRef.current) {
-        return Promise.resolve(null);
-      }
-      return new Promise((resolve) => {
-        const timer = setTimeout(() => resolve(liveActionsRef.current), 5000);
-        pendingRuntimeResolversRef.current.push((actions) => {
-          clearTimeout(timer);
-          resolve(actions);
-        });
-      });
-    }, []);
+  const requestRuntimeNow = useCallback(() => {
+    startTransition(() => {
+      setEagerRequested(true);
+    });
+  }, []);
 
   const redirectToLogin = useCallback(() => {
     let target = pathnameRef.current || '/';
@@ -284,6 +119,26 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const waitForLiveActions =
+    useCallback((): Promise<IChatActionsContextValue | null> => {
+      if (liveActionsRef.current) {
+        return Promise.resolve(liveActionsRef.current);
+      }
+      if (!hasTokenRef.current) {
+        return Promise.resolve(null);
+      }
+      requestRuntimeNow();
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => resolve(liveActionsRef.current), 5000);
+        pendingRuntimeResolversRef.current.push((actions) => {
+          clearTimeout(timer);
+          resolve(actions);
+        });
+      });
+    }, [requestRuntimeNow]);
+
+  const storeRef = useRef<ChatExternalStore | null>(null);
+
   const fallbackActions = useMemo<IChatActionsContextValue>(
     () => ({
       getConversations: () => EMPTY_CONVERSATIONS,
@@ -293,6 +148,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       clearChatNotice: NOOP,
       refreshConversations: NOOP_VOID_ASYNC,
       loadMessages: NOOP_LOAD_MESSAGES,
+      loadOlderMessages: NOOP_ZERO_ASYNC,
+      loadMessagesAround: NOOP_FALSE_ASYNC,
+      retryFailedMessage: NOOP_VOID_ASYNC,
+      dismissFailedMessage: NOOP,
       sendMessage: NOOP_NULL_ASYNC,
       sendStickerMessage: NOOP_NULL_ASYNC,
       sendAttachmentsMessage: NOOP_NULL_ASYNC,
@@ -323,21 +182,32 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           redirectToLogin();
           return;
         }
+        storeRef.current?.setDockOpen(true);
+        if (conversationId) {
+          storeRef.current?.setActiveConversationId(conversationId);
+          storeRef.current?.setDockView('thread');
+        }
         void waitForLiveActions().then((actions) => {
           actions?.openDock(conversationId);
         });
       },
-      closeDock: NOOP,
+      closeDock: () => {
+        storeRef.current?.setDockOpen(false);
+      },
       openForwardModal: (post, opts) => {
         if (!hasTokenRef.current) {
           redirectToLogin();
           return;
         }
+        storeRef.current?.setForwardModalPost(post);
         void waitForLiveActions().then((actions) => {
           actions?.openForwardModal(post, opts);
         });
       },
-      closeForwardModal: NOOP,
+      closeForwardModal: () => {
+        storeRef.current?.setForwardModalPost(null);
+        storeRef.current?.setForwardModalHint(null);
+      },
       forwardPost: async (payload) => {
         if (!hasTokenRef.current) {
           redirectToLogin();
@@ -360,93 +230,255 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     [redirectToLogin, waitForLiveActions],
   );
 
-  const fallbackMeta = useMemo<IChatMetaContextValue>(
-    () => ({
-      mounted,
-      isAuthenticated: false,
-      currentUserId: '',
-      sessionVersion: 0,
-      totalUnread: 0,
-      forwardModalPost: null,
-    }),
-    [mounted],
-  );
+  const [store] = useState<ChatExternalStore>(() => {
+    const fallbackAuth = viewer.mounted
+      ? hasToken
+      : initialAuth.isAuthenticated;
+    return createChatExternalStore(fallbackActions, {
+      mounted: viewer.mounted,
+      isAuthenticated: fallbackAuth,
+      currentUserId: fallbackAuth ? viewer.userId || initialAuth.userId || '' : '',
+      currentUsername: fallbackAuth ? viewer.username || initialAuth.username : '',
+      conversationsLoading: isMessengerRoute && fallbackAuth,
+    });
+  });
+  storeRef.current = store;
 
-  const fallbackStore = useMemo<IChatStoreContextValue>(
-    () => ({
-      mounted,
-      isAuthenticated: false,
-      currentUserId: '',
-      currentUsername: '',
-      conversations: EMPTY_CONVERSATIONS,
-      conversationsLoading: isMessengerRoute && hasToken,
-      conversationsError: null,
-      hasLoadedConversations: false,
-      sessionVersion: 0,
-      totalUnread: 0,
-      isConnected: false,
-      presenceByUserId: EMPTY_PRESENCE,
-      messagesByConversation: EMPTY_MESSAGES,
-      loadingMessagesByConversation: EMPTY_LOADING,
-      activeConversationId: null,
-      activeConversation: null,
-      dockOpen: false,
-      dockView: 'list',
-      forwardModalPost: null,
-      forwardModalHint: null,
-      dmLoadingPostRef: null,
-      chatNotice: null,
-    }),
-    [mounted, isMessengerRoute, hasToken],
-  );
+  // Resolve any pending callers once live runtime attaches actions
+  useEffect(() => {
+    return store.subscribe('actions', () => {
+      const currentActions = store.getActionsSnapshot();
+      if (currentActions !== fallbackActions) {
+        liveActionsRef.current = currentActions;
+        if (pendingRuntimeResolversRef.current.length > 0) {
+          const resolvers = pendingRuntimeResolversRef.current;
+          pendingRuntimeResolversRef.current = [];
+          for (const resolve of resolvers) {
+            resolve(currentActions);
+          }
+        }
+      } else {
+        liveActionsRef.current = null;
+      }
+    });
+  }, [store, fallbackActions]);
 
-  const activeActions =
-    shouldActivate && liveActions ? liveActions : fallbackActions;
-  const activeMeta = shouldActivate && liveMeta ? liveMeta : fallbackMeta;
-  const activeStore = shouldActivate && liveStore ? liveStore : fallbackStore;
+  // Synchronize auth identity into external store without re-rendering tree via provider state
+  useEffect(() => {
+    const effectiveAuth = viewer.mounted
+      ? hasToken
+      : initialAuth.isAuthenticated;
+    if (!shouldActivate) {
+      liveActionsRef.current = null;
+      store.setActions(fallbackActions);
+      store.resetSessionData({
+        mounted: viewer.mounted,
+        isAuthenticated: effectiveAuth,
+        currentUserId: effectiveAuth ? viewer.userId || '' : '',
+        currentUsername: effectiveAuth ? viewer.username || '' : '',
+        conversationsLoading: false,
+      });
+      setIdleReady(false);
+      setEagerRequested(false);
+      return;
+    }
+
+    store.syncAuthIdentity({
+      mounted: viewer.mounted,
+      isAuthenticated: effectiveAuth,
+      currentUserId: effectiveAuth ? viewer.userId || '' : '',
+      currentUsername: effectiveAuth ? viewer.username || '' : '',
+      conversationsLoadingFallback: isMessengerRoute && effectiveAuth,
+    });
+  }, [
+    store,
+    shouldActivate,
+    viewer.mounted,
+    hasToken,
+    viewer.userId,
+    viewer.username,
+    initialAuth.isAuthenticated,
+    isMessengerRoute,
+    fallbackActions,
+  ]);
+
+  // Defer background chat runtime activation briefly past first paint on non-/messenger routes
+  useEffect(() => {
+    if (!shouldActivate) return;
+    if (isMessengerRoute || eagerRequested || idleReady) return;
+    if (typeof window === 'undefined') return;
+
+    let cancelled = false;
+    let rafId: number | null = null;
+    let idleId: number | null = null;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+
+    const activate = () => {
+      if (!cancelled) {
+        startTransition(() => {
+          setIdleReady(true);
+        });
+      }
+    };
+
+    const win = window as Window & {
+      requestIdleCallback?: (
+        cb: IdleRequestCallback,
+        opts?: IdleRequestOptions,
+      ) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    rafId = window.requestAnimationFrame(() => {
+      rafId = null;
+      if (cancelled) return;
+      if (typeof win.requestIdleCallback === 'function') {
+        idleId = win.requestIdleCallback(activate, { timeout: 1200 });
+      } else {
+        timerId = setTimeout(activate, 350);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (idleId !== null) win.cancelIdleCallback?.(idleId);
+      if (timerId !== null) clearTimeout(timerId);
+    };
+  }, [shouldActivate, isMessengerRoute, eagerRequested, idleReady]);
+
+  const runtimeActive =
+    shouldActivate && (isMessengerRoute || eagerRequested || idleReady);
 
   return (
-    <ChatActionsContext.Provider value={activeActions}>
-      <ChatMetaContext.Provider value={activeMeta}>
-        <ChatStoreContext.Provider value={activeStore}>
-          {children}
-          {shouldActivate && (
-            <Suspense fallback={null}>
-              <LazyChatRuntime
-                onActions={setLiveActions}
-                onMeta={setLiveMeta}
-                onStore={setLiveStore}
-              />
-            </Suspense>
-          )}
-        </ChatStoreContext.Provider>
-      </ChatMetaContext.Provider>
-    </ChatActionsContext.Provider>
+    <ChatExternalStoreContext.Provider value={store}>
+      <ChatRuntimeActiveContext.Provider value={runtimeActive}>
+        {children}
+        {runtimeActive && (
+          <Suspense fallback={null}>
+            <LazyChatRuntime store={store} />
+          </Suspense>
+        )}
+      </ChatRuntimeActiveContext.Provider>
+    </ChatExternalStoreContext.Provider>
   );
+}
+
+function useChatExternalStore(): ChatExternalStore {
+  const store = useContext(ChatExternalStoreContext);
+  if (!store) {
+    throw new Error('useChat hooks must be used within a ChatProvider');
+  }
+  return store;
+}
+
+export function useChatRuntimeActive(): boolean {
+  return useContext(ChatRuntimeActiveContext);
 }
 
 export function useChatActions(): IChatActionsContextValue {
-  const ctx = useContext(ChatActionsContext);
-  if (!ctx) {
-    throw new Error('useChatActions must be used within a ChatProvider');
-  }
-  return ctx;
+  const store = useChatExternalStore();
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => store.subscribe('actions', onStoreChange),
+    [store],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    store.getActionsSnapshot,
+    store.getActionsSnapshot,
+  );
 }
 
 export function useChatMeta(): IChatMetaContextValue {
-  const ctx = useContext(ChatMetaContext);
-  if (!ctx) {
-    throw new Error('useChatMeta must be used within a ChatProvider');
-  }
-  return ctx;
+  const store = useChatExternalStore();
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => store.subscribe('meta', onStoreChange),
+    [store],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    store.getMetaSnapshot,
+    store.getMetaSnapshot,
+  );
+}
+
+export function useChatTotalUnread(): number {
+  const store = useChatExternalStore();
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => store.subscribe('unread', onStoreChange),
+    [store],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    store.getTotalUnreadSnapshot,
+    store.getTotalUnreadSnapshot,
+  );
+}
+
+export function useChatDockState(): IChatDockStateSlice {
+  const store = useChatExternalStore();
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => store.subscribe('dock', onStoreChange),
+    [store],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    store.getDockSnapshot,
+    store.getDockSnapshot,
+  );
+}
+
+export function useChatPresence(): Record<string, IChatPresenceStatus> {
+  const store = useChatExternalStore();
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => store.subscribe('presence', onStoreChange),
+    [store],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    store.getPresenceSnapshot,
+    store.getPresenceSnapshot,
+  );
+}
+
+export function useChatConversations(): IChatConversationsStateSlice {
+  const store = useChatExternalStore();
+  const subscribe = useCallback(
+    (onStoreChange: () => void) =>
+      store.subscribe('conversations', onStoreChange),
+    [store],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    store.getConversationsSnapshot,
+    store.getConversationsSnapshot,
+  );
+}
+
+export function useChatMessagesState(): IChatMessagesStateSlice {
+  const store = useChatExternalStore();
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => store.subscribe('messages', onStoreChange),
+    [store],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    store.getMessagesSnapshot,
+    store.getMessagesSnapshot,
+  );
 }
 
 export function useChatStore(): IChatStoreContextValue {
-  const ctx = useContext(ChatStoreContext);
-  if (!ctx) {
-    throw new Error('useChatStore must be used within a ChatProvider');
-  }
-  return ctx;
+  const store = useChatExternalStore();
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => store.subscribe('all', onStoreChange),
+    [store],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    store.getStoreSnapshot,
+    store.getStoreSnapshot,
+  );
 }
 
 export function useChat(): IChatContextValue {

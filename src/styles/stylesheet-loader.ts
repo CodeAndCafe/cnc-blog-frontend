@@ -138,6 +138,17 @@ export function ensureThemePresetsStylesheet(): Promise<void> {
   return ensureStylesheetLink(THEME_PRESETS_LINK_ID, tokensPresetsCssUrl);
 }
 
+export function isThemePresetsStylesheetLoaded(): boolean {
+  if (typeof document === 'undefined' || !tokensPresetsCssUrl) {
+    return true;
+  }
+  const existing = (document.getElementById(THEME_PRESETS_LINK_ID) ||
+    document.querySelector(
+      `link[rel="stylesheet"][href="${tokensPresetsCssUrl}"]`,
+    )) as HTMLLinkElement | null;
+  return Boolean(existing?.sheet);
+}
+
 export function ensureRoutesExtraStylesheet(): void {
   void ensureStylesheetLink(ROUTES_EXTRA_LINK_ID, routesExtraCssUrl);
 }

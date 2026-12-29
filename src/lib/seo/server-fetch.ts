@@ -1,6 +1,12 @@
 import { getRuntimeApiUrl, readServerRuntimeEnv } from '@/lib/runtime-config';
 import { isReservedUsername } from '@/lib/seo/site';
 
+import {
+  BoundedNegativeTtlCache,
+  DEFAULT_CV_NOT_FOUND_MAX_ENTRIES,
+  DEFAULT_CV_NOT_FOUND_TTL_MS,
+} from '@/server/cv-not-found-cache';
+
 import type { ICvEnvelopeResponse } from '@/types/model/cv';
 import type {
   IPostItem,
@@ -32,11 +38,45 @@ interface ICacheTtlOptions {
   staleMs?: number;
 }
 
-const publicGetCache = new Map<string, ICacheEntry>();
-const inflightPublicGetRequests = new Map<
-  string,
-  Promise<IFetchJsonResult<unknown>>
->();
+interface IServerFetchCacheState {
+  publicGetCache: Map<string, ICacheEntry>;
+  inflightPublicGetRequests: Map<string, Promise<IFetchJsonResult<unknown>>>;
+  cvNotFoundCache: BoundedNegativeTtlCache;
+  epoch: number;
+}
+
+const SERVER_FETCH_CACHE_KEY = Symbol.for('cnc.server.fetch.cache.v1');
+
+function getServerFetchCacheState(): IServerFetchCacheState {
+  const globalObj = globalThis as Record<
+    symbol,
+    IServerFetchCacheState | undefined
+  >;
+  if (!globalObj[SERVER_FETCH_CACHE_KEY]) {
+    globalObj[SERVER_FETCH_CACHE_KEY] = {
+      publicGetCache: new Map<string, ICacheEntry>(),
+      inflightPublicGetRequests: new Map<
+        string,
+        Promise<IFetchJsonResult<unknown>>
+      >(),
+      cvNotFoundCache: new BoundedNegativeTtlCache(
+        DEFAULT_CV_NOT_FOUND_MAX_ENTRIES,
+      ),
+      epoch: 0,
+    };
+  }
+  if (!globalObj[SERVER_FETCH_CACHE_KEY].cvNotFoundCache) {
+    globalObj[SERVER_FETCH_CACHE_KEY].cvNotFoundCache =
+      new BoundedNegativeTtlCache(DEFAULT_CV_NOT_FOUND_MAX_ENTRIES);
+  }
+  return globalObj[SERVER_FETCH_CACHE_KEY];
+}
+
+const serverFetchCacheState = getServerFetchCacheState();
+const publicGetCache = serverFetchCacheState.publicGetCache;
+const inflightPublicGetRequests =
+  serverFetchCacheState.inflightPublicGetRequests;
+const cvNotFoundCache = serverFetchCacheState.cvNotFoundCache;
 
 /**
  * Resolve the backend API origin for server-to-server SSR fetches.
@@ -67,8 +107,280 @@ export function resolveServerApiUrl(): string {
  * Clear in-memory server fetch cache and singleflight tracking (intended for unit tests).
  */
 export function clearServerFetchCache(): void {
+  serverFetchCacheState.epoch += 1;
   publicGetCache.clear();
   inflightPublicGetRequests.clear();
+  cvNotFoundCache.clear();
+}
+
+/**
+ * Invalidate both positive and negative (404) CV server cache entries for a
+ * username (or all CV entries when omitted) on CV/user profile mutations.
+ */
+export function invalidateServerCvCache(username?: string): void {
+  const clean = (username || '').trim().toLowerCase();
+  if (!clean) {
+    cvNotFoundCache.clear();
+    publicGetCache.forEach((_entry, url) => {
+      if (url.toLowerCase().includes('/api/cv')) {
+        publicGetCache.delete(url);
+      }
+    });
+    return;
+  }
+  cvNotFoundCache.delete(clean);
+  const encoded = encodeURIComponent(clean);
+  publicGetCache.forEach((_entry, url) => {
+    const lower = url.toLowerCase();
+    if (
+      lower.includes(`/api/cv/${clean}`) ||
+      lower.includes(`/api/cv/${encoded}`) ||
+      lower.endsWith('/api/cv')
+    ) {
+      publicGetCache.delete(url);
+    }
+  });
+}
+
+function normalizeServerPostRefVariants(
+  refs: ReadonlyArray<string | null | undefined>,
+): Set<string> {
+  const targets = new Set<string>();
+  for (const raw of refs) {
+    if (typeof raw !== 'string') continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    targets.add(trimmed.toLowerCase());
+    targets.add(encodeURIComponent(trimmed).toLowerCase());
+    try {
+      const decoded = decodeURIComponent(trimmed).trim();
+      if (decoded) {
+        targets.add(decoded.toLowerCase());
+        targets.add(encodeURIComponent(decoded).toLowerCase());
+      }
+    } catch {
+      // Ignore malformed percent-encoding
+    }
+  }
+  return targets;
+}
+
+type ParsedServerPostUrl =
+  | { kind: 'list' }
+  | { kind: 'detail'; rawSegment: string; decodedSegment: string }
+  | { kind: 'other' };
+
+function parseServerPostUrl(url: string): ParsedServerPostUrl {
+  let pathname: string;
+  try {
+    pathname = new URL(url).pathname;
+  } catch {
+    const queryIdx = url.indexOf('?');
+    pathname = queryIdx >= 0 ? url.slice(0, queryIdx) : url;
+  }
+
+  const normalizedPath = pathname.replace(/\/+$/, '');
+  const lowerPath = normalizedPath.toLowerCase();
+
+  // Paginated post lists / recent posts / sitemap / RSS fetches
+  if (lowerPath === '/api/posts' || lowerPath.endsWith('/api/posts')) {
+    return { kind: 'list' };
+  }
+
+  const marker = '/api/posts/';
+  const markerIdx = lowerPath.lastIndexOf(marker);
+  if (markerIdx === -1) {
+    return { kind: 'other' };
+  }
+
+  const rawSegment = normalizedPath.slice(markerIdx + marker.length).trim();
+  if (!rawSegment || rawSegment.includes('/')) {
+    return { kind: 'other' };
+  }
+
+  let decodedSegment = rawSegment;
+  try {
+    const decoded = decodeURIComponent(rawSegment).trim();
+    if (decoded) {
+      decodedSegment = decoded;
+    }
+  } catch {
+    // Ignore malformed percent-encoding
+  }
+
+  return { kind: 'detail', rawSegment, decodedSegment };
+}
+
+function cachedPostPayloadMatchesRefs(
+  entry: ICacheEntry,
+  targetRefs: Set<string>,
+): boolean {
+  if (targetRefs.size === 0) {
+    return false;
+  }
+  const data = entry.result?.data;
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return false;
+  }
+  const post = data as Partial<
+    Pick<IPostItemDetail, 'id' | '_id' | 'post_id' | 'slug'>
+  >;
+  const fields = [post.id, post._id, post.post_id, post.slug];
+  for (const raw of fields) {
+    if (raw === undefined || raw === null) continue;
+    const trimmed = String(raw).trim();
+    if (!trimmed) continue;
+    const lower = trimmed.toLowerCase();
+    if (targetRefs.has(lower)) {
+      return true;
+    }
+    if (targetRefs.has(encodeURIComponent(trimmed).toLowerCase())) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isMatchingServerPostDetailEntry(
+  parsed: Extract<ParsedServerPostUrl, { kind: 'detail' }>,
+  entry: ICacheEntry | undefined,
+  targetRefs: Set<string>,
+  evictAllDetails: boolean,
+): boolean {
+  if (evictAllDetails) {
+    return true;
+  }
+  if (
+    targetRefs.has(parsed.rawSegment.toLowerCase()) ||
+    targetRefs.has(parsed.decodedSegment.toLowerCase())
+  ) {
+    return true;
+  }
+  if (entry && cachedPostPayloadMatchesRefs(entry, targetRefs)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Discover any cached historical post detail slug segments in `publicGetCache`
+ * whose payload (`id`, `_id`, `post_id`, `slug`) matches any of `refs`, so
+ * multi-layer invalidation can also purge those aliases from SSR caches.
+ */
+export function collectCachedPostSlugsForRefs(
+  refs: ReadonlyArray<string | null | undefined>,
+): string[] {
+  const targetRefs = normalizeServerPostRefVariants(refs);
+  if (targetRefs.size === 0) {
+    return [];
+  }
+
+  const seen = new Set<string>();
+  const discovered: string[] = [];
+  publicGetCache.forEach((entry, url) => {
+    const parsed = parseServerPostUrl(url);
+    if (parsed.kind !== 'detail') {
+      return;
+    }
+    if (!cachedPostPayloadMatchesRefs(entry, targetRefs)) {
+      return;
+    }
+    const candidate = parsed.decodedSegment;
+    const key = candidate.toLowerCase();
+    if (candidate && !seen.has(key)) {
+      seen.add(key);
+      discovered.push(candidate);
+    }
+  });
+  return discovered;
+}
+
+/**
+ * Invalidate server-side `fetchPostBySlugServer` LRU cache entries for the given
+ * post refs (`oldSlug`, `newSlug`, `postId`) by BOTH URL segment AND cached payload
+ * identity (`id`, `_id`, `post_id`, `slug`), as well as all post list/recent/sitemap/RSS
+ * list caches (`/api/posts?...`) and in-flight post detail/list requests.
+ */
+export function invalidateServerPostFetchCache(
+  refs?: ReadonlyArray<string | null | undefined>,
+): number {
+  serverFetchCacheState.epoch += 1;
+  const targetRefs = refs
+    ? normalizeServerPostRefVariants(refs)
+    : new Set<string>();
+  const evictAllDetails = !refs || refs.length === 0;
+
+  let removed = 0;
+  publicGetCache.forEach((entry, url) => {
+    const parsed = parseServerPostUrl(url);
+    if (
+      parsed.kind === 'list' ||
+      (parsed.kind === 'detail' &&
+        isMatchingServerPostDetailEntry(
+          parsed,
+          entry,
+          targetRefs,
+          evictAllDetails,
+        ))
+    ) {
+      publicGetCache.delete(url);
+      removed += 1;
+    }
+  });
+
+  // Evict all in-flight post list and post detail requests so an in-flight
+  // historical-slug fetch (whose payload id is not yet known) cannot be joined
+  // after a mutation.
+  inflightPublicGetRequests.forEach((_promise, url) => {
+    const parsed = parseServerPostUrl(url);
+    if (parsed.kind === 'list' || parsed.kind === 'detail') {
+      inflightPublicGetRequests.delete(url);
+    }
+  });
+
+  return removed;
+}
+
+/**
+ * Verify a bearer session token against the backend `/api/users/profile` endpoint
+ * (used by authenticated server functions such as post cache invalidation).
+ */
+export async function verifyServerAuthSessionToken(
+  token: string,
+  timeoutMs = 2000,
+): Promise<boolean> {
+  const cleanToken = (token || '').trim();
+  if (!cleanToken) {
+    return false;
+  }
+
+  const apiUrl = resolveServerApiUrl();
+  if (!apiUrl) {
+    return false;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, timeoutMs);
+
+  try {
+    const response = await fetch(`${apiUrl}/api/users/profile`, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${cleanToken}`,
+      },
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    void response.body?.cancel().catch(() => undefined);
+    return response.status === 200;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function writePublicGetCache<T>(
@@ -121,6 +433,7 @@ async function revalidatePublicJson<T>(
   existingEntry?: ICacheEntry,
   ttl?: ICacheTtlOptions,
 ): Promise<IFetchJsonResult<T>> {
+  const startEpoch = serverFetchCacheState.epoch;
   const result = await fetchJsonWithTimeout<T>(
     url,
     timeoutMs,
@@ -128,19 +441,32 @@ async function revalidatePublicJson<T>(
   );
   if (result.notModified && existingEntry) {
     const refreshedResult = existingEntry.result as IFetchJsonResult<T>;
-    writePublicGetCache(
-      url,
-      refreshedResult,
-      result.etag || existingEntry.etag,
-      ttl,
-    );
+    if (serverFetchCacheState.epoch === startEpoch) {
+      writePublicGetCache(
+        url,
+        refreshedResult,
+        result.etag || existingEntry.etag,
+        ttl,
+      );
+    }
     return refreshedResult;
   }
   if (result.ok && result.data !== null) {
-    writePublicGetCache(url, result, result.etag, ttl);
+    if (serverFetchCacheState.epoch === startEpoch) {
+      writePublicGetCache(url, result, result.etag, ttl);
+    }
     return result;
   }
-  if (existingEntry && Date.now() < existingEntry.staleUntil) {
+  // Never serve stale 200 data when upstream definitively reports 404 or 410.
+  if (result.status === 404 || result.status === 410) {
+    publicGetCache.delete(url);
+    return result;
+  }
+  if (
+    existingEntry &&
+    serverFetchCacheState.epoch === startEpoch &&
+    Date.now() < existingEntry.staleUntil
+  ) {
     return existingEntry.result as IFetchJsonResult<T>;
   }
   return result;
@@ -502,27 +828,23 @@ export async function fetchPostBySlugServer(
     typeof result.data === 'object' &&
     typeof result.data.title === 'string'
   ) {
-    return {
-      status: result.status,
-      data: result.data,
-    };
+    return { status: result.status, data: result.data };
   }
-
-  return {
-    status: result.status,
-    data: null,
-  };
+  return { status: result.status, data: null };
 }
 
 export interface IFetchPublicCvOptions {
   includePosts?: boolean;
   freshMs?: number;
   staleMs?: number;
+  notFoundTtlMs?: number;
 }
 
 /**
  * Fetch a public CV envelope by username on the server.
- * Short-circuits reserved usernames with HTTP 404 and preserves upstream HTTP status codes.
+ * Short-circuits reserved usernames with HTTP 404, applies a bounded short
+ * negative-cache TTL on definitive 404 responses to shield PostgreSQL from
+ * bot/typo floods (e.g. `/apps`), and preserves upstream HTTP status codes.
  */
 export async function fetchPublicCvServer(
   username: string,
@@ -536,6 +858,11 @@ export async function fetchPublicCvServer(
   const apiUrl = resolveServerApiUrl();
   if (!apiUrl) {
     return { status: 0, data: null };
+  }
+
+  const negKey = normalized.toLowerCase();
+  if (cvNotFoundCache.has(negKey)) {
+    return { status: 404, data: null };
   }
 
   const query = options?.includePosts === false ? '?includePosts=false' : '';
@@ -556,16 +883,18 @@ export async function fetchPublicCvServer(
     result.data.user &&
     result.data.cv
   ) {
-    return {
-      status: result.status,
-      data: result.data,
-    };
+    cvNotFoundCache.delete(negKey);
+    return { status: result.status, data: result.data };
   }
 
-  return {
-    status: result.status,
-    data: null,
-  };
+  if (result.status === 404) {
+    cvNotFoundCache.set(
+      negKey,
+      options?.notFoundTtlMs ?? DEFAULT_CV_NOT_FOUND_TTL_MS,
+    );
+  }
+
+  return { status: result.status, data: null };
 }
 
 /**
@@ -585,24 +914,16 @@ export async function fetchPublicCvIndexServer(): Promise<
     `${apiUrl}/api/cv`,
   );
 
-  if (
-    indexResult.ok &&
-    indexResult.data &&
-    Array.isArray(indexResult.data.cvs)
-  ) {
+  if (indexResult.ok && Array.isArray(indexResult.data?.cvs)) {
     const seen = new Set<string>();
     const entries: IPublicCvIndexEntry[] = [];
 
     for (const item of indexResult.data.cvs) {
       const username =
         typeof item?.username === 'string' ? item.username.trim() : '';
-      if (!username || isReservedUsername(username)) {
-        continue;
-      }
+      if (!username || isReservedUsername(username)) continue;
       const key = username.toLowerCase();
-      if (seen.has(key)) {
-        continue;
-      }
+      if (seen.has(key)) continue;
       seen.add(key);
 
       const updatedAt =
@@ -611,27 +932,21 @@ export async function fetchPublicCvIndexServer(): Promise<
           : undefined;
       entries.push(updatedAt ? { username, updatedAt } : { username });
     }
-
     return entries;
   }
 
   // Rolling-deploy fallback: derive active author usernames from public posts
   const byKey = new Map<string, IPublicCvIndexEntry>();
-
   for (let page = 1; page <= FALLBACK_CV_SCAN_MAX_PAGES; page += 1) {
     const postList = await fetchPostsServerInternal(
       page,
       FALLBACK_CV_SCAN_PAGE_SIZE,
     );
-    if (!postList || postList.posts.length === 0) {
-      break;
-    }
+    if (!postList || postList.posts.length === 0) break;
 
     for (const post of postList.posts) {
       const username = post.authorProfile?.username?.trim() || '';
-      if (!username || isReservedUsername(username)) {
-        continue;
-      }
+      if (!username || isReservedUsername(username)) continue;
       const key = username.toLowerCase();
       const postWithUpdated = post as IPostItem & { updatedAt?: string };
       const candidateDate = postWithUpdated.updatedAt || post.createdAt;
@@ -650,10 +965,7 @@ export async function fetchPublicCvIndexServer(): Promise<
         existing.updatedAt = candidateDate;
       }
     }
-
-    if (page >= postList.totalPage) {
-      break;
-    }
+    if (page >= postList.totalPage) break;
   }
 
   return Array.from(byKey.values());

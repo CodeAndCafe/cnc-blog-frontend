@@ -11,9 +11,10 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import { useTranslation } from '@/lib/i18n/engine';
+import { useAccessibleDialog } from '@/hooks/useAccessibleDialog';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -78,6 +79,15 @@ export default function InterviewComposerModal({
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const dialogPanelRef = useRef<HTMLDivElement | null>(null);
+
+  useAccessibleDialog({
+    open,
+    containerRef: dialogPanelRef,
+    onClose,
+    disableEscape: submitting,
+    lockScroll: true,
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -120,17 +130,6 @@ export default function InterviewComposerModal({
       setIsAnonymous(false);
     }
   }, [open, initialData]);
-
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !submitting) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, submitting, onClose]);
 
   if (!open) return null;
 
@@ -225,7 +224,11 @@ export default function InterviewComposerModal({
       aria-modal="true"
       aria-labelledby="interview-composer-title"
     >
-      <div className="relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-foreground/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl">
+      <div
+        ref={dialogPanelRef}
+        tabIndex={-1}
+        className="relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-foreground/25 bg-[var(--color-11)] text-[var(--color-01)] shadow-2xl outline-none"
+      >
         {/* Modal Header */}
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-foreground/20 px-4 py-4 sm:gap-4 sm:px-6">
           <div className="min-w-0 space-y-1">

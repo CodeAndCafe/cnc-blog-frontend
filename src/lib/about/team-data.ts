@@ -1,4 +1,10 @@
-export { generateProjectBrief, getAboutCopy } from './team/brief-generator';
+export {
+  generateProjectBrief,
+  getAboutCopy,
+  hasAboutCopyLoaded,
+  loadAboutCopy,
+  registerAboutCopyMap,
+} from './team/brief-generator';
 export type {
   BriefSquadId,
   BriefTimelineId,

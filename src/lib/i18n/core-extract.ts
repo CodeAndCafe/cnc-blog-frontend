@@ -68,6 +68,45 @@ export function extractCoreLocaleSlice(
   };
 }
 
+const MESSENGER_SSR_CHAT_KEYS = [
+  ...HOME_CHAT_KEYS,
+  'all',
+  'addMembers',
+  'addMembersToGroupAria',
+  'backToListAria',
+  'closeInfo',
+  'conversationListBtn',
+  'createGroup',
+  'createNewGroupBtn',
+  'dismissNoticeAria',
+  'emptyConversations',
+  'emptyConversationsHint',
+  'emptyGroups',
+  'emptyUnread',
+  'groups',
+  'hideInfoTitle',
+  'infoMembersTitle',
+  'infoTitle',
+  'liveMessagesTitle',
+  'loginNow',
+  'loginToOpenDesc',
+  'loginToOpenTitle',
+  'messageBtn',
+  'noMembersFound',
+  'openInfoAria',
+  'peopleOnSite',
+  'presenceOnline',
+  'searching',
+  'searchPlaceholder',
+  'showInfoTitle',
+  'title',
+  'toggleInfoAria',
+  'unread',
+  'welcomeTitle',
+] as const;
+
+const MESSENGER_SSR_CALL_KEYS = ['startAudioCall', 'startVideoCall'] as const;
+
 export function extractRouteLocaleSlice(
   fullLocale: Record<string, unknown>,
   pathname: string,
@@ -144,11 +183,15 @@ export function extractRouteLocaleSlice(
   }
 
   if (pathname === '/messenger' || pathname.startsWith('/messenger/')) {
+    // Seed only above-the-fold Messenger shell/sidebar/header keys (~2.5 KB)
+    // so Mobile Slow 4G renders real labels on first paint (CLS = 0.0000)
+    // without duplicating 22 KB of full chat/call/notifications in HTML.
+    const chat = asRecord(fullLocale.chat);
+    const call = asRecord(fullLocale.call);
     return {
       ...base,
-      chat: fullLocale.chat,
-      call: fullLocale.call,
-      notifications: fullLocale.notifications,
+      chat: pickKeys(chat, MESSENGER_SSR_CHAT_KEYS),
+      call: pickKeys(call, MESSENGER_SSR_CALL_KEYS),
     };
   }
 

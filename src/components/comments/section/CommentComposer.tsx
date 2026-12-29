@@ -1,8 +1,18 @@
 import { Link } from '@tanstack/react-router';
 import { CornerDownRight, Loader2, LogIn, Send, X } from 'lucide-react';
 import type { MutableRefObject } from 'react';
-import React from 'react';
+import React, { useRef } from 'react';
 
+import {
+  useAutoGrowTextarea,
+  useImeCompositionGuard,
+} from '@/hooks/useImeCompositionGuard';
+
+import { shouldSendOnEnterKey } from '@/components/chat/composer/composerFsm';
+import {
+  CHAT_DESKTOP_MEDIA_QUERY,
+  useMediaQueryMatch,
+} from '@/components/chat/shared/chatBreakpoints';
 import { Button } from '@/components/ui/button';
 
 import { CommentAvatar } from './CommentContent';
@@ -34,6 +44,17 @@ export function MainCommentComposer({
   onSubmit,
   t,
 }: MainCommentComposerProps) {
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const isDesktop = useMediaQueryMatch(CHAT_DESKTOP_MEDIA_QUERY, true);
+  const isCoarsePointer = useMediaQueryMatch(
+    '(pointer: coarse) and (hover: none)',
+    false,
+  );
+  const { onCompositionStart, onCompositionEnd, isImeEnterGuarded } =
+    useImeCompositionGuard();
+
+  useAutoGrowTextarea(textareaRef, value, 200);
+
   return (
     <div className="mb-7">
       {isAuthenticated ? (
@@ -41,10 +62,22 @@ export function MainCommentComposer({
           <CommentAvatar author={currentAuthor} size="md" />
           <div className="min-w-0 flex-1 rounded-2xl border border-foreground/25 bg-foreground/[0.04] px-3.5 py-2.5 transition-colors focus-within:border-[var(--color-02)] focus-within:bg-[var(--color-11)] dark:bg-white/[0.04]">
             <textarea
+              ref={textareaRef}
               value={value}
+              enterKeyHint={isDesktop && !isCoarsePointer ? 'send' : 'enter'}
               onChange={(e) => onChange(e.target.value)}
+              onCompositionStart={onCompositionStart}
+              onCompositionEnd={onCompositionEnd}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
+                if (isImeEnterGuarded(e)) return;
+                if (
+                  e.key === 'Enter' &&
+                  shouldSendOnEnterKey({
+                    isDesktop,
+                    isCoarsePointer,
+                    shiftKey: e.shiftKey,
+                  })
+                ) {
                   e.preventDefault();
                   onSubmit();
                 }
@@ -52,7 +85,7 @@ export function MainCommentComposer({
               maxLength={MAX_COMMENT_LENGTH}
               rows={2}
               placeholder={t('comments.placeholder')}
-              className="w-full resize-none bg-transparent text-base leading-relaxed text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] sm:text-sm"
+              className="max-h-[200px] w-full resize-none overflow-y-auto bg-transparent text-base leading-relaxed text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] sm:text-sm"
             />
             <div className="mt-2 flex flex-wrap items-center justify-end gap-2 border-t border-foreground/15 pt-2 sm:justify-between">
               <span className="mr-auto text-[11px] text-[var(--color-05)] sm:mr-0">
@@ -71,7 +104,7 @@ export function MainCommentComposer({
                 size="sm"
                 disabled={isSubmitting || !value.trim()}
                 onClick={onSubmit}
-                className="h-10 min-h-[40px] gap-1.5 rounded-full bg-[var(--color-02)] px-4 text-xs font-semibold text-[hsl(var(--primary-foreground))] hover:bg-primary/90 sm:h-8 sm:min-h-0"
+                className="min-h-[44px] gap-1.5 rounded-full bg-[var(--color-02)] px-4 text-xs font-semibold text-[hsl(var(--primary-foreground))] hover:bg-primary/90"
               >
                 {isSubmitting ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -131,9 +164,19 @@ export function ReplyCommentComposer({
   onSubmit,
   t,
 }: ReplyCommentComposerProps) {
+  const isDesktop = useMediaQueryMatch(CHAT_DESKTOP_MEDIA_QUERY, true);
+  const isCoarsePointer = useMediaQueryMatch(
+    '(pointer: coarse) and (hover: none)',
+    false,
+  );
+  const { onCompositionStart, onCompositionEnd, isImeEnterGuarded } =
+    useImeCompositionGuard();
+
+  useAutoGrowTextarea(replyTextareaRef, replyText, 180);
+
   return (
     <div className="min-w-0 pt-1.5">
-      <div className="mb-2 flex min-w-0 items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/[0.08] px-3 py-1.5 text-xs">
+      <div className="mb-2 flex min-w-0 items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/[0.08] px-3 py-1 text-xs">
         <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[var(--color-01)]">
           <CornerDownRight className="h-3.5 w-3.5 shrink-0 text-[var(--color-02)]" />
           <span className="min-w-0 break-words">
@@ -152,7 +195,7 @@ export function ReplyCommentComposer({
           type="button"
           onClick={onCancel}
           aria-label={t('common.cancel')}
-          className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full p-0.5 text-[var(--color-05)] transition-colors hover:bg-foreground/15 hover:text-[var(--color-01)] sm:min-h-[24px] sm:min-w-[24px]"
+          className="inline-flex h-11 w-11 -my-1.5 -mr-2 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/15 hover:text-[var(--color-01)]"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -164,9 +207,20 @@ export function ReplyCommentComposer({
           <textarea
             ref={replyTextareaRef}
             value={replyText}
+            enterKeyHint={isDesktop && !isCoarsePointer ? 'send' : 'enter'}
             onChange={(e) => onChange(e.target.value)}
+            onCompositionStart={onCompositionStart}
+            onCompositionEnd={onCompositionEnd}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
+              if (isImeEnterGuarded(e)) return;
+              if (
+                e.key === 'Enter' &&
+                shouldSendOnEnterKey({
+                  isDesktop,
+                  isCoarsePointer,
+                  shiftKey: e.shiftKey,
+                })
+              ) {
                 e.preventDefault();
                 onSubmit();
               } else if (e.key === 'Escape') {
@@ -181,7 +235,7 @@ export function ReplyCommentComposer({
                 replyTarget.targetUser.username ||
                 replyTarget.targetUser.fullName,
             })}
-            className="w-full resize-none bg-transparent text-base leading-relaxed text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] sm:text-sm"
+            className="max-h-[180px] w-full resize-none overflow-y-auto bg-transparent text-base leading-relaxed text-[var(--color-01)] outline-none placeholder:text-[var(--color-05)] sm:text-sm"
           />
           <div className="mt-1.5 flex flex-wrap items-center justify-end gap-2 border-t border-foreground/15 pt-1.5 sm:justify-between">
             <span className="hidden text-[11px] text-[var(--color-05)] sm:inline">
@@ -194,7 +248,7 @@ export function ReplyCommentComposer({
                 size="sm"
                 onClick={onCancel}
                 disabled={isSubmitting}
-                className="h-10 min-h-[40px] px-3 text-xs sm:h-7 sm:min-h-0 sm:px-2.5"
+                className="min-h-[44px] px-3 text-xs"
               >
                 {t('common.cancel')}
               </Button>
@@ -203,7 +257,7 @@ export function ReplyCommentComposer({
                 size="sm"
                 disabled={isSubmitting || !replyText.trim()}
                 onClick={onSubmit}
-                className="h-10 min-h-[40px] gap-1 rounded-full bg-[var(--color-02)] px-3.5 text-xs font-semibold text-[hsl(var(--primary-foreground))] hover:bg-primary/90 sm:h-7 sm:min-h-0 sm:px-3"
+                className="min-h-[44px] gap-1 rounded-full bg-[var(--color-02)] px-4 text-xs font-semibold text-[hsl(var(--primary-foreground))] hover:bg-primary/90"
               >
                 {isSubmitting ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -24,6 +24,7 @@ import {
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useTranslation } from '@/lib/i18n/engine';
+import { useAccessibleDialog } from '@/hooks/useAccessibleDialog';
 
 import ParticipantTile, {
   type VideoDimensions,
@@ -86,9 +87,27 @@ const CallStageModal = React.memo(function CallStageModal() {
     null,
   );
   const deviceMenuRef = useRef<HTMLDivElement | null>(null);
+  const stageDialogRef = useRef<HTMLDivElement | null>(null);
 
   const isVisible = Boolean(activeSession && !activeSession.minimized);
   const activeCallId = activeSession?.call.id ?? null;
+
+  useAccessibleDialog({
+    open: isVisible,
+    containerRef: stageDialogRef,
+    onClose: () => {
+      if (showDevicesMenu) {
+        setShowDevicesMenu(false);
+        return;
+      }
+      if (activeSession?.phase === 'error') {
+        dismissErrorSession();
+      } else {
+        setMinimized(true);
+      }
+    },
+    lockScroll: true,
+  });
 
   // Reset stage framing preference when switching calls
   useEffect(() => {
@@ -107,31 +126,6 @@ const CallStageModal = React.memo(function CallStageModal() {
     return () => clearInterval(timer);
   }, [isVisible]);
 
-  // Escape minimizes active call (or closes error state)
-  useEffect(() => {
-    if (!isVisible) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (showDevicesMenu) {
-        setShowDevicesMenu(false);
-        return;
-      }
-      if (activeSession?.phase === 'error') {
-        dismissErrorSession();
-      } else {
-        setMinimized(true);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [
-    isVisible,
-    showDevicesMenu,
-    activeSession?.phase,
-    dismissErrorSession,
-    setMinimized,
-  ]);
-
   // Close device popover on outside click
   useEffect(() => {
     if (!showDevicesMenu) return;
@@ -146,16 +140,6 @@ const CallStageModal = React.memo(function CallStageModal() {
     document.addEventListener('mousedown', handlePointerDown);
     return () => document.removeEventListener('mousedown', handlePointerDown);
   }, [showDevicesMenu]);
-
-  // Lock page scrolling while fullscreen stage is visible
-  useEffect(() => {
-    if (!isVisible || typeof document === 'undefined') return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [isVisible]);
 
   const supportsScreenShare = useMemo(() => {
     if (typeof navigator === 'undefined') return false;
@@ -302,10 +286,12 @@ const CallStageModal = React.memo(function CallStageModal() {
 
   return (
     <div
+      ref={stageDialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={call.conversationTitle || t('call.stageAria')}
-      className="fixed inset-0 z-[58] flex flex-col bg-[var(--surface-page)] text-[var(--color-01)]"
+      className="fixed inset-0 z-[58] flex flex-col bg-[var(--surface-page)] text-[var(--color-01)] outline-none"
     >
       {/* Top Header */}
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--surface-glass)] px-3 py-2.5 backdrop-blur-md sm:px-5 sm:py-3">

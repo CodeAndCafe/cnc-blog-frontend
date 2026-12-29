@@ -2,6 +2,13 @@ import handler, { createServerEntry } from '@tanstack/react-start/server-entry';
 import { createHash } from 'node:crypto';
 
 import {
+  compressBytesSync,
+  COMPRESSION_MIN_BYTES,
+  createCompressionTransformStream,
+  isCompressibleContentType,
+  negotiateAcceptEncoding,
+} from '@/server/http-compression';
+import {
   buildDocumentCsp,
   compileHtmlNonceTemplate,
   COOP_HEADER_VALUE,
@@ -18,11 +25,11 @@ import {
 import {
   type ISsrPageCacheEntry,
   type ISsrPageCachePolicy,
-  DEFAULT_SSR_CACHE_MAX_BYTES,
-  DEFAULT_SSR_CACHE_MAX_ENTRIES,
+  buildPrecompressedHtmlBuffers,
+  evictSsrCacheOnNonOkResponse,
+  getSharedSsrPageCache,
   resolveSsrFallbackCachePolicy,
   resolveSsrPageCacheMatch,
-  SsrPageLruCache,
 } from '@/server/ssr-page-cache';
 
 const AUTH_SCREENS = new Set([
@@ -62,10 +69,7 @@ const FORWARDED_SSR_HEADERS = [
 
 type HandlerFetchOpts = Parameters<typeof handler.fetch>[1];
 
-const ssrPageCache = new SsrPageLruCache({
-  maxEntries: DEFAULT_SSR_CACHE_MAX_ENTRIES,
-  maxBytes: DEFAULT_SSR_CACHE_MAX_BYTES,
-});
+const ssrPageCache = getSharedSsrPageCache();
 const inflightSsrRenders = new Map<
   string,
   Promise<ISsrPageCacheEntry | null>
@@ -239,14 +243,26 @@ function buildSanitizedGetRequest(request: Request, locale: string): Request {
 
 async function renderAndCacheSsrPage(
   cacheKey: string,
+  cacheKeyBase: string,
   sanitizedRequest: Request,
   opts: HandlerFetchOpts,
   policy: ISsrPageCachePolicy,
 ): Promise<ISsrPageCacheEntry | null> {
+  const startEpoch = ssrPageCache.invalidationEpoch;
   const response = await handler.fetch(sanitizedRequest, opts);
   const contentType = response.headers.get('content-type') || '';
+  if (response.status !== 200) {
+    evictSsrCacheOnNonOkResponse(
+      ssrPageCache,
+      cacheKey,
+      response.status,
+      cacheKeyBase,
+    );
+    void response.body?.cancel().catch(() => undefined);
+    return null;
+  }
+
   if (
-    response.status !== 200 ||
     response.headers.has('set-cookie') ||
     response.headers.has('content-encoding') ||
     !contentType.toLowerCase().includes('text/html')
@@ -262,23 +278,34 @@ async function renderAndCacheSsrPage(
 
   const compiled = compileHtmlNonceTemplate(html);
   const stampedByteLength = compiled.byteLength;
+  const precompressed =
+    compiled.slotOffsets.length === 0
+      ? buildPrecompressedHtmlBuffers(compiled.templateBytes)
+      : undefined;
+  const precompressedBytes =
+    (precompressed?.br?.byteLength ?? 0) +
+    (precompressed?.gzip?.byteLength ?? 0);
   const now = Date.now();
   const entry: ISsrPageCacheEntry = {
     html: '',
     compiled,
+    precompressed,
     stampedByteLength,
-    byteLength: compiled.byteLength,
+    byteLength: compiled.byteLength + precompressedBytes,
     etag: computeWeakEtag(compiled.templateBytes, stampedByteLength),
     contentType,
     freshUntil: now + policy.freshMs,
     staleUntil: now + policy.staleMs,
   };
-  ssrPageCache.set(cacheKey, entry, now);
+  if (ssrPageCache.invalidationEpoch === startEpoch) {
+    ssrPageCache.set(cacheKey, entry, now);
+  }
   return entry;
 }
 
 function scheduleSsrRevalidate(
   cacheKey: string,
+  cacheKeyBase: string,
   sanitizedRequest: Request,
   opts: HandlerFetchOpts,
   policy: ISsrPageCachePolicy,
@@ -289,6 +316,7 @@ function scheduleSsrRevalidate(
   }
   const promise = renderAndCacheSsrPage(
     cacheKey,
+    cacheKeyBase,
     sanitizedRequest,
     opts,
     policy,
@@ -329,10 +357,23 @@ function buildCachedPageResponse(
 
   // Always stamp a fresh per-request cryptographic nonce onto cached SSR HTML.
   const nonce = generateCspNonce();
+  const encoding = negotiateAcceptEncoding(
+    request.headers.get('accept-encoding'),
+  );
   headers.set('Content-Type', entry.contentType);
 
   if (request.method === 'HEAD') {
-    headers.set('Content-Length', String(entry.stampedByteLength));
+    if (encoding === 'identity') {
+      headers.set('Content-Length', String(entry.stampedByteLength));
+    } else if (entry.stampedByteLength >= COMPRESSION_MIN_BYTES) {
+      headers.set('Content-Encoding', encoding);
+      const preBuf = entry.precompressed?.[encoding];
+      if (preBuf) {
+        headers.set('Content-Length', String(preBuf.byteLength));
+      }
+    } else {
+      headers.set('Content-Length', String(entry.stampedByteLength));
+    }
     return withSecurityHeaders(
       new Response(null, { status: 200, headers }),
       normalizedPath,
@@ -343,16 +384,46 @@ function buildCachedPageResponse(
         url,
         nonce,
         alreadyStamped: true,
+        alreadyCompressed: true,
       },
     );
   }
 
-  const stampedBytes = entry.compiled
-    ? stampCompiledHtmlToBytes(entry.compiled, nonce)
-    : htmlEncoder.encode(stampHtmlWithNonce(entry.html, nonce));
-  headers.set('Content-Length', String(stampedBytes.byteLength));
+  let responseBytes: Uint8Array;
+  const staticPrecompressed =
+    entry.compiled &&
+    entry.compiled.slotOffsets.length === 0 &&
+    encoding !== 'identity'
+      ? entry.precompressed?.[encoding]
+      : undefined;
+
+  if (staticPrecompressed) {
+    headers.set('Content-Encoding', encoding);
+    responseBytes = staticPrecompressed;
+  } else {
+    const stampedBytes = entry.compiled
+      ? stampCompiledHtmlToBytes(entry.compiled, nonce)
+      : htmlEncoder.encode(stampHtmlWithNonce(entry.html, nonce));
+
+    if (
+      encoding !== 'identity' &&
+      stampedBytes.byteLength >= COMPRESSION_MIN_BYTES
+    ) {
+      const compressed = compressBytesSync(stampedBytes, encoding);
+      if (compressed.byteLength < stampedBytes.byteLength) {
+        headers.set('Content-Encoding', encoding);
+        responseBytes = compressed;
+      } else {
+        responseBytes = stampedBytes;
+      }
+    } else {
+      responseBytes = stampedBytes;
+    }
+  }
+
+  headers.set('Content-Length', String(responseBytes.byteLength));
   return withSecurityHeaders(
-    new Response(stampedBytes as unknown as BodyInit, {
+    new Response(responseBytes as unknown as BodyInit, {
       status: 200,
       headers,
     }),
@@ -364,6 +435,7 @@ function buildCachedPageResponse(
       url,
       nonce,
       alreadyStamped: true,
+      alreadyCompressed: true,
     },
   );
 }
@@ -375,6 +447,7 @@ interface ISecurityHeaderOpts {
   url?: URL;
   nonce?: string;
   alreadyStamped?: boolean;
+  alreadyCompressed?: boolean;
 }
 
 function withSecurityHeaders(
@@ -406,6 +479,19 @@ function withSecurityHeaders(
   const contentType = (headers.get('content-type') || '').toLowerCase();
   const isHtml = contentType.includes('text/html');
   const isNoBodyStatus = response.status === 304 || response.status === 204;
+
+  if (
+    (opts?.method === 'GET' || opts?.method === 'HEAD') &&
+    response.status === 308 &&
+    !headers.has('cache-control')
+  ) {
+    // Allow brief caching of canonical 308 redirects while requiring revalidation
+    // so reverted slugs (A -> B -> A) are never trapped permanently in browser cache.
+    headers.set(
+      'Cache-Control',
+      'public, max-age=60, s-maxage=60, must-revalidate',
+    );
+  }
 
   if (
     (opts?.method === 'GET' || opts?.method === 'HEAD') &&
@@ -463,6 +549,34 @@ function withSecurityHeaders(
       }
     } else if (!headers.has('content-security-policy')) {
       headers.set('Content-Security-Policy', NON_HTML_CSP_VALUE);
+    }
+
+    if (
+      !opts?.alreadyCompressed &&
+      !headers.has('content-encoding') &&
+      isCompressibleContentType(contentType)
+    ) {
+      mergeVaryTokens(headers, ['Accept-Encoding']);
+      const rawLength = headers.get('content-length');
+      const knownLength = rawLength ? Number.parseInt(rawLength, 10) : NaN;
+      const meetsMinSize =
+        !Number.isFinite(knownLength) || knownLength >= COMPRESSION_MIN_BYTES;
+
+      if (
+        meetsMinSize &&
+        opts?.method !== 'HEAD' &&
+        opts?.request &&
+        body instanceof ReadableStream
+      ) {
+        const encoding = negotiateAcceptEncoding(
+          opts.request.headers.get('accept-encoding'),
+        );
+        if (encoding !== 'identity') {
+          headers.set('Content-Encoding', encoding);
+          headers.delete('content-length');
+          body = body.pipeThrough(createCompressionTransformStream(encoding));
+        }
+      }
     }
   }
 
@@ -554,6 +668,7 @@ export default createServerEntry({
       if (cached && cached.status === 'STALE') {
         void scheduleSsrRevalidate(
           cacheKey,
+          cacheMatch.cacheKeyBase,
           buildSanitizedGetRequest(request, locale),
           opts,
           cacheMatch.policy,
@@ -572,6 +687,7 @@ export default createServerEntry({
       if (request.method === 'GET') {
         const rendered = await scheduleSsrRevalidate(
           cacheKey,
+          cacheMatch.cacheKeyBase,
           buildSanitizedGetRequest(request, locale),
           opts,
           cacheMatch.policy,
@@ -591,6 +707,19 @@ export default createServerEntry({
     }
 
     const response = await handler.fetch(request, opts);
+    if (
+      cacheMatch &&
+      response.status !== 200 &&
+      (request.method === 'GET' || request.method === 'HEAD')
+    ) {
+      const locale = resolveLocaleFromCookies(cookies);
+      evictSsrCacheOnNonOkResponse(
+        ssrPageCache,
+        `${cacheMatch.cacheKeyBase}:${locale}`,
+        response.status,
+        cacheMatch.cacheKeyBase,
+      );
+    }
     return withSecurityHeaders(response, normalizedPath, {
       method: request.method,
       hasAuth,

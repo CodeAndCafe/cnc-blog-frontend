@@ -27,6 +27,7 @@ import {
   LAYER_COLORS,
 } from './arch3d/constants';
 import { mountArch3DViewport } from './arch3d/viewport-controller';
+import { scheduleAfterAboutScrollIdle } from './scroll-activity';
 
 export interface IArchitectureExploded3DProps {
   locale: AboutLocale;
@@ -112,23 +113,34 @@ const ArchitectureExploded3D = React.memo(function ArchitectureExploded3D({
     const canvas = canvasRef.current;
     if (!viewport || !canvas) return;
 
-    return mountArch3DViewport({
-      viewport,
-      canvas,
-      canvasBackend,
-      explodeRef,
-      selectedIdRef,
-      hoveredIdRef,
-      layersRef,
-      cameraTargetRef,
-      canvasRectRef,
-      tagRefs,
-      renderOnceRef,
-      pickRef,
-      onDarkChange: setIsDark,
-      onRendererLabelChange: setRendererLabel,
-      onFallbackTo2D: () => setCanvasBackend('2d'),
-    });
+    let disposed = false;
+    let cleanup: (() => void) | null = null;
+    const cancelIdleWait = scheduleAfterAboutScrollIdle(() => {
+      if (disposed) return;
+      cleanup = mountArch3DViewport({
+        viewport,
+        canvas,
+        canvasBackend,
+        explodeRef,
+        selectedIdRef,
+        hoveredIdRef,
+        layersRef,
+        cameraTargetRef,
+        canvasRectRef,
+        tagRefs,
+        renderOnceRef,
+        pickRef,
+        onDarkChange: setIsDark,
+        onRendererLabelChange: setRendererLabel,
+        onFallbackTo2D: () => setCanvasBackend('2d'),
+      });
+    }, 260);
+
+    return () => {
+      disposed = true;
+      cancelIdleWait();
+      cleanup?.();
+    };
   }, [canvasBackend]);
 
   const applyPreset = useCallback((next: CameraPreset) => {

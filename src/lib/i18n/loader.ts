@@ -16,6 +16,73 @@ import { i18nConfig } from '@/i18n/config';
 const SUPPORTED_LANGS = new Set(i18nConfig.locales);
 const loadedFullLocales = new Set<string>();
 const inFlightLocaleLoads = new Map<string, Promise<void>>();
+let ssrSeededRoute: { lang: string; pathname: string } | null = null;
+
+function normalizeRoutePath(pathname: string): string {
+  const cleaned = (pathname || '/').trim().toLowerCase().replace(/\/+$/, '');
+  return cleaned || '/';
+}
+
+/**
+ * Routes whose Vietnamese UI copy is 100% covered synchronously by `coreVi`
+ * (or route-bundled slices such as `virtual:i18n-mobile-app-vi` on `/app`)
+ * without downloading the full 56 KB `vi.json` on initial load.
+ */
+export function isCoreCoveredViRoute(pathname: string): boolean {
+  const normalized = normalizeRoutePath(pathname);
+  return (
+    normalized === '/' ||
+    normalized === '/about' ||
+    normalized === '/app' ||
+    (normalized.startsWith('/blogs/') && !normalized.endsWith('/edit'))
+  );
+}
+
+/**
+ * Determine whether `pathname` already has all required translations in memory
+ * for `rawLang` (via full locale bundle, coreVi/route bundle, or matching SSR
+ * bootstrap seed) so `I18nClient` and `__root.tsx` avoid eager `vi-*.js` loads.
+ */
+export function isRouteLocaleCovered(
+  pathname: string,
+  rawLang?: string | null,
+  instance: I18nInstance = sharedI18nInstance,
+): boolean {
+  const lang = normalizeLocale(
+    rawLang || instance.resolvedLanguage || instance.language,
+  );
+  if (loadedFullLocales.has(lang)) {
+    return true;
+  }
+  const normalized = normalizeRoutePath(pathname);
+  if (lang === 'vi' && isCoreCoveredViRoute(normalized)) {
+    return true;
+  }
+  if (
+    ssrSeededRoute &&
+    ssrSeededRoute.lang === lang &&
+    ssrSeededRoute.pathname === normalized &&
+    normalized !== '/messenger' &&
+    !normalized.startsWith('/messenger/')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Synchronously register a route-bundled resource slice (e.g. `mobileApp` on
+ * `/app`) on the shared i18n instance regardless of whether `initI18n()` has
+ * run yet, guaranteeing hydration parity before React renders.
+ */
+export function registerRouteResourceBundle(
+  rawLang: string,
+  resources: Record<string, unknown>,
+  instance: I18nInstance = sharedI18nInstance,
+): void {
+  const lang = normalizeLocale(rawLang);
+  instance.addResourceBundle(lang, 'translation', resources, true, false);
+}
 
 declare global {
   interface Window {
@@ -46,13 +113,7 @@ export function getSsrLocaleSeed(
 
   // `coreVi` is already bundled in client JS; never re-emit it on `vi` routes.
   if (resolvedLang === 'vi') {
-    const isCoreOnlyRoute =
-      pathname === '/' ||
-      pathname === '' ||
-      pathname === '/about' ||
-      pathname === '/app' ||
-      (pathname.startsWith('/blogs/') && !pathname.endsWith('/edit'));
-    if (isCoreOnlyRoute) {
+    if (isCoreCoveredViRoute(pathname)) {
       return null;
     }
     const slice = extractRouteLocaleSlice(full, pathname);
@@ -123,10 +184,10 @@ export async function ensureLocaleLoaded(
   }
   const promise = importLocaleJson(lang)
     .then((bundle) => {
-      if (instance.isInitialized) {
-        instance.addResourceBundle(lang, 'translation', bundle, true, true);
-      }
-      if (sharedI18nInstance.isInitialized && sharedI18nInstance !== instance) {
+      // Always register onto the i18n instance even if called before initI18n()
+      // completes so preloaded route locales are never silently dropped.
+      instance.addResourceBundle(lang, 'translation', bundle, true, true);
+      if (sharedI18nInstance !== instance) {
         sharedI18nInstance.addResourceBundle(
           lang,
           'translation',
@@ -171,15 +232,27 @@ export function initI18n(initialLang?: string): I18nInstance {
   const seed = window.__CNC_I18N_SEED__;
   if (!sharedI18nInstance.isInitialized) {
     sharedI18nInstance.isInitialized = true;
-    sharedI18nInstance.addResourceBundle('vi', 'translation', coreVi, true, true);
+    // Use overwrite=false so route bundles registered at module load time
+    // (such as mobileAppVi on /app) or full locales preloaded early stay intact.
+    sharedI18nInstance.addResourceBundle(
+      'vi',
+      'translation',
+      coreVi,
+      true,
+      false,
+    );
     if (seed && seed.lang && seed.data) {
       const seedLang = normalizeLocale(seed.lang);
+      ssrSeededRoute = {
+        lang: seedLang,
+        pathname: normalizeRoutePath(window.location?.pathname || '/'),
+      };
       sharedI18nInstance.addResourceBundle(
         seedLang,
         'translation',
         seed.data,
         true,
-        true,
+        !loadedFullLocales.has(seedLang),
       );
     }
     if (sharedI18nInstance.language !== resolvedLang) {
@@ -188,12 +261,18 @@ export function initI18n(initialLang?: string): I18nInstance {
   } else {
     if (seed && seed.lang && seed.data) {
       const seedLang = normalizeLocale(seed.lang);
+      if (!ssrSeededRoute) {
+        ssrSeededRoute = {
+          lang: seedLang,
+          pathname: normalizeRoutePath(window.location?.pathname || '/'),
+        };
+      }
       sharedI18nInstance.addResourceBundle(
         seedLang,
         'translation',
         seed.data,
         true,
-        true,
+        !loadedFullLocales.has(seedLang),
       );
     }
     if (initialLang && sharedI18nInstance.language !== resolvedLang) {

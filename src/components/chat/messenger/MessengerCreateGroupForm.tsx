@@ -1,20 +1,19 @@
 'use client';
 
 import { Check, Loader2, X } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 
 import { useTranslation } from '@/lib/i18n/engine';
 
 import { ChatUserAvatar } from '@/components/chat/ChatAvatar';
 import { resolveUserPresence } from '@/components/chat/chatHelpers';
+import { useDebouncedChatUserSearch } from '@/components/chat/shared/useDebouncedChatUserSearch';
 
-import { searchChatUsersRequest } from '@/requests/chat';
 import { isApiError } from '@/utils/error';
 
 import type {
   IChatConversation,
   IChatPresenceStatus,
-  IChatUserDirectory,
 } from '@/types/model/chat';
 
 export interface MessengerCreateGroupFormProps {
@@ -44,37 +43,21 @@ export default function MessengerCreateGroupForm({
 
   const [newGroupTitle, setNewGroupTitle] = useState('');
   const [newGroupUserQuery, setNewGroupUserQuery] = useState('');
-  const [newGroupCandidates, setNewGroupCandidates] = useState<
-    IChatUserDirectory[]
-  >([]);
   const [newGroupSelectedIds, setNewGroupSelectedIds] = useState<string[]>([]);
-  const [loadingNewGroupUsers, setLoadingNewGroupUsers] = useState(false);
   const [creatingGroup, setCreatingGroup] = useState(false);
   const [createGroupError, setCreateGroupError] = useState('');
 
-  useEffect(() => {
-    if (!isAuthenticated || !open) return;
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setLoadingNewGroupUsers(true);
-      try {
-        const res = await searchChatUsersRequest(newGroupUserQuery.trim(), 50);
-        if (!cancelled) {
-          const users = Array.isArray(res?.users) ? res.users : [];
-          setNewGroupCandidates(users.filter((u) => u.id !== currentUserId));
-        }
-      } catch {
-        if (!cancelled) setNewGroupCandidates([]);
-      } finally {
-        if (!cancelled) setLoadingNewGroupUsers(false);
-      }
-    }, 200);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [isAuthenticated, open, newGroupUserQuery, currentUserId]);
+  const {
+    users: newGroupCandidates,
+    loading: loadingNewGroupUsers,
+  } = useDebouncedChatUserSearch({
+    enabled: isAuthenticated && open,
+    query: newGroupUserQuery,
+    limit: 50,
+    debounceMs: 200,
+    allowEmptyQuery: true,
+    excludeUserIds: currentUserId,
+  });
 
   if (!open) return null;
 

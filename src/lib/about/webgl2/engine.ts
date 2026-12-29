@@ -53,11 +53,17 @@ export function createWebGL2HeroEngine(
   canvas: HTMLCanvasElement,
   initialDark: boolean,
 ): IHeroEngine | null {
+  const isLowPower =
+    (typeof navigator !== 'undefined' &&
+      typeof navigator.hardwareConcurrency === 'number' &&
+      navigator.hardwareConcurrency <= 4) ||
+    (typeof window !== 'undefined' && window.innerWidth < 768);
+
   const gl = canvas.getContext('webgl2', {
-    antialias: true,
+    antialias: !isLowPower,
     alpha: true,
     depth: true,
-    powerPreference: 'high-performance',
+    powerPreference: isLowPower ? 'default' : 'high-performance',
     preserveDrawingBuffer: false,
   });
   if (!gl) return null;
@@ -86,19 +92,14 @@ export function createWebGL2HeroEngine(
     gl,
     buildGeodesicSphereGeometry(HERO_ENGINEER_NODE_RADIUS, 1, false),
   );
-  const nodeGimbalMesh = uploadMesh(gl, buildTorusGeometry(0.49, 0.015, 28, 8));
+  const nodeGimbalMesh = uploadMesh(gl, buildTorusGeometry(0.49, 0.015, 24, 6));
   const stackRingMeshes = HERO_STACK_RINGS.map((ring) =>
-    uploadMesh(gl, buildTorusGeometry(ring.radius, 0.017, 40, 8)),
+    uploadMesh(gl, buildTorusGeometry(ring.radius, 0.017, 32, 6)),
   );
   const floorMesh = uploadMesh(gl, buildFloorQuadGeometry(9.0, HERO_FLOOR_Y));
 
   const packetGeom = buildOctahedronGeometry(0.052);
-  const isLowPower =
-    (typeof navigator !== 'undefined' &&
-      typeof navigator.hardwareConcurrency === 'number' &&
-      navigator.hardwareConcurrency <= 4) ||
-    (typeof window !== 'undefined' && window.innerWidth < 768);
-  const packetCount = isLowPower ? 96 : 204;
+  const packetCount = isLowPower ? 64 : 180;
   const packetSeeds = createPacketSeeds(packetCount);
 
   // Interleaved per-instance data: pos(3) + scale(1) + color(3) = 7 floats

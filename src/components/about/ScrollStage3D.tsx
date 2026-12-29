@@ -122,7 +122,10 @@ function registerRevealElement(
   if (typeof window !== 'undefined') {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     reducedMotion = mq.matches;
-    if (reducedMotion) {
+    // On compact mobile viewports (< 768px), settle immediately to avoid
+    // per-scroll-frame getBoundingClientRect reads and 3D layer promotion/demotion
+    // jank on constrained mobile CPUs.
+    if (reducedMotion || window.innerWidth < 768) {
       settleEntry(entry);
       return () => undefined;
     }

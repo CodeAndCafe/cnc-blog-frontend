@@ -1,3 +1,8 @@
+import {
+  compressBytesSync,
+  COMPRESSION_MIN_BYTES,
+  PRECOMPRESSED_BROTLI_QUALITY,
+} from '@/server/http-compression';
 import type { ICompiledNonceHtml } from '@/server/security-headers';
 
 export interface ISsrPageCachePolicy {
@@ -8,15 +13,45 @@ export interface ISsrPageCachePolicy {
   anonymousOnly?: boolean;
 }
 
+export interface ISsrPagePrecompressedBuffers {
+  br?: Uint8Array;
+  gzip?: Uint8Array;
+}
+
 export interface ISsrPageCacheEntry {
   html: string;
   compiled?: ICompiledNonceHtml;
+  precompressed?: ISsrPagePrecompressedBuffers;
   stampedByteLength: number;
   byteLength: number;
   etag: string;
   contentType: string;
   freshUntil: number;
   staleUntil: number;
+}
+
+/**
+ * Precompress a static (zero-nonce-slot) HTML byte buffer into Brotli and Gzip
+ * buffers once on cache fill so subsequent cache hits avoid re-compression.
+ */
+export function buildPrecompressedHtmlBuffers(
+  bytes: Uint8Array,
+): ISsrPagePrecompressedBuffers | undefined {
+  if (bytes.byteLength < COMPRESSION_MIN_BYTES) {
+    return undefined;
+  }
+  const br = compressBytesSync(bytes, 'br', {
+    brotliQuality: PRECOMPRESSED_BROTLI_QUALITY,
+  });
+  const gzip = compressBytesSync(bytes, 'gzip');
+  const out: ISsrPagePrecompressedBuffers = {};
+  if (br.byteLength < bytes.byteLength) {
+    out.br = br;
+  }
+  if (gzip.byteLength < bytes.byteLength) {
+    out.gzip = gzip;
+  }
+  return out.br || out.gzip ? out : undefined;
 }
 
 export interface ISsrPageCacheMatch {
@@ -31,8 +66,11 @@ export interface ISsrPageCacheLookup {
 
 export const DEFAULT_SSR_CACHE_MAX_ENTRIES = 100;
 export const DEFAULT_SSR_CACHE_MAX_BYTES = 32 * 1024 * 1024;
+export const SSR_SUPPORTED_LOCALES = ['vi', 'en', 'ja'] as const;
 const MAX_CACHEABLE_HOME_PAGE = 500;
 const MAX_CACHEABLE_BLOG_SLUG_LEN = 256;
+const SSR_PAGE_CACHE_SINGLETON_KEY = Symbol.for('cnc.ssr.page.cache.v1');
+const SSR_LOCALE_EVICT_STATUSES = new Set([301, 302, 307, 308, 404, 410]);
 
 const RESERVED_BLOG_SEGMENTS = new Set([
   'edit',
@@ -201,6 +239,7 @@ export class SsrPageLruCache {
   private readonly maxBytes: number;
   private readonly entries = new Map<string, ISsrPageCacheEntry>();
   private totalBytes = 0;
+  private epoch = 0;
 
   constructor(options?: ISsrPageLruCacheOptions) {
     this.maxEntries = Math.max(
@@ -219,6 +258,15 @@ export class SsrPageLruCache {
 
   get bytes(): number {
     return this.totalBytes;
+  }
+
+  get invalidationEpoch(): number {
+    return this.epoch;
+  }
+
+  bumpInvalidationEpoch(): number {
+    this.epoch += 1;
+    return this.epoch;
   }
 
   get(key: string, now = Date.now()): ISsrPageCacheLookup | null {
@@ -291,9 +339,22 @@ export class SsrPageLruCache {
     return true;
   }
 
+  deleteWhere(predicate: (key: string) => boolean): number {
+    let removed = 0;
+    this.entries.forEach((entry, entryKey) => {
+      if (predicate(entryKey)) {
+        this.entries.delete(entryKey);
+        this.totalBytes = Math.max(0, this.totalBytes - entry.byteLength);
+        removed += 1;
+      }
+    });
+    return removed;
+  }
+
   clear(): void {
     this.entries.clear();
     this.totalBytes = 0;
+    this.epoch += 1;
   }
 
   private purgeExpired(now: number): void {
@@ -304,4 +365,114 @@ export class SsrPageLruCache {
       }
     });
   }
+}
+
+/**
+ * Return the process-wide shared SSR page LRU cache singleton so `src/server.ts`
+ * and server functions (`src/server/loaders.ts`) always operate on the exact same
+ * instance across chunk boundaries.
+ */
+export function getSharedSsrPageCache(): SsrPageLruCache {
+  const globalObj = globalThis as Record<symbol, SsrPageLruCache | undefined>;
+  if (!globalObj[SSR_PAGE_CACHE_SINGLETON_KEY]) {
+    globalObj[SSR_PAGE_CACHE_SINGLETON_KEY] = new SsrPageLruCache({
+      maxEntries: DEFAULT_SSR_CACHE_MAX_ENTRIES,
+      maxBytes: DEFAULT_SSR_CACHE_MAX_BYTES,
+    });
+  }
+  return globalObj[SSR_PAGE_CACHE_SINGLETON_KEY];
+}
+
+function normalizeBlogRefVariants(
+  slugs: ReadonlyArray<string | null | undefined>,
+): Set<string> {
+  const variants = new Set<string>();
+  for (const raw of slugs) {
+    if (typeof raw !== 'string') continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    variants.add(trimmed.toLowerCase());
+    variants.add(encodeURIComponent(trimmed).toLowerCase());
+    try {
+      const decoded = decodeURIComponent(trimmed).trim();
+      if (decoded) {
+        variants.add(decoded.toLowerCase());
+        variants.add(encodeURIComponent(decoded).toLowerCase());
+      }
+    } catch {
+      // Ignore malformed percent-encoding
+    }
+  }
+  return variants;
+}
+
+/**
+ * Evict stale SSR HTML entries when a revalidation or route render returns a
+ * non-200 HTTP status (for example 308 Permanent Redirect after a slug rename
+ * or 404/410 after soft-delete).
+ */
+export function evictSsrCacheOnNonOkResponse(
+  cache: SsrPageLruCache,
+  cacheKey: string,
+  status: number,
+  cacheKeyBase?: string,
+): number {
+  if (status === 200) {
+    return 0;
+  }
+
+  let removed = cache.delete(cacheKey) ? 1 : 0;
+  if (cacheKeyBase && SSR_LOCALE_EVICT_STATUSES.has(status)) {
+    for (const locale of SSR_SUPPORTED_LOCALES) {
+      const siblingKey = `${cacheKeyBase}:${locale}`;
+      if (siblingKey !== cacheKey && cache.delete(siblingKey)) {
+        removed += 1;
+      }
+    }
+  }
+  return removed;
+}
+
+/**
+ * Purge cached SSR HTML for the given post slugs across all locales (`vi`, `en`, `ja`)
+ * as well as the homepage `/` and all paginated `/?page=*` entries across all locales.
+ */
+export function invalidateSsrPostCache(
+  slugs: ReadonlyArray<string | null | undefined>,
+  cache: SsrPageLruCache = getSharedSsrPageCache(),
+): number {
+  cache.bumpInvalidationEpoch();
+  const targetVariants = normalizeBlogRefVariants(slugs);
+
+  return cache.deleteWhere((key) => {
+    if (key.startsWith('/:') || key.startsWith('/?page=')) {
+      return true;
+    }
+
+    if (targetVariants.size === 0 || !key.startsWith('/blogs/')) {
+      return false;
+    }
+
+    const localeSep = key.lastIndexOf(':');
+    const pathPart = localeSep >= 0 ? key.slice(0, localeSep) : key;
+    const rawSegment = pathPart.slice('/blogs/'.length).trim();
+    if (!rawSegment) {
+      return false;
+    }
+
+    if (targetVariants.has(rawSegment.toLowerCase())) {
+      return true;
+    }
+
+    try {
+      const decoded = decodeURIComponent(rawSegment).trim().toLowerCase();
+      if (decoded && targetVariants.has(decoded)) {
+        return true;
+      }
+    } catch {
+      // Ignore malformed percent-encoding
+    }
+
+    return false;
+  });
 }

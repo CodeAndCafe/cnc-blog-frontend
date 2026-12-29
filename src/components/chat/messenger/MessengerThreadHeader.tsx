@@ -15,9 +15,14 @@ import { useTranslation } from '@/lib/i18n/engine';
 
 import { ChatConversationAvatar } from '@/components/chat/ChatAvatar';
 import {
+  formatDirectPresenceLabel,
   getConversationDisplayTitle,
   getConversationSubtitle,
-} from '@/components/chat/chatHelpers';
+  getGroupPresenceSubtitle,
+  resolveUserPresence,
+} from '@/components/chat/chatCoreHelpers';
+
+import { useChatPresence } from '@/providers/ChatProvider';
 
 import type { IChatConversation } from '@/types/model/chat';
 
@@ -26,28 +31,27 @@ export interface MessengerThreadHeaderProps {
   isDesktop: boolean;
   isConnected: boolean;
   peerUsername: string;
-  activePeerIsOnline: boolean;
-  activeDirectPresenceLabel: string | null;
-  activeGroupPresence: { onlineCount: number; text: string } | null;
+  nowMs: number;
   isBusyStarting: boolean;
   showAddMembers: boolean;
   showInfoPane: boolean;
   mobileShowInfo: boolean;
   onBackToList: () => void;
-  onStartCall: (conversationId: string, type: 'audio' | 'video') => void;
+  onStartCall: (
+    conversationId: string,
+    type: 'audio' | 'video',
+  ) => void | Promise<unknown>;
   onOpenAddMembers: () => void;
   onToggleInfoPane: () => void;
   onToggleMobileInfo: () => void;
 }
 
-export default function MessengerThreadHeader({
+const MessengerThreadHeader = React.memo(function MessengerThreadHeader({
   activeConversation,
   isDesktop,
   isConnected,
   peerUsername,
-  activePeerIsOnline,
-  activeDirectPresenceLabel,
-  activeGroupPresence,
+  nowMs,
   isBusyStarting,
   showAddMembers,
   showInfoPane,
@@ -59,6 +63,21 @@ export default function MessengerThreadHeader({
   onToggleMobileInfo,
 }: MessengerThreadHeaderProps) {
   const { t } = useTranslation();
+  const presenceByUserId = useChatPresence();
+  const activePeerPresence =
+    activeConversation.kind === 'direct'
+      ? resolveUserPresence(activeConversation.peerUser, presenceByUserId)
+      : null;
+  const activePeerIsOnline = Boolean(activePeerPresence?.isOnline);
+  const activeDirectPresenceLabel = formatDirectPresenceLabel(
+    activePeerPresence,
+    t,
+    nowMs,
+  );
+  const activeGroupPresence =
+    activeConversation.kind === 'group'
+      ? getGroupPresenceSubtitle(activeConversation, presenceByUserId, t)
+      : null;
 
   return (
     <header className="flex shrink-0 items-center justify-between gap-2 border-b border-foreground/15 px-2.5 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
@@ -67,7 +86,7 @@ export default function MessengerThreadHeader({
           type="button"
           onClick={onBackToList}
           aria-label={t('chat.backToListAria')}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)] min-[768px]:hidden"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)] min-[768px]:hidden"
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
@@ -188,10 +207,10 @@ export default function MessengerThreadHeader({
           <button
             type="button"
             disabled={isBusyStarting}
-            onClick={() => onStartCall(activeConversation.id, 'audio')}
+            onClick={() => void onStartCall(activeConversation.id, 'audio')}
             title={t('call.startAudioCall')}
             aria-label={t('call.startAudioCall')}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-primary/10 hover:text-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-primary/10 hover:text-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Phone className="h-4 w-4" />
           </button>
@@ -199,10 +218,10 @@ export default function MessengerThreadHeader({
           <button
             type="button"
             disabled={isBusyStarting}
-            onClick={() => onStartCall(activeConversation.id, 'video')}
+            onClick={() => void onStartCall(activeConversation.id, 'video')}
             title={t('call.startVideoCall')}
             aria-label={t('call.startVideoCall')}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-primary/10 hover:text-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-primary/10 hover:text-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Video className="h-4 w-4" />
           </button>
@@ -214,7 +233,7 @@ export default function MessengerThreadHeader({
             onClick={onOpenAddMembers}
             title={t('chat.addMembersToGroupAria')}
             aria-label={t('chat.addMembersToGroupAria')}
-            className={`hidden items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors sm:inline-flex ${
+            className={`hidden min-h-[44px] items-center justify-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors sm:inline-flex ${
               showAddMembers
                 ? 'border-[var(--color-02)] bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                 : 'border-primary/35 bg-primary/10 text-[var(--color-02)] hover:bg-[var(--color-02)] hover:text-[hsl(var(--primary-foreground))]'
@@ -232,7 +251,7 @@ export default function MessengerThreadHeader({
             showInfoPane ? t('chat.hideInfoTitle') : t('chat.showInfoTitle')
           }
           aria-label={t('chat.toggleInfoAria')}
-          className={`hidden h-9 w-9 items-center justify-center rounded-full border transition-colors lg:inline-flex ${
+          className={`hidden h-11 w-11 items-center justify-center rounded-full border transition-colors lg:inline-flex ${
             showInfoPane
               ? 'border-[var(--color-02)] bg-primary/15 text-[var(--color-02)]'
               : 'border-foreground/25 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-02)]'
@@ -246,7 +265,7 @@ export default function MessengerThreadHeader({
           onClick={onToggleMobileInfo}
           title={t('chat.infoMembersTitle')}
           aria-label={t('chat.openInfoAria')}
-          className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors lg:hidden ${
+          className={`inline-flex h-11 w-11 items-center justify-center rounded-full border transition-colors lg:hidden ${
             mobileShowInfo
               ? 'border-[var(--color-02)] bg-primary/15 text-[var(--color-02)]'
               : 'border-foreground/25 text-[var(--color-05)] hover:border-[var(--color-02)] hover:text-[var(--color-02)]'
@@ -257,4 +276,6 @@ export default function MessengerThreadHeader({
       </div>
     </header>
   );
-}
+});
+
+export default MessengerThreadHeader;

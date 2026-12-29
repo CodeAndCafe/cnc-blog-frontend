@@ -24,6 +24,8 @@ import {
 } from '@/lib/about/webgl2-hero-engine';
 import { cn } from '@/lib/utils';
 
+import { HERO_UI_COPY } from './hero-ui-copy';
+
 export type { HeroRenderMode };
 
 export interface ISpatialHeroCanvasProps {
@@ -35,76 +37,6 @@ export interface ISpatialHeroCanvasProps {
   onJumpToArchitecture?: () => void;
   members: ITeamMemberProfile[];
 }
-
-const HERO_UI_COPY: Record<
-  AboutLocale,
-  {
-    modes: Record<HeroRenderMode, string>;
-    modeGroupAria: string;
-    zoomIn: string;
-    zoomOut: string;
-    resetCam: string;
-    coreLabel: string;
-    coreSub: string;
-    openLab: string;
-    inspectArch: string;
-    dragHint: string;
-    canvasAria: string;
-  }
-> = {
-  vi: {
-    modes: {
-      solid: 'Solid',
-      wireframe: 'Wireframe',
-      points: 'Points',
-    },
-    modeGroupAria: 'Chế độ dựng hình 3D',
-    zoomIn: 'Phóng to góc nhìn 3D',
-    zoomOut: 'Thu nhỏ góc nhìn 3D',
-    resetCam: 'Đặt lại góc máy 3D',
-    coreLabel: 'Code & Cafe',
-    coreSub: '5 tầng hệ thống',
-    openLab: 'Mở Lab',
-    inspectArch: 'Xem kiến trúc 3D',
-    dragHint: 'Kéo ngang để xoay 3D, bấm node để mở Lab',
-    canvasAria: 'Sân khấu 3D WebGL2 mô phỏng lõi Code & Cafe và 3 kỹ sư',
-  },
-  en: {
-    modes: {
-      solid: 'Solid',
-      wireframe: 'Wireframe',
-      points: 'Points',
-    },
-    modeGroupAria: '3D shader render mode',
-    zoomIn: 'Zoom in 3D camera',
-    zoomOut: 'Zoom out 3D camera',
-    resetCam: 'Reset 3D camera',
-    coreLabel: 'Code & Cafe',
-    coreSub: '5 stack rings',
-    openLab: 'Open Lab',
-    inspectArch: 'Inspect 3D Stack',
-    dragHint: 'Drag to orbit 3D, click a node to open its Lab',
-    canvasAria:
-      'Interactive WebGL2 3D stage of Code & Cafe core and 3 engineers',
-  },
-  ja: {
-    modes: {
-      solid: 'Solid',
-      wireframe: 'Wireframe',
-      points: 'Points',
-    },
-    modeGroupAria: '3Dシェーダー表示モード',
-    zoomIn: 'カメラをズームイン',
-    zoomOut: 'カメラをズームアウト',
-    resetCam: 'カメラをリセット',
-    coreLabel: 'Code & Cafe',
-    coreSub: '5層スタック',
-    openLab: 'ラボを開く',
-    inspectArch: '3D構成を見る',
-    dragHint: 'ドラッグで回転、ノード選択でラボへ',
-    canvasAria: 'Code & Cafeコアと3名のエンジニアのWebGL2 3Dステージ',
-  },
-};
 
 const RENDER_MODES: HeroRenderMode[] = ['solid', 'wireframe', 'points'];
 
@@ -227,13 +159,26 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
     let reducedMotion = window.matchMedia(
       '(prefers-reduced-motion: reduce)',
     ).matches;
-    let isVisible = true;
+    const initialRect = container.getBoundingClientRect();
+    let isVisible =
+      initialRect.bottom > 0 &&
+      initialRect.top < (window.innerHeight || 900);
+    let disposed = false;
+    let bootRafId = 0;
+    let bootTimerId: number | null = null;
+    let firstDrawRafId = 0;
+    let frameTimerId: number | null = null;
+    let scrollResumeTimerId: number | null = null;
     let rafId = 0;
     let lastTs = performance.now();
     let lastAnchorSyncTs = 0;
     let lastTelemetryTs = 0;
     let currentWidth = 1;
     let currentHeight = 1;
+    const isLowPowerHardware =
+      typeof navigator !== 'undefined' &&
+      typeof navigator.hardwareConcurrency === 'number' &&
+      navigator.hardwareConcurrency <= 4;
 
     const mountEngine = (): IHeroEngine | null => {
       engineRef.current?.dispose();
@@ -259,43 +204,20 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
       zIndex: string;
       pointerEvents: string;
     };
+    const emptyAnchor = (): AnchorDomCache => ({
+      visible: false,
+      x: Number.NaN,
+      y: Number.NaN,
+      transform: '',
+      opacity: '',
+      zIndex: '',
+      pointerEvents: '',
+    });
     const lastAnchors: Record<HeroNodeId, AnchorDomCache> = {
-      core: {
-        visible: false,
-        x: Number.NaN,
-        y: Number.NaN,
-        transform: '',
-        opacity: '',
-        zIndex: '',
-        pointerEvents: '',
-      },
-      phuoc: {
-        visible: false,
-        x: Number.NaN,
-        y: Number.NaN,
-        transform: '',
-        opacity: '',
-        zIndex: '',
-        pointerEvents: '',
-      },
-      nguyen: {
-        visible: false,
-        x: Number.NaN,
-        y: Number.NaN,
-        transform: '',
-        opacity: '',
-        zIndex: '',
-        pointerEvents: '',
-      },
-      hieu: {
-        visible: false,
-        x: Number.NaN,
-        y: Number.NaN,
-        transform: '',
-        opacity: '',
-        zIndex: '',
-        pointerEvents: '',
-      },
+      core: emptyAnchor(),
+      phuoc: emptyAnchor(),
+      nguyen: emptyAnchor(),
+      hieu: emptyAnchor(),
     };
 
     const lastTelemetry = {
@@ -406,7 +328,8 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
       canvasRectRef.current = canvas.getBoundingClientRect();
       currentWidth = Math.max(1, Math.floor(rect.width));
       currentHeight = Math.max(1, Math.floor(rect.height));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dprCap = currentWidth < 768 ? 1.25 : 1.5;
+      const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
       engineRef.current?.resize(currentWidth, currentHeight, dpr);
     };
 
@@ -429,43 +352,83 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
       }
     };
 
+    const scheduleNextTick = () => {
+      if (
+        disposed ||
+        reducedMotion ||
+        !isVisible ||
+        document.hidden ||
+        scrollResumeTimerId !== null ||
+        rafId !== 0 ||
+        frameTimerId !== null
+      ) {
+        return;
+      }
+      const paceMs =
+        !pointerStateRef.current.active &&
+        (currentWidth < 768 || isLowPowerHardware)
+          ? 36
+          : 0;
+      if (paceMs > 0) {
+        frameTimerId = window.setTimeout(() => {
+          frameTimerId = null;
+          if (
+            disposed ||
+            !isVisible ||
+            document.hidden ||
+            scrollResumeTimerId !== null
+          ) {
+            return;
+          }
+          rafId = window.requestAnimationFrame(tick);
+        }, paceMs);
+      } else {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
     const tick = (now: number) => {
+      rafId = 0;
       const eng = engineRef.current;
-      if (!eng) {
-        rafId = 0;
+      if (
+        !eng ||
+        !isVisible ||
+        document.hidden ||
+        disposed ||
+        scrollResumeTimerId !== null
+      ) {
         return;
       }
 
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      const dt = Math.min(0.06, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
 
       eng.setScrollProgress(scrollProgressRef.current);
       eng.renderFrame(dt, !reducedMotion);
 
-      if (pointerStateRef.current.active || now - lastAnchorSyncTs >= 33) {
+      if (pointerStateRef.current.active || now - lastAnchorSyncTs >= 48) {
         lastAnchorSyncTs = now;
         syncAnchorsDom(eng);
       }
 
-      if (telemetryDirtyRef.current || now - lastTelemetryTs >= 250) {
+      if (telemetryDirtyRef.current || now - lastTelemetryTs >= 300) {
         telemetryDirtyRef.current = false;
         lastTelemetryTs = now;
         syncTelemetryDom(eng);
       }
 
-      if (!reducedMotion && isVisible && !document.hidden) {
-        rafId = window.requestAnimationFrame(tick);
-      } else {
-        rafId = 0;
-      }
+      scheduleNextTick();
     };
 
     const startLoop = () => {
+      if (disposed || !engineRef.current || scrollResumeTimerId !== null) {
+        return;
+      }
       if (reducedMotion) {
         drawStaticFrame();
         return;
       }
-      if (!rafId && isVisible && !document.hidden) {
+      if (!rafId && frameTimerId === null && isVisible && !document.hidden) {
         lastTs = performance.now();
         rafId = window.requestAnimationFrame(tick);
       }
@@ -476,20 +439,40 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
         window.cancelAnimationFrame(rafId);
         rafId = 0;
       }
+      if (frameTimerId !== null) {
+        window.clearTimeout(frameTimerId);
+        frameTimerId = null;
+      }
     };
 
-    const engine = mountEngine();
-    if (!engine) {
-      if (canvasBackend === 'webgl2') {
-        // Flip canvas key so React mounts a fresh <canvas> unlocked for 2D fallback
-        setCanvasBackend('2d');
+    // Defer WebGL2 context creation past first paint and split context setup
+    // from initial frame draw so hydration and LCP complete smoothly.
+    const bootEngine = () => {
+      bootTimerId = null;
+      if (disposed) return;
+      const engine = mountEngine();
+      if (!engine) {
+        if (canvasBackend === 'webgl2') {
+          setCanvasBackend('2d');
+        }
+        return;
       }
-      return;
-    }
+      resizeCanvas();
+      firstDrawRafId = window.requestAnimationFrame(() => {
+        firstDrawRafId = 0;
+        if (disposed || !engineRef.current) return;
+        drawStaticFrame();
+        if (isVisible && !document.hidden && scrollResumeTimerId === null) {
+          startLoop();
+        }
+      });
+    };
 
-    resizeCanvas();
-    drawStaticFrame();
-    startLoop();
+    bootRafId = window.requestAnimationFrame(() => {
+      bootRafId = 0;
+      if (disposed) return;
+      bootTimerId = window.setTimeout(bootEngine, 60);
+    });
 
     const onContextLost = (event: Event) => {
       event.preventDefault();
@@ -550,11 +533,42 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
       if (document.hidden) stopLoop();
       else startLoop();
     };
+    const onScrollPause = () => {
+      invalidateCanvasRect();
+      stopLoop();
+      if (scrollResumeTimerId !== null) {
+        window.clearTimeout(scrollResumeTimerId);
+      }
+      scrollResumeTimerId = window.setTimeout(() => {
+        scrollResumeTimerId = null;
+        if (!disposed && isVisible && !document.hidden) {
+          startLoop();
+        }
+      }, 140);
+    };
+
     document.addEventListener('visibilitychange', onVisibilityChange);
-    window.addEventListener('scroll', invalidateCanvasRect, { passive: true });
+    window.addEventListener('scroll', onScrollPause, { passive: true });
     window.addEventListener('resize', invalidateCanvasRect, { passive: true });
 
     return () => {
+      disposed = true;
+      if (bootRafId) {
+        window.cancelAnimationFrame(bootRafId);
+        bootRafId = 0;
+      }
+      if (firstDrawRafId) {
+        window.cancelAnimationFrame(firstDrawRafId);
+        firstDrawRafId = 0;
+      }
+      if (bootTimerId !== null) {
+        window.clearTimeout(bootTimerId);
+        bootTimerId = null;
+      }
+      if (scrollResumeTimerId !== null) {
+        window.clearTimeout(scrollResumeTimerId);
+        scrollResumeTimerId = null;
+      }
       renderOnceRef.current = null;
       canvasRectRef.current = null;
       stopLoop();
@@ -564,7 +578,7 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
       themeObs.disconnect();
       motionMq.removeEventListener?.('change', onMotionChange);
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      window.removeEventListener('scroll', invalidateCanvasRect);
+      window.removeEventListener('scroll', onScrollPause);
       window.removeEventListener('resize', invalidateCanvasRect);
       engineRef.current?.dispose();
       engineRef.current = null;
@@ -720,7 +734,11 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
   }, []);
 
   return (
-    <div ref={containerRef} className="about-hero3d">
+    <div
+      ref={containerRef}
+      className="about-hero3d"
+      style={{ contain: 'layout paint style', transform: 'translateZ(0)' }}
+    >
       <canvas
         key={canvasBackend}
         ref={canvasRef}

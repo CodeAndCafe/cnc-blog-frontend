@@ -7,9 +7,9 @@ import { useTranslation } from '@/lib/i18n/engine';
 
 import { ChatUserAvatar } from '@/components/chat/ChatAvatar';
 import { resolveUserPresence } from '@/components/chat/chatHelpers';
+import { useDebouncedChatUserSearch } from '@/components/chat/shared/useDebouncedChatUserSearch';
 
 import { useChat } from '@/providers/ChatProvider';
-import { searchChatUsersRequest } from '@/requests/chat';
 import { isApiError } from '@/utils/error';
 
 import type { IChatConversation, IChatUserDirectory } from '@/types/model/chat';
@@ -37,9 +37,7 @@ export default function GroupAddMembersPicker({
   const { addGroupMembers, presenceByUserId } = useChat();
 
   const [query, setQuery] = useState('');
-  const [candidates, setCandidates] = useState<IChatUserDirectory[]>([]);
   const [selectedUsers, setSelectedUsers] = useState<IChatUserDirectory[]>([]);
-  const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -79,38 +77,14 @@ export default function GroupAddMembersPicker({
     });
   }, [existingMemberIds]);
 
-  useEffect(() => {
-    if (remainingSlots <= 0) {
-      setCandidates([]);
-      setLoading(false);
-      return;
-    }
-
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setLoading(true);
-      try {
-        const res = await searchChatUsersRequest(query.trim(), 50);
-        if (!cancelled) {
-          const users = Array.isArray(res?.users) ? res.users : [];
-          setCandidates(users.filter((u) => !existingMemberIds.has(u.id)));
-        }
-      } catch {
-        if (!cancelled) {
-          setCandidates([]);
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    }, 180);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [conversation.id, query, existingMemberIds, remainingSlots]);
+  const { users: candidates, loading } = useDebouncedChatUserSearch({
+    enabled: remainingSlots > 0,
+    query,
+    limit: 50,
+    debounceMs: 180,
+    allowEmptyQuery: true,
+    excludeUserIds: existingMemberIds,
+  });
 
   const selectedIdSet = useMemo(
     () => new Set(selectedUsers.map((u) => u.id)),

@@ -1,40 +1,66 @@
 'use client';
 
-import { Loader2, Upload, X } from 'lucide-react';
-import React from 'react';
+import { X } from 'lucide-react';
+import React, { lazy, Suspense, useRef } from 'react';
+
+import { useAccessibleDialog } from '@/hooks/useAccessibleDialog';
+import { useInitialAuth } from '@/hooks/useAuthViewer';
 
 import ActiveCallBanner from '@/components/call/ActiveCallBanner';
 import ChatComposer from '@/components/chat/ChatComposer';
-import { ChatMediaViewerModal } from '@/components/chat/ChatMessageAttachments';
 import {
   MessengerAuthGate,
   MessengerThreadEmptyState,
   MessengerThreadLoadingSkeleton,
+  MessengerWorkspaceSkeleton,
 } from '@/components/chat/messenger/MessengerEmptyState';
 import MessengerInfoPane from '@/components/chat/messenger/MessengerInfoPane';
 import MessengerMessageList from '@/components/chat/messenger/MessengerMessageList';
 import MessengerSidebar from '@/components/chat/messenger/MessengerSidebar';
 import MessengerThreadHeader from '@/components/chat/messenger/MessengerThreadHeader';
 import { useMessengerController } from '@/components/chat/messenger/useMessengerController';
+import { ChatFileDropOverlay } from '@/components/chat/shared/useChatFileDrop';
+
+const LazyChatMediaViewerModal = lazy(
+  () => import('@/components/chat/ChatMediaViewerModal'),
+);
 
 export default function MessengerWorkspace() {
+  const initialAuth = useInitialAuth();
   const ctrl = useMessengerController();
   const { t } = ctrl;
+  const mobileInfoDrawerRef = useRef<HTMLElement | null>(null);
+
+  useAccessibleDialog({
+    open: Boolean(ctrl.mobileShowInfo && ctrl.activeConversation),
+    containerRef: mobileInfoDrawerRef,
+    onClose: () => ctrl.setMobileShowInfo(false),
+    disableEscape: ctrl.infoLightboxIndex !== null,
+    lockScroll: true,
+  });
 
   if (!ctrl.mounted) {
-    return (
-      <div className="flex min-h-0 w-full flex-1 items-center justify-center bg-[var(--color-11)]">
-        <Loader2 className="h-6 w-6 animate-spin text-[var(--color-02)]" />
-      </div>
-    );
+    if (!initialAuth.isAuthenticated) {
+      return (
+        <div className="relative z-20 flex min-h-0 w-full flex-1 flex-col bg-[var(--color-11)]">
+          <MessengerAuthGate
+            queryConversationId={ctrl.queryConversationId}
+            onLogin={ctrl.handleLoginRedirect}
+          />
+        </div>
+      );
+    }
+    return <MessengerWorkspaceSkeleton />;
   }
 
   if (!ctrl.isAuthenticated) {
     return (
-      <MessengerAuthGate
-        queryConversationId={ctrl.queryConversationId}
-        onLogin={ctrl.handleLoginRedirect}
-      />
+      <div className="relative z-20 flex min-h-0 w-full flex-1 flex-col bg-[var(--color-11)]">
+        <MessengerAuthGate
+          queryConversationId={ctrl.queryConversationId}
+          onLogin={ctrl.handleLoginRedirect}
+        />
+      </div>
     );
   }
 
@@ -43,8 +69,7 @@ export default function MessengerWorkspace() {
       activeConversation={ctrl.activeConversation}
       currentUserId={ctrl.currentUserId}
       peerUsername={ctrl.peerUsername}
-      activePeerIsOnline={ctrl.activePeerIsOnline}
-      activeDirectPresenceLabel={ctrl.activeDirectPresenceLabel}
+      nowMs={ctrl.nowMs}
       showAddMembers={ctrl.showAddMembers}
       onToggleAddMembers={() => ctrl.setShowAddMembers((prev) => !prev)}
       onCloseAddMembers={() => ctrl.setShowAddMembers(false)}
@@ -71,7 +96,7 @@ export default function MessengerWorkspace() {
       className={
         ctrl.mobileViewport?.isKeyboardOverlay
           ? 'fixed inset-x-0 z-[45] flex w-full overflow-hidden bg-[var(--color-11)] text-[var(--color-01)]'
-          : 'flex min-h-0 w-full flex-1 overflow-hidden bg-[var(--color-11)] text-[var(--color-01)]'
+          : 'relative z-20 flex min-h-0 w-full flex-1 overflow-hidden bg-[var(--color-11)] text-[var(--color-01)]'
       }
     >
       {/* LEFT PANE: Conversations & Search */}
@@ -98,7 +123,6 @@ export default function MessengerWorkspace() {
         onDismissQueryNotice={() => ctrl.setQueryNotice(null)}
         isAuthenticated={ctrl.isAuthenticated}
         currentUserId={ctrl.currentUserId}
-        presenceByUserId={ctrl.presenceByUserId}
         directoryUsers={ctrl.directoryUsers}
         searchingUsers={ctrl.searchingUsers}
         activeConversationId={ctrl.activeConversationId}
@@ -120,19 +144,11 @@ export default function MessengerWorkspace() {
           ctrl.mobileShowThread ? 'flex' : 'hidden min-[768px]:flex'
         }`}
       >
-        {ctrl.isDraggingFiles && ctrl.activeConversation && (
-          <div className="bg-[var(--color-11)]/95 pointer-events-none absolute inset-3 z-40 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--color-02)] text-center shadow-lg">
-            <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/15 text-[var(--color-02)]">
-              <Upload className="h-6 w-6" />
-            </div>
-            <p className="text-sm font-bold text-[var(--color-01)]">
-              {t('chat.dropFilesTitle')}
-            </p>
-            <p className="mt-1 text-xs text-[var(--color-05)]">
-              {t('chat.dropFilesHint')}
-            </p>
-          </div>
-        )}
+        <ChatFileDropOverlay
+          visible={Boolean(ctrl.isDraggingFiles && ctrl.activeConversation)}
+          compact={false}
+        />
+
         {!ctrl.activeConversation && ctrl.isThreadLoading ? (
           <MessengerThreadLoadingSkeleton
             onBackToList={ctrl.handleBackToList}
@@ -162,15 +178,13 @@ export default function MessengerWorkspace() {
               isDesktop={ctrl.isDesktop}
               isConnected={ctrl.isConnected}
               peerUsername={ctrl.peerUsername}
-              activePeerIsOnline={ctrl.activePeerIsOnline}
-              activeDirectPresenceLabel={ctrl.activeDirectPresenceLabel}
-              activeGroupPresence={ctrl.activeGroupPresence}
+              nowMs={ctrl.nowMs}
               isBusyStarting={ctrl.isBusyStarting}
               showAddMembers={ctrl.showAddMembers}
               showInfoPane={ctrl.showInfoPane}
               mobileShowInfo={ctrl.mobileShowInfo}
               onBackToList={ctrl.handleBackToList}
-              onStartCall={(convId, type) => void ctrl.startCall(convId, type)}
+              onStartCall={ctrl.startCall}
               onOpenAddMembers={ctrl.handleOpenAddMembers}
               onToggleInfoPane={() => ctrl.setShowInfoPane((prev) => !prev)}
               onToggleMobileInfo={() => ctrl.setMobileShowInfo((prev) => !prev)}
@@ -182,43 +196,49 @@ export default function MessengerWorkspace() {
               messagesContainerRef={ctrl.messagesContainerRef}
               activeConversation={ctrl.activeConversation}
               activeMessages={ctrl.activeMessages}
+              activePagination={ctrl.activePagination}
               isLoadingActiveMessages={ctrl.isLoadingActiveMessages}
               isDesktop={ctrl.isDesktop}
               currentUserId={ctrl.currentUserId}
               activeLang={ctrl.activeLang}
               nowMs={ctrl.nowMs}
-              activePeerIsOnline={ctrl.activePeerIsOnline}
               activeReactionMsgId={ctrl.activeReactionMsgId}
               highlightedMessageId={ctrl.highlightedMessageId}
+              isScrolledUp={ctrl.isScrolledUp}
+              unreadNewCount={ctrl.unreadNewCount}
               onScrollMessages={ctrl.handleMessagesScroll}
+              onLoadOlder={ctrl.handleLoadOlder}
+              onJumpToLatest={ctrl.jumpToLatest}
               onCancelLongPress={ctrl.cancelLongPress}
               onOpenAddMembers={ctrl.handleOpenAddMembers}
               onQuoteMessage={ctrl.handleQuoteMessage}
               onJumpToQuotedMessage={ctrl.jumpToQuotedMessage}
               onOpenReactionForMessage={ctrl.openReactionForMessage}
               onCloseReactionBar={ctrl.closeReactionBar}
+              onRetryFailedMessage={ctrl.retryFailedMessage}
+              onDismissFailedMessage={ctrl.dismissFailedMessage}
               registerBubbleRef={ctrl.registerBubbleRef}
               getAnchorEl={ctrl.getAnchorEl}
               getMessageGestureProps={ctrl.getMessageGestureProps}
-              onToggleMessageReaction={(convId, msgId, emoji) =>
-                void ctrl.toggleMessageReaction(convId, msgId, emoji)
-              }
+              onToggleMessageReaction={ctrl.toggleMessageReaction}
             />
 
-            <ChatComposer
-              ref={ctrl.composerHandleRef}
-              conversationId={ctrl.activeConversationId}
-              conversation={ctrl.activeConversation}
-              sendMessage={ctrl.sendMessage}
-              sendStickerMessage={ctrl.sendStickerMessage}
-              sendAttachmentsMessage={ctrl.sendAttachmentsMessage}
-              onFocus={ctrl.handleComposerFocus}
-              onBeforeSend={ctrl.pinToBottomOnSend}
-              onTrayOpen={ctrl.pinToBottomOnTrayOpen}
-              isKeyboardOverlay={ctrl.isKeyboardOverlay}
-              mobileViewportHeight={ctrl.mobileViewport?.height ?? null}
-              isDesktop={ctrl.isDesktop}
-            />
+            <div className="shrink-0 [contain:layout_style]">
+              <ChatComposer
+                ref={ctrl.composerHandleRef}
+                conversationId={ctrl.activeConversationId}
+                conversation={ctrl.activeConversation}
+                sendMessage={ctrl.sendMessage}
+                sendStickerMessage={ctrl.sendStickerMessage}
+                sendAttachmentsMessage={ctrl.sendAttachmentsMessage}
+                onFocus={ctrl.handleComposerFocus}
+                onBeforeSend={ctrl.pinToBottomOnSend}
+                onTrayOpen={ctrl.pinToBottomOnTrayOpen}
+                isKeyboardOverlay={ctrl.isKeyboardOverlay}
+                mobileViewportHeight={ctrl.mobileViewport?.height ?? null}
+                isDesktop={ctrl.isDesktop}
+              />
+            </div>
           </>
         )}
       </section>
@@ -240,10 +260,12 @@ export default function MessengerWorkspace() {
           className="fixed inset-0 z-50 flex justify-end bg-black/50 lg:hidden"
         >
           <aside
+            ref={mobileInfoDrawerRef}
+            tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-[min(90vw,340px)] flex-col overflow-y-auto border-l border-foreground/20 bg-[var(--color-11)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl"
+            className="flex h-full w-[min(90vw,340px)] flex-col overflow-y-auto border-l border-foreground/20 bg-[var(--color-11)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl outline-none"
           >
-            <div className="mb-3 flex items-center justify-between border-b border-foreground/15 pb-2.5">
+            <div className="mb-3 flex items-center justify-between border-b border-foreground/15 pb-2">
               <span className="text-sm font-bold text-[var(--color-01)]">
                 {t('chat.infoTitle')}
               </span>
@@ -251,7 +273,7 @@ export default function MessengerWorkspace() {
                 type="button"
                 onClick={() => ctrl.setMobileShowInfo(false)}
                 aria-label={t('chat.closeInfo')}
-                className="rounded-full p-1 text-[var(--color-05)] hover:bg-foreground/10 hover:text-[var(--color-01)]"
+                className="inline-flex h-11 w-11 -mr-2 items-center justify-center rounded-full text-[var(--color-05)] hover:bg-foreground/10 hover:text-[var(--color-01)]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -260,12 +282,14 @@ export default function MessengerWorkspace() {
           </aside>
         </div>
       )}
-      {ctrl.sharedMediaInThread.length > 0 && (
-        <ChatMediaViewerModal
-          items={ctrl.sharedMediaInThread}
-          activeIndex={ctrl.infoLightboxIndex}
-          onChangeIndex={ctrl.setInfoLightboxIndex}
-        />
+      {ctrl.sharedMediaInThread.length > 0 && ctrl.infoLightboxIndex !== null && (
+        <Suspense fallback={null}>
+          <LazyChatMediaViewerModal
+            items={ctrl.sharedMediaInThread}
+            activeIndex={ctrl.infoLightboxIndex}
+            onChangeIndex={ctrl.setInfoLightboxIndex}
+          />
+        </Suspense>
       )}
 
       {ctrl.chatNotice && (
@@ -278,9 +302,9 @@ export default function MessengerWorkspace() {
             type="button"
             onClick={ctrl.clearChatNotice}
             aria-label={t('chat.dismissNoticeAria')}
-            className="shrink-0 rounded-full p-0.5 text-[var(--color-05)] hover:text-[var(--color-01)]"
+            className="inline-flex h-11 w-11 -my-2 -mr-2 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] hover:text-[var(--color-01)]"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
       )}

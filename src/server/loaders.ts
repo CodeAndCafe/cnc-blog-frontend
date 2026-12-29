@@ -43,6 +43,12 @@ import {
 } from '@/lib/seo/site';
 import { setSsrPostBodyHtml } from '@/lib/ssr-post-body';
 
+import {
+  type IInvalidatePostCachesInput,
+  type IInvalidatePostCachesResult,
+  executeAuthenticatedPostCacheInvalidation,
+  sanitizePostCacheInvalidationRefs,
+} from '@/server/post-cache-invalidation';
 import { isValidUuid } from '@/utils/auth';
 import { enhancePostHtml } from '@/utils/post-html';
 import { POST_LOCALE_META, resolveLocalizedPost } from '@/utils/post-i18n';
@@ -165,7 +171,10 @@ function trimPostDetailForSsr(
   const ssrReadingMinutes = estimateReadingMinutes(plainContent);
   const enhancedHtml = enhancePostHtml(localized.content);
   const canonicalSlug = (post.slug || slugParam || post.id || '').trim();
-  setSsrPostBodyHtml(`${canonicalSlug}:${localized.resolvedLocale}`, enhancedHtml);
+  setSsrPostBodyHtml(
+    `${canonicalSlug}:${localized.resolvedLocale}`,
+    enhancedHtml,
+  );
 
   const slimPost: IPostItemDetail = {
     id: post.id,
@@ -483,7 +492,10 @@ export const getBlogDetailDataFn = createServerFn({ method: 'GET' })
       }
     }
 
-    const computeBlogSeo = (sourcePost: IPostItemDetail, descFallback: string) => {
+    const computeBlogSeo = (
+      sourcePost: IPostItemDetail,
+      descFallback: string,
+    ) => {
       const loc = resolveLocalizedPost(sourcePost, initialLocale);
       const seoKeywords = extractPostKeywords(
         {
@@ -639,3 +651,15 @@ export const getMobileAppDataFn = createServerFn({ method: 'GET' }).handler(
     };
   },
 );
+
+export const invalidatePostCachesFn = createServerFn({ method: 'POST' })
+  .validator((input?: IInvalidatePostCachesInput) => ({
+    refs: sanitizePostCacheInvalidationRefs(input),
+  }))
+  .handler(async ({ data }): Promise<IInvalidatePostCachesResult> => {
+    const rawToken = getCookie('accessToken') || getCookie('ssoToken');
+    return executeAuthenticatedPostCacheInvalidation({
+      token: typeof rawToken === 'string' ? rawToken : null,
+      refs: data.refs,
+    });
+  });

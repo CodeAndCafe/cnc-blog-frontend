@@ -266,12 +266,31 @@ export const updateGroupMemberNicknameRequest = (
     .then((res) => res.data);
 };
 
-export const getChatMessagesRequest = (conversationId: string, limit = 50) => {
+export interface IGetChatMessagesParams {
+  limit?: number;
+  before?: string;
+  after?: string;
+  around?: string;
+}
+
+export const getChatMessagesRequest = (
+  conversationId: string,
+  limitOrParams: number | IGetChatMessagesParams = 50,
+) => {
+  const params: Record<string, string | number> =
+    typeof limitOrParams === 'number'
+      ? { limit: limitOrParams }
+      : {
+          limit: limitOrParams.limit ?? 50,
+          ...(limitOrParams.before ? { before: limitOrParams.before } : {}),
+          ...(limitOrParams.after ? { after: limitOrParams.after } : {}),
+          ...(limitOrParams.around ? { around: limitOrParams.around } : {}),
+        };
   return axios
     .get<IChatMessagesResponse>(
       `${API_URL.CHAT}/conversations/${encodeURIComponent(conversationId)}/messages`,
       {
-        params: { limit },
+        params,
       },
     )
     .then((res) => res.data);
@@ -308,6 +327,7 @@ export const uploadChatAttachmentsRequest = (
     content?: string;
     replyToMessageId?: string;
     onUploadProgress?: (percent: number) => void;
+    signal?: AbortSignal;
   },
 ) => {
   const formData = new FormData();
@@ -332,6 +352,7 @@ export const uploadChatAttachmentsRequest = (
           'Content-Type': 'multipart/form-data',
         },
         timeout: 300_000,
+        signal: opts?.signal,
         onUploadProgress: opts?.onUploadProgress
           ? (event) => {
               const total = event.total || 0;

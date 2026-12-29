@@ -11,7 +11,6 @@ import {
   createPresenceSessionId,
   extractPresenceFromConversations,
   isSamePresenceStatus,
-  mergePresenceIntoConversations,
   normalizePresenceStatus,
 } from './helpers';
 import { PRESENCE_HEARTBEAT_INTERVAL_MS } from './types';
@@ -27,16 +26,12 @@ interface UseChatPresenceStateParams {
   setPresenceByUserId: Dispatch<
     SetStateAction<Record<string, IChatPresenceStatus>>
   >;
-  updateConversations: (
-    updater: (prev: IChatConversation[]) => IChatConversation[],
-  ) => IChatConversation[];
 }
 
 export function useChatPresenceState({
   tokenRef,
   sessionEpochRef,
   setPresenceByUserId,
-  updateConversations,
 }: UseChatPresenceStateParams) {
   const presenceSessionIdRef = useRef<string>('');
 
@@ -69,11 +64,8 @@ export function useChatPresenceState({
     (updates: Record<string, IChatPresenceStatus>) => {
       if (Object.keys(updates).length === 0) return;
       mergePresenceMap(updates);
-      updateConversations((prev) =>
-        mergePresenceIntoConversations(prev, updates),
-      );
     },
-    [mergePresenceMap, updateConversations],
+    [mergePresenceMap],
   );
 
   const seedPresenceFromConversations = useCallback(
@@ -125,6 +117,7 @@ interface UseChatPresenceHeartbeatParams {
   mounted: boolean;
   isAuthenticated: boolean;
   currentUserId: string;
+  shouldFetchInitialSnapshot: boolean;
   tokenRef: MutableRefObject<string>;
   lastAuthTokenRef: MutableRefObject<string>;
   getPresenceSessionId: () => string;
@@ -136,6 +129,7 @@ export function useChatPresenceHeartbeat({
   mounted,
   isAuthenticated,
   currentUserId,
+  shouldFetchInitialSnapshot,
   tokenRef,
   lastAuthTokenRef,
   getPresenceSessionId,
@@ -235,7 +229,9 @@ export function useChatPresenceHeartbeat({
       }
     };
 
-    void fetchPresenceSnapshot();
+    if (shouldFetchInitialSnapshot) {
+      void fetchPresenceSnapshot();
+    }
     if (document.visibilityState === 'visible') {
       void sendActiveHeartbeat();
       startHeartbeatTimer();
@@ -261,6 +257,7 @@ export function useChatPresenceHeartbeat({
     mounted,
     isAuthenticated,
     currentUserId,
+    shouldFetchInitialSnapshot,
     tokenRef,
     lastAuthTokenRef,
     getPresenceSessionId,

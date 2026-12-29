@@ -2,13 +2,6 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { startTransition, useCallback } from 'react';
 
 import {
-  mergeMessagesDeduped,
-  sortConversations,
-  syncConversationMessagesNicknames,
-  upsertConversations,
-} from '@/components/chat/chatHelpers';
-
-import {
   getChatConversationsRequest,
   getChatMessagesRequest,
   markChatConversationReadRequest,
@@ -16,11 +9,16 @@ import {
 import { isApiError } from '@/utils/error';
 
 import { classifyLoadMessagesError, replaceOptimisticMessage } from './helpers';
+import {
+  mergeMessagesDeduped,
+  sortConversations,
+  syncConversationMessagesNicknames,
+  upsertConversations,
+} from './runtimeHelpers';
 import type {
   ChatTranslateFn,
+  IChatMessagePagination,
   ILoadMessagesResult,
-  PendingOptimisticSticker,
-  PendingOptimisticText,
 } from './types';
 
 import type { IChatConversation, IChatMessage } from '@/types/model/chat';
@@ -41,12 +39,6 @@ interface UseChatConversationsAndReadParams {
   markingReadRef: MutableRefObject<Set<string>>;
   globalSseMessageSeqRef: MutableRefObject<number>;
   convSseMessageSeqRef: MutableRefObject<Map<string, number>>;
-  pendingOptimisticStickersRef: MutableRefObject<
-    Map<string, PendingOptimisticSticker>
-  >;
-  pendingOptimisticTextsRef: MutableRefObject<
-    Map<string, PendingOptimisticText>
-  >;
   setConversationsLoading: Dispatch<SetStateAction<boolean>>;
   setConversationsError: Dispatch<SetStateAction<string | null>>;
   setHasLoadedConversations: Dispatch<SetStateAction<boolean>>;
@@ -56,6 +48,9 @@ interface UseChatConversationsAndReadParams {
   >;
   setLoadingMessagesByConversation: Dispatch<
     SetStateAction<Record<string, boolean>>
+  >;
+  setMessagePaginationByConversation: Dispatch<
+    SetStateAction<Record<string, IChatMessagePagination>>
   >;
   updateConversations: (
     updater: (prev: IChatConversation[]) => IChatConversation[],
@@ -87,14 +82,13 @@ export function useChatConversationsAndRead({
   markingReadRef,
   globalSseMessageSeqRef,
   convSseMessageSeqRef,
-  pendingOptimisticStickersRef,
-  pendingOptimisticTextsRef,
   setConversationsLoading,
   setConversationsError,
   setHasLoadedConversations,
   setTotalUnread,
   setMessagesByConversation,
   setLoadingMessagesByConversation,
+  setMessagePaginationByConversation,
   updateConversations,
   seedPresenceFromConversations,
   claimOptimisticStickerForIncoming,
@@ -275,22 +269,46 @@ export function useChatConversationsAndRead({
           const incomingMessages = Array.isArray(res?.messages)
             ? res.messages
             : [];
+          const hasMore = Boolean(res?.hasMore);
+          const nextBeforeId =
+            typeof res?.nextBeforeId === 'string' && res.nextBeforeId
+              ? res.nextBeforeId
+              : hasMore && incomingMessages.length > 0
+                ? incomingMessages[0].id
+                : null;
+          setMessagePaginationByConversation((prev) => {
+            const existing = prev[conversationId];
+            return {
+              ...prev,
+              [conversationId]: {
+                hasMore:
+                  existing && existing.nextBeforeId && !opts?.force
+                    ? existing.hasMore
+                    : hasMore,
+                nextBeforeId:
+                  existing && existing.nextBeforeId && !opts?.force
+                    ? existing.nextBeforeId
+                    : nextBeforeId,
+                hasNewer: Boolean(res?.hasNewer),
+                nextAfterId:
+                  typeof res?.nextAfterId === 'string'
+                    ? res.nextAfterId
+                    : null,
+                loadingOlder: existing?.loadingOlder ?? false,
+              },
+            };
+          });
           const matchedPairs: Array<{ optId: string; msg: IChatMessage }> = [];
-          if (
-            pendingOptimisticStickersRef.current.size > 0 ||
-            pendingOptimisticTextsRef.current.size > 0
-          ) {
-            for (const incomingMsg of incomingMessages) {
-              const matchedOptId =
-                claimOptimisticStickerForIncoming(conversationId, incomingMsg, {
-                  requireRecentTimestamp: true,
-                }) ||
-                claimOptimisticTextForIncoming(conversationId, incomingMsg, {
-                  requireRecentTimestamp: true,
-                });
-              if (matchedOptId) {
-                matchedPairs.push({ optId: matchedOptId, msg: incomingMsg });
-              }
+          for (const incomingMsg of incomingMessages) {
+            const matchedOptId =
+              claimOptimisticStickerForIncoming(conversationId, incomingMsg, {
+                requireRecentTimestamp: true,
+              }) ||
+              claimOptimisticTextForIncoming(conversationId, incomingMsg, {
+                requireRecentTimestamp: true,
+              });
+            if (matchedOptId) {
+              matchedPairs.push({ optId: matchedOptId, msg: incomingMsg });
             }
           }
           setMessagesByConversation((prev) => {
@@ -356,11 +374,10 @@ export function useChatConversationsAndRead({
       conversationsRef,
       inFlightMessagesRef,
       loadedConversationsRef,
-      pendingOptimisticStickersRef,
-      pendingOptimisticTextsRef,
       seedPresenceFromConversations,
       sessionEpochRef,
       setLoadingMessagesByConversation,
+      setMessagePaginationByConversation,
       setMessagesByConversation,
       tokenRef,
       updateConversations,

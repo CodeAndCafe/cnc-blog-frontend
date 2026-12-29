@@ -15,7 +15,7 @@ import {
   resolveUserPresence,
 } from '@/components/chat/chatHelpers';
 
-import { useChatActions, useChatStore } from '@/providers/ChatProvider';
+import { useChatActions, useChatPresence } from '@/providers/ChatProvider';
 import { GROUP_NICKNAME_MAX_LENGTH } from '@/requests/chat';
 import { isApiError } from '@/utils/error';
 
@@ -34,7 +34,7 @@ export default function GroupMemberList({
 }: GroupMemberListProps) {
   const { t } = useTranslation();
   const { updateMemberNickname } = useChatActions();
-  const { presenceByUserId } = useChatStore();
+  const presenceByUserId = useChatPresence();
 
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [draftNickname, setDraftNickname] = useState('');

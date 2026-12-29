@@ -2,6 +2,8 @@
 
 import { Plus, Smile } from 'lucide-react';
 import React, {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -10,10 +12,8 @@ import React, {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { QUICK_REACTION_EMOJIS } from '@/lib/chat/emojiCatalog';
 import { useTranslation } from '@/lib/i18n/engine';
 
-import ChatEmojiPickerPopover from '@/components/chat/ChatEmojiPickerPopover';
 import { TeamsQuoteIcon } from '@/components/chat/ChatMessageQuote';
 
 import type {
@@ -21,6 +21,12 @@ import type {
   IChatReactionSummary,
   IChatUserDirectory,
 } from '@/types/model/chat';
+
+const QUICK_REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🔥'] as const;
+
+const LazyChatEmojiPickerPopover = lazy(
+  () => import('@/components/chat/ChatEmojiPickerPopover'),
+);
 
 const LONG_PRESS_DURATION_MS = 380;
 const LONG_PRESS_MOVE_TOLERANCE_PX = 10;
@@ -349,11 +355,15 @@ export function ChatMessageReactionTriggerButton({
       onClick={onClick}
       title={t('chat.reactTriggerAria')}
       aria-label={t('chat.reactTriggerAria')}
-      className={`invisible pointer-events-none hidden shrink-0 items-center justify-center rounded-full border border-foreground/15 bg-[var(--surface-card)]/90 text-[var(--color-05)] opacity-0 shadow-sm transition-[opacity,border-color,background-color,color] duration-150 hover:border-[var(--color-02)]/40 hover:bg-foreground/10 hover:text-[var(--color-02)] focus-visible:visible focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] [@media(hover:hover)_and_(pointer:fine)]:inline-flex [@media(hover:hover)_and_(pointer:fine)]:group-hover/msg:visible [@media(hover:hover)_and_(pointer:fine)]:group-hover/msg:pointer-events-auto [@media(hover:hover)_and_(pointer:fine)]:group-hover/msg:opacity-100 ${
-        compact ? 'h-6 w-6' : 'h-7 w-7'
-      }`}
+      className="pointer-events-none invisible -m-2 hidden h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] opacity-0 transition-[opacity,color] duration-150 hover:text-[var(--color-02)] focus-visible:pointer-events-auto focus-visible:visible focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] [@media(hover:hover)_and_(pointer:fine)]:inline-flex [@media(hover:hover)_and_(pointer:fine)]:group-hover/msg:pointer-events-auto [@media(hover:hover)_and_(pointer:fine)]:group-hover/msg:visible [@media(hover:hover)_and_(pointer:fine)]:group-hover/msg:opacity-100"
     >
-      <Smile className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+      <span
+        className={`inline-flex items-center justify-center rounded-full border border-foreground/15 bg-[var(--surface-card)]/90 shadow-sm transition-colors hover:border-[var(--color-02)]/40 hover:bg-foreground/10 ${
+          compact ? 'h-6 w-6' : 'h-7 w-7'
+        }`}
+      >
+        <Smile className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+      </span>
     </button>
   );
 }
@@ -520,8 +530,8 @@ export function ChatMessageReactionBar({
             title={t('chat.reactWithEmojiAria', { emoji })}
             aria-label={t('chat.reactWithEmojiAria', { emoji })}
             aria-pressed={isActive}
-            className={`flex items-center justify-center rounded-full leading-none transition-transform hover:scale-125 hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] ${
-              compact ? 'h-7 w-7 text-base' : 'h-8 w-8 text-lg'
+            className={`flex h-11 w-11 items-center justify-center rounded-full leading-none transition-transform hover:scale-125 hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] ${
+              compact ? 'text-base' : 'text-lg'
             } ${
               isActive
                 ? 'bg-primary/15 ring-1 ring-[var(--color-02)]/60'
@@ -533,26 +543,49 @@ export function ChatMessageReactionBar({
         );
       })}
 
-      <ChatEmojiPickerPopover
-        mode="reaction"
-        open={pickerOpen}
-        onOpenChange={setPickerOpen}
-        side={coords?.placement === 'bottom' ? 'bottom' : 'top'}
-        align={isOwnMessage ? 'end' : 'start'}
-        onSelectEmoji={handlePick}
-        trigger={
-          <button
-            type="button"
-            title={t('chat.moreReactionsAria')}
-            aria-label={t('chat.moreReactionsAria')}
-            className={`flex items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] ${
-              compact ? 'h-7 w-7' : 'h-8 w-8'
-            }`}
-          >
-            <Plus className="h-4 w-4" />
-          </button>
-        }
-      />
+      {pickerOpen ? (
+        <Suspense
+          fallback={
+            <button
+              type="button"
+              title={t('chat.moreReactionsAria')}
+              aria-label={t('chat.moreReactionsAria')}
+              className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)]"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          }
+        >
+          <LazyChatEmojiPickerPopover
+            mode="reaction"
+            open={pickerOpen}
+            onOpenChange={setPickerOpen}
+            side={coords?.placement === 'bottom' ? 'bottom' : 'top'}
+            align={isOwnMessage ? 'end' : 'start'}
+            onSelectEmoji={handlePick}
+            trigger={
+              <button
+                type="button"
+                title={t('chat.moreReactionsAria')}
+                aria-label={t('chat.moreReactionsAria')}
+                className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)]"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            }
+          />
+        </Suspense>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setPickerOpen(true)}
+          title={t('chat.moreReactionsAria')}
+          aria-label={t('chat.moreReactionsAria')}
+          className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)]"
+        >
+          <Plus className="h-4 w-4" />
+        </button>
+      )}
 
       {onQuote && (
         <>
@@ -569,11 +602,9 @@ export function ChatMessageReactionBar({
             }}
             title={t('chat.quoteMessageTitle')}
             aria-label={t('chat.quoteMessageAria')}
-            className={`flex items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-primary/15 hover:text-[var(--color-02)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] ${
-              compact ? 'h-7 w-7' : 'h-8 w-8'
-            }`}
+            className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-primary/15 hover:text-[var(--color-02)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)]"
           >
-            <TeamsQuoteIcon className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+            <TeamsQuoteIcon className={compact ? 'h-4 w-4' : 'h-[18px] w-[18px]'} />
           </button>
         </>
       )}
@@ -587,6 +618,7 @@ export interface ChatMessageReactionPillsProps {
   isOwnMessage: boolean;
   currentUserId: string;
   members?: IChatParticipant[];
+  memberById?: ReadonlyMap<string, IChatParticipant>;
   peerUser?: IChatUserDirectory;
   compact?: boolean;
   overlap?: boolean;
@@ -598,6 +630,7 @@ export function ChatMessageReactionPills({
   isOwnMessage,
   currentUserId,
   members,
+  memberById,
   peerUser,
   compact = false,
   overlap = true,
@@ -611,7 +644,9 @@ export function ChatMessageReactionPills({
     if (currentUserId && userId === currentUserId) {
       return t('chat.reactionYou');
     }
-    const foundMember = (members || []).find((m) => m.id === userId);
+    const foundMember = memberById
+      ? memberById.get(userId)
+      : (members || []).find((m) => m.id === userId);
     if (foundMember) {
       return (
         (foundMember.nickname || '').trim() ||
@@ -657,18 +692,24 @@ export function ChatMessageReactionPills({
             title={tooltip}
             aria-label={tooltip}
             aria-pressed={reaction.reactedByMe}
-            className={`inline-flex items-center gap-1 rounded-full border font-medium leading-none shadow-sm ring-2 ring-[var(--color-11)] transition-transform duration-150 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] ${
-              compact
-                ? 'px-1.5 py-0.5 text-[11px] leading-none'
-                : 'px-1.5 py-0.5 text-[12px] leading-none'
-            } ${
-              reaction.reactedByMe
-                ? 'border-[var(--color-02)] bg-[var(--surface-card)] bg-[linear-gradient(hsl(var(--primary)/0.16),hsl(var(--primary)/0.16))] text-[var(--color-02)]'
-                : 'border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--color-01)] hover:border-[var(--color-02)]/60'
-            }`}
+            className="inline-flex min-h-[44px] min-w-[44px] -my-2.5 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)]"
           >
-            <span className="leading-none">{reaction.emoji}</span>
-            <span className="tabular-nums leading-none">{reaction.count}</span>
+            <span
+              className={`inline-flex items-center gap-1 rounded-full border font-medium leading-none shadow-sm ring-2 ring-[var(--color-11)] transition-transform duration-150 hover:scale-105 ${
+                compact
+                  ? 'px-1.5 py-0.5 text-[11px] leading-none'
+                  : 'px-1.5 py-0.5 text-[12px] leading-none'
+              } ${
+                reaction.reactedByMe
+                  ? 'border-[var(--color-02)] bg-[var(--surface-card)] bg-[linear-gradient(hsl(var(--primary)/0.16),hsl(var(--primary)/0.16))] text-[var(--color-02)]'
+                  : 'border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--color-01)] hover:border-[var(--color-02)]/60'
+              }`}
+            >
+              <span className="leading-none">{reaction.emoji}</span>
+              <span className="tabular-nums leading-none">
+                {reaction.count}
+              </span>
+            </span>
           </button>
         );
       })}

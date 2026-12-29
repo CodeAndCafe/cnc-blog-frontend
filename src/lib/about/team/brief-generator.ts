@@ -6,8 +6,13 @@ import {
 } from '@/lib/about/meta';
 import { DEFAULT_SITE_URL } from '@/lib/seo/site';
 
-import { ABOUT_COPY_EN } from './copy-en';
-import { ABOUT_COPY_JA } from './copy-ja';
+import {
+  getLoadedAboutCopy,
+  hasAboutCopyLoaded,
+  loadAboutCopy,
+  registerAboutCopyLocale,
+  registerAboutCopyMap,
+} from './copy-store';
 import { ABOUT_COPY_VI } from './copy-vi';
 import type {
   BriefSquadId,
@@ -17,14 +22,12 @@ import type {
   IGeneratedBrief,
 } from './types';
 
-const ABOUT_COPY: Record<AboutLocale, IAboutCopy> = {
-  vi: ABOUT_COPY_VI,
-  en: ABOUT_COPY_EN,
-  ja: ABOUT_COPY_JA,
-};
+registerAboutCopyLocale('vi', ABOUT_COPY_VI);
+
+export { hasAboutCopyLoaded, loadAboutCopy, registerAboutCopyMap };
 
 export function getAboutCopy(locale: AboutLocale): IAboutCopy {
-  return ABOUT_COPY[locale] || ABOUT_COPY.vi;
+  return getLoadedAboutCopy(locale) || ABOUT_COPY_VI;
 }
 
 /* ============================================================================

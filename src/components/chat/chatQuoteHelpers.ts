@@ -9,6 +9,15 @@ import type {
 
 export const SWIPE_QUOTE_THRESHOLD_PX = 52;
 export const SWIPE_QUOTE_MAX_OFFSET_PX = 76;
+export const SWIPE_LEFT_EDGE_GUARD_PX = 24;
+
+/**
+ * Protects iOS Safari / Android edge back-navigation gestures from accidentally
+ * triggering swipe-to-quote when a touch begins within 24px of the left viewport edge.
+ */
+export function shouldAllowSwipeToQuote(startX: number): boolean {
+  return Number.isFinite(startX) && startX >= SWIPE_LEFT_EDGE_GUARD_PX;
+}
 
 const PREVIEWABLE_IMAGE_MIMES = new Set([
   'image/jpeg',

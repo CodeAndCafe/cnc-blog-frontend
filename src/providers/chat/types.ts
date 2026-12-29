@@ -23,6 +23,14 @@ export type LoadMessagesStatus = 'ok' | 'not_found' | 'forbidden' | 'error';
 
 export type ChatTranslateFn = TFunction;
 
+export interface IChatMessagePagination {
+  hasMore: boolean;
+  nextBeforeId: string | null;
+  hasNewer: boolean;
+  nextAfterId: string | null;
+  loadingOlder: boolean;
+}
+
 export interface ILoadMessagesResult {
   conversation: IChatConversation | null;
   status: LoadMessagesStatus;
@@ -72,6 +80,16 @@ export interface IChatActionsContextValue {
     conversationId: string,
     opts?: { force?: boolean },
   ) => Promise<ILoadMessagesResult>;
+  loadOlderMessages: (conversationId: string) => Promise<number>;
+  loadMessagesAround: (
+    conversationId: string,
+    messageId: string,
+  ) => Promise<boolean>;
+  retryFailedMessage: (
+    conversationId: string,
+    optimisticId: string,
+  ) => Promise<void>;
+  dismissFailedMessage: (conversationId: string, optimisticId: string) => void;
   sendMessage: (
     conversationId: string,
     content: string,
@@ -92,6 +110,7 @@ export interface IChatActionsContextValue {
       replyToMessageId?: string | null;
       replyTo?: IChatReplyPreview | null;
       onUploadProgress?: (percent: number) => void;
+      signal?: AbortSignal;
     },
   ) => Promise<IUploadChatAttachmentsResponse | null>;
   toggleMessageReaction: (
@@ -159,6 +178,7 @@ export interface IChatStoreContextValue {
   presenceByUserId: Record<string, IChatPresenceStatus>;
   messagesByConversation: Record<string, IChatMessage[]>;
   loadingMessagesByConversation: Record<string, boolean>;
+  messagePaginationByConversation: Record<string, IChatMessagePagination>;
   activeConversationId: string | null;
   activeConversation: IChatConversation | null;
   dockOpen: boolean;
@@ -173,7 +193,5 @@ export type IChatContextValue = IChatStoreContextValue &
   IChatActionsContextValue;
 
 export interface ChatRuntimeProps {
-  onActions: (actions: IChatActionsContextValue) => void;
-  onMeta: (meta: IChatMetaContextValue) => void;
-  onStore: (store: IChatStoreContextValue) => void;
+  store: import('./chatExternalStore').ChatExternalStore;
 }

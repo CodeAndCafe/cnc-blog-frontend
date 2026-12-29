@@ -5,7 +5,11 @@ import { useEffect } from 'react';
 
 import { useCookies } from '@/lib/cookies';
 import { useTranslation } from '@/lib/i18n/engine';
-import { changeAppLanguage, ensureLocaleLoaded } from '@/lib/i18n/loader';
+import {
+  changeAppLanguage,
+  ensureLocaleLoaded,
+  isRouteLocaleCovered,
+} from '@/lib/i18n/loader';
 
 const SUPPORTED_HTML_LANGS = new Set(['vi', 'en', 'ja']);
 
@@ -38,7 +42,7 @@ export function I18nClient({ children }: { children: React.ReactNode }) {
       document.documentElement.lang = activeLang;
     }
 
-    if (pathname !== '/') {
+    if (!isRouteLocaleCovered(pathname, activeLang, i18n)) {
       void ensureLocaleLoaded(activeLang, i18n);
     }
   }, [cookieLang, i18n, pathname]);

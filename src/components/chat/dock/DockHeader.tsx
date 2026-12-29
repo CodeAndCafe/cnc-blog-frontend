@@ -67,14 +67,14 @@ export default function DockHeader({
   const { t } = useTranslation();
 
   return (
-    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-foreground/15 bg-[var(--color-11)] px-3 py-2.5 sm:px-3.5">
+    <div className="flex shrink-0 items-center justify-between gap-1 border-b border-foreground/15 bg-[var(--color-11)] px-2 py-1.5 sm:px-2.5">
       {dockView === 'thread' ? (
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">
           <button
             type="button"
             onClick={onBackToList}
             aria-label={t('chat.backToListAria')}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)]"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)]"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
@@ -186,7 +186,7 @@ export default function DockHeader({
         </div>
       )}
 
-      <div className="flex items-center gap-1">
+      <div className="flex shrink-0 items-center">
         {dockView === 'thread' && activeConversation && (
           <>
             <button
@@ -195,7 +195,7 @@ export default function DockHeader({
               onClick={() => void onStartCall(activeConversation.id, 'audio')}
               title={t('call.startAudioCall')}
               aria-label={t('call.startAudioCall')}
-              className="inline-flex items-center justify-center rounded-full p-1.5 text-[var(--color-02)] transition-colors hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--color-02)] transition-colors hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Phone className="h-4 w-4" />
             </button>
@@ -205,7 +205,7 @@ export default function DockHeader({
               onClick={() => void onStartCall(activeConversation.id, 'video')}
               title={t('call.startVideoCall')}
               aria-label={t('call.startVideoCall')}
-              className="inline-flex items-center justify-center rounded-full p-1.5 text-[var(--color-02)] transition-colors hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--color-02)] transition-colors hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Video className="h-4 w-4" />
             </button>
@@ -218,7 +218,7 @@ export default function DockHeader({
             title={t('chat.groupInfoAndMembersTitle')}
             aria-label={t('chat.groupInfoAndMembersTitle')}
             aria-expanded={showGroupMembers}
-            className={`inline-flex items-center justify-center rounded-full p-1.5 transition-colors ${
+            className={`inline-flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
               showGroupMembers
                 ? 'bg-[var(--color-02)] text-[hsl(var(--primary-foreground))]'
                 : 'text-[var(--color-02)] hover:bg-primary/10'
@@ -232,17 +232,23 @@ export default function DockHeader({
           onClick={onExpandMessenger}
           title={t('chat.expandMessengerAria')}
           aria-label={t('chat.expandMessengerAria')}
-          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[var(--color-02)] transition-colors hover:bg-primary/10"
+          className={
+            dockView === 'thread'
+              ? 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-02)] transition-colors hover:bg-primary/10'
+              : 'inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-[var(--color-02)] transition-colors hover:bg-primary/10'
+          }
         >
-          <Maximize2 className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">{t('chat.title')}</span>
+          <Maximize2 className={dockView === 'thread' ? 'h-4 w-4' : 'h-3.5 w-3.5'} />
+          {dockView !== 'thread' && (
+            <span className="hidden sm:inline">{t('chat.title')}</span>
+          )}
         </button>
         <button
           type="button"
           onClick={onCloseDock}
           title={t('chat.collapseChatAria')}
           aria-label={t('chat.collapseChatAria')}
-          className="rounded-full p-1.5 text-[var(--color-05)] transition-colors hover:bg-foreground/15 hover:text-[var(--color-01)]"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/15 hover:text-[var(--color-01)]"
         >
           <Minus className="h-4 w-4" />
         </button>

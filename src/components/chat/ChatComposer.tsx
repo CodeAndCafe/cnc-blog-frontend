@@ -2,6 +2,8 @@
 
 import React, {
   forwardRef,
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -10,8 +12,13 @@ import React, {
 } from 'react';
 
 import ChatAttachmentComposerStrip from '@/components/chat/ChatAttachmentComposerStrip';
-import ChatInlineEmojiStickerTray from '@/components/chat/ChatInlineEmojiStickerTray';
 import { ChatComposerBar } from '@/components/chat/composer/ChatComposerBar';
+import { shouldSendOnEnterKey } from '@/components/chat/composer/composerFsm';
+import {
+  getConversationDraft,
+  setConversationReplyTo,
+  subscribeDraftStore,
+} from '@/components/chat/composer/draftStore';
 import type {
   ChatComposerHandle,
   ChatComposerProps,
@@ -30,6 +37,10 @@ export type {
   ChatComposerHandle,
   ChatComposerProps,
 } from '@/components/chat/composer/types';
+
+const LazyChatInlineEmojiStickerTray = lazy(
+  () => import('@/components/chat/ChatInlineEmojiStickerTray'),
+);
 
 const ChatComposer = React.memo(
   forwardRef<ChatComposerHandle, ChatComposerProps>(function ChatComposer(
@@ -50,55 +61,48 @@ const ChatComposer = React.memo(
     },
     ref,
   ) {
-    const [draftsByConversation, setDraftsByConversation] = useState<
-      Record<string, string>
-    >({});
-    const [replyToByConversation, setReplyToByConversation] = useState<
-      Record<string, IChatReplyPreview | null>
-    >({});
-    const [sendingByConversation, setSendingByConversation] = useState<
+    const [draftStoreVersion, setDraftStoreVersion] = useState(0);
+    const [uploadingByConversation, setUploadingByConversation] = useState<
       Record<string, boolean>
     >({});
     const [sendErrorByConversation, setSendErrorByConversation] = useState<
       Record<string, string>
     >({});
 
-    const composerRef = useRef<HTMLTextAreaElement | null>(null);
-    const draftsRef = useRef<Record<string, string>>({});
-    draftsRef.current = draftsByConversation;
-    const replyToRef = useRef<Record<string, IChatReplyPreview | null>>({});
-    replyToRef.current = replyToByConversation;
-    const sendingConversationsRef = useRef<Set<string>>(new Set());
+    useEffect(() => {
+      return subscribeDraftStore(() => {
+        setDraftStoreVersion((v) => v + 1);
+      });
+    }, []);
 
-    const draft = conversationId
-      ? (draftsByConversation[conversationId] ?? '')
-      : '';
-    const activeReply = conversationId
-      ? (replyToByConversation[conversationId] ?? null)
-      : null;
-    const isSending = conversationId
-      ? Boolean(sendingByConversation[conversationId])
+    void draftStoreVersion;
+    const activeDraftEntry = getConversationDraft(conversationId);
+    const draft = activeDraftEntry.text;
+    const activeReply = activeDraftEntry.replyTo;
+    const isUploading = conversationId
+      ? Boolean(uploadingByConversation[conversationId])
       : false;
     const sendError = conversationId
       ? (sendErrorByConversation[conversationId] ?? '')
       : '';
 
-    const { shouldSuppressSoftKeyboard, trayHeight } = useComposerViewport({
-      conversationId,
-      compact,
-      isDesktop,
-      draft,
-      composerRef,
-    });
+    const composerRef = useRef<HTMLTextAreaElement | null>(null);
+    const draftRef = useRef<string>(draft);
+    draftRef.current = draft;
+    const uploadingConversationsRef = useRef<Set<string>>(new Set());
+
+    const pasteMediaCallbackRef = useRef<() => void>(() => {});
 
     const {
       mediaInputRef,
       fileInputRef,
       pendingFiles,
-      pendingFilesRef,
       uploadProgress,
       addFiles,
       handleRemovePendingFile,
+      handleCancelUpload,
+      registerUploadController,
+      clearUploadController,
       handleFileInputChange,
       handleComposerPaste,
       markAttachmentsStatus,
@@ -108,60 +112,85 @@ const ChatComposer = React.memo(
     } = useComposerAttachments({
       conversationId,
       compact,
-      sendingConversationsRef,
+      uploadingConversationsRef,
       setSendErrorByConversation,
+      onMediaPasted: () => pasteMediaCallbackRef.current(),
     });
+
+    const [coarsePointerState, setCoarsePointerState] = useState(false);
 
     const {
       isEmojiTrayOpen,
       isEmojiTrayOpenRef,
       isTraySearchFocused,
-      setIsTraySearchFocused,
       isLeftActionsExpanded,
-      setIsLeftActionsExpanded,
+      isComposing,
       composerInputMode,
-      selectionRangeRef,
       syncSelectionRange,
+      setLeftActionsExpanded,
       handleDraftChange,
+      handleCompositionStart,
+      handleCompositionEnd,
+      isCompositionEnterGuarded,
       handleCloseEmojiTray,
       handleCloseEmojiTrayFromTray,
       handleToggleEmojiTray,
+      handleTrayTabChange,
+      handleTraySearchFocusChange,
       handleTextareaDirectInteract,
       handleTextareaDirectCancel,
       handleTextareaClick,
       handleTextareaFocus,
       handleTextareaBlur,
       handleInsertEmoji,
+      handleBackspace,
+      handleQuoteSet,
+      handlePasteMedia,
+      handleSendCommitted,
     } = useComposerEmojiTray({
       conversationId,
       draft,
-      isSending,
+      hasAttachments: pendingFiles.length > 0,
       isKeyboardOverlay,
-      shouldSuppressSoftKeyboard,
+      shouldSuppressSoftKeyboard: !isDesktop || coarsePointerState,
       composerRef,
-      draftsRef,
-      setDraftsByConversation,
+      draftRef,
       onFocus,
       onTrayOpen,
       onTrayOpenChange,
     });
+
+    pasteMediaCallbackRef.current = handlePasteMedia;
+
+    const { isCoarsePointer, shouldSuppressSoftKeyboard, trayHeight } =
+      useComposerViewport({
+        conversationId,
+        compact,
+        isDesktop,
+        draft,
+        isLeftActionsExpanded,
+        isComposing,
+        composerRef,
+      });
+
+    useEffect(() => {
+      setCoarsePointerState(isCoarsePointer);
+    }, [isCoarsePointer]);
 
     const {
       cooldownRemainingMs,
       cooldownTotalMs,
       handleSelectSticker,
       handleSendMessage,
+      handleRetryAttachmentFile,
     } = useComposerSend({
       conversationId,
-      draftsRef,
-      setDraftsByConversation,
-      replyToRef,
-      setReplyToByConversation,
-      pendingFilesRef,
-      selectionRangeRef,
-      sendingConversationsRef,
-      setSendingByConversation,
+      draftRef,
+      uploadingConversationsRef,
+      setUploadingByConversation,
       setSendErrorByConversation,
+      registerUploadController,
+      clearUploadController,
       markAttachmentsStatus,
       clearUploadedAttachments,
       setUploadProgress,
@@ -170,34 +199,21 @@ const ChatComposer = React.memo(
       sendStickerMessage,
       sendAttachmentsMessage,
       onBeforeSend,
+      onSendCommitted: handleSendCommitted,
     });
 
     const clearQuote = useCallback(() => {
-      const targetConvId = conversationId;
-      if (!targetConvId) return;
-      setReplyToByConversation((prev) => {
-        if (!prev[targetConvId]) return prev;
-        const next = { ...prev };
-        delete next[targetConvId];
-        return next;
-      });
+      if (!conversationId) return;
+      setConversationReplyTo(conversationId, null);
     }, [conversationId]);
 
     const setQuote = useCallback(
       (replyPreview: IChatReplyPreview) => {
-        const targetConvId = conversationId;
-        if (!targetConvId) return;
-        setReplyToByConversation((prev) => ({
-          ...prev,
-          [targetConvId]: replyPreview,
-        }));
-        if (typeof window !== 'undefined') {
-          window.requestAnimationFrame(() => {
-            composerRef.current?.focus();
-          });
-        }
+        if (!conversationId) return;
+        setConversationReplyTo(conversationId, replyPreview);
+        handleQuoteSet();
       },
-      [conversationId],
+      [conversationId, handleQuoteSet],
     );
 
     const focus = useCallback(() => {
@@ -231,10 +247,7 @@ const ChatComposer = React.memo(
     const handleComposerKeyDown = (
       e: React.KeyboardEvent<HTMLTextAreaElement>,
     ) => {
-      if (
-        e.nativeEvent.isComposing ||
-        (e.nativeEvent as KeyboardEvent).keyCode === 229
-      ) {
+      if (isCompositionEnterGuarded(e)) {
         return;
       }
       if (e.key === 'Escape') {
@@ -249,7 +262,14 @@ const ChatComposer = React.memo(
           return;
         }
       }
-      if (e.key === 'Enter' && !e.shiftKey) {
+      if (
+        e.key === 'Enter' &&
+        shouldSendOnEnterKey({
+          isDesktop,
+          isCoarsePointer,
+          shiftKey: e.shiftKey,
+        })
+      ) {
         e.preventDefault();
         void handleSendMessage();
       }
@@ -257,7 +277,7 @@ const ChatComposer = React.memo(
 
     const canSend =
       Boolean(conversationId) &&
-      !isSending &&
+      (!isUploading || pendingFiles.length === 0) &&
       (Boolean(draft.trim()) || pendingFiles.length > 0);
     const effectiveTrayHeight = computeEffectiveTrayHeight({
       isKeyboardOverlay,
@@ -289,14 +309,17 @@ const ChatComposer = React.memo(
         <ChatAttachmentComposerStrip
           items={pendingFiles}
           uploadProgress={uploadProgress}
-          isUploading={isSending && pendingFiles.length > 0}
+          isUploading={isUploading && pendingFiles.length > 0}
           compact={compact}
           onRemove={handleRemovePendingFile}
+          onCancelUpload={() => handleCancelUpload(conversationId)}
           onRetry={() => void handleSendMessage()}
+          onRetryFile={(localId) => void handleRetryAttachmentFile(localId)}
         />
 
         {sendError && (
           <div
+            role="alert"
             className={`shrink-0 pb-1 pt-1 text-rose-500 ${
               compact ? 'px-3 text-[11px]' : 'px-3 text-xs sm:px-5'
             }`}
@@ -310,10 +333,11 @@ const ChatComposer = React.memo(
           conversation={conversation}
           compact={compact}
           isDesktop={isDesktop}
+          isCoarsePointer={isCoarsePointer}
           isKeyboardOverlay={isKeyboardOverlay}
           isEmojiTrayOpen={isEmojiTrayOpen}
           isLeftActionsExpanded={isLeftActionsExpanded}
-          isSending={isSending}
+          isUploading={isUploading}
           canSend={canSend}
           draft={draft}
           activeReply={activeReply}
@@ -321,9 +345,11 @@ const ChatComposer = React.memo(
           composerRef={composerRef}
           onOpenMediaPicker={() => mediaInputRef.current?.click()}
           onOpenFilePicker={() => fileInputRef.current?.click()}
-          onExpandLeftActions={() => setIsLeftActionsExpanded(true)}
+          onToggleLeftActions={setLeftActionsExpanded}
           onClearQuote={clearQuote}
           onDraftChange={handleDraftChange}
+          onCompositionStart={handleCompositionStart}
+          onCompositionEnd={handleCompositionEnd}
           onTextareaDirectInteract={handleTextareaDirectInteract}
           onTextareaDirectCancel={handleTextareaDirectCancel}
           onTextareaFocus={handleTextareaFocus}
@@ -336,18 +362,32 @@ const ChatComposer = React.memo(
           onSend={() => void handleSendMessage()}
         />
 
-        <ChatInlineEmojiStickerTray
-          open={isEmojiTrayOpen && Boolean(conversationId)}
-          height={effectiveTrayHeight}
-          compact={compact}
-          isKeyboardOverlay={isKeyboardOverlay}
-          onClose={handleCloseEmojiTrayFromTray}
-          onSelectEmoji={handleInsertEmoji}
-          onSelectSticker={(sticker) => void handleSelectSticker(sticker)}
-          stickerCooldownRemainingMs={cooldownRemainingMs}
-          stickerCooldownTotalMs={cooldownTotalMs}
-          onSearchFocusChange={setIsTraySearchFocused}
-        />
+        {isEmojiTrayOpen && Boolean(conversationId) && (
+          <Suspense
+            fallback={
+              <div
+                aria-hidden="true"
+                style={{ height: `${effectiveTrayHeight}px` }}
+                className="relative z-10 w-full shrink-0 border-t border-foreground/15 bg-[var(--color-11)]"
+              />
+            }
+          >
+            <LazyChatInlineEmojiStickerTray
+              open={true}
+              height={effectiveTrayHeight}
+              compact={compact}
+              isKeyboardOverlay={isKeyboardOverlay}
+              onClose={handleCloseEmojiTrayFromTray}
+              onSelectEmoji={handleInsertEmoji}
+              onBackspace={handleBackspace}
+              onSelectSticker={(sticker) => void handleSelectSticker(sticker)}
+              onActiveTabChange={handleTrayTabChange}
+              stickerCooldownRemainingMs={cooldownRemainingMs}
+              stickerCooldownTotalMs={cooldownTotalMs}
+              onSearchFocusChange={handleTraySearchFocusChange}
+            />
+          </Suspense>
+        )}
       </>
     );
   }),

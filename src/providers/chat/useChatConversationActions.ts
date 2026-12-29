@@ -6,7 +6,7 @@ import {
   getPostShareRef,
   mergeMessagesDeduped,
   upsertConversations,
-} from '@/components/chat/chatHelpers';
+} from '@/components/chat/chatCoreHelpers';
 
 import {
   addChatGroupMembersRequest,

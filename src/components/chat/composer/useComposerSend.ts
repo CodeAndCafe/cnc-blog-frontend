@@ -3,45 +3,55 @@
 import type React from 'react';
 import { useCallback } from 'react';
 
-import {
-  extractStickerRateLimit,
-  STICKER_COOLDOWN_MS,
-  useStickerCooldown,
-} from '@/lib/chat-stickers';
 import { useTranslation } from '@/lib/i18n/engine';
 
 import type {
   IPendingChatAttachment,
   PendingAttachmentStatus,
 } from '@/components/chat/ChatAttachmentComposerStrip';
-import type { IComposerSelectionRange } from '@/components/chat/chatComposerHelpers';
+import {
+  clearConversationDraft,
+  getConversationDraft,
+  getPendingAttachmentsForConversation,
+  setConversationReplyTo,
+} from '@/components/chat/composer/draftStore';
+import { chatTextSendQueue } from '@/components/chat/composer/sendQueue';
 import type { ChatComposerProps } from '@/components/chat/composer/types';
+import {
+  extractStickerRateLimitLite as extractStickerRateLimit,
+  STICKER_COOLDOWN_MS,
+  useStickerCooldownLite as useStickerCooldown,
+} from '@/components/chat/shared/stickerLite';
 
 import { isApiError } from '@/utils/error';
 
-import type { IChatReplyPreview, IChatSticker } from '@/types/model/chat';
+import type { IChatSticker } from '@/types/model/chat';
+
+function isUploadAbortError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const candidate = error as { name?: unknown; code?: unknown };
+  return (
+    candidate.name === 'AbortError' ||
+    candidate.name === 'CanceledError' ||
+    candidate.code === 'ERR_CANCELED'
+  );
+}
 
 export interface UseComposerSendParams {
   conversationId: string | null;
-  draftsRef: React.MutableRefObject<Record<string, string>>;
-  setDraftsByConversation: React.Dispatch<
-    React.SetStateAction<Record<string, string>>
-  >;
-  replyToRef: React.MutableRefObject<Record<string, IChatReplyPreview | null>>;
-  setReplyToByConversation: React.Dispatch<
-    React.SetStateAction<Record<string, IChatReplyPreview | null>>
-  >;
-  pendingFilesRef: React.MutableRefObject<
-    Record<string, IPendingChatAttachment[]>
-  >;
-  selectionRangeRef: React.MutableRefObject<IComposerSelectionRange | null>;
-  sendingConversationsRef: React.MutableRefObject<Set<string>>;
-  setSendingByConversation: React.Dispatch<
+  draftRef: React.MutableRefObject<string>;
+  uploadingConversationsRef: React.MutableRefObject<Set<string>>;
+  setUploadingByConversation: React.Dispatch<
     React.SetStateAction<Record<string, boolean>>
   >;
   setSendErrorByConversation: React.Dispatch<
     React.SetStateAction<Record<string, string>>
   >;
+  registerUploadController: (targetConvId: string) => AbortController;
+  clearUploadController: (
+    targetConvId: string,
+    controller: AbortController,
+  ) => void;
   markAttachmentsStatus: (
     targetConvId: string,
     uploadedIds: Set<string>,
@@ -58,6 +68,7 @@ export interface UseComposerSendParams {
   sendStickerMessage: ChatComposerProps['sendStickerMessage'];
   sendAttachmentsMessage: ChatComposerProps['sendAttachmentsMessage'];
   onBeforeSend: () => void;
+  onSendCommitted: (hasRemainingAttachments: boolean) => void;
 }
 
 export interface UseComposerSendResult {
@@ -65,19 +76,17 @@ export interface UseComposerSendResult {
   cooldownTotalMs: number;
   handleSelectSticker: (sticker: IChatSticker) => Promise<void>;
   handleSendMessage: () => Promise<void>;
+  handleRetryAttachmentFile: (localId: string) => Promise<void>;
 }
 
 export function useComposerSend({
   conversationId,
-  draftsRef,
-  setDraftsByConversation,
-  replyToRef,
-  setReplyToByConversation,
-  pendingFilesRef,
-  selectionRangeRef,
-  sendingConversationsRef,
-  setSendingByConversation,
+  draftRef,
+  uploadingConversationsRef,
+  setUploadingByConversation,
   setSendErrorByConversation,
+  registerUploadController,
+  clearUploadController,
   markAttachmentsStatus,
   clearUploadedAttachments,
   setUploadProgress,
@@ -86,6 +95,7 @@ export function useComposerSend({
   sendStickerMessage,
   sendAttachmentsMessage,
   onBeforeSend,
+  onSendCommitted,
 }: UseComposerSendParams): UseComposerSendResult {
   const { t } = useTranslation();
   const {
@@ -102,14 +112,9 @@ export function useComposerSend({
         return;
       }
 
-      const quotedReply = replyToRef.current[targetConvId] ?? null;
+      const quotedReply = getConversationDraft(targetConvId).replyTo;
       if (quotedReply) {
-        setReplyToByConversation((prev) => {
-          if (!prev[targetConvId]) return prev;
-          const next = { ...prev };
-          delete next[targetConvId];
-          return next;
-        });
+        setConversationReplyTo(targetConvId, null);
       }
 
       startCooldown(STICKER_COOLDOWN_MS);
@@ -128,12 +133,8 @@ export function useComposerSend({
             : undefined,
         );
       } catch (error: unknown) {
-        if (quotedReply) {
-          setReplyToByConversation((prev) =>
-            prev[targetConvId]
-              ? prev
-              : { ...prev, [targetConvId]: quotedReply },
-          );
+        if (quotedReply && !getConversationDraft(targetConvId).replyTo) {
+          setConversationReplyTo(targetConvId, quotedReply);
         }
         const rateLimit = extractStickerRateLimit(error);
         if (rateLimit.isRateLimited && rateLimit.retryAfterMs > 0) {
@@ -145,35 +146,33 @@ export function useComposerSend({
       conversationId,
       isCoolingDownNow,
       onBeforeSend,
-      replyToRef,
       sendStickerMessage,
-      setReplyToByConversation,
       startCooldown,
     ],
   );
 
-  const handleSendMessage = useCallback(async () => {
-    const targetConvId = conversationId;
-    if (!targetConvId) return;
-    if (sendingConversationsRef.current.has(targetConvId)) return;
+  const sendAttachmentsBatch = useCallback(
+    async (
+      targetConvId: string,
+      queuedItems: IPendingChatAttachment[],
+      content: string,
+    ) => {
+      if (queuedItems.length === 0) return;
+      if (uploadingConversationsRef.current.has(targetConvId)) return;
 
-    const content = (draftsRef.current[targetConvId] || '').trim();
-    const queuedItems = pendingFilesRef.current[targetConvId] ?? [];
-    if (!content && queuedItems.length === 0) return;
-
-    const quotedReply = replyToRef.current[targetConvId] ?? null;
-
-    sendingConversationsRef.current.add(targetConvId);
-    setSendingByConversation((prev) => ({ ...prev, [targetConvId]: true }));
-    setSendErrorByConversation((prev) => {
-      if (!prev[targetConvId]) return prev;
-      const next = { ...prev };
-      delete next[targetConvId];
-      return next;
-    });
-
-    if (queuedItems.length > 0) {
+      const quotedReply = getConversationDraft(targetConvId).replyTo;
       const uploadedIds = new Set(queuedItems.map((item) => item.localId));
+      const controller = registerUploadController(targetConvId);
+
+      uploadingConversationsRef.current.add(targetConvId);
+      setUploadingByConversation((prev) => ({ ...prev, [targetConvId]: true }));
+      setSendErrorByConversation((prev) => {
+        if (!prev[targetConvId]) return prev;
+        const next = { ...prev };
+        delete next[targetConvId];
+        return next;
+      });
+
       markAttachmentsStatus(targetConvId, uploadedIds, 'uploading');
       setUploadProgress(targetConvId, 0);
       onBeforeSend();
@@ -186,11 +185,17 @@ export function useComposerSend({
             content: content || undefined,
             replyToMessageId: quotedReply?.id,
             replyTo: quotedReply,
+            signal: controller.signal,
             onUploadProgress: (percent) => {
               setUploadProgress(targetConvId, percent);
             },
           },
         );
+
+        if (controller.signal.aborted) {
+          markAttachmentsStatus(targetConvId, uploadedIds, 'pending');
+          return;
+        }
 
         if (!res || !res.message) {
           markAttachmentsStatus(targetConvId, uploadedIds, 'error');
@@ -200,28 +205,19 @@ export function useComposerSend({
           }));
         } else {
           clearUploadedAttachments(targetConvId, queuedItems, uploadedIds);
-          if (content) {
-            selectionRangeRef.current = null;
-            const nextDrafts = { ...draftsRef.current };
-            delete nextDrafts[targetConvId];
-            draftsRef.current = nextDrafts;
-            setDraftsByConversation((prev) => {
-              if (!prev[targetConvId]) return prev;
-              const next = { ...prev };
-              delete next[targetConvId];
-              return next;
-            });
-          }
-          if (quotedReply) {
-            setReplyToByConversation((prev) => {
-              if (prev[targetConvId]?.id !== quotedReply.id) return prev;
-              const next = { ...prev };
-              delete next[targetConvId];
-              return next;
-            });
+          if (content || quotedReply) {
+            draftRef.current = '';
+            clearConversationDraft(targetConvId);
+            onSendCommitted(
+              getPendingAttachmentsForConversation(targetConvId).length > 0,
+            );
           }
         }
       } catch (error: unknown) {
+        if (controller.signal.aborted || isUploadAbortError(error)) {
+          markAttachmentsStatus(targetConvId, uploadedIds, 'pending');
+          return;
+        }
         markAttachmentsStatus(targetConvId, uploadedIds, 'error');
         setSendErrorByConversation((prev) => ({
           ...prev,
@@ -231,8 +227,9 @@ export function useComposerSend({
               : t('chat.attachmentSendFailed'),
         }));
       } finally {
-        sendingConversationsRef.current.delete(targetConvId);
-        setSendingByConversation((prev) => {
+        clearUploadController(targetConvId, controller);
+        uploadingConversationsRef.current.delete(targetConvId);
+        setUploadingByConversation((prev) => {
           if (!prev[targetConvId]) return prev;
           const next = { ...prev };
           delete next[targetConvId];
@@ -240,103 +237,93 @@ export function useComposerSend({
         });
         clearUploadProgress(targetConvId);
       }
+    },
+    [
+      clearUploadController,
+      clearUploadProgress,
+      clearUploadedAttachments,
+      draftRef,
+      markAttachmentsStatus,
+      onBeforeSend,
+      onSendCommitted,
+      registerUploadController,
+      sendAttachmentsMessage,
+      setSendErrorByConversation,
+      setUploadProgress,
+      setUploadingByConversation,
+      t,
+      uploadingConversationsRef,
+    ],
+  );
+
+  const handleRetryAttachmentFile = useCallback(
+    async (localId: string) => {
+      const targetConvId = conversationId;
+      if (!targetConvId) return;
+      const list = getPendingAttachmentsForConversation(targetConvId);
+      const targetItem = list.find((item) => item.localId === localId);
+      if (!targetItem) return;
+      const content =
+        list.length === 1 ? getConversationDraft(targetConvId).text.trim() : '';
+      await sendAttachmentsBatch(targetConvId, [targetItem], content);
+    },
+    [conversationId, sendAttachmentsBatch],
+  );
+
+  const handleSendMessage = useCallback(async () => {
+    const targetConvId = conversationId;
+    if (!targetConvId) return;
+
+    const draftEntry = getConversationDraft(targetConvId);
+    const content = draftEntry.text.trim();
+    const queuedItems = getPendingAttachmentsForConversation(targetConvId);
+    if (!content && queuedItems.length === 0) return;
+
+    if (queuedItems.length > 0) {
+      await sendAttachmentsBatch(targetConvId, queuedItems, content);
       return;
     }
 
-    selectionRangeRef.current = null;
-    const clearedDrafts = { ...draftsRef.current };
-    delete clearedDrafts[targetConvId];
-    draftsRef.current = clearedDrafts;
-    setDraftsByConversation((prev) => {
+    // Zero-latency text send: clear draft + quote immediately and dispatch
+    // sequentially through the per-conversation FIFO burst queue with ZERO RTT lock.
+    const quotedReply = draftEntry.replyTo;
+    draftRef.current = '';
+    clearConversationDraft(targetConvId);
+    setSendErrorByConversation((prev) => {
       if (!prev[targetConvId]) return prev;
       const next = { ...prev };
       delete next[targetConvId];
       return next;
     });
-    if (quotedReply) {
-      setReplyToByConversation((prev) => {
-        if (!prev[targetConvId]) return prev;
-        const next = { ...prev };
-        delete next[targetConvId];
-        return next;
-      });
-    }
+    onSendCommitted(false);
     onBeforeSend();
 
-    try {
-      const res = await sendMessage(
-        targetConvId,
-        content,
-        undefined,
-        quotedReply
-          ? {
-              replyToMessageId: quotedReply.id,
-              replyTo: quotedReply,
-            }
-          : undefined,
-      );
-      if (!res || !res.message) {
-        setDraftsByConversation((prev) => ({
-          ...prev,
-          [targetConvId]: prev[targetConvId] ? prev[targetConvId] : content,
-        }));
-        if (quotedReply) {
-          setReplyToByConversation((prev) =>
-            prev[targetConvId]
-              ? prev
-              : { ...prev, [targetConvId]: quotedReply },
-          );
-        }
-        setSendErrorByConversation((prev) => ({
-          ...prev,
-          [targetConvId]: t('chat.sendFailed'),
-        }));
-      }
-    } catch (error: unknown) {
-      setDraftsByConversation((prev) => ({
-        ...prev,
-        [targetConvId]: prev[targetConvId] ? prev[targetConvId] : content,
-      }));
-      if (quotedReply) {
-        setReplyToByConversation((prev) =>
-          prev[targetConvId] ? prev : { ...prev, [targetConvId]: quotedReply },
-        );
-      }
-      setSendErrorByConversation((prev) => ({
-        ...prev,
-        [targetConvId]:
-          isApiError(error) && error.message.trim()
-            ? error.message
-            : t('chat.sendFailed'),
-      }));
-    } finally {
-      sendingConversationsRef.current.delete(targetConvId);
-      setSendingByConversation((prev) => {
-        if (!prev[targetConvId]) return prev;
-        const next = { ...prev };
-        delete next[targetConvId];
-        return next;
+    void chatTextSendQueue
+      .enqueue(targetConvId, () =>
+        sendMessage(
+          targetConvId,
+          content,
+          undefined,
+          quotedReply
+            ? {
+                replyToMessageId: quotedReply.id,
+                replyTo: quotedReply,
+              }
+            : undefined,
+        ),
+      )
+      .catch(() => {
+        // Failed text messages remain visible as failed bubbles with 1-click Retry
+        // inside the thread so the user's new draft in the composer is never overwritten.
       });
-    }
   }, [
-    clearUploadProgress,
-    clearUploadedAttachments,
     conversationId,
-    draftsRef,
-    markAttachmentsStatus,
+    draftRef,
     onBeforeSend,
-    pendingFilesRef,
-    replyToRef,
-    selectionRangeRef,
-    sendAttachmentsMessage,
+    onSendCommitted,
+    sendAttachmentsBatch,
     sendMessage,
-    sendingConversationsRef,
-    setDraftsByConversation,
-    setReplyToByConversation,
     setSendErrorByConversation,
-    setSendingByConversation,
-    setUploadProgress,
-    t,
   ]);
 
   return {
@@ -344,5 +331,6 @@ export function useComposerSend({
     cooldownTotalMs,
     handleSelectSticker,
     handleSendMessage,
+    handleRetryAttachmentFile,
   };
 }

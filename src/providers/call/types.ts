@@ -74,7 +74,7 @@ export type ICallContextValue = ICallDirectoryContextValue &
   ICallActionsContextValue;
 
 export interface CallRuntimeProps {
-  onDirectory: (directory: ICallDirectoryContextValue) => void;
-  onSession: (session: ICallSessionContextValue) => void;
-  onActions: (actions: ICallActionsContextValue) => void;
+  store: import('./callExternalStore').CallExternalStore;
+  dismissedIncomingIdsRef: import('react').MutableRefObject<Set<string>>;
+  refreshActiveCallsRef: import('react').MutableRefObject<() => Promise<void>>;
 }

@@ -1,33 +1,33 @@
 'use client';
 
 import { useLocation, useNavigate } from '@tanstack/react-router';
-import {
-  startTransition,
+import React, {
+  type SetStateAction,
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 
-import { useCookies } from '@/lib/cookies';
 import { useTranslation } from '@/lib/i18n/engine';
+import { useAuthViewer } from '@/hooks/useAuthViewer';
 
-import { isValidUuid } from '@/utils/auth';
-
+import type {
+  ChatInteractiveActionHandlers,
+  ChatOptimisticClaimers,
+} from './chat/ChatInteractiveActionsRuntime';
 import {
-  type ChatDockView,
   type ChatRuntimeProps,
   type IChatActionsContextValue,
-  type IChatMetaContextValue,
-  type IChatStoreContextValue,
+  type IChatMessagePagination,
   type ILoadMessagesResult,
   CHAT_NOTICE_AUTO_DISMISS_MS,
 } from './chat/types';
-import { useChatConversationActions } from './chat/useChatConversationActions';
 import { useChatConversationsAndRead } from './chat/useChatConversationsAndRead';
-import { useChatMessageActions } from './chat/useChatMessageActions';
-import { useChatOptimisticMessages } from './chat/useChatOptimisticMessages';
 import {
   useChatPresenceHeartbeat,
   useChatPresenceState,
@@ -39,8 +39,8 @@ import type {
   IChatConversation,
   IChatMessage,
   IChatPostShareTarget,
-  IChatPresenceStatus,
   IChatStreamEvent,
+  IForwardModalOptions,
 } from '@/types/model/chat';
 
 export type {
@@ -48,17 +48,18 @@ export type {
   ChatRuntimeProps,
   IChatActionsContextValue,
   IChatContextValue,
+  IChatMessagePagination,
   IChatMetaContextValue,
   IChatStoreContextValue,
   ILoadMessagesResult,
   LoadMessagesStatus,
 } from './chat/types';
 
-export default function ChatRuntime({
-  onActions,
-  onMeta,
-  onStore,
-}: ChatRuntimeProps) {
+const LazyChatInteractiveActions = lazy(
+  () => import('./chat/ChatInteractiveActionsRuntime'),
+);
+
+export default function ChatRuntime({ store }: ChatRuntimeProps) {
   const { t, i18n } = useTranslation();
   const tRef = useRef(t);
   tRef.current = t;
@@ -73,54 +74,38 @@ export default function ChatRuntime({
   const pathnameRef = useRef(pathname);
   pathnameRef.current = pathname;
 
-  const [cookies] = useCookies([
-    'accessToken',
-    'ssoToken',
-    'userId',
-    'username',
-    'isLoggedIn',
-  ]);
+  const viewer = useAuthViewer();
+  const mounted = viewer.mounted;
+  const token = mounted ? viewer.token : '';
+  const currentUserId = mounted ? viewer.userId || '' : '';
+  const currentUsername = mounted ? viewer.username || '' : '';
+  const isAuthenticated = Boolean(token);
 
-  const [mounted, setMounted] = useState(false);
-  const [conversations, setConversations] = useState<IChatConversation[]>([]);
-  const [conversationsLoading, setConversationsLoading] = useState(false);
-  const [conversationsError, setConversationsError] = useState<string | null>(
-    null,
-  );
-  const [hasLoadedConversations, setHasLoadedConversations] = useState(false);
-  const [sessionVersion, setSessionVersion] = useState(0);
-  const [totalUnread, setTotalUnread] = useState(0);
-  const [isConnected, setIsConnected] = useState(false);
-  const [presenceByUserId, setPresenceByUserId] = useState<
-    Record<string, IChatPresenceStatus>
-  >({});
-  const [messagesByConversation, setMessagesByConversation] = useState<
-    Record<string, IChatMessage[]>
-  >({});
-  const [loadingMessagesByConversation, setLoadingMessagesByConversation] =
-    useState<Record<string, boolean>>({});
-  const [activeConversationId, setActiveConversationIdState] = useState<
-    string | null
-  >(null);
-  const [dockOpen, setDockOpen] = useState(false);
-  const [dockView, setDockView] = useState<ChatDockView>('list');
-  const [forwardModalPost, setForwardModalPost] =
-    useState<IChatPostShareTarget | null>(null);
-  const [forwardModalHint, setForwardModalHint] = useState<string | null>(null);
-  const [dmLoadingPostRef, setDmLoadingPostRef] = useState<string | null>(null);
-  const [chatNotice, setChatNotice] = useState<string | null>(null);
+  const initialConvSnap = store.getConversationsSnapshot();
+  const initialMsgSnap = store.getMessagesSnapshot();
 
   const loadedConversationsRef = useRef<Set<string>>(new Set());
   const inFlightMessagesRef = useRef<Map<string, Promise<ILoadMessagesResult>>>(
     new Map(),
   );
+  const inFlightOlderRef = useRef<Map<string, Promise<number>>>(new Map());
+  const messagePaginationByConversationRef = useRef<
+    Record<string, IChatMessagePagination>
+  >(initialMsgSnap.messagePaginationByConversation);
   const markingReadRef = useRef<Set<string>>(new Set());
-  const conversationsRef = useRef<IChatConversation[]>([]);
-  const messagesByConversationRef = useRef<Record<string, IChatMessage[]>>({});
-  messagesByConversationRef.current = messagesByConversation;
+  const conversationsRef = useRef<IChatConversation[]>(
+    initialConvSnap.conversations,
+  );
+  const messagesByConversationRef = useRef<Record<string, IChatMessage[]>>(
+    initialMsgSnap.messagesByConversation,
+  );
   const reactionReqSeqRef = useRef<Map<string, number>>(new Map());
-  const conversationsErrorRef = useRef<string | null>(null);
-  const activeConversationIdRef = useRef<string | null>(null);
+  const conversationsErrorRef = useRef<string | null>(
+    initialConvSnap.conversationsError,
+  );
+  const activeConversationIdRef = useRef<string | null>(
+    initialConvSnap.activeConversationId,
+  );
   const prevTokenRef = useRef<string | null>(null);
   const prevUserIdRef = useRef<string>('');
   const sessionEpochRef = useRef<number>(0);
@@ -128,15 +113,81 @@ export default function ChatRuntime({
   const inFlightRefreshRef = useRef<Promise<void> | null>(null);
   const globalSseMessageSeqRef = useRef<number>(0);
   const convSseMessageSeqRef = useRef<Map<string, number>>(new Map());
-  const currentUserIdRef = useRef<string>('');
-  const currentUsernameRef = useRef<string>('');
-  const tokenRef = useRef<string>('');
-  const lastAuthTokenRef = useRef<string>('');
+  const currentUserIdRef = useRef<string>(currentUserId);
+  const currentUsernameRef = useRef<string>(currentUsername);
+  const tokenRef = useRef<string>(token);
+  const lastAuthTokenRef = useRef<string>(token);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const callEventListenersRef = useRef<Set<(event: IChatStreamEvent) => void>>(
     new Set(),
   );
   const callResyncListenersRef = useRef<Set<() => void>>(new Set());
+
+  const interactiveHandlersRef = useRef<ChatInteractiveActionHandlers | null>(
+    null,
+  );
+  const pendingInteractiveResolversRef = useRef<
+    Array<(handlers: ChatInteractiveActionHandlers) => void>
+  >([]);
+  const [interactiveRequested, setInteractiveRequested] = useState(false);
+
+  const subscribeDock = useCallback(
+    (onChange: () => void) => store.subscribe('dock', onChange),
+    [store],
+  );
+  const dockOpen = useSyncExternalStore(
+    subscribeDock,
+    () => store.getDockSnapshot().dockOpen,
+    () => false,
+  );
+  const subscribeMeta = useCallback(
+    (onChange: () => void) => store.subscribe('meta', onChange),
+    [store],
+  );
+  const hasForwardModal = useSyncExternalStore(
+    subscribeMeta,
+    () => Boolean(store.getMetaSnapshot().forwardModalPost),
+    () => false,
+  );
+
+  tokenRef.current = token;
+  if (token) {
+    lastAuthTokenRef.current = token;
+  }
+  currentUserIdRef.current = currentUserId;
+  currentUsernameRef.current = currentUsername;
+
+  const handleInteractiveHandlersReady = useCallback(
+    (handlers: ChatInteractiveActionHandlers) => {
+      interactiveHandlersRef.current = handlers;
+      if (pendingInteractiveResolversRef.current.length > 0) {
+        const resolvers = pendingInteractiveResolversRef.current;
+        pendingInteractiveResolversRef.current = [];
+        for (const resolve of resolvers) {
+          resolve(handlers);
+        }
+      }
+    },
+    [],
+  );
+
+  const waitForInteractiveHandlers =
+    useCallback((): Promise<ChatInteractiveActionHandlers | null> => {
+      if (interactiveHandlersRef.current) {
+        return Promise.resolve(interactiveHandlersRef.current);
+      }
+      setInteractiveRequested(true);
+      return new Promise((resolve) => {
+        const timer = setTimeout(
+          () => resolve(interactiveHandlersRef.current),
+          5000,
+        );
+        pendingInteractiveResolversRef.current.push((handlers) => {
+          clearTimeout(timer);
+          resolve(handlers);
+        });
+      });
+    }, []);
 
   const subscribeCallEvents = useCallback(
     (listener: (event: IChatStreamEvent) => void) => {
@@ -155,30 +206,46 @@ export default function ChatRuntime({
     };
   }, []);
 
-  useEffect(() => {
-    startTransition(() => {
-      setMounted(true);
-    });
-  }, []);
-
   const getConversations = useCallback(() => conversationsRef.current, []);
 
   const setActiveConversationId = useCallback(
     (conversationId: string | null) => {
       activeConversationIdRef.current = conversationId;
-      setActiveConversationIdState(conversationId);
+      store.setActiveConversationId(conversationId);
     },
-    [],
+    [store],
   );
 
   const updateConversations = useCallback(
     (updater: (prev: IChatConversation[]) => IChatConversation[]) => {
       const next = updater(conversationsRef.current);
       conversationsRef.current = next;
-      setConversations(next);
+      store.setConversations(next);
       return next;
     },
-    [],
+    [store],
+  );
+
+  const setMessagesByConversation = useCallback(
+    (action: SetStateAction<Record<string, IChatMessage[]>>) => {
+      store.setMessagesByConversation((prev) => {
+        const next = typeof action === 'function' ? action(prev) : action;
+        messagesByConversationRef.current = next;
+        return next;
+      });
+    },
+    [store],
+  );
+
+  const setMessagePaginationByConversation = useCallback(
+    (action: SetStateAction<Record<string, IChatMessagePagination>>) => {
+      store.setMessagePaginationByConversation((prev) => {
+        const next = typeof action === 'function' ? action(prev) : action;
+        messagePaginationByConversationRef.current = next;
+        return next;
+      });
+    },
+    [store],
   );
 
   const {
@@ -189,70 +256,64 @@ export default function ChatRuntime({
   } = useChatPresenceState({
     tokenRef,
     sessionEpochRef,
-    setPresenceByUserId,
-    updateConversations,
+    setPresenceByUserId: store.setPresenceByUserId,
   });
 
-  const token = useMemo(() => {
-    if (!mounted) return '';
-    const raw = cookies.accessToken || cookies.ssoToken;
-    return typeof raw === 'string' ? raw.trim() : '';
-  }, [mounted, cookies.accessToken, cookies.ssoToken]);
+  const optimisticClaimersRef = useRef<ChatOptimisticClaimers | null>(null);
 
-  const currentUserId = useMemo(() => {
-    if (!mounted) return '';
-    return isValidUuid(cookies.userId) ? cookies.userId.trim() : '';
-  }, [mounted, cookies.userId]);
+  const claimOptimisticStickerForIncoming = useCallback(
+    (
+      conversationId: string,
+      incomingMsg: IChatMessage,
+      opts?: { requireRecentTimestamp?: boolean },
+    ): string | null =>
+      optimisticClaimersRef.current?.claimSticker(
+        conversationId,
+        incomingMsg,
+        opts,
+      ) ?? null,
+    [],
+  );
 
-  const currentUsername = useMemo(() => {
-    if (!mounted) return '';
-    return typeof cookies.username === 'string' ? cookies.username.trim() : '';
-  }, [mounted, cookies.username]);
+  const claimOptimisticTextForIncoming = useCallback(
+    (
+      conversationId: string,
+      incomingMsg: IChatMessage,
+      opts?: { requireRecentTimestamp?: boolean },
+    ): string | null =>
+      optimisticClaimersRef.current?.claimText(
+        conversationId,
+        incomingMsg,
+        opts,
+      ) ?? null,
+    [],
+  );
 
-  const isAuthenticated = Boolean(token);
-
-  tokenRef.current = token;
-  if (token) {
-    lastAuthTokenRef.current = token;
-  }
-  currentUserIdRef.current = currentUserId;
-  currentUsernameRef.current = currentUsername;
-
-  const {
-    optimisticStickerSeqRef,
-    optimisticTextSeqRef,
-    lastOptimisticTimestampRef,
-    pendingOptimisticStickersRef,
-    pendingOptimisticTextsRef,
-    rememberReconciledStickerMessageId,
-    rememberReconciledTextMessageId,
-    claimOptimisticStickerForIncoming,
-    claimOptimisticTextForIncoming,
-    resetOptimisticTracking,
-  } = useChatOptimisticMessages({
-    currentUserIdRef,
-    currentUsernameRef,
-    messagesByConversationRef,
-  });
-
-  const showNotice = useCallback((message: string) => {
-    if (noticeTimerRef.current) {
-      clearTimeout(noticeTimerRef.current);
-    }
-    setChatNotice(message);
-    noticeTimerRef.current = setTimeout(() => {
-      setChatNotice(null);
-      noticeTimerRef.current = null;
-    }, CHAT_NOTICE_AUTO_DISMISS_MS);
+  const resetOptimisticTracking = useCallback(() => {
+    optimisticClaimersRef.current?.reset();
   }, []);
+
+  const showNotice = useCallback(
+    (message: string) => {
+      if (noticeTimerRef.current) {
+        clearTimeout(noticeTimerRef.current);
+      }
+      store.setChatNotice(message);
+      noticeTimerRef.current = setTimeout(() => {
+        store.setChatNotice(null);
+        noticeTimerRef.current = null;
+      }, CHAT_NOTICE_AUTO_DISMISS_MS);
+    },
+    [store],
+  );
 
   const clearChatNotice = useCallback(() => {
     if (noticeTimerRef.current) {
       clearTimeout(noticeTimerRef.current);
       noticeTimerRef.current = null;
     }
-    setChatNotice(null);
-  }, []);
+    store.setChatNotice(null);
+  }, [store]);
 
   useEffect(() => {
     return () => {
@@ -306,14 +367,13 @@ export default function ChatRuntime({
     markingReadRef,
     globalSseMessageSeqRef,
     convSseMessageSeqRef,
-    pendingOptimisticStickersRef,
-    pendingOptimisticTextsRef,
-    setConversationsLoading,
-    setConversationsError,
-    setHasLoadedConversations,
-    setTotalUnread,
+    setConversationsLoading: store.setConversationsLoading,
+    setConversationsError: store.setConversationsError,
+    setHasLoadedConversations: store.setHasLoadedConversations,
+    setTotalUnread: store.setTotalUnread,
     setMessagesByConversation,
-    setLoadingMessagesByConversation,
+    setLoadingMessagesByConversation: store.setLoadingMessagesByConversation,
+    setMessagePaginationByConversation,
     updateConversations,
     seedPresenceFromConversations,
     claimOptimisticStickerForIncoming,
@@ -330,28 +390,30 @@ export default function ChatRuntime({
     inFlightRefreshRef,
     loadedConversationsRef,
     inFlightMessagesRef,
+    inFlightOlderRef,
     markingReadRef,
     globalSseMessageSeqRef,
     convSseMessageSeqRef,
     reactionReqSeqRef,
     conversationsErrorRef,
     resetOptimisticTracking,
-    setSessionVersion,
+    setSessionVersion: store.setSessionVersion,
     updateConversations,
-    setConversationsLoading,
-    setConversationsError,
-    setHasLoadedConversations,
-    setTotalUnread,
-    setIsConnected,
-    setPresenceByUserId,
+    setConversationsLoading: store.setConversationsLoading,
+    setConversationsError: store.setConversationsError,
+    setHasLoadedConversations: store.setHasLoadedConversations,
+    setTotalUnread: store.setTotalUnread,
+    setIsConnected: store.setIsConnected,
+    setPresenceByUserId: store.setPresenceByUserId,
     setMessagesByConversation,
-    setLoadingMessagesByConversation,
+    setLoadingMessagesByConversation: store.setLoadingMessagesByConversation,
+    setMessagePaginationByConversation,
     setActiveConversationId,
-    setDockOpen,
-    setDockView,
-    setForwardModalPost,
-    setForwardModalHint,
-    setDmLoadingPostRef,
+    setDockOpen: store.setDockOpen,
+    setDockView: store.setDockView,
+    setForwardModalPost: store.setForwardModalPost,
+    setForwardModalHint: store.setForwardModalHint,
+    setDmLoadingPostRef: store.setDmLoadingPostRef,
     refreshConversations,
   });
 
@@ -368,8 +430,8 @@ export default function ChatRuntime({
     convSseMessageSeqRef,
     callEventListenersRef,
     callResyncListenersRef,
-    setIsConnected,
-    setTotalUnread,
+    setIsConnected: store.setIsConnected,
+    setTotalUnread: store.setTotalUnread,
     setMessagesByConversation,
     refreshConversations,
     fetchPresenceSnapshot,
@@ -383,10 +445,14 @@ export default function ChatRuntime({
     getPresenceSessionId,
   });
 
+  const isMessengerNow =
+    pathname === '/messenger' || Boolean(pathname?.startsWith('/messenger/'));
+
   useChatPresenceHeartbeat({
     mounted,
     isAuthenticated,
     currentUserId,
+    shouldFetchInitialSnapshot: isMessengerNow,
     tokenRef,
     lastAuthTokenRef,
     getPresenceSessionId,
@@ -394,217 +460,253 @@ export default function ChatRuntime({
     fetchPresenceSnapshot,
   });
 
-  const {
-    sendMessage,
-    sendStickerMessage,
-    sendAttachmentsMessage,
-    toggleMessageReaction,
-  } = useChatMessageActions({
-    tRef,
-    activeLangRef,
-    tokenRef,
-    sessionEpochRef,
-    currentUserIdRef,
-    currentUsernameRef,
-    conversationsRef,
-    messagesByConversationRef,
-    reactionReqSeqRef,
-    optimisticStickerSeqRef,
-    optimisticTextSeqRef,
-    lastOptimisticTimestampRef,
-    pendingOptimisticStickersRef,
-    pendingOptimisticTextsRef,
-    setMessagesByConversation,
-    updateConversations,
-    rememberReconciledTextMessageId,
-    rememberReconciledStickerMessageId,
-    showNotice,
-  });
+  const openDock = useCallback(
+    (conversationId?: string) => {
+      if (!tokenRef.current) {
+        redirectToLogin();
+        return;
+      }
+      if (isOnMessengerPage()) {
+        if (conversationsErrorRef.current) {
+          void refreshConversations();
+        }
+        if (conversationId) {
+          setActiveConversationId(conversationId);
+          void loadMessages(conversationId);
+          void markRead(conversationId);
+        }
+        return;
+      }
 
-  const {
-    openDirectChat,
-    createGroup,
-    addGroupMembers,
-    uploadGroupAvatar,
-    removeGroupAvatar,
-    updateMemberNickname,
-    openDock,
-    closeDock,
-    openForwardModal,
-    closeForwardModal,
-    forwardPost,
-    dmPostAuthor,
-  } = useChatConversationActions({
-    tRef,
-    tokenRef,
-    sessionEpochRef,
-    currentUserIdRef,
-    conversationsRef,
-    conversationsErrorRef,
-    setMessagesByConversation,
-    setDockOpen,
-    setDockView,
-    setForwardModalPost,
-    setForwardModalHint,
-    setDmLoadingPostRef,
-    setActiveConversationId,
-    updateConversations,
-    seedPresenceFromConversations,
-    syncLoadedMessagesNicknames,
-    refreshConversations,
-    loadMessages,
-    markRead,
-    isOnMessengerPage,
-    redirectToLogin,
-    showNotice,
-  });
+      store.setDockOpen(true);
+      if (conversationId) {
+        setActiveConversationId(conversationId);
+        store.setDockView('thread');
+        if (
+          conversationsErrorRef.current ||
+          conversationsRef.current.length === 0
+        ) {
+          void refreshConversations();
+        }
+        void loadMessages(conversationId);
+        void markRead(conversationId);
+      } else {
+        store.setDockView('list');
+        void refreshConversations();
+      }
+    },
+    [
+      isOnMessengerPage,
+      loadMessages,
+      markRead,
+      redirectToLogin,
+      refreshConversations,
+      setActiveConversationId,
+      store,
+    ],
+  );
 
-  const activeConversation = useMemo(() => {
-    if (!activeConversationId) return null;
-    return (
-      conversations.find((item) => item.id === activeConversationId) || null
-    );
-  }, [conversations, activeConversationId]);
+  const closeDock = useCallback(() => {
+    store.setDockOpen(false);
+  }, [store]);
+
+  const openForwardModal = useCallback(
+    (post: IChatPostShareTarget, opts?: IForwardModalOptions) => {
+      if (!tokenRef.current) {
+        redirectToLogin();
+        return;
+      }
+      store.batch(() => {
+        store.setForwardModalPost(post);
+        store.setForwardModalHint(
+          opts?.hint ||
+            (opts?.isOwnPost ? tRef.current('chat.ownPostHint') : null),
+        );
+      });
+      void refreshConversations();
+    },
+    [redirectToLogin, refreshConversations, store],
+  );
+
+  const closeForwardModal = useCallback(() => {
+    store.batch(() => {
+      store.setForwardModalPost(null);
+      store.setForwardModalHint(null);
+    });
+  }, [store]);
 
   const actionsValue = useMemo<IChatActionsContextValue>(
     () => ({
       getConversations,
       setActiveConversationId,
-      setDockView,
+      setDockView: store.setDockView,
       showChatNotice: showNotice,
       clearChatNotice,
       refreshConversations,
       loadMessages,
-      sendMessage,
-      sendStickerMessage,
-      sendAttachmentsMessage,
-      toggleMessageReaction,
+      loadOlderMessages: async (conversationId) => {
+        const h = await waitForInteractiveHandlers();
+        return h ? h.loadOlderMessages(conversationId) : 0;
+      },
+      loadMessagesAround: async (conversationId, messageId) => {
+        const h = await waitForInteractiveHandlers();
+        return h ? h.loadMessagesAround(conversationId, messageId) : false;
+      },
       markRead,
-      openDirectChat,
-      createGroup,
-      addGroupMembers,
-      uploadGroupAvatar,
-      removeGroupAvatar,
-      updateMemberNickname,
       openDock,
       closeDock,
       openForwardModal,
       closeForwardModal,
-      forwardPost,
-      dmPostAuthor,
       subscribeCallEvents,
       subscribeCallResync,
+      retryFailedMessage: async (conversationId, optimisticId) => {
+        const h = await waitForInteractiveHandlers();
+        await h?.retryFailedMessage(conversationId, optimisticId);
+      },
+      dismissFailedMessage: (conversationId, optimisticId) => {
+        if (interactiveHandlersRef.current) {
+          interactiveHandlersRef.current.dismissFailedMessage(
+            conversationId,
+            optimisticId,
+          );
+          return;
+        }
+        void waitForInteractiveHandlers().then((h) => {
+          h?.dismissFailedMessage(conversationId, optimisticId);
+        });
+      },
+      sendMessage: async (conversationId, content, sharedPostRef, opts) => {
+        const h = await waitForInteractiveHandlers();
+        return h
+          ? h.sendMessage(conversationId, content, sharedPostRef, opts)
+          : null;
+      },
+      sendStickerMessage: async (
+        conversationId,
+        stickerOrPackId,
+        stickerId,
+        opts,
+      ) => {
+        const h = await waitForInteractiveHandlers();
+        return h
+          ? h.sendStickerMessage(
+              conversationId,
+              stickerOrPackId,
+              stickerId,
+              opts,
+            )
+          : null;
+      },
+      sendAttachmentsMessage: async (conversationId, files, opts) => {
+        const h = await waitForInteractiveHandlers();
+        return h ? h.sendAttachmentsMessage(conversationId, files, opts) : null;
+      },
+      toggleMessageReaction: async (conversationId, messageId, emoji) => {
+        const h = await waitForInteractiveHandlers();
+        return h
+          ? h.toggleMessageReaction(conversationId, messageId, emoji)
+          : null;
+      },
+      openDirectChat: async (recipientUserId, opts) => {
+        const h = await waitForInteractiveHandlers();
+        return h ? h.openDirectChat(recipientUserId, opts) : null;
+      },
+      createGroup: async (title, memberIds, opts) => {
+        const h = await waitForInteractiveHandlers();
+        return h ? h.createGroup(title, memberIds, opts) : null;
+      },
+      addGroupMembers: async (conversationId, memberIds) => {
+        const h = await waitForInteractiveHandlers();
+        return h ? h.addGroupMembers(conversationId, memberIds) : null;
+      },
+      uploadGroupAvatar: async (conversationId, file) => {
+        const h = await waitForInteractiveHandlers();
+        return h ? h.uploadGroupAvatar(conversationId, file) : null;
+      },
+      removeGroupAvatar: async (conversationId) => {
+        const h = await waitForInteractiveHandlers();
+        return h ? h.removeGroupAvatar(conversationId) : null;
+      },
+      updateMemberNickname: async (conversationId, memberId, nickname) => {
+        const h = await waitForInteractiveHandlers();
+        return h
+          ? h.updateMemberNickname(conversationId, memberId, nickname)
+          : null;
+      },
+      forwardPost: async (payload) => {
+        const h = await waitForInteractiveHandlers();
+        return h ? h.forwardPost(payload) : null;
+      },
+      dmPostAuthor: async (post) => {
+        const h = await waitForInteractiveHandlers();
+        return h ? h.dmPostAuthor(post) : null;
+      },
     }),
     [
       getConversations,
       setActiveConversationId,
+      store.setDockView,
       showNotice,
       clearChatNotice,
       refreshConversations,
       loadMessages,
-      sendMessage,
-      sendStickerMessage,
-      sendAttachmentsMessage,
-      toggleMessageReaction,
       markRead,
-      openDirectChat,
-      createGroup,
-      addGroupMembers,
-      uploadGroupAvatar,
-      removeGroupAvatar,
-      updateMemberNickname,
       openDock,
       closeDock,
       openForwardModal,
       closeForwardModal,
-      forwardPost,
-      dmPostAuthor,
       subscribeCallEvents,
       subscribeCallResync,
-    ],
-  );
-
-  const metaValue = useMemo<IChatMetaContextValue>(
-    () => ({
-      mounted,
-      isAuthenticated,
-      currentUserId,
-      sessionVersion,
-      totalUnread,
-      forwardModalPost,
-    }),
-    [
-      mounted,
-      isAuthenticated,
-      currentUserId,
-      sessionVersion,
-      totalUnread,
-      forwardModalPost,
-    ],
-  );
-
-  const storeValue = useMemo<IChatStoreContextValue>(
-    () => ({
-      mounted,
-      isAuthenticated,
-      currentUserId,
-      currentUsername,
-      conversations,
-      conversationsLoading,
-      conversationsError,
-      hasLoadedConversations,
-      sessionVersion,
-      totalUnread,
-      isConnected,
-      presenceByUserId,
-      messagesByConversation,
-      loadingMessagesByConversation,
-      activeConversationId,
-      activeConversation,
-      dockOpen,
-      dockView,
-      forwardModalPost,
-      forwardModalHint,
-      dmLoadingPostRef,
-      chatNotice,
-    }),
-    [
-      mounted,
-      isAuthenticated,
-      currentUserId,
-      currentUsername,
-      conversations,
-      conversationsLoading,
-      conversationsError,
-      hasLoadedConversations,
-      sessionVersion,
-      totalUnread,
-      isConnected,
-      presenceByUserId,
-      messagesByConversation,
-      loadingMessagesByConversation,
-      activeConversationId,
-      activeConversation,
-      dockOpen,
-      dockView,
-      forwardModalPost,
-      forwardModalHint,
-      dmLoadingPostRef,
-      chatNotice,
+      waitForInteractiveHandlers,
     ],
   );
 
   useEffect(() => {
-    onActions(actionsValue);
-  }, [actionsValue, onActions]);
+    store.setActions(actionsValue);
+  }, [store, actionsValue]);
 
-  useEffect(() => {
-    onMeta(metaValue);
-  }, [metaValue, onMeta]);
+  const shouldMountInteractive =
+    isMessengerNow || dockOpen || hasForwardModal || interactiveRequested;
 
-  useEffect(() => {
-    onStore(storeValue);
-  }, [storeValue, onStore]);
+  if (!shouldMountInteractive) {
+    return null;
+  }
 
-  return null;
+  return (
+    <Suspense fallback={null}>
+      <LazyChatInteractiveActions
+        tRef={tRef}
+        activeLangRef={activeLangRef}
+        tokenRef={tokenRef}
+        sessionEpochRef={sessionEpochRef}
+        currentUserIdRef={currentUserIdRef}
+        currentUsernameRef={currentUsernameRef}
+        conversationsRef={conversationsRef}
+        conversationsErrorRef={conversationsErrorRef}
+        messagesByConversationRef={messagesByConversationRef}
+        reactionReqSeqRef={reactionReqSeqRef}
+        messagePaginationByConversationRef={messagePaginationByConversationRef}
+        inFlightOlderRef={inFlightOlderRef}
+        optimisticClaimersRef={optimisticClaimersRef}
+        setMessagesByConversation={setMessagesByConversation}
+        setMessagePaginationByConversation={setMessagePaginationByConversation}
+        setDockOpen={store.setDockOpen}
+        setDockView={store.setDockView}
+        setForwardModalPost={store.setForwardModalPost}
+        setForwardModalHint={store.setForwardModalHint}
+        setDmLoadingPostRef={store.setDmLoadingPostRef}
+        setActiveConversationId={setActiveConversationId}
+        updateConversations={updateConversations}
+        seedPresenceFromConversations={seedPresenceFromConversations}
+        syncLoadedMessagesNicknames={syncLoadedMessagesNicknames}
+        refreshConversations={refreshConversations}
+        loadMessages={loadMessages}
+        markRead={markRead}
+        isOnMessengerPage={isOnMessengerPage}
+        redirectToLogin={redirectToLogin}
+        showNotice={showNotice}
+        onHandlersReady={handleInteractiveHandlersReady}
+      />
+    </Suspense>
+  );
 }

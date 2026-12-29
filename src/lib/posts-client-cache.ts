@@ -1,5 +1,6 @@
 import { getRuntimeApiUrl, getRuntimeAppUrl } from '@/lib/runtime-config';
 import { type SeoLocale, getSiteUrl, normalizeSeoLocale } from '@/lib/seo/site';
+import { invalidateSsrPostBodyHtml } from '@/lib/ssr-post-body';
 
 import type { IBlogDetailLoaderData, IHomeLoaderData } from '@/server/loaders';
 
@@ -49,6 +50,7 @@ const postDetailCache = new Map<string, IPostDetailCacheEntry>();
 const postPreviewCache = new Map<string, IPostItem>();
 const postListCache = new Map<string, IPostListCacheEntry>();
 let recentPostsCache: IRecentPostsCacheEntry | null = null;
+let clientPostCacheVersion = 0;
 
 const inflightBlogDetailLoads = new Map<
   string,
@@ -467,14 +469,93 @@ export function seedBlogDetailLoaderCache(data: IBlogDetailLoaderData): void {
   }
 }
 
-export function invalidateClientPostCache(): void {
-  postDetailCache.clear();
-  postPreviewCache.clear();
+export function getClientPostCacheVersion(): number {
+  return clientPostCacheVersion;
+}
+
+function collectNormalizedClientRefs(
+  refs: ReadonlyArray<string | null | undefined>,
+): Set<string> {
+  const normalized = new Set<string>();
+  for (const raw of refs) {
+    if (typeof raw !== 'string') continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    normalized.add(trimmed.toLowerCase());
+    const decoded = decodeParam(trimmed);
+    if (decoded) {
+      normalized.add(decoded.toLowerCase());
+    }
+  }
+  return normalized;
+}
+
+function postMatchesAnyRef(
+  post: Pick<IPostItem, 'slug' | 'id' | '_id' | 'post_id'>,
+  targetRefs: Set<string>,
+): boolean {
+  const candidates = [post.slug, post.id, post._id, post.post_id];
+  for (const candidate of candidates) {
+    const key = normalizeLookupKey(candidate);
+    if (key && targetRefs.has(key)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Invalidate client-side post caches for specific refs (`oldSlug`, `newSlug`, `postId`)
+ * plus list/recent caches and SSR body cache, or clear all post caches when called with
+ * no refs.
+ */
+export function invalidatePostsClientCache(
+  refs?: ReadonlyArray<string | null | undefined>,
+): void {
+  clientPostCacheVersion += 1;
   postListCache.clear();
   recentPostsCache = null;
-  inflightBlogDetailLoads.clear();
   inflightHomeLoads.clear();
   inflightDirectLists.clear();
+
+  if (!refs || refs.length === 0) {
+    postDetailCache.clear();
+    postPreviewCache.clear();
+    inflightBlogDetailLoads.clear();
+    invalidateSsrPostBodyHtml();
+    return;
+  }
+
+  const targetRefs = collectNormalizedClientRefs(refs);
+  if (targetRefs.size === 0) {
+    postDetailCache.clear();
+    postPreviewCache.clear();
+    inflightBlogDetailLoads.clear();
+    invalidateSsrPostBodyHtml();
+    return;
+  }
+
+  postDetailCache.forEach((entry, key) => {
+    if (targetRefs.has(key) || postMatchesAnyRef(entry.post, targetRefs)) {
+      postDetailCache.delete(key);
+    }
+  });
+
+  postPreviewCache.forEach((post, key) => {
+    if (targetRefs.has(key) || postMatchesAnyRef(post, targetRefs)) {
+      postPreviewCache.delete(key);
+    }
+  });
+
+  // Clear all in-flight detail loads so an in-flight historical-slug fetch
+  // (whose canonical postId is not yet known) cannot be joined after a mutation.
+  inflightBlogDetailLoads.clear();
+
+  invalidateSsrPostBodyHtml(refs);
+}
+
+export function invalidateClientPostCache(): void {
+  invalidatePostsClientCache();
 }
 
 async function fetchJsonDirect<T>(

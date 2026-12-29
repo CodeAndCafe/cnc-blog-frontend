@@ -198,7 +198,9 @@
     "likeError": "Could not update like.",
     "showReplies": "View {{count}} replies",
     "hideReplies": "Hide replies",
-    "mentionHint": "Type @name to mention a member"
+    "mentionHint": "Type @name to mention a member",
+    "deleteModalTitle": "Delete comment?",
+    "deleting": "Deleting..."
   },
   "chat": {
     "title": "Messenger",
@@ -455,7 +457,32 @@
     "quotedVideoLabel": "Video",
     "quotedVideosCount": "{{count}} videos",
     "quotedFileLabel": "Attachment",
-    "quotedFilesCount": "{{count}} files"
+    "quotedFilesCount": "{{count}} files",
+    "emojiCatAnimals": "Animals & Nature",
+    "emojiCatActivities": "Activities & Travel",
+    "emojiCatFlags": "Flags & Combos",
+    "emojiBackspaceAria": "Delete character",
+    "emojiBackspaceTitle": "Backspace (hold to repeat)",
+    "emojiClearRecentsAria": "Clear recent items",
+    "emojiClearRecents": "Clear",
+    "pickerExitSearchAria": "Exit search",
+    "stickerPreviewHint": "Tap to send this sticker",
+    "stickerPreviewSend": "Send",
+    "stickerLoadError": "Sticker unavailable",
+    "stickerPackCountAria": "{{name}} ({{count}} stickers)",
+    "collapseComposerActionsTitle": "Collapse attachment tools",
+    "collapseComposerActionsAria": "Collapse attachment tools",
+    "cancelUpload": "Cancel",
+    "cancelUploadAria": "Cancel upload",
+    "retryFileAria": "Retry {{name}}",
+    "previewAttachmentAria": "Preview {{name}}",
+    "jumpToLatest": "Jump to latest",
+    "newMessagesCount": "{{count}} new",
+    "messageSending": "Sending",
+    "messageSendFailed": "Not sent",
+    "retrySendAria": "Retry sending message",
+    "loadOlderMessages": "Load older messages",
+    "loadingOlderMessages": "Loading older messages..."
   },
   "pages": {
     "posts": {
@@ -669,7 +696,10 @@
     "editPost": {
       "title": "Edit post",
       "backToPost": "Back to post",
-      "slugPreservedHint": "Permalink stays unchanged:",
+      "slugPreservedHint": "Current URL:",
+      "slugAutoUpdateHint": "Editing the default-language title updates the URL automatically, while old links redirect (308) with no broken links.",
+      "slugWillUpdateBadge": "URL will update on save",
+      "slugRedirectNote": "The old URL will automatically redirect (308) to the new URL with zero broken links.",
       "saveChanges": "Save changes",
       "savingChanges": "Saving...",
       "coverUrlLabel": "Or paste cover image URL",

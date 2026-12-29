@@ -3,20 +3,44 @@
 import { useLocation } from '@tanstack/react-router';
 import React, { lazy, Suspense, useMemo } from 'react';
 
+import { ensureLocaleLoaded } from '@/lib/i18n/loader';
+import { useAuthViewer } from '@/hooks/useAuthViewer';
+
+import DockCollapsedFab from '@/components/chat/dock/DockCollapsedFab';
+
 import { LIST_NO_HEADER } from '@/constants/layout';
-import { useChatMeta } from '@/providers/ChatProvider';
+import { useHasCallOverlay } from '@/providers/CallProvider';
+import { useChatDockState, useChatMeta } from '@/providers/ChatProvider';
+import { ensureRoutesExtraStylesheetLoaded } from '@/styles/stylesheet-loader';
 import Footer from '@/templates/Footer';
 import Header from '@/templates/Header';
 
-const BlogChatRightDock = lazy(
-  () => import('@/components/chat/BlogChatRightDock'),
-);
+const BlogChatRightDock = lazy(async () => {
+  const [mod] = await Promise.all([
+    import('@/components/chat/BlogChatRightDock'),
+    ensureLocaleLoaded(),
+    ensureRoutesExtraStylesheetLoaded(),
+  ]);
+  return mod;
+});
 
-const ForwardPostModal = lazy(
-  () => import('@/components/chat/ForwardPostModal'),
-);
+const ForwardPostModal = lazy(async () => {
+  const [mod] = await Promise.all([
+    import('@/components/chat/ForwardPostModal'),
+    ensureLocaleLoaded(),
+    ensureRoutesExtraStylesheetLoaded(),
+  ]);
+  return mod;
+});
 
-const CallOverlayRoot = lazy(() => import('@/components/call/CallOverlayRoot'));
+const CallOverlayRoot = lazy(async () => {
+  const [mod] = await Promise.all([
+    import('@/components/call/CallOverlayRoot'),
+    ensureLocaleLoaded(),
+    ensureRoutesExtraStylesheetLoaded(),
+  ]);
+  return mod;
+});
 
 function SharedSvgSprite() {
   return (
@@ -48,12 +72,62 @@ function SharedSvgSprite() {
   );
 }
 
+const AuthenticatedChatDockGate = React.memo(function AuthenticatedChatDockGate({
+  isMessengerPage,
+}: {
+  isMessengerPage: boolean;
+}) {
+  const { dockOpen } = useChatDockState();
+
+  if (isMessengerPage) {
+    return null;
+  }
+
+  if (!dockOpen) {
+    return <DockCollapsedFab />;
+  }
+
+  return (
+    <Suspense fallback={<DockCollapsedFab />}>
+      <BlogChatRightDock />
+    </Suspense>
+  );
+});
+
+const AuthenticatedForwardModalGate = React.memo(
+  function AuthenticatedForwardModalGate() {
+    const { forwardModalPost } = useChatMeta();
+    if (!forwardModalPost) {
+      return null;
+    }
+    return (
+      <Suspense fallback={null}>
+        <ForwardPostModal />
+      </Suspense>
+    );
+  },
+);
+
+const AuthenticatedCallOverlayGate = React.memo(
+  function AuthenticatedCallOverlayGate() {
+    const hasCallOverlay = useHasCallOverlay();
+    if (!hasCallOverlay) {
+      return null;
+    }
+    return (
+      <Suspense fallback={null}>
+        <CallOverlayRoot />
+      </Suspense>
+    );
+  },
+);
+
 export default function MainLayout({
   children,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
   const pathname = useLocation({ select: (location) => location.pathname });
-  const { mounted, isAuthenticated, forwardModalPost } = useChatMeta();
+  const viewer = useAuthViewer();
 
   const showLayout = useMemo(
     () => !LIST_NO_HEADER.includes(pathname),
@@ -64,7 +138,8 @@ export default function MainLayout({
       pathname === '/messenger' || Boolean(pathname?.startsWith('/messenger/')),
     [pathname],
   );
-  const showAuthenticatedChat = showLayout && mounted && isAuthenticated;
+  const showAuthenticatedChat =
+    showLayout && viewer.mounted && viewer.isAuthenticated;
 
   return (
     <div
@@ -86,11 +161,11 @@ export default function MainLayout({
       </div>
       {showLayout && !isMessengerPage && <Footer />}
       {showAuthenticatedChat && (
-        <Suspense fallback={null}>
-          <BlogChatRightDock />
-          {forwardModalPost ? <ForwardPostModal /> : null}
-          <CallOverlayRoot />
-        </Suspense>
+        <>
+          <AuthenticatedChatDockGate isMessengerPage={isMessengerPage} />
+          <AuthenticatedForwardModalGate />
+          <AuthenticatedCallOverlayGate />
+        </>
       )}
     </div>
   );

@@ -13,6 +13,9 @@ export const CAPYBARA_STICKER_PACK: IChatStickerPack = {
       'chao',
       'xin chao',
       'wave',
+      'capybara',
+      '笑顔',
+      'えがお',
     ]),
     makeSticker('capybara', 'love', 'Yêu thương', 'Love', '大好き', [
       'love',
@@ -20,6 +23,9 @@ export const CAPYBARA_STICKER_PACK: IChatStickerPack = {
       'yeu',
       'tim',
       'thuong',
+      'cam on',
+      'thanks',
+      'ありがとう',
     ]),
     makeSticker('capybara', 'haha', 'Cười xỉu', 'Haha', 'ははは', [
       'haha',
@@ -27,6 +33,8 @@ export const CAPYBARA_STICKER_PACK: IChatStickerPack = {
       'cuoi',
       'vui',
       'laugh',
+      '笑顔',
+      '爆笑',
     ]),
     makeSticker(
       'capybara',
@@ -42,6 +50,9 @@ export const CAPYBARA_STICKER_PACK: IChatStickerPack = {
       'thumbs up',
       'duoc',
       'chuan',
+      'cam on',
+      'thanks',
+      'ありがとう',
     ]),
     makeSticker('capybara', 'cry', 'Huhu', 'Cry', 'えんえん', [
       'cry',

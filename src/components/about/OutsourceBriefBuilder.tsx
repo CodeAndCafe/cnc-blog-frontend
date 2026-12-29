@@ -17,6 +17,7 @@ import {
   type BriefSquadId,
   type BriefTimelineId,
   type BriefTrackId,
+  type IAboutCopy,
   type ITeamMemberProfile,
   type TeamMemberKey,
   generateProjectBrief,
@@ -29,6 +30,7 @@ export interface IOutsourceBriefBuilderProps {
   locale: AboutLocale;
   members: ITeamMemberProfile[];
   isAuthenticated: boolean;
+  briefCopy?: IAboutCopy['brief'];
 }
 
 const TRACK_ORDER: readonly BriefTrackId[] = [
@@ -87,8 +89,9 @@ export default function OutsourceBriefBuilder({
   locale,
   members,
   isAuthenticated,
+  briefCopy,
 }: IOutsourceBriefBuilderProps) {
-  const copy = getAboutCopy(locale).brief;
+  const copy = briefCopy ?? getAboutCopy(locale).brief;
 
   const [track, setTrack] = useState<BriefTrackId>('web_product');
   const [timeline, setTimeline] = useState<BriefTimelineId>('mvp_4_6w');

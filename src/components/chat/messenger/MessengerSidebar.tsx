@@ -28,6 +28,7 @@ import MessengerCreateGroupForm, {
 } from '@/components/chat/messenger/MessengerCreateGroupForm';
 import { Skeleton } from '@/components/ui/skeleton';
 
+import { useChatPresence } from '@/providers/ChatProvider';
 import { formatFullTimestamp, formatRelativeTime } from '@/utils/realtimeUi';
 
 import type {
@@ -59,7 +60,7 @@ export interface MessengerSidebarProps {
   onDismissQueryNotice: () => void;
   isAuthenticated: boolean;
   currentUserId: string;
-  presenceByUserId: Record<string, IChatPresenceStatus>;
+  presenceByUserId?: Record<string, IChatPresenceStatus>;
   directoryUsers: IChatUserDirectory[];
   searchingUsers: boolean;
   activeConversationId: string | null;
@@ -71,7 +72,7 @@ export interface MessengerSidebarProps {
   onSelectConversation: (conversationId: string) => void;
 }
 
-export default function MessengerSidebar({
+const MessengerSidebar = React.memo(function MessengerSidebar({
   mobileShowThread,
   isConnected,
   totalUnread,
@@ -92,7 +93,7 @@ export default function MessengerSidebar({
   onDismissQueryNotice,
   isAuthenticated,
   currentUserId,
-  presenceByUserId,
+  presenceByUserId: presenceProp,
   directoryUsers,
   searchingUsers,
   activeConversationId,
@@ -104,6 +105,8 @@ export default function MessengerSidebar({
   onSelectConversation,
 }: MessengerSidebarProps) {
   const { t } = useTranslation();
+  const livePresence = useChatPresence();
+  const presenceByUserId = presenceProp ?? livePresence;
 
   return (
     <aside
@@ -422,4 +425,6 @@ export default function MessengerSidebar({
       </div>
     </aside>
   );
-}
+});
+
+export default MessengerSidebar;

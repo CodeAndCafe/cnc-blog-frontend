@@ -63,6 +63,10 @@ export const CAT_MEME_STICKER_PACK: IChatStickerPack = {
       'smile',
       'beluga',
       'meo',
+      'cam on',
+      'thanks',
+      'ありがとう',
+      '笑顔',
     ]),
     makeSticker('cat_meme', 'ban_hammer', 'Gõ đầu!', 'Bonk!', 'ボンク！', [
       'bonk',

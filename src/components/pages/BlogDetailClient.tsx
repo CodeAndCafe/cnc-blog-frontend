@@ -21,6 +21,10 @@ import {
 
 import { useTranslation } from '@/lib/i18n/engine';
 import { ensureLocaleLoaded } from '@/lib/i18n/loader';
+import {
+  getClientPostCacheVersion,
+  invalidatePostsClientCache,
+} from '@/lib/posts-client-cache';
 import { estimateReadingMinutes } from '@/lib/seo/keywords';
 import { isReservedUsername } from '@/lib/seo/site';
 import { getSsrPostBodyHtml } from '@/lib/ssr-post-body';
@@ -94,10 +98,21 @@ function toIsoDate(date?: string): string | undefined {
   return toIsoDateString(date);
 }
 
-const CLIENT_INITIAL_POST_BODY_HTML =
-  typeof document !== 'undefined'
-    ? (document.getElementById('cnc-post-body-html')?.innerHTML ?? '')
-    : '';
+const INITIAL_SSR_BODY_SNAPSHOT: {
+  slug: string;
+  html: string;
+  cacheVersion: number;
+} = (() => {
+  if (typeof document === 'undefined') {
+    return { slug: '', html: '', cacheVersion: 0 };
+  }
+  const el = document.getElementById('cnc-post-body-html');
+  return {
+    slug: (el?.getAttribute('data-post-slug') || '').trim(),
+    html: el?.innerHTML ?? '',
+    cacheVersion: getClientPostCacheVersion(),
+  };
+})();
 
 export default function BlogDetailClient({
   initialPost,
@@ -117,15 +132,39 @@ export default function BlogDetailClient({
   );
   const [hydratedFullPost, setHydratedFullPost] =
     useState<IPostItemDetail | null>(null);
-  const [ssrDomBodyState] = useState<{ slug: string; html: string }>(() => ({
-    slug: (initialPost?.slug || slugParam || '').trim(),
-    html:
-      typeof document !== 'undefined'
-        ? CLIENT_INITIAL_POST_BODY_HTML ||
-          document.getElementById('cnc-post-body-html')?.innerHTML ||
-          ''
-        : '',
-  }));
+  const [ssrDomBodyState] = useState<{
+    slug: string;
+    html: string;
+    cacheVersion: number;
+  }>(() => {
+    const initialCanonicalSlug = (initialPost?.slug || slugParam || '').trim();
+    if (typeof document === 'undefined') {
+      return { slug: initialCanonicalSlug, html: '', cacheVersion: 0 };
+    }
+    const currentCacheVersion = getClientPostCacheVersion();
+    const canReuseInitialSnapshot =
+      Boolean(INITIAL_SSR_BODY_SNAPSHOT.html) &&
+      currentCacheVersion === INITIAL_SSR_BODY_SNAPSHOT.cacheVersion &&
+      (!INITIAL_SSR_BODY_SNAPSHOT.slug ||
+        INITIAL_SSR_BODY_SNAPSHOT.slug === initialCanonicalSlug);
+    if (canReuseInitialSnapshot) {
+      return {
+        slug: initialCanonicalSlug,
+        html: INITIAL_SSR_BODY_SNAPSHOT.html,
+        cacheVersion: INITIAL_SSR_BODY_SNAPSHOT.cacheVersion,
+      };
+    }
+    const liveEl = document.getElementById('cnc-post-body-html');
+    const liveSlug = (liveEl?.getAttribute('data-post-slug') || '').trim();
+    const canReuseLive =
+      Boolean(liveEl?.innerHTML) &&
+      (!liveSlug || liveSlug === initialCanonicalSlug);
+    return {
+      slug: initialCanonicalSlug,
+      html: canReuseLive ? (liveEl?.innerHTML ?? '') : '',
+      cacheVersion: currentCacheVersion,
+    };
+  });
   const [fallbackRecentPosts, setFallbackRecentPosts] = useState<IPostItem[]>(
     [],
   );
@@ -214,12 +253,16 @@ export default function BlogDetailClient({
     const currentSlug = (initialPost?.slug || slugParam || '').trim();
     const needsOtherLocale =
       Boolean(initialLocale) && currentLocale !== initialLocale;
+    const cacheInvalidated =
+      getClientPostCacheVersion() !== ssrDomBodyState.cacheVersion;
     const missingDomBody =
-      !ssrDomBodyState.html || ssrDomBodyState.slug !== currentSlug;
+      cacheInvalidated ||
+      !ssrDomBodyState.html ||
+      ssrDomBodyState.slug !== currentSlug;
     if (!needsOtherLocale && !missingDomBody) return;
 
     let cancelled = false;
-    void getPostDetailRequest(slugParam)
+    void getPostDetailRequest(currentSlug)
       .then((full) => {
         if (!cancelled && full) {
           setHydratedFullPost(full);
@@ -238,6 +281,7 @@ export default function BlogDetailClient({
     currentLocale,
     ssrDomBodyState.html,
     ssrDomBodyState.slug,
+    ssrDomBodyState.cacheVersion,
   ]);
 
   const post = hydratedFullPost ?? initialPost ?? fallbackPost;
@@ -361,8 +405,35 @@ export default function BlogDetailClient({
     setIsDeleting(true);
     setDeleteError('');
 
+    const oldSlug = post.slug?.trim() || '';
+    const postId = String(post.id || post._id || post.post_id || '').trim();
+
     try {
-      await deletePostRequest(editTargetRef);
+      const res = await deletePostRequest(editTargetRef);
+      const affectedRefs = [
+        oldSlug,
+        res?.slug,
+        postId,
+        res?.postId,
+        slugParam.trim(),
+        editTargetRef,
+      ].filter((value): value is string => Boolean(value));
+
+      invalidatePostsClientCache(affectedRefs);
+      try {
+        const { invalidatePostCachesFn } = await import('@/server/loaders');
+        await invalidatePostCachesFn({
+          data: {
+            oldSlug: oldSlug || undefined,
+            newSlug: res?.slug || undefined,
+            postId: res?.postId || postId || undefined,
+            slugs: affectedRefs,
+          },
+        });
+      } catch {
+        // Never block post deletion navigation on best-effort server cache purge
+      }
+
       const localizedTitle =
         localized?.title?.trim() || post.title?.trim() || '';
       try {
@@ -420,19 +491,25 @@ export default function BlogDetailClient({
     return formatEditorialDate(date, i18n.resolvedLanguage || i18n.language);
   };
 
+  const canonicalPostSlug = (post?.slug || slugParam || post?.id || '').trim();
+
   const processedContent = useMemo(() => {
     if (localized?.content) {
       return enhancePostHtml(localized.content);
     }
     if (ssrBodyOmitted && post && localized) {
-      const canonicalSlug = (post.slug || slugParam || post.id || '').trim();
       if (typeof window === 'undefined') {
         return (
-          getSsrPostBodyHtml(`${canonicalSlug}:${localized.resolvedLocale}`) ||
-          ''
+          getSsrPostBodyHtml(
+            `${canonicalPostSlug}:${localized.resolvedLocale}`,
+          ) || ''
         );
       }
-      if (ssrDomBodyState.slug === canonicalSlug && ssrDomBodyState.html) {
+      if (
+        getClientPostCacheVersion() === ssrDomBodyState.cacheVersion &&
+        ssrDomBodyState.slug === canonicalPostSlug &&
+        ssrDomBodyState.html
+      ) {
         return ssrDomBodyState.html;
       }
     }
@@ -441,9 +518,10 @@ export default function BlogDetailClient({
     localized,
     ssrBodyOmitted,
     post,
-    slugParam,
+    canonicalPostSlug,
     ssrDomBodyState.slug,
     ssrDomBodyState.html,
+    ssrDomBodyState.cacheVersion,
   ]);
 
   const authorUsername = post?.authorProfile?.username?.trim() || '';
@@ -709,6 +787,7 @@ export default function BlogDetailClient({
               )}
               <div
                 id="cnc-post-body-html"
+                data-post-slug={canonicalPostSlug}
                 className="post-content"
                 dangerouslySetInnerHTML={{ __html: processedContent }}
               />
@@ -725,7 +804,7 @@ export default function BlogDetailClient({
                   >
                     <PostCommentsSection
                       postId={post.id || post._id || ''}
-                      postSlug={post.slug || ''}
+                      postSlug={canonicalPostSlug}
                       postAuthorId={post.user_id}
                     />
                   </Suspense>

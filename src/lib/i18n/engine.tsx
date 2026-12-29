@@ -42,21 +42,29 @@ function isPlainObject(val: unknown): val is Record<string, unknown> {
   return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
 }
 
-function deepMerge(
+function deepMergeTracked(
   target: Record<string, unknown>,
   source: Record<string, unknown>,
   overwrite: boolean,
-): Record<string, unknown> {
+): { merged: Record<string, unknown>; changed: boolean } {
+  let changed = false;
   const out: Record<string, unknown> = { ...target };
   for (const [key, val] of Object.entries(source)) {
     const prev = out[key];
     if (isPlainObject(prev) && isPlainObject(val)) {
-      out[key] = deepMerge(prev, val, overwrite);
+      const nested = deepMergeTracked(prev, val, overwrite);
+      if (nested.changed) {
+        out[key] = nested.merged;
+        changed = true;
+      }
     } else if (overwrite || !(key in out)) {
-      out[key] = val;
+      if (!Object.is(prev, val)) {
+        out[key] = val;
+        changed = true;
+      }
     }
   }
-  return out;
+  return { merged: changed ? out : target, changed };
 }
 
 function lookupPath(
@@ -174,12 +182,23 @@ export function createI18nInstance(options: {
       overwrite = true,
     ) {
       const existing = bundles[lng] || {};
-      bundles[lng] = deep
-        ? deepMerge(existing, resources, overwrite)
-        : overwrite
+      if (deep) {
+        const result = deepMergeTracked(existing, resources, overwrite);
+        if (!result.changed) {
+          return instance;
+        }
+        bundles[lng] = result.merged;
+      } else {
+        const next = overwrite
           ? { ...existing, ...resources }
           : { ...resources, ...existing };
-      notifyStore();
+        bundles[lng] = next;
+      }
+      if (storeListeners.size > 0) {
+        notifyStore();
+      } else {
+        version += 1;
+      }
       return instance;
     },
     on(event: string, listener: LanguageChangeListener) {

@@ -1,15 +1,28 @@
 'use client';
 
+import { useLocation } from '@tanstack/react-router';
 import React, { startTransition, useEffect, useRef, useState } from 'react';
+
+import { resolveSnowfallLayerConfig } from '@/lib/chat/snowfallLayer';
+
+import {
+  isSnowfallAboutSuppressed,
+  shouldDrawSnowfallFrame,
+  SNOWFALL_MIN_FRAME_INTERVAL_MS,
+  SNOWFALL_SCROLL_PAUSE_MS,
+} from '@/components/winter-snowfall-throttle';
 
 import { useTheme } from '@/providers/theme-provider';
 
 const MAX_DPR = 1.5;
+const MOBILE_MAX_DPR = 1;
 const MOBILE_BREAKPOINT_PX = 640;
 const DESKTOP_LANE_BREAKPOINT_PX = 900;
-const MOBILE_FLAKE_COUNT = 28;
-const DESKTOP_FLAKE_COUNT = 44;
-const MAX_FRAME_DT_SEC = 0.05;
+const MOBILE_FLAKE_COUNT = 12;
+const DESKTOP_FLAKE_COUNT = 34;
+const MOBILE_FRAME_DELAY_MS = 44;
+const DESKTOP_FRAME_DELAY_MS = 32;
+const MAX_FRAME_DT_SEC = 0.08;
 const SPRITE_SIZE = 64;
 const DRAW_SCALE = 2.25;
 
@@ -348,6 +361,8 @@ function getTargetFlakeCount(width: number): number {
 
 const WinterSnowfall = React.memo(function WinterSnowfall() {
   const { isWinterSeason, snowfallEnabled, resolvedTheme } = useTheme();
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const layerConfig = resolveSnowfallLayerConfig(pathname);
   const [mounted, setMounted] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -396,8 +411,14 @@ const WinterSnowfall = React.memo(function WinterSnowfall() {
     spriteThemeDarkRef.current = isDarkTheme;
   }, [isDarkTheme]);
 
+  const isAboutSuppressed = isSnowfallAboutSuppressed(pathname);
   const shouldRender =
-    mounted && isWinterSeason && snowfallEnabled && !prefersReducedMotion;
+    mounted &&
+    isWinterSeason &&
+    snowfallEnabled &&
+    !prefersReducedMotion &&
+    layerConfig.shouldAnimate &&
+    !isAboutSuppressed;
 
   useEffect(() => {
     if (!shouldRender || typeof window === 'undefined') {
@@ -411,12 +432,16 @@ const WinterSnowfall = React.memo(function WinterSnowfall() {
 
     let width = Math.max(1, window.innerWidth);
     let height = Math.max(1, window.innerHeight);
-    let dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+    let dpr = Math.min(
+      window.devicePixelRatio || 1,
+      width < MOBILE_BREAKPOINT_PX ? MOBILE_MAX_DPR : MAX_DPR,
+    );
 
     const configureCanvasSize = () => {
       width = Math.max(1, window.innerWidth);
       height = Math.max(1, window.innerHeight);
-      dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+      const dprLimit = width < MOBILE_BREAKPOINT_PX ? MOBILE_MAX_DPR : MAX_DPR;
+      dpr = Math.min(window.devicePixelRatio || 1, dprLimit);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -439,25 +464,65 @@ const WinterSnowfall = React.memo(function WinterSnowfall() {
     }
 
     let rafId: number | null = null;
+    let frameTimerId: number | null = null;
+    let scrollResumeTimerId: number | null = null;
     let resizeRafId: number | null = null;
-    let lastTimestamp = 0;
+    let lastDrawTimestamp = 0;
+    let scrollingUntil = 0;
     let elapsedSec = 0;
+
+    const scheduleNextFrame = () => {
+      if (
+        document.hidden ||
+        rafId !== null ||
+        frameTimerId !== null ||
+        scrollResumeTimerId !== null
+      ) {
+        return;
+      }
+      const delayMs =
+        width < MOBILE_BREAKPOINT_PX
+          ? MOBILE_FRAME_DELAY_MS
+          : DESKTOP_FRAME_DELAY_MS;
+      frameTimerId = window.setTimeout(() => {
+        frameTimerId = null;
+        if (document.hidden || scrollResumeTimerId !== null) return;
+        rafId = window.requestAnimationFrame(renderFrame);
+      }, delayMs);
+    };
 
     const renderFrame = (timestamp: number) => {
       rafId = null;
-      if (document.hidden) {
+      if (document.hidden || scrollResumeTimerId !== null) {
+        return;
+      }
+
+      const minInterval =
+        width < MOBILE_BREAKPOINT_PX
+          ? MOBILE_FRAME_DELAY_MS
+          : SNOWFALL_MIN_FRAME_INTERVAL_MS;
+      if (
+        !shouldDrawSnowfallFrame(
+          timestamp,
+          lastDrawTimestamp,
+          scrollingUntil,
+          minInterval,
+        )
+      ) {
+        scheduleNextFrame();
         return;
       }
 
       const dt =
-        lastTimestamp > 0
-          ? Math.min((timestamp - lastTimestamp) / 1000, MAX_FRAME_DT_SEC)
-          : 0.016;
-      lastTimestamp = timestamp;
+        lastDrawTimestamp > 0
+          ? Math.min((timestamp - lastDrawTimestamp) / 1000, MAX_FRAME_DT_SEC)
+          : minInterval / 1000;
+      lastDrawTimestamp = timestamp;
       elapsedSec += dt;
 
       const sprites = spritesRef.current;
       const darkNow = isDarkRef.current;
+      const isCompactViewport = width < MOBILE_BREAKPOINT_PX;
       ctx.clearRect(0, 0, width, height);
 
       if (sprites && sprites.length > 0) {
@@ -496,7 +561,7 @@ const WinterSnowfall = React.memo(function WinterSnowfall() {
           const laneScale = getReadingZoneAlphaScale(flake.x, flake.y, width);
 
           ctx.globalAlpha = baseOpacity * laneScale * entryFade;
-          if (flake.spriteIndex === 3) {
+          if (flake.spriteIndex === 3 && !isCompactViewport) {
             ctx.save();
             ctx.translate(flake.x, flake.y);
             ctx.rotate(flake.rotation);
@@ -515,12 +580,19 @@ const WinterSnowfall = React.memo(function WinterSnowfall() {
         ctx.globalAlpha = 1;
       }
 
-      rafId = window.requestAnimationFrame(renderFrame);
+      scheduleNextFrame();
     };
 
     const startLoop = () => {
-      if (rafId !== null || document.hidden) return;
-      lastTimestamp = 0;
+      if (
+        rafId !== null ||
+        frameTimerId !== null ||
+        document.hidden ||
+        scrollResumeTimerId !== null
+      ) {
+        return;
+      }
+      lastDrawTimestamp = 0;
       rafId = window.requestAnimationFrame(renderFrame);
     };
 
@@ -529,6 +601,22 @@ const WinterSnowfall = React.memo(function WinterSnowfall() {
         window.cancelAnimationFrame(rafId);
         rafId = null;
       }
+      if (frameTimerId !== null) {
+        window.clearTimeout(frameTimerId);
+        frameTimerId = null;
+      }
+    };
+
+    const handleScroll = () => {
+      scrollingUntil = performance.now() + SNOWFALL_SCROLL_PAUSE_MS;
+      stopLoop();
+      if (scrollResumeTimerId !== null) {
+        window.clearTimeout(scrollResumeTimerId);
+      }
+      scrollResumeTimerId = window.setTimeout(() => {
+        scrollResumeTimerId = null;
+        startLoop();
+      }, SNOWFALL_SCROLL_PAUSE_MS);
     };
 
     const handleVisibilityChange = () => {
@@ -566,16 +654,22 @@ const WinterSnowfall = React.memo(function WinterSnowfall() {
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('scroll', handleScroll, { passive: true });
     window.addEventListener('resize', handleResize, { passive: true });
     startLoop();
 
     return () => {
       stopLoop();
+      if (scrollResumeTimerId !== null) {
+        window.clearTimeout(scrollResumeTimerId);
+        scrollResumeTimerId = null;
+      }
       if (resizeRafId !== null) {
         window.cancelAnimationFrame(resizeRafId);
         resizeRafId = null;
       }
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('resize', handleResize);
       ctx.clearRect(0, 0, width, height);
     };
@@ -585,12 +679,15 @@ const WinterSnowfall = React.memo(function WinterSnowfall() {
     return null;
   }
 
+  const zIndexClass = layerConfig.isMessengerRoute ? '-z-10' : 'z-[5]';
+
   return (
     <canvas
       ref={canvasRef}
       aria-hidden="true"
       data-winter-snowfall="active"
-      className="cv-no-print pointer-events-none fixed inset-0 z-[15] h-full w-full select-none print:hidden"
+      data-winter-snowfall-layer={layerConfig.layerState}
+      className={`cv-no-print pointer-events-none fixed inset-0 ${zIndexClass} h-full w-full select-none print:hidden`}
     />
   );
 });

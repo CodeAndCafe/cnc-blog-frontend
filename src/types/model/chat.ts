@@ -135,10 +135,24 @@ export interface ISendChatReplyOptions {
   replyTo?: IChatReplyPreview | null;
 }
 
+export type ChatMessageSendStatus = 'pending' | 'failed';
+
+export interface IChatMessageRetryPayload {
+  content: string;
+  replyToMessageId?: string | null;
+  replyTo?: IChatReplyPreview | null;
+}
+
 export interface IChatMessage {
   id: string;
   /** Client-only stable React key preserved when reconciling optimistic messages. */
   clientKey?: string;
+  /** Client-only delivery status for optimistic burst-sent messages. */
+  sendStatus?: ChatMessageSendStatus;
+  /** Client-only error text when sendStatus === 'failed'. */
+  sendError?: string;
+  /** Client-only retry payload for 1-click retry on failed text bubbles. */
+  retryPayload?: IChatMessageRetryPayload;
   conversationId: string;
   sender: IChatUserDirectory;
   content: string;
@@ -184,6 +198,10 @@ export interface IChatConversationResponse {
 export interface IChatMessagesResponse {
   conversation: IChatConversation;
   messages: IChatMessage[];
+  hasMore?: boolean;
+  nextBeforeId?: string | null;
+  hasNewer?: boolean;
+  nextAfterId?: string | null;
 }
 
 export interface ISendChatMessageResponse {

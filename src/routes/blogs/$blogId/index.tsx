@@ -59,6 +59,7 @@ export const Route = createFileRoute('/blogs/$blogId/')({
         to: '/blogs/$blogId',
         params: { blogId: canonicalSlug },
         statusCode: 308,
+        replace: true,
       });
     }
 
@@ -194,7 +195,7 @@ function BlogDetailPage() {
       <BlogDetailClient
         initialPost={post}
         initialRecentPosts={recentPosts}
-        slugParam={slugParam}
+        slugParam={canonicalSlug}
         initialLocale={locale}
         ssrBodyOmitted={ssrBodyOmitted}
         ssrReadingMinutes={ssrReadingMinutes}

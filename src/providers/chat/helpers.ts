@@ -1,15 +1,9 @@
-import { getLocalizedStickerLabel } from '@/lib/chat-stickers';
+import { generateUuidV7 } from '@/utils/uuid';
 
 import {
   mergeMessagesDeduped,
   normalizePresenceClients,
-  sortConversations,
-} from '@/components/chat/chatHelpers';
-
-import { store } from '@/store/auth.store';
-
-import { generateUuidV7 } from '@/utils/uuid';
-
+} from './runtimeHelpers';
 import type { ChatTranslateFn, LoadMessagesStatus } from './types';
 
 import type {
@@ -17,7 +11,7 @@ import type {
   IChatMessage,
   IChatPresenceStatus,
   IChatReactionSummary,
-  IChatUserDirectory,
+  IChatSticker,
   ISendChatReplyOptions,
 } from '@/types/model/chat';
 
@@ -103,70 +97,6 @@ export function extractPresenceFromConversations(
   return map;
 }
 
-export function mergePresenceIntoConversations(
-  list: IChatConversation[],
-  updates: Record<string, IChatPresenceStatus>,
-): IChatConversation[] {
-  if (!list.length || Object.keys(updates).length === 0) return list;
-  let anyChanged = false;
-  const nextList = list.map((conv) => {
-    let convChanged = false;
-    let nextPeer = conv.peerUser;
-    if (nextPeer?.id && updates[nextPeer.id]) {
-      const p = updates[nextPeer.id];
-      if (
-        Boolean(nextPeer.isOnline) !== p.isOnline ||
-        (nextPeer.lastSeenAt ?? null) !== p.lastSeenAt ||
-        !arePresenceClientsEqual(nextPeer.onlineClients, p.onlineClients)
-      ) {
-        nextPeer = {
-          ...nextPeer,
-          isOnline: p.isOnline,
-          onlineClients: p.onlineClients,
-          lastSeenAt: p.lastSeenAt,
-        };
-        convChanged = true;
-      }
-    }
-
-    let nextMembers = conv.members;
-    if (Array.isArray(conv.members) && conv.members.length > 0) {
-      let membersChanged = false;
-      const mappedMembers = conv.members.map((member) => {
-        if (!member?.id || !updates[member.id]) return member;
-        const p = updates[member.id];
-        if (
-          Boolean(member.isOnline) === p.isOnline &&
-          (member.lastSeenAt ?? null) === p.lastSeenAt &&
-          arePresenceClientsEqual(member.onlineClients, p.onlineClients)
-        ) {
-          return member;
-        }
-        membersChanged = true;
-        return {
-          ...member,
-          isOnline: p.isOnline,
-          onlineClients: p.onlineClients,
-          lastSeenAt: p.lastSeenAt,
-        };
-      });
-      if (membersChanged) {
-        nextMembers = mappedMembers;
-        convChanged = true;
-      }
-    }
-
-    if (!convChanged) return conv;
-    anyChanged = true;
-    return {
-      ...conv,
-      peerUser: nextPeer,
-      members: nextMembers,
-    };
-  });
-  return anyChanged ? nextList : list;
-}
-
 export function replaceOptimisticMessage(
   existing: IChatMessage[],
   optimisticId: string | null,
@@ -201,6 +131,9 @@ export function replaceOptimisticMessage(
     resolvedReplyTo !== undefined || resolvedReplyToMessageId !== undefined
       ? {
           ...realMsg,
+          sendStatus: undefined,
+          sendError: undefined,
+          retryPayload: undefined,
           ...(resolvedReplyTo !== undefined
             ? { replyTo: resolvedReplyTo }
             : {}),
@@ -208,7 +141,12 @@ export function replaceOptimisticMessage(
             ? { replyToMessageId: resolvedReplyToMessageId }
             : {}),
         }
-      : realMsg;
+      : {
+          ...realMsg,
+          sendStatus: undefined,
+          sendError: undefined,
+          retryPayload: undefined,
+        };
 
   if (existingRealIndex !== -1 && existingReal) {
     const clientKey =
@@ -282,82 +220,24 @@ export function classifyLoadMessagesError(error: unknown): LoadMessagesStatus {
   return 'error';
 }
 
-export function applyOptimisticReactionToggle(
-  existing: IChatReactionSummary[] | undefined,
-  emoji: string,
-  userId: string,
-): IChatReactionSummary[] {
-  const list = Array.isArray(existing) ? existing : [];
-  const idx = list.findIndex((item) => item.emoji === emoji);
-  if (idx === -1) {
-    return [
-      ...list,
-      {
-        emoji,
-        count: 1,
-        userIds: userId ? [userId] : [],
-        reactedByMe: true,
-      },
-    ];
-  }
-
-  const target = list[idx];
-  const alreadyReacted =
-    target.reactedByMe || (Boolean(userId) && target.userIds.includes(userId));
-
-  if (alreadyReacted) {
-    const nextUserIds = userId
-      ? target.userIds.filter((id) => id !== userId)
-      : target.userIds;
-    const nextCount = Math.max(0, target.count - 1);
-    if (nextCount <= 0) {
-      return [...list.slice(0, idx), ...list.slice(idx + 1)];
-    }
-    return list.map((item, i) =>
-      i === idx
-        ? {
-            ...item,
-            count: nextCount,
-            userIds: nextUserIds,
-            reactedByMe: false,
-          }
-        : item,
+function getLocalizedStickerLabelInline(
+  sticker: Pick<IChatSticker, 'id' | 'label'>,
+  lang?: string,
+): string {
+  const normalized = (lang || 'vi').toLowerCase();
+  if (normalized.startsWith('ja')) {
+    return (
+      sticker.label?.ja || sticker.label?.en || sticker.label?.vi || sticker.id
     );
   }
-
-  const nextUserIds =
-    userId && !target.userIds.includes(userId)
-      ? [...target.userIds, userId]
-      : target.userIds;
-  return list.map((item, i) =>
-    i === idx
-      ? {
-          ...item,
-          count: item.count + 1,
-          userIds: nextUserIds,
-          reactedByMe: true,
-        }
-      : item,
+  if (normalized.startsWith('en')) {
+    return (
+      sticker.label?.en || sticker.label?.vi || sticker.label?.ja || sticker.id
+    );
+  }
+  return (
+    sticker.label?.vi || sticker.label?.en || sticker.label?.ja || sticker.id
   );
-}
-
-export function buildOptimisticSender(
-  existingConv: IChatConversation | null,
-  currentUserId: string,
-  currentUsername: string,
-): IChatUserDirectory {
-  const selfMember = currentUserId
-    ? existingConv?.members?.find((m) => m.id === currentUserId)
-    : undefined;
-  const reduxUser = store.getState().user;
-  return {
-    id: currentUserId,
-    username: selfMember?.username || currentUsername || '',
-    fullName:
-      selfMember?.fullName || reduxUser?.fullName || currentUsername || '',
-    avatarUrl: selfMember?.avatarUrl || reduxUser?.avatarImageUrl || '',
-    nickname: selfMember?.nickname ?? null,
-  };
 }
 
 export function getIncomingMessagePreview(
@@ -371,7 +251,10 @@ export function getIncomingMessagePreview(
     incomingMsg.content?.trim() ||
     (incomingMsg.sticker
       ? t('chat.stickerPreviewWithLabel', {
-          label: getLocalizedStickerLabel(incomingMsg.sticker, activeLang),
+          label: getLocalizedStickerLabelInline(
+            incomingMsg.sticker,
+            activeLang,
+          ),
         })
       : incomingMsg.sharedPost
         ? t('chat.sharedPostPreview', {
@@ -380,62 +263,6 @@ export function getIncomingMessagePreview(
         : attachmentCount > 0
           ? firstAttachment?.fileName || ''
           : '')
-  );
-}
-
-export function removeMessageFromConversationMap(
-  prev: Record<string, IChatMessage[]>,
-  conversationId: string,
-  messageId: string,
-): Record<string, IChatMessage[]> {
-  const list = prev[conversationId];
-  if (!list || !list.some((m) => m.id === messageId)) return prev;
-  return {
-    ...prev,
-    [conversationId]: list.filter((m) => m.id !== messageId),
-  };
-}
-
-export function applyOptimisticConversationPreview(
-  prev: IChatConversation[],
-  conversationId: string,
-  preview: string,
-  senderId: string,
-  createdAt: string,
-): IChatConversation[] {
-  return sortConversations(
-    prev.map((c) =>
-      c.id === conversationId
-        ? {
-            ...c,
-            lastMessagePreview: preview || c.lastMessagePreview,
-            lastMessageSenderId: senderId || c.lastMessageSenderId,
-            lastMessageAt: createdAt,
-            updatedAt: createdAt,
-          }
-        : c,
-    ),
-  );
-}
-
-export function rollbackOptimisticConversationPreview(
-  prev: IChatConversation[],
-  conversationId: string,
-  expectedCreatedAt: string,
-  snapshot: IChatConversation,
-): IChatConversation[] {
-  return sortConversations(
-    prev.map((c) =>
-      c.id === conversationId && c.lastMessageAt === expectedCreatedAt
-        ? {
-            ...c,
-            lastMessagePreview: snapshot.lastMessagePreview,
-            lastMessageSenderId: snapshot.lastMessageSenderId,
-            lastMessageAt: snapshot.lastMessageAt,
-            updatedAt: snapshot.updatedAt,
-          }
-        : c,
-    ),
   );
 }
 

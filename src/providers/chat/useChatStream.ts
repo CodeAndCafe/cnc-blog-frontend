@@ -1,12 +1,6 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { startTransition, useEffect } from 'react';
 
-import {
-  mergeMessagesDeduped,
-  sortConversations,
-  upsertConversations,
-} from '@/components/chat/chatHelpers';
-
 import { getChatStreamUrl } from '@/requests/chat';
 
 import {
@@ -15,6 +9,11 @@ import {
   patchMessageReactionsInMap,
   replaceOptimisticMessage,
 } from './helpers';
+import {
+  mergeMessagesDeduped,
+  sortConversations,
+  upsertConversations,
+} from './runtimeHelpers';
 import {
   type ChatTranslateFn,
   type ILoadMessagesResult,

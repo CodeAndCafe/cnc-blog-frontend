@@ -1,4 +1,4 @@
-name: CI/CD — CNC Blog Web Frontend (Verify, GHCR & Coolify)
+name: CI/CD - CNC Blog Web Frontend (Verify, GHCR & Coolify)
 
 on:
   push:
@@ -36,6 +36,9 @@ jobs:
 
       - name: TypeScript check (tsr generate && tsc --noEmit)
         run: yarn typecheck
+
+      - name: Unit tests
+        run: yarn test
 
       - name: ESLint check
         run: yarn lint

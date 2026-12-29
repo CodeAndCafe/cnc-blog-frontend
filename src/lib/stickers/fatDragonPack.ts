@@ -33,6 +33,9 @@ export const FAT_DRAGON_STICKER_PACK: IChatStickerPack = {
       'cuoi xiu',
       'laugh',
       'rong beo',
+      'rong',
+      'dragon',
+      '笑顔',
     ]),
     makeSticker('fat_dragon', 'love', 'Thả tim', 'Love', '大好き', [
       'love',
@@ -181,6 +184,9 @@ export const FAT_DRAGON_STICKER_PACK: IChatStickerPack = {
       'khen',
       'vo tay',
       'rong beo',
+      'cam on',
+      'thanks',
+      'ありがとう',
     ]),
     makeSticker('fat_dragon', 'thinking', 'Ủa khoan', 'Hmm...', 'うーん', [
       'think',

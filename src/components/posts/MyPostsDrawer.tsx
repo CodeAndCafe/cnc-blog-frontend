@@ -19,6 +19,7 @@ import {
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useTranslation } from '@/lib/i18n/engine';
+import { invalidatePostsClientCache } from '@/lib/posts-client-cache';
 import { useAuthViewer } from '@/hooks/useAuthViewer';
 import { useLocale } from '@/hooks/useLocale';
 
@@ -37,6 +38,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import { deletePostRequest, getMyPostsRequest } from '@/requests/posts';
+import { invalidatePostCachesFn } from '@/server/loaders';
 import { isApiError } from '@/utils/error';
 import {
   getAvailablePostLocales,
@@ -173,6 +175,35 @@ export default function MyPostsDrawer({
 
     try {
       const res = await deletePostRequest(deleteTarget.ref);
+      const oldSlug = deleteTarget.post.slug?.trim() || '';
+      const postId = String(
+        deleteTarget.post.id ||
+          deleteTarget.post._id ||
+          deleteTarget.post.post_id ||
+          '',
+      ).trim();
+      const affectedRefs = [
+        oldSlug,
+        res?.slug,
+        postId,
+        res?.postId,
+        deleteTarget.ref,
+      ].filter((value): value is string => Boolean(value));
+
+      invalidatePostsClientCache(affectedRefs);
+      try {
+        await invalidatePostCachesFn({
+          data: {
+            oldSlug: oldSlug || undefined,
+            newSlug: res?.slug || undefined,
+            postId: res?.postId || postId || undefined,
+            slugs: affectedRefs,
+          },
+        });
+      } catch {
+        // Never block drawer delete UX on best-effort server cache purge
+      }
+
       const deletedKeys = new Set(
         [
           deleteTarget.post.id,

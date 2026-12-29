@@ -1,4 +1,4 @@
-import { getRuntimeApiUrl } from '@/lib/runtime-config';
+import { resolveServerApiUrl } from '@/lib/seo/server-fetch';
 import type { SeoLocale } from '@/lib/seo/site';
 
 export type MobileAppLocale = SeoLocale;
@@ -34,16 +34,16 @@ export const ANDROID_RELEASE_LATEST_APK_URL = `${ANDROID_RELEASE_BASE_URL}/codea
 export const FALLBACK_MOBILE_RELEASE: IMobileAppRelease = {
   appName: 'Code & Cafe',
   packageId: 'com.codeandcafe.blog',
-  versionName: '1.2.9',
-  versionCode: 15,
-  releaseDate: '2026-12-28',
-  publishedAt: '2026-12-28T14:06:47Z',
-  fileName: 'codeandcafe-v1.2.9-release.apk',
-  downloadUrl: `${ANDROID_RELEASE_BASE_URL}/codeandcafe-v1.2.9-release.apk`,
+  versionName: '1.2.10',
+  versionCode: 16,
+  releaseDate: '2026-12-29',
+  publishedAt: '2026-12-29T08:47:28Z',
+  fileName: 'codeandcafe-v1.2.10-release.apk',
+  downloadUrl: `${ANDROID_RELEASE_BASE_URL}/codeandcafe-v1.2.10-release.apk`,
   latestUrl: ANDROID_RELEASE_LATEST_APK_URL,
   manifestUrl: ANDROID_RELEASE_MANIFEST_URL,
-  sizeBytes: 2_256_268,
-  sha256: '349ccc6f9778ae2d77f57fa3e839004a93af3fd0b6a3adbfcc1d787305fa9f95',
+  sizeBytes: 1_752_908,
+  sha256: 'f33ec0900b8b01ae8b1666b663546942b4cb33d9be2eda2615be3ae12b1ac38b',
   signerSha256:
     '97ec485240d2156ff3c6ae3cbef002cc3cd5f86c9f00868ace04414db22dfa04',
   minSdk: 26,
@@ -52,22 +52,22 @@ export const FALLBACK_MOBILE_RELEASE: IMobileAppRelease = {
   signingSchemes: ['v1', 'v2', 'v3'],
   changelog: {
     vi: [
-      'Bổ sung 2 bộ nhãn dán mới siêu bựa: 24 sticker Hổ Béo Meme và 24 sticker Rồng Béo Meme (tổng 5 bộ / 92 sticker chuẩn 512x512 trong suốt trên cả nền Sáng và Tối).',
-      'Khắc phục lỗi bấm mở Emoji rồi chuyển sang tab Nhãn dán bị tự đóng khung chọn trên máy Android thật, giữ nguyên focus WebView và con trỏ sống mượt mà.',
-      'Khắc phục lỗi cắt ký tự cuối trên màn hình Splash Screen ở các font đậm OEM Android (như Xiaomi HyperOS MiSans) để hiển thị trọn vẹn Code & Cafe và khẩu hiệu.',
-      'Giữ nguyên trọn bộ tính năng Quote kiểu Teams, ô nhập thu gọn nút mũi tên (>), chọn tối đa 5 Ảnh & Video gốc Android và kích hoạt tài khoản qua email Resend.',
+      'Tối ưu toàn diện hiệu năng và giảm ~13.5% dung lượng APK: loại bỏ ~1 MB asset thừa, bật cache V8/WASM bất biến, cache AndroidKeyStore và tăng tốc khởi động tới 82% trên mạng chậm.',
+      'Nâng cấp toàn diện UX Chat và bộ chọn Emoji/Sticker: khung nhập đa dòng 1-5 dòng, sửa lỗi bộ gõ tiếng Việt Gboard/Telex, thêm nút Backspace chuẩn grapheme trong khay, tìm kiếm tiếng Việt có dấu cho cả Emoji lẫn 92 sticker, chuyển đổi bàn phím và khay không nhảy giật, xem trước ảnh/video kèm tiến độ và hủy tải, phân trang lịch sử vượt 50 tin.',
+      'Thiết kế lại trang Tài khoản gọn trọn trong 1 màn hình theo chuẩn iOS Settings với 3 sheet mở sâu (Bài viết của tôi, Giao diện & Ngôn ngữ, Bong bóng Chat Android), màn Đăng nhập gọn gàng không lặp logo và không bị tuyết rơi che chữ.',
+      'Khắc phục triệt để lỗi trắng màn hình khi reload WebView/app ở cả chế độ Sáng và Tối, cùng vòng đời slug URL bài viết tự động cập nhật theo tiêu đề mới.',
     ],
     en: [
-      'Added 2 massive new sticker packs: 24 Fat Tiger Meme stickers and 24 Fat Dragon Meme stickers (5 packs / 92 crisp 512x512 transparent stickers across Light and Dark themes).',
-      'Fixed the real-device Android bug where switching from Emoji to the Stickers tab dismissed the inline tray by keeping WebView focus intact when hiding the soft keyboard.',
-      'Fixed trailing letter clipping on the native Android splash screen across OEM bold fonts (such as Xiaomi HyperOS MiSans) so brand wordmark and tagline render completely.',
-      'Includes Teams-style message quoting, collapsible arrow (>) composer, native multi-select Photo & Video picker, live emoji caret positioning, and Resend email activation.',
+      'Major performance overhaul and ~13.5% smaller APK: stripped ~1 MB of unused assets, enabled immutable V8/WASM caching and AndroidKeyStore caching, and cut warm slow-network startup latency by up to 82%.',
+      'Complete Chat and Emoji/Sticker UX upgrade: true 1-5 line auto-grow composer, Vietnamese Gboard/Telex IME send fix, inline grapheme-safe Backspace button, diacritic-insensitive search across emojis and all 92 stickers, zero double-jump keyboard-to-tray transitions, staged media preview with progress/cancel, and cursor history pagination beyond 50 messages.',
+      'Redesigned Account tab into a calm 1-screen hub with 3 drill-down sheets (My Posts with full-width titles, Appearance & Language, Android Chat Bubbles), cleaner single-logo Login screen, and zero snowfall over account controls.',
+      'Eliminated white/wrong-theme reload flashes across Light and Dark themes plus automatic canonical post slug lifecycle sync when editing article titles.',
     ],
     ja: [
-      '新たに「おデブ虎ミーム」24種と「おデブ龍ミーム」24種のスタンプパックを追加しました（計5パック・92種の透過512x512スタンプ）。',
-      '絵文字トレイからスタンプタブへ切り替えた際にトレイが閉じてしまう Android 実機特有のフォーカス不具合を修正しました。',
-      'Xiaomi HyperOS などの太字システムフォントで起動画面の末尾文字が欠ける問題を解消しました。',
-      'Teams 風引用返信、矢印 (>) 折りたたみ入力欄、Android 写真・動画複数選択、絵文字カーソル維持、Resend メール認証を搭載しています。',
+      '全面的なパフォーマンス最適化により APK サイズを約 13.5% 削減。不要アセット約 1 MB を除去し、V8/WASM 不変キャッシュと AndroidKeyStore キャッシュで低速回線時の起動を最大 82% 高速化しました。',
+      'チャットと絵文字・スタンプ UX を刷新：1〜5 行の自動伸縮入力欄、IME 送信不具合の修正、絵文字トレイ内の書記素対応 Backspace、絵文字と全 92 スタンプの横断検索、二重ジャンプなしのキーボード切替、メディア送信前プレビューとキャンセル、50 件超の履歴ページネーションに対応。',
+      'アカウント画面を 1 画面の落ち着いたハブへ刷新し、投稿管理・外観と言語・Android チャットバブルを専用シートに整理。ログイン画面の重複ロゴと雪エフェクトの重なりも解消しました。',
+      'リロード時の白画面・テーマちらつきをライト/ダーク両モードで完全解消し、記事タイトル変更時の正規スラッグ更新にも対応しました。',
     ],
   },
 };
@@ -154,6 +154,8 @@ function normalizeStringList(raw: unknown, fallback: string[]): string[] {
 
 const MOBILE_RELEASE_FRESH_TTL_MS = 5 * 60_000;
 const MOBILE_RELEASE_STALE_TTL_MS = 24 * 60 * 60_000;
+const MOBILE_RELEASE_FETCH_TIMEOUT_MS = 1500;
+const MOBILE_RELEASE_S3_HEDGE_DELAY_MS = 350;
 
 type MobileReleaseSource = 'api' | 's3';
 
@@ -167,6 +169,14 @@ interface IMobileReleaseCacheEntry {
 
 let mobileReleaseCache: IMobileReleaseCacheEntry | null = null;
 let inflightMobileReleaseRequest: Promise<IMobileAppRelease> | null = null;
+
+/**
+ * Reset in-memory mobile release cache (intended for unit tests).
+ */
+export function clearMobileReleaseCache(): void {
+  mobileReleaseCache = null;
+  inflightMobileReleaseRequest = null;
+}
 
 function parseLiveManifestPayload(
   raw: Record<string, unknown>,
@@ -274,9 +284,17 @@ async function fetchManifestFromSource(
   source: MobileReleaseSource,
   url: string,
   existingEntry: IMobileReleaseCacheEntry | null,
-  timeoutMs = 2000,
+  timeoutMs = MOBILE_RELEASE_FETCH_TIMEOUT_MS,
+  externalSignal?: AbortSignal,
 ): Promise<ManifestFetchOutcome> {
   const controller = new AbortController();
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      return { kind: 'error' };
+    }
+    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
@@ -321,55 +339,132 @@ async function fetchManifestFromSource(
     return { kind: 'error' };
   } finally {
     clearTimeout(timeoutId);
+    externalSignal?.removeEventListener('abort', onExternalAbort);
   }
+}
+
+function commitManifestOutcome(
+  source: MobileReleaseSource,
+  outcome: ManifestFetchOutcome,
+  existingEntry: IMobileReleaseCacheEntry | null,
+): IMobileAppRelease | null {
+  if (outcome.kind === 'not-modified' && existingEntry) {
+    const now = Date.now();
+    mobileReleaseCache = {
+      freshUntil: now + MOBILE_RELEASE_FRESH_TTL_MS,
+      staleUntil: now + MOBILE_RELEASE_STALE_TTL_MS,
+      etag: outcome.etag || existingEntry.etag,
+      source,
+      release: existingEntry.release,
+    };
+    return existingEntry.release;
+  }
+  if (outcome.kind === 'ok') {
+    const now = Date.now();
+    mobileReleaseCache = {
+      freshUntil: now + MOBILE_RELEASE_FRESH_TTL_MS,
+      staleUntil: now + MOBILE_RELEASE_STALE_TTL_MS,
+      etag: outcome.etag,
+      source,
+      release: outcome.release,
+    };
+    return outcome.release;
+  }
+  return null;
 }
 
 async function revalidateMobileReleaseServer(
   existingEntry: IMobileReleaseCacheEntry | null,
 ): Promise<IMobileAppRelease> {
-  const candidates: Array<{ source: MobileReleaseSource; url: string }> = [];
-  const apiUrl = getRuntimeApiUrl();
-  if (apiUrl) {
-    candidates.push({
-      source: 'api',
-      url: `${apiUrl}/api/mobile-app/release`,
-    });
-  }
-  candidates.push({
-    source: 's3',
-    url: ANDROID_RELEASE_MANIFEST_URL,
-  });
+  const apiUrl = resolveServerApiUrl();
 
-  for (const candidate of candidates) {
-    const outcome = await fetchManifestFromSource(
-      candidate.source,
-      candidate.url,
+  if (!apiUrl) {
+    const s3Outcome = await fetchManifestFromSource(
+      's3',
+      ANDROID_RELEASE_MANIFEST_URL,
       existingEntry,
     );
-    if (outcome.kind === 'not-modified' && existingEntry) {
-      const now = Date.now();
-      mobileReleaseCache = {
-        freshUntil: now + MOBILE_RELEASE_FRESH_TTL_MS,
-        staleUntil: now + MOBILE_RELEASE_STALE_TTL_MS,
-        etag: outcome.etag || existingEntry.etag,
-        source: candidate.source,
-        release: existingEntry.release,
-      };
+    const committed = commitManifestOutcome('s3', s3Outcome, existingEntry);
+    if (committed) return committed;
+    if (existingEntry && Date.now() < existingEntry.staleUntil) {
       return existingEntry.release;
     }
-    if (outcome.kind === 'ok') {
-      const now = Date.now();
-      mobileReleaseCache = {
-        freshUntil: now + MOBILE_RELEASE_FRESH_TTL_MS,
-        staleUntil: now + MOBILE_RELEASE_STALE_TTL_MS,
-        etag: outcome.etag,
-        source: candidate.source,
-        release: outcome.release,
-      };
-      return outcome.release;
-    }
+    return FALLBACK_MOBILE_RELEASE;
   }
 
+  // Hedged non-serial fetch: hit INTERNAL_API_URL first; if API errors quickly
+  // or takes > 350ms, start S3 in parallel so total worst-case latency stays
+  // bounded by a single timeout window instead of 2x serial timeouts.
+  const raceController = new AbortController();
+  const resolved = await new Promise<IMobileAppRelease | null>((resolve) => {
+    let settled = false;
+    let remaining = 2;
+    let s3Started = false;
+    let hedgeTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const finish = (release: IMobileAppRelease | null) => {
+      if (settled) return;
+      settled = true;
+      if (hedgeTimer !== null) {
+        clearTimeout(hedgeTimer);
+        hedgeTimer = null;
+      }
+      raceController.abort();
+      resolve(release);
+    };
+
+    const startS3 = () => {
+      if (s3Started || settled) return;
+      s3Started = true;
+      if (hedgeTimer !== null) {
+        clearTimeout(hedgeTimer);
+        hedgeTimer = null;
+      }
+      void fetchManifestFromSource(
+        's3',
+        ANDROID_RELEASE_MANIFEST_URL,
+        existingEntry,
+        MOBILE_RELEASE_FETCH_TIMEOUT_MS,
+        raceController.signal,
+      ).then((outcome) => {
+        const committed = commitManifestOutcome('s3', outcome, existingEntry);
+        if (committed) {
+          finish(committed);
+          return;
+        }
+        remaining -= 1;
+        if (remaining <= 0) {
+          finish(null);
+        }
+      });
+    };
+
+    hedgeTimer = setTimeout(startS3, MOBILE_RELEASE_S3_HEDGE_DELAY_MS);
+
+    void fetchManifestFromSource(
+      'api',
+      `${apiUrl}/api/mobile-app/release`,
+      existingEntry,
+      MOBILE_RELEASE_FETCH_TIMEOUT_MS,
+      raceController.signal,
+    ).then((outcome) => {
+      const committed = commitManifestOutcome('api', outcome, existingEntry);
+      if (committed) {
+        finish(committed);
+        return;
+      }
+      remaining -= 1;
+      if (!s3Started) {
+        startS3();
+      } else if (remaining <= 0) {
+        finish(null);
+      }
+    });
+  });
+
+  if (resolved) {
+    return resolved;
+  }
   if (existingEntry && Date.now() < existingEntry.staleUntil) {
     return existingEntry.release;
   }

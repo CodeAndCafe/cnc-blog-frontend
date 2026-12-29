@@ -20,8 +20,8 @@ function SpriteIcon({ id, className }: { id: string; className: string }) {
   );
 }
 
-import { sharedI18nInstance as i18next } from '@/lib/i18n/engine';
 import { useTranslation } from '@/lib/i18n/engine';
+import { registerRouteResourceBundle } from '@/lib/i18n/loader';
 import {
   type IMobileAppRelease,
   type MobileAppLocale,
@@ -34,15 +34,19 @@ import MobilePhonePreview, {
   type PreviewTabId,
 } from '@/components/pages/MobilePhonePreview';
 
-if (typeof window !== 'undefined' && i18next.isInitialized) {
-  i18next.addResourceBundle(
-    'vi',
-    'translation',
-    { mobileApp: mobileAppVi },
-    true,
-    false,
-  );
+let mobileAppViRegistered = false;
+
+export function ensureMobileAppViResources(): void {
+  if (typeof window === 'undefined' || mobileAppViRegistered) {
+    return;
+  }
+  mobileAppViRegistered = true;
+  registerRouteResourceBundle('vi', { mobileApp: mobileAppVi });
 }
+
+// Register immediately at module evaluation time so hydration sees the full
+// Vietnamese mobileApp bundle BEFORE React renders (even before initI18n runs).
+ensureMobileAppViResources();
 
 export interface MobileAppClientProps {
   initialLocale: MobileAppLocale;
@@ -58,6 +62,7 @@ export default function MobileAppClient({
   initialLocale,
   release,
 }: MobileAppClientProps) {
+  ensureMobileAppViResources();
   const { t, i18n } = useTranslation();
   const activeLocale = normalizeSeoLocale(
     i18n.resolvedLanguage || i18n.language || initialLocale,

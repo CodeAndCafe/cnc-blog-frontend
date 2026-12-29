@@ -51,9 +51,15 @@ export const Route = createFileRoute('/rss.xml')({
       GET: async () => {
         const siteUrl = getSiteUrl();
         const postList = await fetchPostsServer(1, RSS_MAX_ITEMS);
+        const seenSlugs = new Set<string>();
         const posts = (postList?.posts ?? []).filter((post) => {
           const meta = post as IPostItem & { deleted?: boolean };
-          return !meta.deleted && Boolean(post.slug?.trim());
+          const slug = typeof post.slug === 'string' ? post.slug.trim() : '';
+          if (meta.deleted || !slug || seenSlugs.has(slug)) {
+            return false;
+          }
+          seenSlugs.add(slug);
+          return true;
         });
 
         const latestPostDate = posts

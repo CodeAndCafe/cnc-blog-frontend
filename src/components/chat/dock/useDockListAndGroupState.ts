@@ -1,23 +1,24 @@
 'use client';
 
 import type React from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
+import type { ChatTranslateFn } from '@/components/chat/chatHelpers';
 import {
-  type ChatTranslateFn,
-  getConversationDisplayTitle,
-} from '@/components/chat/chatHelpers';
+  type ChatConversationFilter,
+  filterChatConversations,
+  useDebouncedChatUserSearch,
+} from '@/components/chat/shared/useDebouncedChatUserSearch';
 
 import type {
   ChatDockView,
   IChatActionsContextValue,
 } from '@/providers/ChatProvider';
-import { searchChatUsersRequest } from '@/requests/chat';
 import { isApiError } from '@/utils/error';
 
-import type { IChatConversation, IChatUserDirectory } from '@/types/model/chat';
+import type { IChatConversation } from '@/types/model/chat';
 
-export type DockFilter = 'all' | 'group' | 'unread';
+export type DockFilter = ChatConversationFilter;
 
 interface UseDockListAndGroupStateParams {
   dockOpen: boolean;
@@ -50,110 +51,45 @@ export function useDockListAndGroupState({
 }: UseDockListAndGroupStateParams) {
   const [filter, setFilter] = useState<DockFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [userSearchResults, setUserSearchResults] = useState<
-    IChatUserDirectory[]
-  >([]);
-  const [searchingUsers, setSearchingUsers] = useState(false);
   const [directStartError, setDirectStartError] = useState('');
 
-  // Inline "+ Tao nhom" form
+  // Inline "+ Create Group" form
   const [showCreateGroup, setShowCreateGroup] = useState(false);
   const [groupTitle, setGroupTitle] = useState('');
   const [groupUserQuery, setGroupUserQuery] = useState('');
-  const [groupCandidateUsers, setGroupCandidateUsers] = useState<
-    IChatUserDirectory[]
-  >([]);
   const [groupSelectedIds, setGroupSelectedIds] = useState<string[]>([]);
-  const [loadingGroupUsers, setLoadingGroupUsers] = useState(false);
   const [creatingGroup, setCreatingGroup] = useState(false);
   const [groupError, setGroupError] = useState('');
 
-  // Search directory users when searchQuery is non-empty in list view
-  useEffect(() => {
-    if (!dockOpen || dockView !== 'list' || !isAuthenticated) return;
-    const trimmed = searchQuery.trim();
-    if (!trimmed) {
-      setUserSearchResults([]);
-      setSearchingUsers(false);
-      return;
-    }
+  const {
+    users: userSearchResults,
+    loading: searchingUsers,
+    clearUsers: clearUserSearchResults,
+  } = useDebouncedChatUserSearch({
+    enabled: dockOpen && dockView === 'list' && isAuthenticated,
+    query: searchQuery,
+    limit: 15,
+    debounceMs: 240,
+    allowEmptyQuery: false,
+    excludeUserIds: currentUserId,
+  });
 
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setSearchingUsers(true);
-      try {
-        const res = await searchChatUsersRequest(trimmed, 15);
-        if (!cancelled) {
-          const users = Array.isArray(res?.users) ? res.users : [];
-          setUserSearchResults(users.filter((u) => u.id !== currentUserId));
-        }
-      } catch {
-        if (!cancelled) setUserSearchResults([]);
-      } finally {
-        if (!cancelled) setSearchingUsers(false);
-      }
-    }, 240);
+  const {
+    users: groupCandidateUsers,
+    loading: loadingGroupUsers,
+  } = useDebouncedChatUserSearch({
+    enabled: dockOpen && showCreateGroup && isAuthenticated,
+    query: groupUserQuery,
+    limit: 50,
+    debounceMs: 200,
+    allowEmptyQuery: true,
+    excludeUserIds: currentUserId,
+  });
 
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [dockOpen, dockView, isAuthenticated, searchQuery, currentUserId]);
-
-  // Search users for inline create-group form
-  useEffect(() => {
-    if (!dockOpen || !showCreateGroup || !isAuthenticated) return;
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setLoadingGroupUsers(true);
-      try {
-        const res = await searchChatUsersRequest(groupUserQuery.trim(), 50);
-        if (!cancelled) {
-          const users = Array.isArray(res?.users) ? res.users : [];
-          setGroupCandidateUsers(users.filter((u) => u.id !== currentUserId));
-        }
-      } catch {
-        if (!cancelled) setGroupCandidateUsers([]);
-      } finally {
-        if (!cancelled) setLoadingGroupUsers(false);
-      }
-    }, 200);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [
-    dockOpen,
-    showCreateGroup,
-    isAuthenticated,
-    groupUserQuery,
-    currentUserId,
-  ]);
-
-  const filteredConversations = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return conversations.filter((conv) => {
-      if (filter === 'group' && conv.kind !== 'group') return false;
-      if (filter === 'unread' && (conv.unreadCount || 0) <= 0) return false;
-      if (!q) return true;
-      const title = getConversationDisplayTitle(conv, t).toLowerCase();
-      const username = (conv.peerUser?.username || '').toLowerCase();
-      const preview = (conv.lastMessagePreview || '').toLowerCase();
-      const memberMatch = (conv.members || []).some(
-        (m) =>
-          (m.nickname || '').toLowerCase().includes(q) ||
-          (m.fullName || '').toLowerCase().includes(q) ||
-          (m.username || '').toLowerCase().includes(q),
-      );
-      return (
-        title.includes(q) ||
-        username.includes(q) ||
-        preview.includes(q) ||
-        memberMatch
-      );
-    });
-  }, [conversations, filter, searchQuery, t]);
+  const filteredConversations = useMemo(
+    () => filterChatConversations(conversations, filter, searchQuery, t),
+    [conversations, filter, searchQuery, t],
+  );
 
   const handleOpenConversation = (conversationId: string) => {
     setActiveConversationId(conversationId);
@@ -169,7 +105,7 @@ export function useDockListAndGroupState({
       const conv = await openDirectChat(userId, { openInDock: true });
       if (conv?.id) {
         setSearchQuery('');
-        setUserSearchResults([]);
+        clearUserSearchResults();
       }
     } catch (error: unknown) {
       setDirectStartError(

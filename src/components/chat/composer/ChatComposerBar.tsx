@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ChevronLeft,
   ChevronRight,
   Image as ImageIcon,
   Loader2,
@@ -21,10 +22,11 @@ export interface ChatComposerBarProps {
   conversation?: Pick<IChatConversation, 'kind' | 'members'> | null;
   compact: boolean;
   isDesktop: boolean;
+  isCoarsePointer: boolean;
   isKeyboardOverlay: boolean;
   isEmojiTrayOpen: boolean;
   isLeftActionsExpanded: boolean;
-  isSending: boolean;
+  isUploading: boolean;
   canSend: boolean;
   draft: string;
   activeReply: IChatReplyPreview | null;
@@ -32,9 +34,11 @@ export interface ChatComposerBarProps {
   composerRef: React.RefObject<HTMLTextAreaElement>;
   onOpenMediaPicker: () => void;
   onOpenFilePicker: () => void;
-  onExpandLeftActions: () => void;
+  onToggleLeftActions: (expanded: boolean) => void;
   onClearQuote: () => void;
   onDraftChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
+  onCompositionStart: () => void;
+  onCompositionEnd: () => void;
   onTextareaDirectInteract: () => void;
   onTextareaDirectCancel: () => void;
   onTextareaFocus: () => void;
@@ -47,15 +51,22 @@ export interface ChatComposerBarProps {
   onSend: () => void;
 }
 
+function preventFocusSteal(
+  e: React.MouseEvent<HTMLButtonElement> | React.PointerEvent<HTMLButtonElement>,
+): void {
+  e.preventDefault();
+}
+
 export function ChatComposerBar({
   conversationId,
   conversation,
   compact,
   isDesktop,
+  isCoarsePointer,
   isKeyboardOverlay,
   isEmojiTrayOpen,
   isLeftActionsExpanded,
-  isSending,
+  isUploading,
   canSend,
   draft,
   activeReply,
@@ -63,9 +74,11 @@ export function ChatComposerBar({
   composerRef,
   onOpenMediaPicker,
   onOpenFilePicker,
-  onExpandLeftActions,
+  onToggleLeftActions,
   onClearQuote,
   onDraftChange,
+  onCompositionStart,
+  onCompositionEnd,
   onTextareaDirectInteract,
   onTextareaDirectCancel,
   onTextareaFocus,
@@ -78,71 +91,102 @@ export function ChatComposerBar({
   onSend,
 }: ChatComposerBarProps) {
   const { t } = useTranslation();
-  const actionButtonSizeClass = compact ? 'h-8 w-8' : 'h-9 w-9';
   const actionIconSizeClass = compact ? 'h-4 w-4' : 'h-[18px] w-[18px]';
+  const enterKeyHint = isDesktop && !isCoarsePointer ? 'send' : 'enter';
 
   return (
     <div
       data-chat-composer-bar={compact ? 'dock' : 'messenger'}
       className={`flex shrink-0 items-end border-t border-foreground/15 bg-[var(--color-11)] ${
         compact
-          ? 'gap-1.5 px-2.5 pt-2'
-          : 'gap-1.5 px-3 pt-2.5 sm:gap-2 sm:px-4 sm:pt-3'
+          ? 'gap-1 px-2 pt-1.5'
+          : 'gap-1.5 px-2.5 pt-2 sm:gap-2 sm:px-4 sm:pt-2.5'
       } ${
         isKeyboardOverlay || isEmojiTrayOpen
           ? compact
-            ? 'pb-2'
-            : 'pb-2.5'
+            ? 'pb-1.5'
+            : 'pb-2'
           : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'
       }`}
     >
-      {/* Left collapsible action cluster: Photo/Video + Attach File <-> Compact `>` arrow */}
+      {/* Left collapsible action cluster: Photo/Video + Attach File <-> Compact `>` arrow (>= 44x44px hit targets) */}
       <div
         data-chat-composer-actions={
           isLeftActionsExpanded ? 'expanded' : 'collapsed'
         }
-        className="flex shrink-0 items-center gap-1 self-end pb-0.5 transition-all duration-200"
+        className="flex shrink-0 items-center self-end transition-all duration-200"
       >
         {isLeftActionsExpanded ? (
-          <div className="flex items-center gap-1 duration-150 animate-in fade-in-0 zoom-in-95">
+          <div className="flex items-center duration-150 animate-in fade-in-0 zoom-in-95">
             <button
               type="button"
               data-chat-attach-media-btn="true"
-              disabled={!conversationId || isSending}
-              onMouseDown={(e) => e.preventDefault()}
+              disabled={!conversationId || isUploading}
+              onMouseDown={preventFocusSteal}
+              onPointerDown={preventFocusSteal}
               onClick={onOpenMediaPicker}
               title={t('chat.attachMediaTitle')}
               aria-label={t('chat.attachMediaAria')}
-              className={`inline-flex shrink-0 items-center justify-center rounded-full bg-foreground/[0.06] text-[var(--color-05)] transition-colors hover:bg-primary/15 hover:text-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-40 ${actionButtonSizeClass}`}
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-primary/15 hover:text-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <ImageIcon className={actionIconSizeClass} />
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-foreground/[0.06]">
+                <ImageIcon className={actionIconSizeClass} />
+              </span>
             </button>
             <button
               type="button"
               data-chat-attach-file-btn="true"
-              disabled={!conversationId || isSending}
-              onMouseDown={(e) => e.preventDefault()}
+              disabled={!conversationId || isUploading}
+              onMouseDown={preventFocusSteal}
+              onPointerDown={preventFocusSteal}
               onClick={onOpenFilePicker}
               title={t('chat.attachFileTitle')}
               aria-label={t('chat.attachFileAria')}
-              className={`inline-flex shrink-0 items-center justify-center rounded-full bg-foreground/[0.06] text-[var(--color-05)] transition-colors hover:bg-primary/15 hover:text-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-40 ${actionButtonSizeClass}`}
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-primary/15 hover:text-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <Paperclip className={actionIconSizeClass} />
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-foreground/[0.06]">
+                <Paperclip className={actionIconSizeClass} />
+              </span>
             </button>
+            {draft.trim().length > 0 && (
+              <button
+                type="button"
+                data-chat-collapse-actions-btn="true"
+                disabled={!conversationId}
+                onMouseDown={preventFocusSteal}
+                onPointerDown={preventFocusSteal}
+                onClick={() => onToggleLeftActions(false)}
+                aria-expanded={true}
+                title={t('chat.collapseComposerActionsTitle', {
+                  defaultValue: 'Collapse attachment tools',
+                })}
+                aria-label={t('chat.collapseComposerActionsAria', {
+                  defaultValue: 'Collapse attachment tools',
+                })}
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-primary/15 hover:text-[var(--color-02)] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-foreground/[0.06]">
+                  <ChevronLeft className={actionIconSizeClass} />
+                </span>
+              </button>
+            )}
           </div>
         ) : (
           <button
             type="button"
             data-chat-expand-actions-btn="true"
-            disabled={!conversationId || isSending}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={onExpandLeftActions}
+            disabled={!conversationId || isUploading}
+            onMouseDown={preventFocusSteal}
+            onPointerDown={preventFocusSteal}
+            onClick={() => onToggleLeftActions(true)}
             aria-expanded={false}
             title={t('chat.expandComposerActionsTitle')}
             aria-label={t('chat.expandComposerActionsAria')}
-            className={`inline-flex shrink-0 items-center justify-center rounded-full bg-foreground/[0.06] text-[var(--color-02)] transition-colors duration-150 animate-in fade-in-0 zoom-in-95 hover:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-40 ${actionButtonSizeClass}`}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-02)] transition-colors duration-150 animate-in fade-in-0 zoom-in-95 hover:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <ChevronRight className={actionIconSizeClass} />
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-foreground/[0.06]">
+              <ChevronRight className={actionIconSizeClass} />
+            </span>
           </button>
         )}
       </div>
@@ -161,14 +205,17 @@ export function ChatComposerBar({
           />
         )}
 
-        <div className="flex items-end gap-1">
+        <div className="flex items-end gap-0.5">
           <textarea
             ref={composerRef}
             rows={1}
             value={draft}
             inputMode={composerInputMode}
+            enterKeyHint={enterKeyHint}
             data-chat-composer-input="true"
             onChange={onDraftChange}
+            onCompositionStart={onCompositionStart}
+            onCompositionEnd={onCompositionEnd}
             onPointerDown={onTextareaDirectInteract}
             onPointerCancel={onTextareaDirectCancel}
             onTouchStart={onTextareaDirectInteract}
@@ -186,54 +233,59 @@ export function ChatComposerBar({
                 : t('chat.dockMessagePlaceholder')
             }
             className={`min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent text-base text-[var(--color-01)] outline-none placeholder:truncate placeholder:text-[var(--color-05)] ${
-              !draft ? 'overflow-x-hidden whitespace-nowrap' : ''
-            } ${
               compact
-                ? 'max-h-24 min-h-[36px] py-1.5 pl-3 pr-1 sm:min-h-[34px] sm:text-xs'
-                : 'max-h-32 min-h-[40px] py-2 pl-3.5 pr-1 sm:py-2.5 sm:pl-4 sm:text-sm'
+                ? 'max-h-24 min-h-[44px] py-2.5 pl-3 pr-1 sm:text-xs'
+                : 'max-h-32 min-h-[44px] py-2.5 pl-3.5 pr-1 sm:pl-4 sm:text-sm'
             }`}
           />
 
           <button
             type="button"
             data-chat-emoji-toggle-btn="true"
-            disabled={!conversationId || isSending}
-            onMouseDown={(e) => e.preventDefault()}
+            disabled={!conversationId}
+            onMouseDown={preventFocusSteal}
+            onPointerDown={preventFocusSteal}
             onClick={onToggleEmojiTray}
             aria-expanded={isEmojiTrayOpen}
             aria-pressed={isEmojiTrayOpen}
             title={t('chat.emojiPickerTitle')}
             aria-label={t('chat.emojiPickerAria')}
-            className={`inline-flex shrink-0 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-              compact ? 'mb-1 mr-1 h-7 w-7' : 'mb-1 mr-1.5 h-8 w-8'
-            } ${
+            className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
               isEmojiTrayOpen
-                ? 'bg-primary/15 text-[var(--color-02)]'
-                : 'text-[var(--color-05)] hover:bg-foreground/10 hover:text-[var(--color-02)]'
+                ? 'text-[var(--color-02)]'
+                : 'text-[var(--color-05)] hover:text-[var(--color-02)]'
             }`}
           >
-            <Smile className={compact ? 'h-4 w-4' : 'h-[18px] w-[18px]'} />
+            <span
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
+                isEmojiTrayOpen ? 'bg-primary/15' : 'hover:bg-foreground/10'
+              }`}
+            >
+              <Smile className={compact ? 'h-4 w-4' : 'h-[18px] w-[18px]'} />
+            </span>
           </button>
         </div>
       </div>
 
-      {/* Right circular Send button */}
+      {/* Right circular Send button (>= 44x44px hit target + focus-preserving pointer/mouse guards) */}
       <button
         type="button"
         data-chat-send-btn="true"
         disabled={!canSend}
+        onMouseDown={preventFocusSteal}
+        onPointerDown={preventFocusSteal}
         onClick={onSend}
         aria-label={t('chat.sendMessageAria')}
-        className={`inline-flex shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 ${
-          compact ? 'h-9 w-9 sm:h-8 sm:w-8' : 'h-10 w-10'
-        }`}
+        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--color-02)] text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
       >
-        {isSending ? (
+        {isUploading ? (
           <Loader2
-            className={`${compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} animate-spin`}
+            className={`${compact ? 'h-4 w-4' : 'h-[18px] w-[18px]'} animate-spin`}
           />
         ) : (
-          <SendHorizontal className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+          <SendHorizontal
+            className={compact ? 'h-4 w-4' : 'h-[18px] w-[18px]'}
+          />
         )}
       </button>
     </div>

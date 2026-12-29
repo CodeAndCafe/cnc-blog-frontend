@@ -1,10 +1,11 @@
 'use client';
 
 import { Check, Copy, Mail, Send, Share2, X } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useTranslation } from '@/lib/i18n/engine';
+import { useAccessibleDialog } from '@/hooks/useAccessibleDialog';
 
 import {
   type ExternalShareOption,
@@ -132,6 +133,14 @@ export default function ExternalShareModal({
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const [nativeSupported, setNativeSupported] = useState(false);
+  const dialogPanelRef = useRef<HTMLDivElement | null>(null);
+
+  useAccessibleDialog({
+    open,
+    containerRef: dialogPanelRef,
+    onClose,
+    lockScroll: true,
+  });
 
   const canonicalUrl = useMemo(() => buildAbsoluteShareUrl(url), [url]);
   const options = useMemo(
@@ -151,18 +160,8 @@ export default function ExternalShareModal({
   useEffect(() => {
     if (!open) {
       setCopied(false);
-      return;
     }
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open || typeof document === 'undefined') {
     return null;
@@ -210,10 +209,12 @@ export default function ExternalShareModal({
       }}
     >
       <div
-        className="w-full max-w-[500px] overflow-hidden rounded-2xl border border-foreground/15 bg-[var(--surface-card)] text-[var(--color-01)] shadow-2xl"
+        ref={dialogPanelRef}
+        tabIndex={-1}
+        className="w-full max-w-[500px] overflow-hidden rounded-2xl border border-foreground/15 bg-[var(--surface-card)] text-[var(--color-01)] shadow-2xl outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-foreground/10 px-5 py-4">
+        <div className="flex items-center justify-between gap-3 border-b border-foreground/10 px-5 py-3.5">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[var(--color-02)]">
               <Share2 className="h-4 w-4" aria-hidden="true" />
@@ -235,7 +236,7 @@ export default function ExternalShareModal({
             type="button"
             onClick={onClose}
             aria-label={t('common.close')}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-11 w-11 -mr-2 shrink-0 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:bg-foreground/10 hover:text-[var(--color-01)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>

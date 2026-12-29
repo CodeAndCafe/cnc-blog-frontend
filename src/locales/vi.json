@@ -198,7 +198,9 @@
     "likeError": "Không cập nhật được lượt thích.",
     "showReplies": "Xem {{count}} phản hồi",
     "hideReplies": "Ẩn phản hồi",
-    "mentionHint": "Gõ @tên để gắn thẻ thành viên"
+    "mentionHint": "Gõ @tên để gắn thẻ thành viên",
+    "deleteModalTitle": "Xóa bình luận?",
+    "deleting": "Đang xóa..."
   },
   "chat": {
     "title": "Messenger",
@@ -455,7 +457,32 @@
     "quotedVideoLabel": "Video",
     "quotedVideosCount": "{{count}} video",
     "quotedFileLabel": "Tệp đính kèm",
-    "quotedFilesCount": "{{count}} tệp"
+    "quotedFilesCount": "{{count}} tệp",
+    "emojiCatAnimals": "Động vật & Thiên nhiên",
+    "emojiCatActivities": "Hoạt động & Du lịch",
+    "emojiCatFlags": "Cờ & Biểu tượng",
+    "emojiBackspaceAria": "Xóa ký tự trước con trỏ",
+    "emojiBackspaceTitle": "Xóa (nhấn giữ để xóa liên tục)",
+    "emojiClearRecentsAria": "Xóa danh sách gần đây",
+    "emojiClearRecents": "Xóa lịch sử",
+    "pickerExitSearchAria": "Thoát tìm kiếm",
+    "stickerPreviewHint": "Nhấn để gửi sticker này",
+    "stickerPreviewSend": "Gửi",
+    "stickerLoadError": "Không tải được sticker",
+    "stickerPackCountAria": "{{name}} ({{count}} sticker)",
+    "collapseComposerActionsTitle": "Thu gọn nút đính kèm",
+    "collapseComposerActionsAria": "Thu gọn nút đính kèm",
+    "cancelUpload": "Hủy",
+    "cancelUploadAria": "Hủy tải lên",
+    "retryFileAria": "Thử tải lại {{name}}",
+    "previewAttachmentAria": "Xem trước {{name}}",
+    "jumpToLatest": "Xuống tin mới nhất",
+    "newMessagesCount": "{{count}} tin nhắn mới",
+    "messageSending": "Đang gửi",
+    "messageSendFailed": "Gửi thất bại",
+    "retrySendAria": "Thử gửi lại tin nhắn",
+    "loadOlderMessages": "Tải tin nhắn cũ hơn",
+    "loadingOlderMessages": "Đang tải tin nhắn cũ..."
   },
   "pages": {
     "posts": {
@@ -669,7 +696,10 @@
     "editPost": {
       "title": "Chỉnh sửa bài viết",
       "backToPost": "Quay lại bài viết",
-      "slugPreservedHint": "Đường dẫn bài viết được giữ nguyên:",
+      "slugPreservedHint": "Đường dẫn hiện tại:",
+      "slugAutoUpdateHint": "Khi sửa tiêu đề ngôn ngữ mặc định, đường dẫn sẽ tự cập nhật và link cũ tự chuyển hướng (308), không lo hỏng liên kết.",
+      "slugWillUpdateBadge": "Đường dẫn sẽ cập nhật khi lưu",
+      "slugRedirectNote": "Đường dẫn cũ sẽ tự động chuyển hướng (308) sang đường dẫn mới, không bị hỏng liên kết.",
       "saveChanges": "Lưu thay đổi",
       "savingChanges": "Đang lưu...",
       "coverUrlLabel": "Hoặc dán URL ảnh bìa",

@@ -14,7 +14,7 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useMemo, useState } from 'react';
 
 import { useTranslation } from '@/lib/i18n/engine';
 
@@ -23,6 +23,12 @@ import {
   isPreviewableChatImageFile,
   isPreviewableChatVideoFile,
 } from '@/components/chat/chatQuoteHelpers';
+
+import type { IChatAttachment } from '@/types/model/chat';
+
+const LazyChatMediaViewerModal = lazy(
+  () => import('@/components/chat/ChatMediaViewerModal'),
+);
 
 export const MAX_CHAT_ATTACHMENTS = 5;
 export const MAX_CHAT_ATTACHMENT_FILE_MB = 50;
@@ -69,7 +75,7 @@ function ComposerVideoThumb({
   return (
     <div
       className={`relative shrink-0 overflow-hidden rounded-lg bg-black/85 ${
-        compact ? 'h-9 w-9' : 'h-11 w-11'
+        compact ? 'h-11 w-11' : 'h-12 w-12'
       }`}
     >
       {!decodeFailed ? (
@@ -202,7 +208,9 @@ export interface ChatAttachmentComposerStripProps {
   isUploading: boolean;
   compact?: boolean;
   onRemove: (localId: string) => void;
+  onCancelUpload?: () => void;
   onRetry: () => void;
+  onRetryFile?: (localId: string) => void;
 }
 
 export default function ChatAttachmentComposerStrip({
@@ -211,13 +219,53 @@ export default function ChatAttachmentComposerStrip({
   isUploading,
   compact = false,
   onRemove,
+  onCancelUpload,
   onRetry,
+  onRetryFile,
 }: ChatAttachmentComposerStripProps) {
   const { t } = useTranslation();
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+
+  const previewableMedia = useMemo(() => {
+    const media: Array<{ localId: string; attachment: IChatAttachment }> = [];
+    for (const item of items) {
+      if ((item.isImage || item.isVideo) && item.previewUrl) {
+        media.push({
+          localId: item.localId,
+          attachment: {
+            id: item.localId,
+            fileName: item.file.name,
+            mimeType:
+              item.file.type ||
+              (item.isVideo ? 'video/mp4' : 'image/png'),
+            sizeBytes: item.file.size,
+            kind: item.isVideo ? 'video' : 'image',
+            downloadUrl: item.previewUrl,
+          },
+        });
+      }
+    }
+    return media;
+  }, [items]);
+
+  const previewAttachments = useMemo(
+    () => previewableMedia.map((entry) => entry.attachment),
+    [previewableMedia],
+  );
 
   if (items.length === 0) return null;
 
-  const hasError = items.some((item) => item.status === 'error');
+  const failedItems = items.filter((item) => item.status === 'error');
+  const hasMultipleErrors = failedItems.length > 1;
+
+  const openPreviewForLocalId = (localId: string) => {
+    const idx = previewableMedia.findIndex(
+      (entry) => entry.localId === localId,
+    );
+    if (idx >= 0) {
+      setPreviewIndex(idx);
+    }
+  };
 
   return (
     <div
@@ -230,20 +278,30 @@ export default function ChatAttachmentComposerStrip({
           const Icon = getFileMimeIcon(item.file.type, item.file.name);
           const isItemError = item.status === 'error';
           const isItemUploading = item.status === 'uploading';
+          const canPreview = Boolean(
+            (item.isImage || item.isVideo) && item.previewUrl,
+          );
 
           return (
             <div
               key={item.localId}
-              className={`relative flex shrink-0 items-center gap-2 rounded-xl border bg-[var(--color-11)] p-1.5 pr-7 text-left shadow-sm ${
+              className={`relative flex shrink-0 items-center gap-2 rounded-xl border bg-[var(--color-11)] p-1.5 pr-11 text-left shadow-sm ${
                 isItemError
                   ? 'border-rose-500/60 bg-rose-500/5'
                   : 'border-foreground/15'
-              } ${compact ? 'max-w-[180px]' : 'max-w-[220px]'}`}
+              } ${compact ? 'max-w-[216px]' : 'max-w-[260px]'}`}
             >
-              {item.isImage && item.previewUrl ? (
-                <div
-                  className={`relative shrink-0 overflow-hidden rounded-lg bg-foreground/10 ${
-                    compact ? 'h-9 w-9' : 'h-11 w-11'
+              {canPreview && item.isImage && item.previewUrl ? (
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => openPreviewForLocalId(item.localId)}
+                  aria-label={t('chat.previewAttachmentAria', {
+                    name: item.file.name,
+                    defaultValue: `Preview ${item.file.name}`,
+                  })}
+                  className={`relative shrink-0 overflow-hidden rounded-lg bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)] ${
+                    compact ? 'h-11 w-11' : 'h-12 w-12'
                   }`}
                 >
                   <img
@@ -256,17 +314,28 @@ export default function ChatAttachmentComposerStrip({
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-white" />
                     </div>
                   )}
-                </div>
-              ) : item.isVideo && item.previewUrl ? (
-                <ComposerVideoThumb
-                  previewUrl={item.previewUrl}
-                  isUploading={isItemUploading}
-                  compact={compact}
-                />
+                </button>
+              ) : canPreview && item.isVideo && item.previewUrl ? (
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => openPreviewForLocalId(item.localId)}
+                  aria-label={t('chat.previewAttachmentAria', {
+                    name: item.file.name,
+                    defaultValue: `Preview ${item.file.name}`,
+                  })}
+                  className="shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)]"
+                >
+                  <ComposerVideoThumb
+                    previewUrl={item.previewUrl}
+                    isUploading={isItemUploading}
+                    compact={compact}
+                  />
+                </button>
               ) : (
                 <div
                   className={`flex shrink-0 items-center justify-center rounded-lg bg-primary/10 text-[var(--color-02)] ${
-                    compact ? 'h-9 w-9' : 'h-11 w-11'
+                    compact ? 'h-11 w-11' : 'h-12 w-12'
                   }`}
                 >
                   {isItemUploading ? (
@@ -286,7 +355,7 @@ export default function ChatAttachmentComposerStrip({
                 >
                   {item.file.name}
                 </p>
-                <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-[var(--color-05)]">
+                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-[var(--color-05)]">
                   {item.isVideo && (
                     <span className="rounded bg-primary/10 px-1 py-px font-semibold text-[var(--color-02)]">
                       {t('chat.videoBadge')}
@@ -294,7 +363,7 @@ export default function ChatAttachmentComposerStrip({
                   )}
                   <span>{formatAttachmentSize(item.file.size)}</span>
                   {isItemUploading && (
-                    <span className="font-semibold text-[var(--color-02)]">
+                    <span className="font-semibold tabular-nums text-[var(--color-02)]">
                       {uploadProgress !== null
                         ? `${uploadProgress}%`
                         : t('chat.attachmentUploadingShort')}
@@ -309,52 +378,101 @@ export default function ChatAttachmentComposerStrip({
                 </div>
               </div>
 
+              {isItemError && !isUploading && onRetryFile && (
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => onRetryFile(item.localId)}
+                  aria-label={t('chat.retryFileAria', {
+                    name: item.file.name,
+                    defaultValue: `Retry ${item.file.name}`,
+                  })}
+                  title={t('common.retry')}
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-rose-600 transition-colors hover:bg-rose-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)]"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                </button>
+              )}
+
               <button
                 type="button"
-                disabled={isUploading}
+                data-chat-attachment-remove={item.localId}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => onRemove(item.localId)}
                 aria-label={t('chat.attachmentRemoveAria', {
                   name: item.file.name,
                 })}
-                className="absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-foreground/10 text-[var(--color-05)] transition-colors hover:bg-foreground/20 hover:text-[var(--color-01)] disabled:cursor-not-allowed disabled:opacity-40"
+                className="absolute right-0 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-[var(--color-05)] transition-colors hover:text-[var(--color-01)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-02)]"
               >
-                <X className="h-3 w-3" />
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-foreground/10 hover:bg-foreground/20">
+                  <X className="h-3.5 w-3.5" />
+                </span>
               </button>
             </div>
           );
         })}
 
-        {hasError && !isUploading && (
+        {hasMultipleErrors && !isUploading && (
           <button
             type="button"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={onRetry}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-opacity hover:opacity-90"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90"
           >
-            <RotateCcw className="h-3 w-3" />
+            <RotateCcw className="h-3.5 w-3.5" />
             <span>{t('common.retry')}</span>
           </button>
         )}
       </div>
 
       {isUploading && (
-        <div className="mt-1.5 space-y-1">
-          <div className="flex items-center justify-between text-[10px] text-[var(--color-05)]">
-            <span>{t('chat.attachmentUploading')}</span>
-            {uploadProgress !== null && (
-              <span className="font-semibold tabular-nums text-[var(--color-02)]">
-                {uploadProgress}%
+        <div className="mt-1.5 flex items-center gap-2">
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-center justify-between text-[11px] text-[var(--color-05)]">
+              <span>{t('chat.attachmentUploading')}</span>
+              {uploadProgress !== null && (
+                <span className="font-semibold tabular-nums text-[var(--color-02)]">
+                  {uploadProgress}%
+                </span>
+              )}
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/15">
+              <div
+                style={{
+                  width: `${Math.max(5, Math.min(100, uploadProgress ?? 10))}%`,
+                }}
+                className="h-full rounded-full bg-[var(--color-02)] transition-[width] duration-150"
+              />
+            </div>
+          </div>
+          {onCancelUpload && (
+            <button
+              type="button"
+              data-chat-cancel-upload-btn="true"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={onCancelUpload}
+              aria-label={t('chat.cancelUploadAria', {
+                defaultValue: 'Cancel upload',
+              })}
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full border border-foreground/20 px-3 text-xs font-semibold text-[var(--color-01)] transition-colors hover:bg-foreground/10"
+            >
+              <X className="h-3.5 w-3.5" />
+              <span>
+                {t('chat.cancelUpload', { defaultValue: 'Cancel' })}
               </span>
-            )}
-          </div>
-          <div className="h-1 w-full overflow-hidden rounded-full bg-foreground/15">
-            <div
-              style={{
-                width: `${Math.max(8, Math.min(100, uploadProgress ?? 15))}%`,
-              }}
-              className="h-full rounded-full bg-[var(--color-02)] transition-[width] duration-150"
-            />
-          </div>
+            </button>
+          )}
         </div>
+      )}
+
+      {previewAttachments.length > 0 && previewIndex !== null && (
+        <Suspense fallback={null}>
+          <LazyChatMediaViewerModal
+            items={previewAttachments}
+            activeIndex={previewIndex}
+            onChangeIndex={setPreviewIndex}
+          />
+        </Suspense>
       )}
     </div>
   );

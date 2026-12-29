@@ -1,35 +1,28 @@
 'use client';
 
 import { useLocation, useRouter } from '@tanstack/react-router';
-import { X } from 'lucide-react';
 import React, {
+  lazy,
   startTransition,
+  Suspense,
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 
-import { useCookies } from '@/lib/cookies';
-import { useTranslation } from '@/lib/i18n/engine';
+import { ensureLocaleLoaded } from '@/lib/i18n/loader';
+import { useAuthViewer } from '@/hooks/useAuthViewer';
 
-import {
-  getNotificationActionKey,
-  NotificationAvatar,
-} from '@/providers/notification-shared';
-import type { INotificationContextValue } from '@/providers/NotificationProvider';
+import type { NotificationExternalStore } from '@/providers/notificationExternalStore';
 import {
   getNotificationsRequest,
   getNotificationsStreamUrl,
   markAllNotificationsReadRequest,
   markNotificationReadRequest,
 } from '@/requests/notifications';
-import {
-  dispatchFocusCommentEvent,
-  formatRelativeTime,
-} from '@/utils/realtimeUi';
+import { ensureRoutesExtraStylesheetLoaded } from '@/styles/stylesheet-loader';
+import { dispatchFocusCommentEvent } from '@/utils/realtimeUi';
 
 import type {
   INotificationItem,
@@ -43,121 +36,33 @@ const MAX_STORED_NOTIFICATIONS = 50;
 const SSE_INITIAL_BACKOFF_MS = 2_000;
 const SSE_MAX_BACKOFF_MS = 30_000;
 
-interface NotificationToastStackProps {
-  mounted: boolean;
-  toasts: INotificationItem[];
-  onOpen: (item: INotificationItem) => Promise<void>;
-  onDismiss: (id: string) => void;
-}
-
-const NotificationToastStack = React.memo(function NotificationToastStack({
-  mounted,
-  toasts,
-  onOpen,
-  onDismiss,
-}: NotificationToastStackProps) {
-  const { t, i18n } = useTranslation();
-  const activeLang = i18n.resolvedLanguage || i18n.language || 'vi';
-  const [nowMs, setNowMs] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (toasts.length === 0) return;
-    setNowMs(Date.now());
-    const interval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      setNowMs(Date.now());
-    }, 60_000);
-    return () => clearInterval(interval);
-  }, [toasts.length]);
-
-  if (!mounted || toasts.length === 0 || typeof document === 'undefined') {
-    return null;
-  }
-
-  return createPortal(
-    <div
-      aria-live="polite"
-      aria-label={t('notifications.title')}
-      className="fixed inset-x-4 bottom-20 z-50 flex flex-col gap-2.5 sm:bottom-5 sm:left-5 sm:right-auto sm:w-[360px]"
-    >
-      {toasts.map((toastItem) => {
-        const actorName =
-          toastItem.actor?.fullName ||
-          toastItem.actor?.username ||
-          t('common.anonymous');
-
-        return (
-          <div
-            key={toastItem.id}
-            role="status"
-            onClick={() => void onOpen(toastItem)}
-            className="group cursor-pointer rounded-2xl border border-primary/30 bg-[var(--color-11)] p-3.5 shadow-2xl transition-colors hover:border-[var(--color-02)]"
-          >
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-02)]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-02)]" />
-                {t('notifications.title')}
-              </span>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDismiss(toastItem.id);
-                }}
-                aria-label={t('notifications.toastDismiss')}
-                className="-my-2 -mr-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full p-1 text-[var(--color-05)] transition-colors hover:bg-foreground/15 hover:text-[var(--color-01)] sm:my-0 sm:mr-0 sm:min-h-[28px] sm:min-w-[28px]"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            <div className="flex items-start gap-3">
-              <NotificationAvatar
-                actor={toastItem.actor}
-                kind={toastItem.kind}
-              />
-              <div className="min-w-0 flex-1">
-                <p className="text-[13px] leading-snug text-[var(--color-01)]">
-                  <span className="font-bold">{actorName}</span>{' '}
-                  <span>{t(getNotificationActionKey(toastItem.kind))}</span>
-                </p>
-                {toastItem.preview && (
-                  <p className="mt-1 line-clamp-2 text-xs text-[var(--color-05)]">
-                    &ldquo;{toastItem.preview}&rdquo;
-                  </p>
-                )}
-                <span className="mt-1 block text-[11px] font-semibold text-[var(--color-02)]">
-                  {formatRelativeTime(toastItem.createdAt, activeLang, nowMs)}
-                </span>
-              </div>
-            </div>
-          </div>
-        );
-      })}
-    </div>,
-    document.body,
-  );
+const LazyNotificationToastStack = lazy(async () => {
+  const [mod] = await Promise.all([
+    import('@/providers/NotificationToastStack'),
+    ensureLocaleLoaded(),
+    ensureRoutesExtraStylesheetLoaded(),
+  ]);
+  return mod;
 });
 
 export interface NotificationRuntimeProps {
-  onBridge: (value: INotificationContextValue) => void;
+  store: NotificationExternalStore;
 }
 
 export default function NotificationRuntime({
-  onBridge,
+  store,
 }: NotificationRuntimeProps) {
   const router = useRouter();
   const pathname = useLocation({ select: (location) => location.pathname });
   const pathnameRef = useRef(pathname);
   pathnameRef.current = pathname;
 
-  const [cookies] = useCookies(['accessToken', 'ssoToken', 'isLoggedIn']);
-  const [mounted, setMounted] = useState(true);
-  const [notifications, setNotifications] = useState<INotificationItem[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isMarkingAll, setIsMarkingAll] = useState(false);
-  const [sseConnected, setSseConnected] = useState(false);
+  const viewer = useAuthViewer();
+  const mounted = viewer.mounted;
+  const token = mounted ? viewer.token : '';
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
+
   const [toasts, setToasts] = useState<INotificationItem[]>([]);
 
   const toastTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
@@ -165,26 +70,7 @@ export default function NotificationRuntime({
   );
   const sessionEpochRef = useRef(0);
   const inFlightFetchRef = useRef<Promise<void> | null>(null);
-  const notificationsRef = useRef<INotificationItem[]>([]);
-  notificationsRef.current = notifications;
-  const unreadCountRef = useRef(0);
-  unreadCountRef.current = unreadCount;
   const isMarkingAllRef = useRef(false);
-  isMarkingAllRef.current = isMarkingAll;
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const token = useMemo(() => {
-    if (!mounted) return '';
-    const raw = cookies.accessToken || cookies.ssoToken;
-    return typeof raw === 'string' ? raw.trim() : '';
-  }, [mounted, cookies.accessToken, cookies.ssoToken]);
-
-  const tokenRef = useRef(token);
-  tokenRef.current = token;
-  const isAuthenticated = Boolean(token);
 
   const dismissToast = useCallback((id: string) => {
     const existingTimer = toastTimersRef.current.get(id);
@@ -237,18 +123,20 @@ export default function NotificationRuntime({
     let requestPromise: Promise<void> | null = null;
     requestPromise = (async () => {
       startTransition(() => {
-        setIsLoading(true);
+        store.setIsLoading(true);
       });
       try {
         const res = await getNotificationsRequest(30);
         if (sessionEpochRef.current !== epoch) return;
         startTransition(() => {
-          setNotifications(
-            Array.isArray(res?.notifications) ? res.notifications : [],
-          );
-          setUnreadCount(
-            typeof res?.unreadCount === 'number' ? res.unreadCount : 0,
-          );
+          store.batch(() => {
+            store.setNotifications(
+              Array.isArray(res?.notifications) ? res.notifications : [],
+            );
+            store.setUnreadCount(
+              typeof res?.unreadCount === 'number' ? res.unreadCount : 0,
+            );
+          });
         });
       } catch {
         // Fail silently in header bell so navigation is not disrupted
@@ -258,7 +146,7 @@ export default function NotificationRuntime({
         }
         if (sessionEpochRef.current === epoch) {
           startTransition(() => {
-            setIsLoading(false);
+            store.setIsLoading(false);
           });
         }
       }
@@ -266,24 +154,26 @@ export default function NotificationRuntime({
 
     inFlightFetchRef.current = requestPromise;
     return requestPromise;
-  }, []);
+  }, [store]);
 
   useEffect(() => {
     sessionEpochRef.current += 1;
     inFlightFetchRef.current = null;
     if (!token) {
       startTransition(() => {
-        setNotifications([]);
-        setUnreadCount(0);
-        setIsLoading(false);
-        setSseConnected(false);
+        store.batch(() => {
+          store.setNotifications([]);
+          store.setUnreadCount(0);
+          store.setIsLoading(false);
+          store.setSseConnected(false);
+        });
       });
       clearAllToasts();
       return;
     }
 
     void fetchNotifications();
-  }, [token, fetchNotifications, clearAllToasts]);
+  }, [token, fetchNotifications, clearAllToasts, store]);
 
   useEffect(() => {
     if (
@@ -313,17 +203,19 @@ export default function NotificationRuntime({
       retryAttempt = 0;
       clearReconnectTimer();
       startTransition(() => {
-        setSseConnected(true);
-        try {
-          const data = JSON.parse(
-            event.data,
-          ) as INotificationStreamConnectedEvent;
-          if (typeof data?.unreadCount === 'number') {
-            setUnreadCount(data.unreadCount);
+        store.batch(() => {
+          store.setSseConnected(true);
+          try {
+            const data = JSON.parse(
+              event.data,
+            ) as INotificationStreamConnectedEvent;
+            if (typeof data?.unreadCount === 'number') {
+              store.setUnreadCount(data.unreadCount);
+            }
+          } catch {
+            // Ignore malformed connected frame
           }
-        } catch {
-          // Ignore malformed connected frame
-        }
+        });
       });
 
       if (hasConnectedOnce) {
@@ -343,42 +235,47 @@ export default function NotificationRuntime({
         const payload = JSON.parse(event.data) as INotificationStreamEvent;
         if (!payload || !payload.kind) return;
 
-        if (typeof payload.unreadCount === 'number') {
-          setUnreadCount(payload.unreadCount);
-        }
+        store.batch(() => {
+          if (typeof payload.unreadCount === 'number') {
+            store.setUnreadCount(payload.unreadCount);
+          }
 
-        switch (payload.kind) {
-          case 'notification_created': {
-            if (!payload.notification) return;
-            const created = payload.notification;
-            setNotifications((prev) => {
-              const filtered = prev.filter((item) => item.id !== created.id);
-              return [created, ...filtered].slice(0, MAX_STORED_NOTIFICATIONS);
-            });
-            pushToast(created);
-            break;
-          }
-          case 'notification_read': {
-            if (payload.notificationId) {
-              const targetId = payload.notificationId;
-              setNotifications((prev) =>
-                prev.map((item) =>
-                  item.id === targetId ? { ...item, isRead: true } : item,
-                ),
-              );
+          switch (payload.kind) {
+            case 'notification_created': {
+              if (!payload.notification) return;
+              const created = payload.notification;
+              store.setNotifications((prev) => {
+                const filtered = prev.filter((item) => item.id !== created.id);
+                return [created, ...filtered].slice(
+                  0,
+                  MAX_STORED_NOTIFICATIONS,
+                );
+              });
+              pushToast(created);
+              break;
             }
-            break;
+            case 'notification_read': {
+              if (payload.notificationId) {
+                const targetId = payload.notificationId;
+                store.setNotifications((prev) =>
+                  prev.map((item) =>
+                    item.id === targetId ? { ...item, isRead: true } : item,
+                  ),
+                );
+              }
+              break;
+            }
+            case 'notifications_read_all': {
+              store.setNotifications((prev) =>
+                prev.map((item) => ({ ...item, isRead: true })),
+              );
+              store.setUnreadCount(0);
+              break;
+            }
+            default:
+              break;
           }
-          case 'notifications_read_all': {
-            setNotifications((prev) =>
-              prev.map((item) => ({ ...item, isRead: true })),
-            );
-            setUnreadCount(0);
-            break;
-          }
-          default:
-            break;
-        }
+        });
       } catch {
         // Ignore malformed SSE frames gracefully
       }
@@ -397,7 +294,7 @@ export default function NotificationRuntime({
         es = null;
       }
       startTransition(() => {
-        setSseConnected(false);
+        store.setSseConnected(false);
       });
     };
 
@@ -493,22 +390,24 @@ export default function NotificationRuntime({
       window.removeEventListener('beforeunload', handlePageUnload);
       window.removeEventListener('pageshow', handlePageShow);
     };
-  }, [token, fetchNotifications, pushToast]);
+  }, [token, fetchNotifications, pushToast, store]);
 
   const openNotification = useCallback(
     async (item: INotificationItem) => {
       dismissToast(item.id);
 
       if (!item.isRead) {
-        setNotifications((prev) =>
-          prev.map((n) => (n.id === item.id ? { ...n, isRead: true } : n)),
-        );
-        setUnreadCount((prev) => Math.max(0, prev - 1));
+        store.batch(() => {
+          store.setNotifications((prev) =>
+            prev.map((n) => (n.id === item.id ? { ...n, isRead: true } : n)),
+          );
+          store.setUnreadCount((prev) => Math.max(0, prev - 1));
+        });
 
         try {
           const res = await markNotificationReadRequest(item.id);
           if (typeof res?.unreadCount === 'number') {
-            setUnreadCount(res.unreadCount);
+            store.setUnreadCount(res.unreadCount);
           }
         } catch {
           // Keep navigation responsive even if mark-read fails transiently
@@ -541,68 +440,60 @@ export default function NotificationRuntime({
         void router.navigate({ href: targetUrl });
       }
     },
-    [dismissToast, router],
+    [dismissToast, router, store],
   );
 
   const markAllRead = useCallback(async () => {
-    if (isMarkingAllRef.current || unreadCountRef.current === 0) return;
-    setIsMarkingAll(true);
+    const snap = store.getStateSnapshot();
+    if (isMarkingAllRef.current || snap.unreadCount === 0) return;
+    isMarkingAllRef.current = true;
+    store.setIsMarkingAll(true);
 
-    const prevNotifications = notificationsRef.current;
-    const prevUnread = unreadCountRef.current;
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-    setUnreadCount(0);
+    const prevNotifications = snap.notifications;
+    const prevUnread = snap.unreadCount;
+    store.batch(() => {
+      store.setNotifications((prev) =>
+        prev.map((n) => ({ ...n, isRead: true })),
+      );
+      store.setUnreadCount(0);
+    });
 
     try {
       const res = await markAllNotificationsReadRequest();
-      setUnreadCount(
+      store.setUnreadCount(
         typeof res?.unreadCount === 'number' ? res.unreadCount : 0,
       );
     } catch {
-      setNotifications(prevNotifications);
-      setUnreadCount(prevUnread);
+      store.batch(() => {
+        store.setNotifications(prevNotifications);
+        store.setUnreadCount(prevUnread);
+      });
     } finally {
-      setIsMarkingAll(false);
+      isMarkingAllRef.current = false;
+      store.setIsMarkingAll(false);
     }
-  }, []);
-
-  const value = useMemo<INotificationContextValue>(
-    () => ({
-      mounted,
-      isAuthenticated,
-      notifications,
-      unreadCount,
-      isLoading,
-      isMarkingAll,
-      sseConnected,
-      fetchNotifications,
-      openNotification,
-      markAllRead,
-    }),
-    [
-      mounted,
-      isAuthenticated,
-      notifications,
-      unreadCount,
-      isLoading,
-      isMarkingAll,
-      sseConnected,
-      fetchNotifications,
-      openNotification,
-      markAllRead,
-    ],
-  );
+  }, [store]);
 
   useEffect(() => {
-    onBridge(value);
-  }, [value, onBridge]);
+    store.setActions({
+      fetchNotifications,
+      openNotification,
+      markAllRead,
+    });
+  }, [store, fetchNotifications, openNotification, markAllRead]);
+
+  if (toasts.length === 0) {
+    return null;
+  }
 
   return (
-    <NotificationToastStack
-      mounted={mounted}
-      toasts={toasts}
-      onOpen={openNotification}
-      onDismiss={dismissToast}
-    />
+    <Suspense fallback={null}>
+      <LazyNotificationToastStack
+        mounted={mounted}
+        toasts={toasts}
+        onOpen={openNotification}
+        onDismiss={dismissToast}
+      />
+    </Suspense>
   );
 }

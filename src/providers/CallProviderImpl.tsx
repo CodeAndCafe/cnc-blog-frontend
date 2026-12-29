@@ -1,7 +1,14 @@
 'use client';
 
 import type { Room } from 'livekit-client';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 
 import { callRingtone } from '@/lib/call-ringtone';
 import { useTranslation } from '@/lib/i18n/engine';
@@ -13,13 +20,10 @@ import {
   type CallRetryTarget,
   type CallRuntimeProps,
   type ICallActionsContextValue,
-  type ICallDirectoryContextValue,
-  type ICallSessionContextValue,
   type LiveKitModule,
   NOTICE_AUTO_DISMISS_MS,
 } from './call/types';
 import { useCallSessionActions } from './call/useCallSessionActions';
-import { useCallSignaling } from './call/useCallSignaling';
 import { useIncomingCallAlerts } from './call/useIncomingCallAlerts';
 import { useLiveKitRoom } from './call/useLiveKitRoom';
 
@@ -34,28 +38,16 @@ export type {
 } from './call/types';
 
 export default function CallRuntime({
-  onDirectory,
-  onSession,
-  onActions,
+  store,
+  dismissedIncomingIdsRef,
+  refreshActiveCallsRef,
 }: CallRuntimeProps) {
   const { t } = useTranslation();
   const tRef = useRef(t);
   tRef.current = t;
 
-  const { mounted, isAuthenticated, currentUserId, sessionVersion } =
-    useChatMeta();
-  const { getConversations, subscribeCallEvents, subscribeCallResync } =
-    useChatActions();
-
-  const [activeCallsByConversation, setActiveCallsByConversation] = useState<
-    Record<string, IChatCall>
-  >({});
-  const [incomingCall, setIncomingCall] = useState<IChatCall | null>(null);
-  const [activeSession, setActiveSession] = useState<IActiveCallSession | null>(
-    null,
-  );
-  const [isBusyStarting, setIsBusyStarting] = useState(false);
-  const [callNotice, setCallNotice] = useState<string | null>(null);
+  const { isAuthenticated, currentUserId } = useChatMeta();
+  const { getConversations } = useChatActions();
 
   const currentUserIdRef = useRef(currentUserId);
   currentUserIdRef.current = currentUserId;
@@ -64,10 +56,60 @@ export default function CallRuntime({
   const getConversationsRef = useRef(getConversations);
   getConversationsRef.current = getConversations;
 
-  const activeSessionRef = useRef<IActiveCallSession | null>(null);
-  activeSessionRef.current = activeSession;
-  const incomingCallRef = useRef<IChatCall | null>(null);
+  const activeSessionRef = useRef<IActiveCallSession | null>(
+    store.getSessionSnapshot().activeSession,
+  );
+  const incomingCallRef = useRef<IChatCall | null>(
+    store.getDirectorySnapshot().incomingCall,
+  );
+
+  // Keep refs synchronized with external store updates driven by CallSignalingBridge
+  const subscribeDirectory = useCallback(
+    (onChange: () => void) => store.subscribe('directory', onChange),
+    [store],
+  );
+  const incomingCall = useSyncExternalStore(
+    subscribeDirectory,
+    () => store.getDirectorySnapshot().incomingCall,
+    () => null,
+  );
   incomingCallRef.current = incomingCall;
+
+  const subscribeSession = useCallback(
+    (onChange: () => void) => store.subscribe('session', onChange),
+    [store],
+  );
+  const activeCallIdForUnload = useSyncExternalStore(
+    subscribeSession,
+    () => {
+      const s = store.getSessionSnapshot().activeSession;
+      activeSessionRef.current = s;
+      return s && s.phase !== 'error' ? s.call.id : null;
+    },
+    () => null,
+  );
+
+  const setActiveSession = useCallback(
+    (action: SetStateAction<IActiveCallSession | null>) => {
+      store.setActiveSession((prev) => {
+        const next = typeof action === 'function' ? action(prev) : action;
+        activeSessionRef.current = next;
+        return next;
+      });
+    },
+    [store],
+  );
+
+  const setIncomingCall = useCallback(
+    (action: SetStateAction<IChatCall | null>) => {
+      store.setIncomingCall((prev) => {
+        const next = typeof action === 'function' ? action(prev) : action;
+        incomingCallRef.current = next;
+        return next;
+      });
+    },
+    [store],
+  );
 
   const roomRef = useRef<Room | null>(null);
   const livekitModRef = useRef<LiveKitModule | null>(null);
@@ -76,29 +118,36 @@ export default function CallRuntime({
   const intentionalDisconnectRef = useRef(false);
   const cameraFallbackInFlightRef = useRef(false);
   const leavingCallIdsRef = useRef<Set<string>>(new Set());
-  const dismissedIncomingIdsRef = useRef<Set<string>>(new Set());
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastRetryTargetRef = useRef<CallRetryTarget | null>(null);
 
-  const showCallNotice = useCallback((message: string) => {
-    if (!message) return;
-    if (noticeTimerRef.current) {
-      clearTimeout(noticeTimerRef.current);
-    }
-    setCallNotice(message);
-    noticeTimerRef.current = setTimeout(() => {
-      setCallNotice(null);
-      noticeTimerRef.current = null;
-    }, NOTICE_AUTO_DISMISS_MS);
-  }, []);
+  const showCallNotice = useCallback(
+    (message: string) => {
+      if (!message) return;
+      if (noticeTimerRef.current) {
+        clearTimeout(noticeTimerRef.current);
+      }
+      store.setCallNotice(message);
+      noticeTimerRef.current = setTimeout(() => {
+        store.setCallNotice(null);
+        noticeTimerRef.current = null;
+      }, NOTICE_AUTO_DISMISS_MS);
+    },
+    [store],
+  );
 
   const clearCallNotice = useCallback(() => {
     if (noticeTimerRef.current) {
       clearTimeout(noticeTimerRef.current);
       noticeTimerRef.current = null;
     }
-    setCallNotice(null);
-  }, []);
+    store.setCallNotice(null);
+  }, [store]);
+
+  const refreshActiveCalls = useCallback(
+    () => refreshActiveCallsRef.current(),
+    [refreshActiveCallsRef],
+  );
 
   const {
     disconnectCurrentRoom,
@@ -121,7 +170,7 @@ export default function CallRuntime({
     cameraFallbackInFlightRef,
     leavingCallIdsRef,
     lastRetryTargetRef,
-    setActiveCallsByConversation,
+    setActiveCallsByConversation: store.setActiveCallsByConversation,
     setIncomingCall,
     setActiveSession,
     showCallNotice,
@@ -151,10 +200,10 @@ export default function CallRuntime({
     leavingCallIdsRef,
     dismissedIncomingIdsRef,
     lastRetryTargetRef,
-    setActiveCallsByConversation,
+    setActiveCallsByConversation: store.setActiveCallsByConversation,
     setIncomingCall,
     setActiveSession,
-    setIsBusyStarting,
+    setIsBusyStarting: store.setIsBusyStarting,
     disconnectCurrentRoom,
     syncRoomToState,
     connectWithTokenResponse,
@@ -162,27 +211,26 @@ export default function CallRuntime({
     clearCallNotice,
   });
 
-  const { refreshActiveCalls } = useCallSignaling({
-    mounted,
-    isAuthenticated,
-    sessionVersion,
-    subscribeCallEvents,
-    subscribeCallResync,
-    tRef,
-    currentUserIdRef,
-    isAuthenticatedRef,
-    activeSessionRef,
-    incomingCallRef,
-    connectAttemptRef,
-    dismissedIncomingIdsRef,
-    setActiveCallsByConversation,
-    setIncomingCall,
-    setActiveSession,
-    setIsBusyStarting,
-    setCallNotice,
-    disconnectCurrentRoom,
-    showCallNotice,
-  });
+  // Handle remote call_ended notifications from CallSignalingBridge cleanly
+  useEffect(() => {
+    store.setActiveCallEndedHandler((call) => {
+      connectAttemptRef.current += 1;
+      callRingtone.stop();
+      void disconnectCurrentRoom();
+      setActiveSession(null);
+
+      if (call.status === 'declined' || call.endReason === 'declined') {
+        showCallNotice(tRef.current('call.callDeclinedNotice'));
+      } else if (call.status === 'missed' || call.endReason === 'timeout') {
+        showCallNotice(tRef.current('call.callNoAnswerNotice'));
+      } else {
+        showCallNotice(tRef.current('call.callEndedNotice'));
+      }
+    });
+    return () => {
+      store.setActiveCallEndedHandler(null);
+    };
+  }, [disconnectCurrentRoom, setActiveSession, showCallNotice, store]);
 
   useIncomingCallAlerts({
     incomingCall,
@@ -190,16 +238,11 @@ export default function CallRuntime({
     dismissedIncomingIdsRef,
     tRef,
     setIncomingCall,
-    setActiveCallsByConversation,
+    setActiveCallsByConversation: store.setActiveCallsByConversation,
     refreshActiveCalls,
   });
 
   // Keepalive POST /leave + LiveKit disconnect on pagehide
-  const activeCallIdForUnload =
-    activeSession && activeSession.phase !== 'error'
-      ? activeSession.call.id
-      : null;
-
   useEffect(() => {
     if (!activeCallIdForUnload || typeof window === 'undefined') return;
 
@@ -235,34 +278,6 @@ export default function CallRuntime({
       void disconnectCurrentRoom();
     };
   }, [disconnectCurrentRoom]);
-
-  const directoryValue = useMemo<ICallDirectoryContextValue>(
-    () => ({
-      activeCallsByConversation,
-      incomingCall,
-      activeSessionCallId: activeSession?.call.id ?? null,
-      activeSessionConversationId: activeSession?.call.conversationId ?? null,
-      activeSessionMinimized: Boolean(activeSession?.minimized),
-      isBusyStarting,
-      callNotice,
-    }),
-    [
-      activeCallsByConversation,
-      incomingCall,
-      activeSession?.call.id,
-      activeSession?.call.conversationId,
-      activeSession?.minimized,
-      isBusyStarting,
-      callNotice,
-    ],
-  );
-
-  const sessionValue = useMemo<ICallSessionContextValue>(
-    () => ({
-      activeSession,
-    }),
-    [activeSession],
-  );
 
   const actionsValue = useMemo<ICallActionsContextValue>(
     () => ({
@@ -310,16 +325,8 @@ export default function CallRuntime({
   );
 
   useEffect(() => {
-    onDirectory(directoryValue);
-  }, [directoryValue, onDirectory]);
-
-  useEffect(() => {
-    onSession(sessionValue);
-  }, [sessionValue, onSession]);
-
-  useEffect(() => {
-    onActions(actionsValue);
-  }, [actionsValue, onActions]);
+    store.setActions(actionsValue);
+  }, [store, actionsValue]);
 
   return null;
 }

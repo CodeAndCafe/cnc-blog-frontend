@@ -84,6 +84,12 @@ export function mountArch3DViewport(
   ).matches;
   let isVisible = true;
   let rafId = 0;
+  let frameTimerId: number | null = null;
+  let scrollResumeTimerId: number | null = null;
+  const isLowPower =
+    typeof navigator !== 'undefined' &&
+    typeof navigator.hardwareConcurrency === 'number' &&
+    navigator.hardwareConcurrency <= 4;
   let width = 600;
   let height = 440;
   let dpr = 1;
@@ -528,22 +534,34 @@ export function mountArch3DViewport(
   };
 
   const tick = (now: number) => {
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+    rafId = 0;
+    if (scrollResumeTimerId !== null || !isVisible || document.hidden) {
+      return;
+    }
+    const dt = Math.min(0.06, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
     drawFrame(dt, !reducedMotion);
     if (!reducedMotion && isVisible && !document.hidden) {
-      rafId = window.requestAnimationFrame(tick);
-    } else {
-      rafId = 0;
+      if (width < 768 || isLowPower) {
+        frameTimerId = window.setTimeout(() => {
+          frameTimerId = null;
+          if (!reducedMotion && isVisible && !document.hidden && scrollResumeTimerId === null) {
+            rafId = window.requestAnimationFrame(tick);
+          }
+        }, 36);
+      } else {
+        rafId = window.requestAnimationFrame(tick);
+      }
     }
   };
 
   const startLoop = () => {
+    if (scrollResumeTimerId !== null) return;
     if (reducedMotion) {
       drawFrame(0.016, false);
       return;
     }
-    if (!rafId && isVisible && !document.hidden) {
+    if (!rafId && frameTimerId === null && isVisible && !document.hidden) {
       lastTs = performance.now();
       rafId = window.requestAnimationFrame(tick);
     }
@@ -553,6 +571,10 @@ export function mountArch3DViewport(
     if (rafId) {
       window.cancelAnimationFrame(rafId);
       rafId = 0;
+    }
+    if (frameTimerId !== null) {
+      window.clearTimeout(frameTimerId);
+      frameTimerId = null;
     }
   };
 
@@ -628,8 +650,22 @@ export function mountArch3DViewport(
     if (document.hidden) stopLoop();
     else startLoop();
   };
+  const onScrollPause = () => {
+    invalidateCanvasRect();
+    stopLoop();
+    if (scrollResumeTimerId !== null) {
+      window.clearTimeout(scrollResumeTimerId);
+    }
+    scrollResumeTimerId = window.setTimeout(() => {
+      scrollResumeTimerId = null;
+      if (isVisible && !document.hidden) {
+        startLoop();
+      }
+    }, 140);
+  };
+
   document.addEventListener('visibilitychange', onVisibility);
-  window.addEventListener('scroll', invalidateCanvasRect, { passive: true });
+  window.addEventListener('scroll', onScrollPause, { passive: true });
   window.addEventListener('resize', invalidateCanvasRect, { passive: true });
 
   return () => {
@@ -637,13 +673,17 @@ export function mountArch3DViewport(
     pickRef.current = null;
     canvasRectRef.current = null;
     stopLoop();
+    if (scrollResumeTimerId !== null) {
+      window.clearTimeout(scrollResumeTimerId);
+      scrollResumeTimerId = null;
+    }
     canvas.removeEventListener('webglcontextlost', onContextLost);
     resizeObs?.disconnect();
     interObs?.disconnect();
     themeObs.disconnect();
     motionMq.removeEventListener?.('change', onMotionChange);
     document.removeEventListener('visibilitychange', onVisibility);
-    window.removeEventListener('scroll', invalidateCanvasRect);
+    window.removeEventListener('scroll', onScrollPause);
     window.removeEventListener('resize', invalidateCanvasRect);
     disposeGl();
   };

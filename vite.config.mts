@@ -1,8 +1,9 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import viteReact from '@vitejs/plugin-react';
 import { nitro } from 'nitro/vite';
+import fs from 'node:fs';
+import path from 'node:path';
+import postcss from 'postcss';
 import { type Plugin, defineConfig } from 'vite';
 
 const VIRTUAL_I18N_CORE_VI = 'virtual:i18n-core-vi';
@@ -14,12 +15,26 @@ const RESOLVED_I18N_MOBILE_APP_VI = `\0${VIRTUAL_I18N_MOBILE_APP_VI}`;
 const VIRTUAL_I18N_SSR_RESOURCES = 'virtual:i18n-ssr-resources';
 const RESOLVED_I18N_SSR_RESOURCES = `\0${VIRTUAL_I18N_SSR_RESOURCES}`;
 
+const VIRTUAL_ABOUT_SSR_COPY = 'virtual:about-ssr-copy';
+const RESOLVED_ABOUT_SSR_COPY = `\0${VIRTUAL_ABOUT_SSR_COPY}`;
+
 const VIRTUAL_THEME_PRESET_BOOT_MAP = 'virtual:theme-preset-boot-map';
 const RESOLVED_THEME_PRESET_BOOT_MAP = `\0${VIRTUAL_THEME_PRESET_BOOT_MAP}`;
 
-// 2 paint-critical first-frame tokens cover canvas & ink across the 13 non-default
-// presets in ~480 B; returning visitors apply all 27 tokens from localStorage.cncThemeBootCache.
-const THEME_PRESET_BOOT_KEYS = ['--color-01', '--color-11'] as const;
+const RESOLVED_SSR_CLIENT_ONLY_STUB = '\0cnc-ssr-client-only-stub';
+const SSR_CLIENT_ONLY_PACKAGES = new Set(['livekit-client', 'react-quill']);
+
+// 6 paint-critical first-frame tokens cover canvas, ink, Tailwind bg/fg, and card
+// surfaces across all 13 non-default presets; returning visitors apply all 31
+// tokens from localStorage.cncThemeBootCache.
+const THEME_PRESET_BOOT_KEYS = [
+  '--color-01',
+  '--color-11',
+  '--background',
+  '--foreground',
+  '--surface-card',
+  '--card',
+] as const;
 
 function readCssWithImports(
   entryPath: string,
@@ -71,11 +86,9 @@ function extractThemePresetBootMap(cssText: string): {
   for (const [id, modes] of Object.entries(parsed)) {
     if (id === 'apple-glass') continue;
     presets[id] = [
-      modes.light['--color-01'] || '',
-      modes.light['--color-11'] || '',
-      modes.dark['--color-01'] || '',
-      modes.dark['--color-11'] || '',
-    ].join(',');
+      ...THEME_PRESET_BOOT_KEYS.map((key) => modes.light[key] || ''),
+      ...THEME_PRESET_BOOT_KEYS.map((key) => modes.dark[key] || ''),
+    ].join('|');
   }
 
   return {
@@ -158,16 +171,29 @@ function cncPerfVirtualModulesPlugin(): Plugin {
 
   return {
     name: 'cnc-perf-virtual-modules',
-    resolveId(id) {
+    resolveId(id, _importer, options) {
       if (id === VIRTUAL_I18N_CORE_VI) return RESOLVED_I18N_CORE_VI;
       if (id === VIRTUAL_I18N_MOBILE_APP_VI) return RESOLVED_I18N_MOBILE_APP_VI;
       if (id === VIRTUAL_I18N_SSR_RESOURCES) return RESOLVED_I18N_SSR_RESOURCES;
+      if (id === VIRTUAL_ABOUT_SSR_COPY) return RESOLVED_ABOUT_SSR_COPY;
       if (id === VIRTUAL_THEME_PRESET_BOOT_MAP)
         return RESOLVED_THEME_PRESET_BOOT_MAP;
+
+      const isSsr =
+        this.environment?.name === 'ssr' ||
+        this.environment?.name === 'nitro' ||
+        Boolean(options?.ssr);
+      if (isSsr && SSR_CLIENT_ONLY_PACKAGES.has(id)) {
+        return RESOLVED_SSR_CLIENT_ONLY_STUB;
+      }
       return null;
     },
     load(id, options) {
       const isSsr = this.environment?.name === 'ssr' || Boolean(options?.ssr);
+
+      if (id === RESOLVED_SSR_CLIENT_ONLY_STUB) {
+        return 'export default function ClientOnlyStub() { return null; }\n';
+      }
 
       if (id === RESOLVED_I18N_CORE_VI) {
         this.addWatchFile(viLocalePath);
@@ -198,6 +224,18 @@ function cncPerfVirtualModulesPlugin(): Plugin {
         return 'export default {};\n';
       }
 
+      if (id === RESOLVED_ABOUT_SSR_COPY) {
+        if (isSsr) {
+          return [
+            "import { ABOUT_COPY_EN } from '/src/lib/about/team/copy-en.ts';",
+            "import { ABOUT_COPY_JA } from '/src/lib/about/team/copy-ja.ts';",
+            "import { ABOUT_COPY_VI } from '/src/lib/about/team/copy-vi.ts';",
+            'export default { vi: ABOUT_COPY_VI, en: ABOUT_COPY_EN, ja: ABOUT_COPY_JA };',
+          ].join('\n');
+        }
+        return 'export default {};\n';
+      }
+
       if (id === RESOLVED_THEME_PRESET_BOOT_MAP) {
         if (isSsr) {
           const cssText = readCssWithImports(tokensPresetsPath, (p) =>
@@ -214,44 +252,276 @@ function cncPerfVirtualModulesPlugin(): Plugin {
   };
 }
 
+function cssRuleSignature(rule: postcss.Rule): string {
+  let ctx = '';
+  let parent = rule.parent;
+  while (parent && parent.type !== 'root') {
+    if (parent.type === 'atrule') {
+      ctx = `@${parent.name} ${parent.params}|${ctx}`;
+    }
+    parent = parent.parent;
+  }
+  const decls: string[] = [];
+  rule.each((node) => {
+    if (node.type === 'decl') {
+      decls.push(`${node.prop}:${node.value}${node.important ? '!' : ''}`);
+    }
+  });
+  return `${ctx}${rule.selector}=>${decls.join(';')}`;
+}
+
+function dedupeRoutesExtraCss(appCss: string, extraCss: string): string {
+  const appRoot = postcss.parse(appCss);
+  const extraRoot = postcss.parse(extraCss);
+
+  const appRules = new Set<string>();
+  appRoot.walkRules((rule) => {
+    appRules.add(cssRuleSignature(rule));
+  });
+
+  const appKeyframes = new Set<string>();
+  appRoot.walkAtRules('keyframes', (atRule) => {
+    appKeyframes.add(`${atRule.params}=>${atRule.toString()}`);
+  });
+
+  // Track CSS properties modified by unique (non-duplicate) top-level rules
+  // in routes-extra.css so we never remove a duplicate @media rule whose
+  // property would otherwise be shadowed by a later top-level rule.
+  const uniqueExtraTopProps = new Set<string>();
+  extraRoot.walkRules((rule) => {
+    if (rule.parent?.type === 'root' && !appRules.has(cssRuleSignature(rule))) {
+      rule.walkDecls((decl) => {
+        uniqueExtraTopProps.add(decl.prop);
+      });
+    }
+  });
+
+  extraRoot.walkAtRules('keyframes', (atRule) => {
+    if (appKeyframes.has(`${atRule.params}=>${atRule.toString()}`)) {
+      atRule.remove();
+    }
+  });
+
+  extraRoot.walkRules((rule) => {
+    const sig = cssRuleSignature(rule);
+    if (!appRules.has(sig)) {
+      return;
+    }
+
+    if (rule.parent?.type === 'atrule' && rule.parent.name === 'media') {
+      let hasPropConflict = false;
+      rule.walkDecls((decl) => {
+        if (uniqueExtraTopProps.has(decl.prop)) {
+          hasPropConflict = true;
+        }
+      });
+      if (hasPropConflict) {
+        return;
+      }
+    }
+
+    rule.remove();
+  });
+
+  // Remove any @media / @supports wrappers emptied by deduplication
+  extraRoot.walkAtRules((atRule) => {
+    if (
+      (atRule.name === 'media' || atRule.name === 'supports') &&
+      (!atRule.nodes || atRule.nodes.length === 0)
+    ) {
+      atRule.remove();
+    }
+  });
+
+  return extraRoot.toString();
+}
+
+function cncDedupeRoutesExtraCssPlugin(): Plugin {
+  return {
+    name: 'cnc-dedupe-routes-extra-css',
+    apply: 'build',
+    enforce: 'post',
+    writeBundle(outputOptions) {
+      if (this.environment?.name && this.environment.name !== 'client') {
+        return;
+      }
+      const outDir = outputOptions.dir;
+      if (!outDir || !fs.existsSync(outDir)) {
+        return;
+      }
+      const assetsDir = path.join(outDir, 'assets');
+      const scanDir = fs.existsSync(assetsDir) ? assetsDir : outDir;
+      const files = fs.readdirSync(scanDir);
+      const appFile = files.find((f) => /^app-[^/\\]+\.css$/.test(f));
+      const extraFiles = files.filter((f) =>
+        /^routes-extra-[^/\\]+\.css$/.test(f),
+      );
+      if (!appFile || extraFiles.length === 0) {
+        return;
+      }
+
+      const appCss = fs.readFileSync(path.join(scanDir, appFile), 'utf8');
+      for (const extraFile of extraFiles) {
+        const extraPath = path.join(scanDir, extraFile);
+        const extraCss = fs.readFileSync(extraPath, 'utf8');
+        const deduped = dedupeRoutesExtraCss(appCss, extraCss);
+        if (deduped.length < extraCss.length) {
+          fs.writeFileSync(extraPath, deduped, 'utf8');
+        }
+      }
+    },
+  };
+}
+
+function cncSsrClientOnlyStubPlugin(): Plugin {
+  return {
+    name: 'cnc-ssr-client-only-stub',
+    enforce: 'pre',
+    resolveId(id, _importer, options) {
+      const isSsr =
+        this.environment?.name === 'ssr' ||
+        this.environment?.name === 'nitro' ||
+        Boolean(options?.ssr);
+      if (isSsr && SSR_CLIENT_ONLY_PACKAGES.has(id)) {
+        return RESOLVED_SSR_CLIENT_ONLY_STUB;
+      }
+      return null;
+    },
+    load(id) {
+      if (id === RESOLVED_SSR_CLIENT_ONLY_STUB) {
+        return 'export default function ClientOnlyStub() { return null; }\n';
+      }
+      return null;
+    },
+  };
+}
+
+function nitroClientOnlyStubPlugin() {
+  return {
+    name: 'cnc-nitro-client-only-stub',
+    enforce: 'pre' as const,
+    resolveId(id: string) {
+      if (SSR_CLIENT_ONLY_PACKAGES.has(id)) {
+        return RESOLVED_SSR_CLIENT_ONLY_STUB;
+      }
+      return null;
+    },
+    load(id: string) {
+      if (id === RESOLVED_SSR_CLIENT_ONLY_STUB) {
+        return 'export default function ClientOnlyStub() { return null; }\n';
+      }
+      return null;
+    },
+  };
+}
+
+function pruneNitroServerNodeModules(serverDir: string): void {
+  const nmDir = path.join(serverDir, 'node_modules');
+  if (!fs.existsSync(nmDir)) {
+    return;
+  }
+
+  const removeIfExists = (targetPath: string) => {
+    if (fs.existsSync(targetPath)) {
+      fs.rmSync(targetPath, { recursive: true, force: true });
+    }
+  };
+
+  // HarfBuzz test fonts, examples, logo, and unused subsetter (~2.0 MB)
+  const hbDir = path.join(nmDir, 'harfbuzzjs');
+  if (fs.existsSync(hbDir)) {
+    removeIfExists(path.join(hbDir, 'test'));
+    removeIfExists(path.join(hbDir, 'examples'));
+    removeIfExists(path.join(hbDir, 'logo.png'));
+    removeIfExists(path.join(hbDir, 'hb-subset.wasm'));
+    removeIfExists(path.join(hbDir, 'hb-subset.symbols'));
+    removeIfExists(path.join(hbDir, 'hb.symbols'));
+    removeIfExists(path.join(hbDir, 'Makefile'));
+    removeIfExists(path.join(hbDir, 'config-override.h'));
+    removeIfExists(path.join(hbDir, 'config-override-subset.h'));
+    removeIfExists(path.join(hbDir, 'em.runtime'));
+  }
+
+  // Satori standalone bundles (only dist/index.* + yoga.wasm are imported)
+  const satoriDistDir = path.join(nmDir, 'satori', 'dist');
+  if (fs.existsSync(satoriDistDir)) {
+    for (const file of fs.readdirSync(satoriDistDir)) {
+      if (file.startsWith('standalone.')) {
+        removeIfExists(path.join(satoriDistDir, file));
+      }
+    }
+  }
+
+  // Strip dead sourcemaps, TypeScript declarations, docs, and legal txt files
+  const walkPrune = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walkPrune(fullPath);
+        try {
+          if (fs.readdirSync(fullPath).length === 0) {
+            fs.rmdirSync(fullPath);
+          }
+        } catch {
+          // Ignore non-empty dir cleanup races
+        }
+        continue;
+      }
+      if (
+        entry.name.endsWith('.map') ||
+        entry.name.endsWith('.d.ts') ||
+        entry.name.endsWith('.d.cts') ||
+        entry.name.endsWith('.d.mts') ||
+        entry.name.endsWith('.LEGAL.txt') ||
+        /^README(?:\.md)?$/i.test(entry.name)
+      ) {
+        fs.unlinkSync(fullPath);
+      }
+    }
+  };
+
+  walkPrune(nmDir);
+}
+
+const STATIC_ROOT_CACHE_HEADERS = {
+  'Cache-Control': 'public, max-age=2592000, stale-while-revalidate=31536000',
+  'X-Content-Type-Options': 'nosniff',
+};
+
+const IMMUTABLE_ASSET_HEADERS = {
+  'Cache-Control': 'public, max-age=31536000, immutable',
+  'X-Content-Type-Options': 'nosniff',
+};
+
 export default defineConfig({
   plugins: [
+    cncSsrClientOnlyStubPlugin(),
     cncPerfVirtualModulesPlugin(),
+    cncDedupeRoutesExtraCssPlugin(),
     tanstackStart(),
     viteReact(),
     nitro({
       preset: 'node-server',
-      traceDeps: [
-        'satori*',
-        'harfbuzzjs*',
-        '@resvg/resvg-wasm*',
-        '@fontsource/inter*',
-      ],
+      compressPublicAssets: {
+        gzip: true,
+        brotli: true,
+      },
+      buildPlugins: [nitroClientOnlyStubPlugin()],
+      traceDeps: ['satori*', 'harfbuzzjs*', '@resvg/resvg-wasm*'],
+      hooks: {
+        compiled(nitroInstance) {
+          pruneNitroServerNodeModules(nitroInstance.options.output.serverDir);
+        },
+      },
       routeRules: {
-        '/assets/**': {
-          headers: {
-            'Cache-Control': 'public, max-age=31536000, immutable',
-            'X-Content-Type-Options': 'nosniff',
-          },
-        },
-        '/brand/**': {
-          headers: {
-            'Cache-Control': 'public, max-age=31536000, immutable',
-            'X-Content-Type-Options': 'nosniff',
-          },
-        },
-        '/icons/**': {
-          headers: {
-            'Cache-Control': 'public, max-age=31536000, immutable',
-            'X-Content-Type-Options': 'nosniff',
-          },
-        },
-        '/s.svg': {
-          headers: {
-            'Cache-Control': 'public, max-age=31536000, immutable',
-            'X-Content-Type-Options': 'nosniff',
-          },
-        },
+        '/assets/**': { headers: IMMUTABLE_ASSET_HEADERS },
+        '/brand/**': { headers: IMMUTABLE_ASSET_HEADERS },
+        '/icons/**': { headers: IMMUTABLE_ASSET_HEADERS },
+        '/s.svg': { headers: IMMUTABLE_ASSET_HEADERS },
+        '/icon.png': { headers: STATIC_ROOT_CACHE_HEADERS },
+        '/apple-icon.png': { headers: STATIC_ROOT_CACHE_HEADERS },
+        '/favicon.ico': { headers: STATIC_ROOT_CACHE_HEADERS },
+        '/images/**': { headers: STATIC_ROOT_CACHE_HEADERS },
       },
     }),
   ],
@@ -259,20 +529,16 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   ssr: {
-    external: [
-      'satori',
-      'harfbuzzjs',
-      '@resvg/resvg-wasm',
-      '@fontsource/inter',
-    ],
+    external: ['satori', 'harfbuzzjs', '@resvg/resvg-wasm'],
   },
   environments: {
     client: {
       build: {
-        sourcemap: true,
+        sourcemap: false,
         rolldownOptions: {
           output: {
             codeSplitting: {
+              minSize: 8000,
               groups: [
                 {
                   name: 'vendor-react',
@@ -284,6 +550,12 @@ export default defineConfig({
                   name: 'vendor-tanstack',
                   test: /[\\/]node_modules[\\/](@tanstack[\\/](router-core|react-router|start-client-core|history|store|react-store)|seroval|seroval-plugins|cookie-es)[\\/]/,
                   priority: 25,
+                  includeDependenciesRecursively: false,
+                },
+                {
+                  name: 'vendor-icons',
+                  test: /[\\/]node_modules[\\/]lucide-react[\\/]/,
+                  priority: 20,
                   includeDependenciesRecursively: false,
                 },
                 {

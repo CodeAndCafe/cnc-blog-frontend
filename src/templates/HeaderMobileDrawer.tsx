@@ -8,10 +8,11 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import React from 'react';
+import React, { useRef } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useTranslation } from '@/lib/i18n/engine';
+import { useAccessibleDialog } from '@/hooks/useAccessibleDialog';
 
 import BrandLogo from '@/components/brand/BrandLogo';
 import { ChatUserAvatar } from '@/components/chat/ChatAvatar';
@@ -59,6 +60,14 @@ export default function HeaderMobileDrawer({
   onLogout,
 }: HeaderMobileDrawerProps) {
   const { t } = useTranslation();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useAccessibleDialog({
+    open: true,
+    containerRef: dialogRef,
+    onClose,
+    lockScroll: true,
+  });
 
   if (typeof document === 'undefined') {
     return null;
@@ -66,16 +75,18 @@ export default function HeaderMobileDrawer({
 
   return createPortal(
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label="Mobile navigation menu"
-      className="fixed inset-0 z-50 flex h-[100dvh] w-full flex-col items-center overflow-y-auto bg-[var(--color-11)] px-6 py-16 lg:hidden"
+      className="fixed inset-0 z-50 flex h-[100dvh] w-full flex-col items-center overflow-y-auto bg-[var(--color-11)] px-6 py-16 outline-none lg:hidden"
     >
       <button
         type="button"
         aria-label={t('header.closeMenu')}
         onClick={onClose}
-        className="absolute right-4 top-3.5 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--color-01)] transition-colors hover:border-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
+        className="absolute right-4 top-3 inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--color-01)] transition-colors hover:border-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
       >
         <X className="h-5 w-5" aria-hidden="true" />
       </button>

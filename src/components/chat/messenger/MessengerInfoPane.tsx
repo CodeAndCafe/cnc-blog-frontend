@@ -16,9 +16,11 @@ import { useTranslation } from '@/lib/i18n/engine';
 
 import { ChatConversationAvatar } from '@/components/chat/ChatAvatar';
 import {
+  formatDirectPresenceLabel,
   getConversationDisplayTitle,
   getConversationSubtitle,
-} from '@/components/chat/chatHelpers';
+  resolveUserPresence,
+} from '@/components/chat/chatCoreHelpers';
 import {
   AuthenticatedImageTile,
   ChatFileCard,
@@ -28,6 +30,7 @@ import GroupAddMembersPicker from '@/components/chat/GroupAddMembersPicker';
 import GroupAvatarControl from '@/components/chat/GroupAvatarControl';
 import GroupMemberList from '@/components/chat/GroupMemberList';
 
+import { useChatPresence } from '@/providers/ChatProvider';
 import { isChatVideoAttachment } from '@/requests/chat';
 import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
 
@@ -41,8 +44,7 @@ export interface MessengerInfoPaneProps {
   activeConversation: IChatConversation;
   currentUserId: string;
   peerUsername: string;
-  activePeerIsOnline: boolean;
-  activeDirectPresenceLabel: string | null;
+  nowMs: number;
   showAddMembers: boolean;
   onToggleAddMembers: () => void;
   onCloseAddMembers: () => void;
@@ -55,12 +57,11 @@ export interface MessengerInfoPaneProps {
   onOpenLightbox: (index: number) => void;
 }
 
-export default function MessengerInfoPane({
+const MessengerInfoPane = React.memo(function MessengerInfoPane({
   activeConversation,
   currentUserId,
   peerUsername,
-  activePeerIsOnline,
-  activeDirectPresenceLabel,
+  nowMs,
   showAddMembers,
   onToggleAddMembers,
   onCloseAddMembers,
@@ -73,6 +74,17 @@ export default function MessengerInfoPane({
   onOpenLightbox,
 }: MessengerInfoPaneProps) {
   const { t } = useTranslation();
+  const presenceByUserId = useChatPresence();
+  const activePeerPresence =
+    activeConversation.kind === 'direct'
+      ? resolveUserPresence(activeConversation.peerUser, presenceByUserId)
+      : null;
+  const activePeerIsOnline = Boolean(activePeerPresence?.isOnline);
+  const activeDirectPresenceLabel = formatDirectPresenceLabel(
+    activePeerPresence,
+    t,
+    nowMs,
+  );
 
   return (
     <>
@@ -323,4 +335,6 @@ export default function MessengerInfoPane({
       </div>
     </>
   );
-}
+});
+
+export default MessengerInfoPane;

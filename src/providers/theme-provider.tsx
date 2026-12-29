@@ -10,6 +10,7 @@ import React, {
   useState,
 } from 'react';
 
+import { THEME_BOOT_INLINE_PROPS } from '@/lib/theme-boot';
 import type { ThemePresetId } from '@/lib/theme-presets';
 import {
   DEFAULT_THEME_PRESET,
@@ -22,7 +23,10 @@ import {
   msUntilNextLocalMidnight,
 } from '@/lib/winter-season';
 
-import { ensureThemePresetsStylesheet } from '@/styles/stylesheet-loader';
+import {
+  ensureThemePresetsStylesheet,
+  isThemePresetsStylesheetLoaded,
+} from '@/styles/stylesheet-loader';
 
 export type Theme = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
@@ -173,40 +177,6 @@ function syncThemeColorMeta(
   });
 }
 
-const THEME_BOOT_INLINE_PROPS = [
-  '--background',
-  '--foreground',
-  '--card',
-  '--card-foreground',
-  '--primary',
-  '--primary-foreground',
-  '--muted',
-  '--muted-foreground',
-  '--border',
-  '--color-01',
-  '--color-02',
-  '--color-03',
-  '--color-05',
-  '--color-11',
-  '--color-12',
-  '--color-13',
-  '--border-color-01',
-  '--ink-accent',
-  '--ink-muted',
-  '--surface-page',
-  '--surface-card',
-  '--surface-elevated',
-  '--surface-glass',
-  '--surface-accent-soft',
-  '--surface-media-placeholder',
-  '--border-subtle',
-  '--border-strong',
-  '--brand-accent-ink',
-  '--brand-bracket-start',
-  '--brand-bracket-end',
-  '--brand-amp',
-] as const;
-
 function clearThemeBootInlineStyles(root: HTMLElement): void {
   root.style.backgroundColor = '';
   root.style.color = '';
@@ -288,9 +258,11 @@ function applyDocumentTheme(
         if (
           document.documentElement.getAttribute('data-theme-preset') === preset
         ) {
-          clearThemeBootInlineStyles(document.documentElement);
+          if (isThemePresetsStylesheetLoaded()) {
+            clearThemeBootInlineStyles(document.documentElement);
+            saveThemeBootCache(document.documentElement, preset, resolved);
+          }
           finishBootTransitionSuppress(document.documentElement);
-          saveThemeBootCache(document.documentElement, preset, resolved);
         }
       });
     } else {
@@ -318,7 +290,10 @@ function applyDocumentTheme(
   syncThemeColorMeta(resolved, preset);
   if (presetsReadyPromise) {
     void presetsReadyPromise.then(() => {
-      if (document.documentElement.getAttribute('data-theme-preset') === preset) {
+      if (
+        document.documentElement.getAttribute('data-theme-preset') === preset &&
+        isThemePresetsStylesheetLoaded()
+      ) {
         saveThemeBootCache(document.documentElement, preset, resolved);
       }
     });

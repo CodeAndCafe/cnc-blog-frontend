@@ -1,9 +1,7 @@
 'use client';
 
-import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { isOptimisticChatMessageId } from '@/lib/chat-stickers';
 import { useChatKeyboardScroll } from '@/hooks/useChatKeyboardScroll';
 
 import type { ChatComposerHandle } from '@/components/chat/ChatComposer';
@@ -12,14 +10,18 @@ import {
   formatDirectPresenceLabel,
   getGroupPresenceSubtitle,
   resolveUserPresence,
-} from '@/components/chat/chatHelpers';
+} from '@/components/chat/chatCoreHelpers';
 import { useQuoteJumpHighlight } from '@/components/chat/ChatMessageQuote';
 import { useMessageReactionLongPress } from '@/components/chat/ChatMessageReactions';
 import { buildChatReplyPreview } from '@/components/chat/chatQuoteHelpers';
+import { isOptimisticChatMessageId } from '@/components/chat/shared/stickerLite';
+import { useChatFileDrop } from '@/components/chat/shared/useChatFileDrop';
+import { useTemporaryNotice } from '@/components/chat/shared/useTemporaryNotice';
 
 import type {
   ChatDockView,
   IChatActionsContextValue,
+  IChatMessagePagination,
 } from '@/providers/ChatProvider';
 
 import type {
@@ -36,9 +38,12 @@ interface UseDockThreadStateParams {
   activeConversation: IChatConversation | null;
   messagesByConversation: Record<string, IChatMessage[]>;
   loadingMessagesByConversation: Record<string, boolean>;
+  messagePaginationByConversation: Record<string, IChatMessagePagination>;
   presenceByUserId: Record<string, IChatPresenceStatus>;
   nowMs: number;
   loadMessages: IChatActionsContextValue['loadMessages'];
+  loadOlderMessages: IChatActionsContextValue['loadOlderMessages'];
+  loadMessagesAround: IChatActionsContextValue['loadMessagesAround'];
   markRead: IChatActionsContextValue['markRead'];
   showChatNotice: IChatActionsContextValue['showChatNotice'];
   t: ChatTranslateFn;
@@ -52,22 +57,33 @@ export function useDockThreadState({
   activeConversation,
   messagesByConversation,
   loadingMessagesByConversation,
+  messagePaginationByConversation,
   presenceByUserId,
   nowMs,
   loadMessages,
+  loadOlderMessages,
+  loadMessagesAround,
   markRead,
   showChatNotice,
   t,
 }: UseDockThreadStateParams) {
-  // Group info (avatar + member nicknames + add members) panel inside active group thread
   const [showGroupMembers, setShowGroupMembers] = useState(false);
   const [showDockAddMembers, setShowDockAddMembers] = useState(false);
-  const [memberFeedback, setMemberFeedback] = useState('');
-  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
 
   const dockComposerRef = useRef<ChatComposerHandle | null>(null);
-  const dragDepthRef = useRef<number>(0);
-  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const resetKey = `${activeConversationId ?? ''}:${dockView}`;
+
+  const {
+    notice: memberFeedback,
+    setNotice: setMemberFeedback,
+    showNotice: showTempMemberFeedback,
+  } = useTemporaryNotice(resetKey);
+
+  const { isDraggingFiles, dragHandlers } = useChatFileDrop({
+    enabled: Boolean(activeConversation),
+    resetKey,
+    onDropFiles: (files) => dockComposerRef.current?.addFiles(files),
+  });
 
   const {
     activeReactionMsgId,
@@ -77,11 +93,20 @@ export function useDockThreadState({
     registerBubbleRef,
     getAnchorEl,
     getMessageGestureProps,
-  } = useMessageReactionLongPress(`${activeConversationId ?? ''}:${dockView}`);
+  } = useMessageReactionLongPress(resetKey);
+
+  const handleLoadAroundQuoted = useCallback(
+    async (messageId: string) => {
+      if (!activeConversationId) return false;
+      return loadMessagesAround(activeConversationId, messageId);
+    },
+    [activeConversationId, loadMessagesAround],
+  );
 
   const { highlightedMessageId, jumpToQuotedMessage } = useQuoteJumpHighlight({
     scrollContainerSelector: '[data-chat-messages-scroll="dock"]',
-    resetKey: `${activeConversationId ?? ''}:${dockView}`,
+    resetKey,
+    loadAroundMessage: handleLoadAroundQuoted,
     onNotFound: () => showChatNotice(t('chat.quotedMessageNotInView')),
   });
 
@@ -100,52 +125,27 @@ export function useDockThreadState({
     return messagesByConversation[activeConversationId] || [];
   }, [messagesByConversation, activeConversationId]);
 
+  const activePagination = activeConversationId
+    ? messagePaginationByConversation[activeConversationId]
+    : undefined;
+
   const isLoadingActiveMessages = Boolean(
     activeConversationId &&
       loadingMessagesByConversation[activeConversationId] &&
       activeMessages.length === 0,
   );
 
-  // Reset group members panel & feedback when switching thread or leaving thread view
   useEffect(() => {
     setShowGroupMembers(false);
     setShowDockAddMembers(false);
-    setMemberFeedback('');
-    setIsDraggingFiles(false);
-    dragDepthRef.current = 0;
-    if (feedbackTimerRef.current) {
-      clearTimeout(feedbackTimerRef.current);
-      feedbackTimerRef.current = null;
-    }
   }, [activeConversationId, dockView]);
 
-  useEffect(() => {
-    return () => {
-      if (feedbackTimerRef.current) {
-        clearTimeout(feedbackTimerRef.current);
-      }
-    };
-  }, []);
-
-  const showTempMemberFeedback = (message: string) => {
-    if (feedbackTimerRef.current) {
-      clearTimeout(feedbackTimerRef.current);
-    }
-    setMemberFeedback(message);
-    feedbackTimerRef.current = setTimeout(() => {
-      setMemberFeedback('');
-      feedbackTimerRef.current = null;
-    }, 3500);
-  };
-
-  // Load messages when entering thread view
   useEffect(() => {
     if (dockOpen && dockView === 'thread' && activeConversationId) {
       void loadMessages(activeConversationId);
     }
   }, [dockOpen, dockView, activeConversationId, loadMessages]);
 
-  // Auto-mark-read when thread is actively visible
   useEffect(() => {
     if (
       dockOpen &&
@@ -165,6 +165,8 @@ export function useDockThreadState({
     markRead,
   ]);
 
+  const firstActiveMessage =
+    activeMessages.length > 0 ? activeMessages[0] : null;
   const lastActiveMessage =
     activeMessages.length > 0
       ? activeMessages[activeMessages.length - 1]
@@ -174,56 +176,32 @@ export function useDockThreadState({
       isOptimisticChatMessageId(lastActiveMessage?.id),
   );
 
+  const handleLoadOlder = useCallback(() => {
+    if (!activeConversationId) return;
+    if (!activePagination?.hasMore || activePagination.loadingOlder) return;
+    void loadOlderMessages(activeConversationId);
+  }, [activeConversationId, activePagination, loadOlderMessages]);
+
   const {
     containerRef: messagesContainerRef,
     handleScroll: handleMessagesScroll,
     handleComposerFocus,
     pinToBottomOnSend,
     pinToBottomOnTrayOpen,
+    jumpToLatest,
+    isScrolledUp,
+    unreadNewCount,
   } = useChatKeyboardScroll({
     conversationId: activeConversationId,
     isVisible: dockOpen && dockView === 'thread' && Boolean(activeConversation),
     messageCount: activeMessages.length,
+    firstMessageId:
+      firstActiveMessage?.clientKey || firstActiveMessage?.id || null,
     lastMessageId:
       lastActiveMessage?.clientKey || lastActiveMessage?.id || null,
     isLastMessageOwn,
+    onReachTop: handleLoadOlder,
   });
-
-  const handleDockDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
-    if (!activeConversation) return;
-    if (!Array.from(e.dataTransfer?.types || []).includes('Files')) return;
-    e.preventDefault();
-    dragDepthRef.current += 1;
-    setIsDraggingFiles(true);
-  };
-
-  const handleDockDragOver = (e: React.DragEvent<HTMLDivElement>) => {
-    if (!activeConversation) return;
-    if (!Array.from(e.dataTransfer?.types || []).includes('Files')) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'copy';
-  };
-
-  const handleDockDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
-    if (!activeConversation) return;
-    if (!Array.from(e.dataTransfer?.types || []).includes('Files')) return;
-    e.preventDefault();
-    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
-    if (dragDepthRef.current === 0) {
-      setIsDraggingFiles(false);
-    }
-  };
-
-  const handleDockDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    if (!activeConversation) return;
-    e.preventDefault();
-    dragDepthRef.current = 0;
-    setIsDraggingFiles(false);
-    const files = e.dataTransfer?.files ? Array.from(e.dataTransfer.files) : [];
-    if (files.length > 0) {
-      dockComposerRef.current?.addFiles(files);
-    }
-  };
 
   const activePeerPresence =
     activeConversation?.kind === 'direct'
@@ -272,16 +250,21 @@ export function useDockThreadState({
     jumpToQuotedMessage,
     handleQuoteMessage,
     activeMessages,
+    activePagination,
     isLoadingActiveMessages,
     messagesContainerRef,
     handleMessagesScroll,
     handleComposerFocus,
     pinToBottomOnSend,
     pinToBottomOnTrayOpen,
-    handleDockDragEnter,
-    handleDockDragOver,
-    handleDockDragLeave,
-    handleDockDrop,
+    jumpToLatest,
+    isScrolledUp,
+    unreadNewCount,
+    handleLoadOlder,
+    handleDockDragEnter: dragHandlers.onDragEnter,
+    handleDockDragOver: dragHandlers.onDragOver,
+    handleDockDragLeave: dragHandlers.onDragLeave,
+    handleDockDrop: dragHandlers.onDrop,
     activePeerIsOnline,
     activeDirectPresenceLabel,
     activeGroupPresence,
