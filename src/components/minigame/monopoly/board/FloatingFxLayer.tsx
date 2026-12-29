@@ -1,0 +1,276 @@
+import React, { useEffect, useRef, useState } from 'react';
+
+import {
+  COLOR_GROUP_ORDER,
+  formatVndK,
+  getGroupTileIndices,
+} from '@/lib/minigame/monopoly/boardData';
+import type {
+  ColorGroup,
+  GameEvent,
+  MonopolyGameState,
+  PropertyState,
+} from '@/lib/minigame/monopoly/types';
+
+import { getTileSlot } from './boardGeometry';
+
+export interface FloatingFxLayerProps {
+  gameState: MonopolyGameState;
+  recentEvents: GameEvent[];
+  reducedMotion?: boolean;
+}
+
+type FxVariant = 'credit' | 'debit' | 'gold' | 'crimson' | 'monopoly';
+
+interface FxPopup {
+  id: string;
+  text: string;
+  subText?: string;
+  variant: FxVariant;
+  x: number;
+  y: number;
+  createdAt: number;
+}
+
+function computeMonopolyKeys(
+  properties: Record<number, PropertyState>,
+): Set<string> {
+  const keys = new Set<string>();
+  for (const group of COLOR_GROUP_ORDER) {
+    const indices = getGroupTileIndices(group);
+    const firstOwner = properties[indices[0]]?.ownerId;
+    if (!firstOwner) continue;
+    let ownsAll = true;
+    for (const idx of indices) {
+      if (properties[idx]?.ownerId !== firstOwner) {
+        ownsAll = false;
+        break;
+      }
+    }
+    if (ownsAll) {
+      keys.add(`${firstOwner}:${group}`);
+    }
+  }
+  return keys;
+}
+
+function eventToFxPopups(ev: GameEvent): FxPopup[] {
+  const now = Date.now();
+  const tileCoord =
+    typeof ev.tileIndex === 'number'
+      ? {
+          x: getTileSlot(ev.tileIndex).centerX,
+          y: getTileSlot(ev.tileIndex).centerY,
+        }
+      : { x: 50, y: 48 };
+
+  switch (ev.type) {
+    case 'passed_go':
+      return [
+        {
+          id: `fx-${ev.seq}-go`,
+          text: `+${formatVndK(ev.amount ?? 2_000)}`,
+          subText: 'LƯƠNG BẮT ĐẦU',
+          variant: 'credit',
+          x: getTileSlot(0).centerX,
+          y: getTileSlot(0).centerY - 4,
+          createdAt: now,
+        },
+      ];
+    case 'rent_paid':
+      return [
+        {
+          id: `fx-${ev.seq}-rent`,
+          text: `-${formatVndK(ev.amount ?? 0)}`,
+          subText: 'TIỀN THUÊ',
+          variant: 'debit',
+          x: tileCoord.x,
+          y: tileCoord.y,
+          createdAt: now,
+        },
+      ];
+    case 'tax_paid':
+      return [
+        {
+          id: `fx-${ev.seq}-tax`,
+          text: `-${formatVndK(ev.amount ?? 0)}`,
+          subText: 'NỘP THUẾ',
+          variant: 'debit',
+          x: tileCoord.x,
+          y: tileCoord.y,
+          createdAt: now,
+        },
+      ];
+    case 'free_parking_won':
+      return [
+        {
+          id: `fx-${ev.seq}-fp`,
+          text: `+${formatVndK(ev.amount ?? 0)}`,
+          subText: 'QUỸ ĐỖ XE!',
+          variant: 'gold',
+          x: getTileSlot(20).centerX,
+          y: getTileSlot(20).centerY + 4,
+          createdAt: now,
+        },
+      ];
+    case 'property_bought':
+    case 'auction_won':
+      return [
+        {
+          id: `fx-${ev.seq}-buy`,
+          text: `-${formatVndK(ev.amount ?? 0)}`,
+          subText: ev.type === 'auction_won' ? 'THẮNG ĐẤU GIÁ!' : 'ĐÃ SỞ HỮU!',
+          variant: 'gold',
+          x: tileCoord.x,
+          y: tileCoord.y,
+          createdAt: now,
+        },
+      ];
+    case 'house_built':
+      return [
+        {
+          id: `fx-${ev.seq}-build`,
+          text: 'XÂY DỰNG!',
+          subText: ev.amount ? `-${formatVndK(ev.amount)}` : undefined,
+          variant: 'credit',
+          x: tileCoord.x,
+          y: tileCoord.y,
+          createdAt: now,
+        },
+      ];
+    case 'dice_rolled':
+      if (ev.dice && ev.dice[0] === ev.dice[1]) {
+        return [
+          {
+            id: `fx-${ev.seq}-dbl`,
+            text: 'TUNG ĐÔI!',
+            subText: `${ev.dice[0]} + ${ev.dice[1]}`,
+            variant: 'gold',
+            x: 50,
+            y: 44,
+            createdAt: now,
+          },
+        ];
+      }
+      return [];
+    case 'sent_to_jail':
+      return [
+        {
+          id: `fx-${ev.seq}-jail`,
+          text: 'VÀO TÙ!',
+          variant: 'crimson',
+          x: getTileSlot(10).centerX + 3,
+          y: getTileSlot(10).centerY - 4,
+          createdAt: now,
+        },
+      ];
+    default:
+      return [];
+  }
+}
+
+export const FloatingFxLayer: React.FC<FloatingFxLayerProps> = ({
+  gameState,
+  recentEvents,
+  reducedMotion = false,
+}) => {
+  const [popups, setPopups] = useState<FxPopup[]>([]);
+  const seenSeqsRef = useRef<Set<number> | null>(null);
+  const prevMonopoliesRef = useRef<Set<string> | null>(null);
+
+  // Track new events without replaying historical events on initial mount
+  useEffect(() => {
+    if (seenSeqsRef.current === null) {
+      seenSeqsRef.current = new Set(recentEvents.map((e) => e.seq));
+      return;
+    }
+
+    if (reducedMotion) {
+      for (const ev of recentEvents) {
+        seenSeqsRef.current.add(ev.seq);
+      }
+      return;
+    }
+
+    const fresh: FxPopup[] = [];
+    for (const ev of recentEvents) {
+      if (seenSeqsRef.current.has(ev.seq)) continue;
+      seenSeqsRef.current.add(ev.seq);
+      fresh.push(...eventToFxPopups(ev));
+    }
+
+    if (fresh.length > 0) {
+      setPopups((prev) => [...prev, ...fresh].slice(-8));
+    }
+  }, [recentEvents, reducedMotion]);
+
+  // Detect newly completed color-group monopolies for crown sparkle FX
+  useEffect(() => {
+    const current = computeMonopolyKeys(gameState.properties);
+    if (prevMonopoliesRef.current === null) {
+      prevMonopoliesRef.current = current;
+      return;
+    }
+
+    if (!reducedMotion) {
+      const gained: FxPopup[] = [];
+      const prevSet = prevMonopoliesRef.current;
+      current.forEach((key) => {
+        if (!prevSet.has(key)) {
+          const group = key.split(':')[1] as ColorGroup;
+          const indices = getGroupTileIndices(group);
+          const midTile = indices[Math.floor(indices.length / 2)] ?? indices[0];
+          const slot = getTileSlot(midTile);
+          gained.push({
+            id: `fx-mono-${key}-${Date.now()}`,
+            text: 'ĐỘC QUYỀN!',
+            subText: 'X2 TIỀN THUÊ',
+            variant: 'monopoly',
+            x: slot.centerX,
+            y: slot.centerY,
+            createdAt: Date.now(),
+          });
+        }
+      });
+      if (gained.length > 0) {
+        setPopups((prev) => [...prev, ...gained].slice(-8));
+      }
+    }
+
+    prevMonopoliesRef.current = current;
+  }, [gameState.properties, reducedMotion]);
+
+  // Auto-prune expired FX popups
+  useEffect(() => {
+    if (popups.length === 0) return;
+    const timer = window.setTimeout(() => {
+      const cutoff = Date.now() - 1850;
+      setPopups((prev) => prev.filter((item) => item.createdAt > cutoff));
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [popups]);
+
+  if (popups.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="mg-fx-layer" aria-hidden="true">
+      {popups.map((fx) => (
+        <div
+          key={fx.id}
+          className={`mg-fx-pop mg-fx-pop--${fx.variant}`}
+          style={{ left: `${fx.x}%`, top: `${fx.y}%` }}
+        >
+          <span className="mg-fx-pop-main">
+            {fx.variant === 'monopoly' ? '♛ ' : ''}
+            {fx.text}
+          </span>
+          {fx.subText ? (
+            <span className="mg-fx-pop-sub">{fx.subText}</span>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  );
+};

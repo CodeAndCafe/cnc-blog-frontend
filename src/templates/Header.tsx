@@ -432,6 +432,7 @@ const Header = React.memo(function Header() {
   const menuList: HeaderMobileNavItem[] = [
     { name: t('header.about'), path: '/about' },
     { name: t('header.mobileApp'), path: '/app' },
+    { name: t('header.miniGame'), path: '/mini-game' },
     ...(isAuthenticated
       ? [
           { name: t('header.newsletter'), path: '/new-post' as const },
@@ -445,6 +446,7 @@ const Header = React.memo(function Header() {
     { name: t('header.home'), path: '/' },
     { name: t('header.about'), path: '/about' },
     { name: t('header.mobileApp'), path: '/app' },
+    { name: t('header.miniGame'), path: '/mini-game' },
     ...(isAuthenticated
       ? [
           { name: t('header.newsletter'), path: '/new-post' as const },
@@ -464,7 +466,9 @@ const Header = React.memo(function Header() {
       ? pathName === '/interviews' || pathName.startsWith('/interviews/')
       : itemPath === '/messenger'
         ? isMessengerActive
-        : pathName === itemPath;
+        : itemPath === '/mini-game'
+          ? pathName === '/mini-game' || pathName.startsWith('/mini-game/')
+          : pathName === itemPath;
 
   const onToggleThemeMode = () => {
     setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
@@ -684,6 +688,25 @@ const Header = React.memo(function Header() {
                   aria-current={active ? 'page' : undefined}
                   className={`cnc-nav-pill ${active ? 'cnc-nav-pill-active' : 'cnc-nav-pill-idle'}`}
                 >
+                  {item.path === '/mini-game' && (
+                    <svg
+                      className="mr-1.5 inline-block h-3.5 w-3.5 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect x="3" y="3" width="18" height="18" rx="3" />
+                      <circle cx="8.5" cy="8.5" r="1" fill="currentColor" />
+                      <circle cx="15.5" cy="8.5" r="1" fill="currentColor" />
+                      <circle cx="12" cy="12" r="1" fill="currentColor" />
+                      <circle cx="8.5" cy="15.5" r="1" fill="currentColor" />
+                      <circle cx="15.5" cy="15.5" r="1" fill="currentColor" />
+                    </svg>
+                  )}
                   {item.name}
                 </Link>
               );

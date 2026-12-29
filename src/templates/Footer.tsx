@@ -33,6 +33,9 @@ export default function Footer() {
           <Link to="/app" className="cnc-ftr-a" suppressHydrationWarning>
             {t('footer.mobileApp')}
           </Link>
+          <Link to="/mini-game" className="cnc-ftr-a" suppressHydrationWarning>
+            {t('footer.miniGame')}
+          </Link>
         </nav>
       </div>
     </footer>

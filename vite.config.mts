@@ -146,6 +146,7 @@ function extractCoreLocaleSlice(
 
   return {
     common: fullLocale.common,
+    nav: fullLocale.nav,
     header: fullLocale.header,
     footer: fullLocale.footer,
     errors: fullLocale.errors,
