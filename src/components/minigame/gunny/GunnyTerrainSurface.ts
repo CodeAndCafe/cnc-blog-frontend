@@ -1,44 +1,9 @@
-import { GUNNY_BOSSES, GUNNY_MAPS } from '@/lib/minigame/gunny/maps';
+import { GUNNY_MAPS } from '@/lib/minigame/gunny/maps';
 import type { GunnyTerrain } from '@/lib/minigame/gunny/terrain';
 import type { CraterRecord, MapId, MapSpec } from '@/lib/minigame/gunny/types';
 import { GUNNY_WORLD } from '@/lib/minigame/gunny/types';
-import { GUNNY_AVATARS, GUNNY_WEAPONS } from '@/lib/minigame/gunny/weapons';
 
-export class GunnyImageCache {
-  private cache = new Map<string, HTMLImageElement>();
-  private loaded = new Set<string>();
-  private failed = new Set<string>();
-
-  public get(url: string): HTMLImageElement | null {
-    if (typeof window === 'undefined' || !url) return null;
-    if (this.failed.has(url)) return null;
-    const existing = this.cache.get(url);
-    if (existing) {
-      return this.loaded.has(url) && existing.naturalWidth > 0 ? existing : null;
-    }
-    const img = new Image();
-    img.decoding = 'async';
-    img.onload = () => {
-      this.loaded.add(url);
-    };
-    img.onerror = () => {
-      this.failed.add(url);
-    };
-    img.src = url;
-    this.cache.set(url, img);
-    return null;
-  }
-
-  public preloadAll(mapId: MapId): void {
-    const mapSpec = GUNNY_MAPS[mapId];
-    this.get(mapSpec.backdropUrl);
-    for (const a of Object.values(GUNNY_AVATARS)) this.get(a.spriteUrl);
-    for (const w of Object.values(GUNNY_WEAPONS)) this.get(w.spriteUrl);
-    for (const b of Object.values(GUNNY_BOSSES)) this.get(b.spriteUrl);
-  }
-}
-
-export const gunnyImageCache = new GunnyImageCache();
+import { gunnyImageCache } from '@/components/minigame/gunny/GunnySprites';
 
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '');
@@ -54,35 +19,54 @@ function hexToRgb(hex: string): [number, number, number] {
   return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
 }
 
+function makeCanvas(
+  w: number,
+  h: number,
+): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D | null } {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (ctx) ctx.imageSmoothingEnabled = false;
+  return { canvas, ctx };
+}
+
+const sameCrater = (a: CraterRecord, b: CraterRecord): boolean =>
+  a.x === b.x && a.y === b.y && a.radius === b.radius;
+
+/**
+ * The battlefield as one ready-to-copy bitmap. Craters repaint only the patch
+ * they touch, and a crater list that merely grew is never replayed from zero.
+ */
 export class TerrainCanvasSurface {
-  public readonly foreCanvas: HTMLCanvasElement;
-  public readonly bedrockCanvas: HTMLCanvasElement;
-  private readonly baseForeCanvas: HTMLCanvasElement;
-  private readonly baseForeCtx: CanvasRenderingContext2D | null;
+  /** Soil and bedrock already combined. */
+  public readonly canvas: HTMLCanvasElement;
+  /** First row holding any ground; everything above is empty. */
+  public topY = 0;
+
+  private readonly out: CanvasRenderingContext2D | null;
+  private readonly fore: HTMLCanvasElement;
   private readonly foreCtx: CanvasRenderingContext2D | null;
-  private readonly bedrockCtx: CanvasRenderingContext2D | null;
+  private readonly baseFore: HTMLCanvasElement;
+  private readonly baseBed: HTMLCanvasElement;
+  private carved: CraterRecord[] = [];
 
   constructor(baseTerrain: GunnyTerrain) {
-    this.baseForeCanvas = document.createElement('canvas');
-    this.baseForeCanvas.width = GUNNY_WORLD.WORLD_WIDTH;
-    this.baseForeCanvas.height = GUNNY_WORLD.WORLD_HEIGHT;
-    this.baseForeCtx = this.baseForeCanvas.getContext('2d');
-
-    this.foreCanvas = document.createElement('canvas');
-    this.foreCanvas.width = GUNNY_WORLD.WORLD_WIDTH;
-    this.foreCanvas.height = GUNNY_WORLD.WORLD_HEIGHT;
-    this.foreCtx = this.foreCanvas.getContext('2d');
-
-    this.bedrockCanvas = document.createElement('canvas');
-    this.bedrockCanvas.width = GUNNY_WORLD.WORLD_WIDTH;
-    this.bedrockCanvas.height = GUNNY_WORLD.WORLD_HEIGHT;
-    this.bedrockCtx = this.bedrockCanvas.getContext('2d');
-
-    this.rebuildBaseFromTerrain(baseTerrain);
+    const w = GUNNY_WORLD.WORLD_WIDTH;
+    const h = GUNNY_WORLD.WORLD_HEIGHT;
+    const composed = makeCanvas(w, h);
+    this.canvas = composed.canvas;
+    this.out = composed.ctx;
+    const fore = makeCanvas(w, h);
+    this.fore = fore.canvas;
+    this.foreCtx = fore.ctx;
+    this.baseFore = makeCanvas(baseTerrain.gridW, baseTerrain.gridH).canvas;
+    this.baseBed = makeCanvas(baseTerrain.gridW, baseTerrain.gridH).canvas;
+    this.paintBase(baseTerrain);
+    this.resetToBase();
   }
 
-  public rebuildBaseFromTerrain(terrain: GunnyTerrain): void {
-    if (!this.baseForeCtx || !this.foreCtx || !this.bedrockCtx) return;
+  private paintBase(terrain: GunnyTerrain): void {
     const mapSpec = GUNNY_MAPS[terrain.mapId];
     const p = mapSpec.palette;
     const crustTop = hexToRgb(p.crustTop);
@@ -94,25 +78,20 @@ export class TerrainCanvasSurface {
 
     const gw = terrain.gridW;
     const gh = terrain.gridH;
-    const smallFore = document.createElement('canvas');
-    smallFore.width = gw;
-    smallFore.height = gh;
-    const sForeCtx = smallFore.getContext('2d');
-    if (!sForeCtx) return;
+    const sForeCtx = this.baseFore.getContext('2d');
+    const sBedCtx = this.baseBed.getContext('2d');
+    if (!sForeCtx || !sBedCtx) return;
     const foreImg = sForeCtx.createImageData(gw, gh);
     const fData = foreImg.data;
 
-    const smallBed = document.createElement('canvas');
-    smallBed.width = gw;
-    smallBed.height = gh;
-    const sBedCtx = smallBed.getContext('2d');
-    if (!sBedCtx) return;
     const bedImg = sBedCtx.createImageData(gw, gh);
     const bData = bedImg.data;
 
+    let topRow: number = gh;
     for (let gy = 0; gy < gh; gy += 1) {
       for (let gx = 0; gx < gw; gx += 1) {
         const pxIdx = (gy * gw + gx) * 4;
+        if (gy < topRow && terrain.isSolid(gx * 2, gy * 2)) topRow = gy;
         if (terrain.isForeCell(gx, gy)) {
           let depth = 0;
           for (let k = 1; k <= 8; k += 1) {
@@ -177,58 +156,51 @@ export class TerrainCanvasSurface {
 
     sForeCtx.putImageData(foreImg, 0, 0);
     sBedCtx.putImageData(bedImg, 0, 0);
+    this.topY = Math.max(0, topRow * terrain.cellSize - 2);
+  }
 
-    this.baseForeCtx.clearRect(
-      0,
-      0,
-      this.baseForeCanvas.width,
-      this.baseForeCanvas.height,
-    );
-    this.baseForeCtx.imageSmoothingEnabled = false;
-    this.baseForeCtx.drawImage(
-      smallFore,
-      0,
-      0,
-      this.baseForeCanvas.width,
-      this.baseForeCanvas.height,
-    );
+  private resetToBase(): void {
+    this.carved = [];
+    const { width, height } = this.canvas;
+    if (this.foreCtx) {
+      this.foreCtx.clearRect(0, 0, width, height);
+      this.foreCtx.drawImage(this.baseFore, 0, 0, width, height);
+    }
+    this.compose(0, 0, width, height);
+  }
 
-    this.foreCtx.clearRect(0, 0, this.foreCanvas.width, this.foreCanvas.height);
-    this.foreCtx.drawImage(this.baseForeCanvas, 0, 0);
+  /** Repaint one patch of the combined bitmap. Coordinates are even. */
+  private compose(x: number, y: number, w: number, h: number): void {
+    if (!this.out || w <= 0 || h <= 0) return;
+    this.out.clearRect(x, y, w, h);
+    this.out.drawImage(this.fore, x, y, w, h, x, y, w, h);
+    this.out.drawImage(this.baseBed, x / 2, y / 2, w / 2, h / 2, x, y, w, h);
+  }
 
-    this.bedrockCtx.clearRect(
-      0,
-      0,
-      this.bedrockCanvas.width,
-      this.bedrockCanvas.height,
-    );
-    this.bedrockCtx.imageSmoothingEnabled = false;
-    this.bedrockCtx.drawImage(
-      smallBed,
-      0,
-      0,
-      this.bedrockCanvas.width,
-      this.bedrockCanvas.height,
-    );
+  /** Dig one hole and undo it, so the GPU has done it before it matters. */
+  public rehearse(): void {
+    this.carveCrater({ x: 400, y: 600, radius: 40 });
+    this.resetToBase();
   }
 
   public syncCraters(craters: readonly CraterRecord[]): void {
-    if (!this.foreCtx) return;
-    this.foreCtx.save();
-    this.foreCtx.globalCompositeOperation = 'source-over';
-    this.foreCtx.clearRect(0, 0, this.foreCanvas.width, this.foreCanvas.height);
-    this.foreCtx.drawImage(this.baseForeCanvas, 0, 0);
-    this.foreCtx.restore();
-    for (const c of craters) {
-      this.carveCraterVisual(c.x, c.y, c.radius);
+    const grew =
+      this.carved.length <= craters.length &&
+      this.carved.every((c, i) => sameCrater(c, craters[i]));
+    if (!grew) this.resetToBase();
+    for (let i = this.carved.length; i < craters.length; i += 1) {
+      this.carveCrater(craters[i]);
     }
   }
 
-  public carveCraterVisual(cx: number, cy: number, radius: number): void {
-    if (radius <= 0 || !this.foreCtx) return;
-    this.foreCtx.save();
-    this.foreCtx.globalCompositeOperation = 'source-atop';
-    const rimGrad = this.foreCtx.createRadialGradient(
+  public carveCrater(crater: CraterRecord): void {
+    const { x: cx, y: cy, radius } = crater;
+    this.carved.push({ x: cx, y: cy, radius });
+    const ctx = this.foreCtx;
+    if (radius <= 0 || !ctx) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    const rimGrad = ctx.createRadialGradient(
       cx,
       cy,
       Math.max(2, radius * 0.65),
@@ -239,13 +211,13 @@ export class TerrainCanvasSurface {
     rimGrad.addColorStop(0, 'rgba(18, 10, 6, 0.96)');
     rimGrad.addColorStop(0.58, 'rgba(54, 21, 10, 0.82)');
     rimGrad.addColorStop(1, 'rgba(54, 21, 10, 0)');
-    this.foreCtx.fillStyle = rimGrad;
-    this.foreCtx.beginPath();
-    this.foreCtx.arc(cx, cy, radius + 14, 0, Math.PI * 2);
-    this.foreCtx.fill();
+    ctx.fillStyle = rimGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius + 14, 0, Math.PI * 2);
+    ctx.fill();
 
-    this.foreCtx.globalCompositeOperation = 'destination-out';
-    this.foreCtx.beginPath();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
     const segs = 24;
     for (let i = 0; i <= segs; i += 1) {
       const ang = (i / segs) * Math.PI * 2;
@@ -254,50 +226,108 @@ export class TerrainCanvasSurface {
       const r = radius + jitter;
       const px = cx + Math.cos(ang) * r;
       const py = cy + Math.sin(ang) * r;
-      if (i === 0) this.foreCtx.moveTo(px, py);
-      else this.foreCtx.lineTo(px, py);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
     }
-    this.foreCtx.closePath();
-    this.foreCtx.fill();
-    this.foreCtx.restore();
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    const pad = radius + 18;
+    const x0 = Math.max(0, Math.floor((cx - pad) / 2) * 2);
+    const y0 = Math.max(0, Math.floor((cy - pad) / 2) * 2);
+    const x1 = Math.min(this.canvas.width, Math.ceil((cx + pad) / 2) * 2);
+    const y1 = Math.min(this.canvas.height, Math.ceil((cy + pad) / 2) * 2);
+    this.compose(x0, y0, x1 - x0, y1 - y0);
+  }
+
+  public draw(ctx: CanvasRenderingContext2D): void {
+    const h = this.canvas.height - this.topY;
+    const w = this.canvas.width;
+    ctx.drawImage(this.canvas, 0, this.topY, w, h, 0, this.topY, w, h);
   }
 }
 
-export function renderBackdrop(
-  ctx: CanvasRenderingContext2D,
-  mapSpec: MapSpec,
-  camX: number,
-  camY: number,
-  viewW: number,
-  viewH: number,
-  timeSec: number,
-): void {
-  const img = gunnyImageCache.get(mapSpec.backdropUrl);
-  if (img) {
-    const scale =
-      Math.max(viewW / img.naturalWidth, viewH / img.naturalHeight) * 1.08;
-    const drawW = img.naturalWidth * scale;
-    const drawH = img.naturalHeight * scale;
+/**
+ * The painted sky, scaled to the viewport once per resize instead of being
+ * resampled from the full artwork on every frame.
+ */
+export class GunnyBackdropLayer {
+  private bitmap: HTMLCanvasElement | null = null;
+  private key = '';
+  private drawW = 0;
+  private drawH = 0;
+
+  /** Covers the whole viewport. `ctx` is in CSS pixels. */
+  public draw(
+    ctx: CanvasRenderingContext2D,
+    mapSpec: MapSpec,
+    camX: number,
+    camY: number,
+    viewW: number,
+    viewH: number,
+    pixelScale: number,
+    timeSec: number,
+  ): void {
+    const img = gunnyImageCache.get(mapSpec.backdropUrl);
+    if (!img) {
+      renderFallbackSky(ctx, mapSpec, camX, viewW, viewH, timeSec);
+      return;
+    }
+    const key = `${mapSpec.id}|${viewW}|${viewH}|${pixelScale}`;
+    if (key !== this.key || !this.bitmap) {
+      this.key = key;
+      this.rebuild(img, viewW, viewH, pixelScale);
+    }
+    if (!this.bitmap) return;
     const parallaxX =
-      (camX / GUNNY_WORLD.WORLD_WIDTH - 0.5) * -(drawW - viewW) * 0.7;
+      (camX / GUNNY_WORLD.WORLD_WIDTH - 0.5) * -(this.drawW - viewW) * 0.7;
     const parallaxY =
-      (camY / GUNNY_WORLD.WORLD_HEIGHT - 0.5) * -(drawH - viewH) * 0.45;
+      (camY / GUNNY_WORLD.WORLD_HEIGHT - 0.5) * -(this.drawH - viewH) * 0.45;
     ctx.drawImage(
-      img,
-      (viewW - drawW) / 2 + parallaxX,
-      (viewH - drawH) / 2 + parallaxY,
-      drawW,
-      drawH,
+      this.bitmap,
+      (viewW - this.drawW) / 2 + parallaxX,
+      (viewH - this.drawH) / 2 + parallaxY,
+      this.drawW,
+      this.drawH,
     );
-    const shade = ctx.createLinearGradient(0, 0, 0, viewH);
+  }
+
+  private rebuild(
+    img: HTMLImageElement,
+    viewW: number,
+    viewH: number,
+    pixelScale: number,
+  ): void {
+    const cover =
+      Math.max(viewW / img.naturalWidth, viewH / img.naturalHeight) * 1.08;
+    this.bitmap = document.createElement('canvas');
+    this.bitmap.width = Math.ceil(img.naturalWidth * cover * pixelScale);
+    this.bitmap.height = Math.ceil(img.naturalHeight * cover * pixelScale);
+    this.drawW = this.bitmap.width / pixelScale;
+    this.drawH = this.bitmap.height / pixelScale;
+    const ctx = this.bitmap.getContext('2d', { alpha: false });
+    if (!ctx) return;
+    const { width, height } = this.bitmap;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, width, height);
+    const shade = ctx.createLinearGradient(0, 0, 0, height);
     shade.addColorStop(0, 'rgba(15, 23, 42, 0.14)');
     shade.addColorStop(0.75, 'rgba(15, 23, 42, 0.04)');
     shade.addColorStop(1, 'rgba(15, 23, 42, 0.36)');
     ctx.fillStyle = shade;
-    ctx.fillRect(0, 0, viewW, viewH);
-    return;
+    ctx.fillRect(0, 0, width, height);
   }
+}
 
+function renderFallbackSky(
+  ctx: CanvasRenderingContext2D,
+  mapSpec: MapSpec,
+  camX: number,
+  viewW: number,
+  viewH: number,
+  timeSec: number,
+): void {
   const p = mapSpec.palette;
   const sky = ctx.createLinearGradient(0, 0, 0, viewH);
   sky.addColorStop(0, p.skyTop);

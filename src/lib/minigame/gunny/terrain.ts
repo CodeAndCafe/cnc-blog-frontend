@@ -577,11 +577,19 @@ export class GunnyTerrain {
   }
 }
 
+const baseTerrainCache = new Map<MapId, GunnyTerrain>();
+
+/** Fresh, caller-owned terrain. The pristine map is generated once per map id. */
 export function buildMapTerrain(
   mapId: MapId,
   craters?: readonly CraterRecord[],
 ): GunnyTerrain {
-  const terrain = new GunnyTerrain(mapId);
+  let base = baseTerrainCache.get(mapId);
+  if (!base) {
+    base = new GunnyTerrain(mapId);
+    baseTerrainCache.set(mapId, base);
+  }
+  const terrain = base.clone();
   if (craters && craters.length > 0) {
     terrain.applyCraters(craters);
   }

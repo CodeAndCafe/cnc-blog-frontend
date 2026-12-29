@@ -6,7 +6,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  Crosshair,
   Eye,
   Flame,
   LogOut,
@@ -16,22 +15,32 @@ import {
   VolumeX,
   Wind,
 } from 'lucide-react';
-import React, { useMemo } from 'react';
+import React, { memo, useMemo } from 'react';
 
 import { GUNNY_BOSSES, GUNNY_MAPS } from '@/lib/minigame/gunny/maps';
+import type { GunnyMatchController } from '@/lib/minigame/gunny/matchController';
 import type {
   GunnyActorState,
   GunnyGameState,
-  ItemId,
 } from '@/lib/minigame/gunny/types';
 import { GUNNY_WORLD } from '@/lib/minigame/gunny/types';
 import { GUNNY_WEAPONS } from '@/lib/minigame/gunny/weapons';
 
 import { GunnyItemBar } from '@/components/minigame/gunny/GunnyItemBar';
+import {
+  AngleDial,
+  EnergyMeter,
+  FireButton,
+  PowerMeter,
+  TurnTimer,
+} from '@/components/minigame/gunny/GunnyMeters';
+
+const GUNNY_DEFAULT_ENERGY = 240;
 
 export interface GunnyTopBarProps {
   gameState: GunnyGameState;
-  turnRemainingSec: number;
+  turnStartedAtMs: number;
+  timerPaused: boolean;
   isOffline: boolean;
   roomCode?: string;
   muted: boolean;
@@ -44,9 +53,10 @@ export interface GunnyTopBarProps {
   onExit: () => void;
 }
 
-export function GunnyTopBar({
+export const GunnyTopBar = memo(function GunnyTopBar({
   gameState,
-  turnRemainingSec,
+  turnStartedAtMs,
+  timerPaused,
   isOffline,
   roomCode,
   muted,
@@ -114,14 +124,11 @@ export function GunnyTopBar({
 
         {/* Right: Utility Controls */}
         <div className='gn-topbar-actions'>
-          <div
-            className={`gn-timer-pill ${
-              turnRemainingSec <= 5 ? 'gn-timer-pill--urgent' : ''
-            }`}
-            title='Thời gian còn lại của lượt'
-          >
-            {turnRemainingSec}s
-          </div>
+          <TurnTimer
+            startedAtMs={turnStartedAtMs}
+            limitSec={gameState.turnTimeLimitSec || 20}
+            paused={timerPaused}
+          />
           <button
             type='button'
             className={`gn-icon-btn ${overviewMode ? 'is-active' : ''}`}
@@ -228,53 +235,77 @@ export function GunnyTopBar({
       ) : null}
     </header>
   );
-}
+});
 
 export interface GunnyBottomConsoleProps {
+  controller: GunnyMatchController;
   gameState: GunnyGameState;
   myActor: GunnyActorState | null;
   activeActor: GunnyActorState | null;
   isMyTurn: boolean;
   isReplayPlaying: boolean;
-  aimAngle: number;
-  aimPower: number;
-  isCharging: boolean;
-  onWalk: (direction: -1 | 1) => void;
-  onAdjustAngle: (delta: number) => void;
-  onStartCharge: () => void;
-  onReleaseFire: () => void;
-  onUseItem: (itemId: ItemId) => void;
-  onTogglePow: () => void;
-  onSkipTurn: () => void;
+  canAct: boolean;
 }
 
-export function GunnyBottomConsole({
+/** Hold-to-repeat button: works the same for mouse, touch and pen. */
+function HoldButton({
+  disabled,
+  label,
+  hint,
+  onHold,
+  onRelease,
+  children,
+}: {
+  disabled: boolean;
+  label: string;
+  hint: string;
+  onHold: () => void;
+  onRelease: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type='button'
+      className='gn-ctrl-btn'
+      disabled={disabled}
+      aria-label={label}
+      title={hint}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        onHold();
+      }}
+      onPointerUp={onRelease}
+      onPointerCancel={onRelease}
+      onLostPointerCapture={onRelease}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={(e) => {
+        // Keyboard and assistive activation arrives without a pointer.
+        if (e.detail !== 0) return;
+        onHold();
+        onRelease();
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+export const GunnyBottomConsole = memo(function GunnyBottomConsole({
+  controller,
   gameState,
   myActor,
   activeActor,
   isMyTurn,
   isReplayPlaying,
-  aimAngle,
-  aimPower,
-  isCharging,
-  onWalk,
-  onAdjustAngle,
-  onStartCharge,
-  onReleaseFire,
-  onUseItem,
-  onTogglePow,
-  onSkipTurn,
+  canAct,
 }: GunnyBottomConsoleProps) {
-  const canAct =
-    isMyTurn && !isReplayPlaying && gameState.phase === 'aiming' && Boolean(myActor?.alive);
+  const { aim, walker } = controller;
   const weapon = myActor ? GUNNY_WEAPONS[myActor.weaponId] : GUNNY_WEAPONS.luudan;
   const danderPct = myActor
     ? Math.min(100, (myActor.dander / GUNNY_WORLD.MAX_DANDER) * 100)
     : 0;
   const powReady = (myActor?.dander ?? 0) >= GUNNY_WORLD.MAX_DANDER;
-  const energyPct = myActor
-    ? Math.min(100, (myActor.energy / Math.max(1, myActor.maxEnergy)) * 100)
-    : 0;
   const lastLog =
     gameState.battleLog.length > 0
       ? gameState.battleLog[gameState.battleLog.length - 1]
@@ -326,120 +357,71 @@ export function GunnyBottomConsole({
       </div>
 
       {/* Item & Utility Skill Bar */}
-      <GunnyItemBar actor={myActor} canAct={canAct} onUseItem={onUseItem} />
+      <GunnyItemBar
+        actor={myActor}
+        canAct={canAct}
+        onUseItem={controller.useItem}
+      />
 
       {/* Main Artillery Cockpit */}
       <div className='gn-cockpit'>
         {/* Left: Move + Angle Dial */}
         <div className='gn-cockpit-cluster'>
-          <div className='gn-angle-dial' title={`Góc hợp lệ ${weapon.minAngle}-${weapon.maxAngle} độ`}>
-            <Crosshair className='h-3.5 w-3.5 gn-angle-icon' />
-            <span className='gn-angle-num'>{Math.round(aimAngle)}°</span>
-            <span className='gn-angle-range'>
-              {weapon.minAngle}-{weapon.maxAngle}°
-            </span>
-          </div>
+          <AngleDial
+            aim={aim}
+            minAngle={weapon.minAngle}
+            maxAngle={weapon.maxAngle}
+          />
 
           <div className='gn-dpad'>
-            <button
-              type='button'
-              className='gn-ctrl-btn'
+            <HoldButton
               disabled={!canAct}
-              onClick={() => onAdjustAngle(1)}
-              aria-label='Tăng góc bắn'
-              title='Tăng góc (Mũi tên Lên / W)'
+              label='Tăng góc bắn'
+              hint='Tăng góc (Mũi tên Lên / W)'
+              onHold={() => aim.holdAngle(1, performance.now())}
+              onRelease={() => aim.holdAngle(0, performance.now())}
             >
               <ChevronUp className='h-5 w-5' />
-            </button>
+            </HoldButton>
             <div className='gn-dpad-mid'>
-              <button
-                type='button'
-                className='gn-ctrl-btn'
+              <HoldButton
                 disabled={!canAct}
-                onClick={() => onWalk(-1)}
-                aria-label='Di chuyển trái'
-                title='Di chuyển trái (A / Mũi tên Trái)'
+                label='Di chuyển trái'
+                hint='Di chuyển trái (A / Mũi tên Trái)'
+                onHold={() => controller.holdWalk(-1)}
+                onRelease={() => controller.releaseWalk(-1)}
               >
                 <ChevronLeft className='h-5 w-5' />
-              </button>
-              <button
-                type='button'
-                className='gn-ctrl-btn'
+              </HoldButton>
+              <HoldButton
                 disabled={!canAct}
-                onClick={() => onWalk(1)}
-                aria-label='Di chuyển phải'
-                title='Di chuyển phải (D / Mũi tên Phải)'
+                label='Di chuyển phải'
+                hint='Di chuyển phải (D / Mũi tên Phải)'
+                onHold={() => controller.holdWalk(1)}
+                onRelease={() => controller.releaseWalk(1)}
               >
                 <ChevronRight className='h-5 w-5' />
-              </button>
+              </HoldButton>
             </div>
-            <button
-              type='button'
-              className='gn-ctrl-btn'
+            <HoldButton
               disabled={!canAct}
-              onClick={() => onAdjustAngle(-1)}
-              aria-label='Giảm góc bắn'
-              title='Giảm góc (Mũi tên Xuống / S)'
+              label='Giảm góc bắn'
+              hint='Giảm góc (Mũi tên Xuống / S)'
+              onHold={() => aim.holdAngle(-1, performance.now())}
+              onRelease={() => aim.holdAngle(0, performance.now())}
             >
               <ChevronDown className='h-5 w-5' />
-            </button>
+            </HoldButton>
           </div>
         </div>
 
         {/* Center: Iconic Graduated Power Gauge + Energy Bar */}
         <div className='gn-gauges'>
-          <div className='gn-power-head'>
-            <span className='gn-power-title'>
-              LỰC BẮN: <strong>{Math.round(aimPower)}</strong> / 100
-            </span>
-            {myActor?.lastPower !== null && myActor?.lastPower !== undefined ? (
-              <span className='gn-prev-power'>
-                Lượt trước: <strong>{myActor.lastPower}</strong>
-              </span>
-            ) : (
-              <span className='gn-prev-power'>Giữ Space hoặc nút BẮN</span>
-            )}
-          </div>
-
-          <div className='gn-power-track'>
-            <div
-              className={`gn-power-fill ${isCharging ? 'is-charging' : ''}`}
-              style={{ width: `${Math.max(0, Math.min(100, aimPower))}%` }}
-            />
-            {/* 10-step graduated ruler ticks */}
-            <div className='gn-power-ticks' aria-hidden='true'>
-              {[10, 20, 30, 40, 50, 60, 70, 80, 90].map((tick) => (
-                <span
-                  key={tick}
-                  className='gn-power-tick'
-                  style={{ left: `${tick}%` }}
-                >
-                  <em>{tick}</em>
-                </span>
-              ))}
-            </div>
-            {/* Golden Previous Shot Marker */}
-            {myActor?.lastPower !== null && myActor?.lastPower !== undefined ? (
-              <span
-                className='gn-power-marker'
-                style={{ left: `${myActor.lastPower}%` }}
-                title={`Mốc lực bắn trước: ${myActor.lastPower}`}
-              />
-            ) : null}
-          </div>
-
-          {/* Energy (Stamina) Bar */}
-          <div className='gn-energy-row'>
-            <span className='gn-energy-label'>
-              Thể lực: {myActor?.energy ?? 0}/{myActor?.maxEnergy ?? 240}
-            </span>
-            <div className='gn-energy-track'>
-              <div
-                className='gn-energy-fill'
-                style={{ width: `${energyPct}%` }}
-              />
-            </div>
-          </div>
+          <PowerMeter aim={aim} lastPower={myActor?.lastPower ?? null} />
+          <EnergyMeter
+            walker={walker}
+            maxEnergy={myActor?.maxEnergy ?? GUNNY_DEFAULT_ENERGY}
+          />
         </div>
 
         {/* Right: POW Rage Orb + Hold-to-Fire BẮN + Skip */}
@@ -450,7 +432,7 @@ export function GunnyBottomConsole({
               myActor?.powActive ? 'is-active' : ''
             }`}
             disabled={!canAct || (!powReady && !myActor?.powActive)}
-            onClick={onTogglePow}
+            onClick={controller.togglePow}
             title={`Nộ khí POW (${myActor?.dander ?? 0}/200) - Phím B`}
           >
             <span
@@ -464,35 +446,13 @@ export function GunnyBottomConsole({
             </span>
           </button>
 
-          <button
-            type='button'
-            className={`gn-fire-btn ${isCharging ? 'is-charging' : ''}`}
-            disabled={!canAct}
-            onPointerDown={(e) => {
-              if (!canAct) return;
-              e.preventDefault();
-              onStartCharge();
-            }}
-            onPointerUp={(e) => {
-              e.preventDefault();
-              onReleaseFire();
-            }}
-            onPointerLeave={() => {
-              if (isCharging) onReleaseFire();
-            }}
-            onPointerCancel={() => {
-              if (isCharging) onReleaseFire();
-            }}
-          >
-            <span>{isCharging ? `${Math.round(aimPower)}%` : 'BẮN'}</span>
-            <small>{isCharging ? 'THẢ ĐỂ BẮN' : 'GIỮ SPACE'}</small>
-          </button>
+          <FireButton aim={aim} canAct={canAct} />
 
           <button
             type='button'
             className='gn-skip-btn'
             disabled={!canAct}
-            onClick={onSkipTurn}
+            onClick={controller.skipTurn}
             title='Bỏ lượt (+40 Nộ, chỉ +100 Delay) - Phím P'
           >
             <SkipForward className='h-4 w-4' />
@@ -502,4 +462,4 @@ export function GunnyBottomConsole({
       </div>
     </section>
   );
-}
+});

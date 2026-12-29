@@ -8,18 +8,21 @@ import { GUNNY_WORLD } from '@/lib/minigame/gunny/types';
 import { GUNNY_AVATARS, GUNNY_WEAPONS } from '@/lib/minigame/gunny/weapons';
 
 import {
-  gunnyImageCache,
-  renderAbyssMist,
-  renderBackdrop,
-  TerrainCanvasSurface,
-} from '@/components/minigame/gunny/GunnyTerrainSurface';
+  type GunnyTextStyle,
+  artSprite,
+  drawCentered,
+  drawDisc,
+  glowSprite,
+  textSprite,
+} from '@/components/minigame/gunny/GunnySprites';
 
-export {
-  gunnyImageCache,
-  renderAbyssMist,
-  renderBackdrop,
-  TerrainCanvasSurface,
-};
+const AURA_GLOW = [
+  [0, 'rgba(254, 240, 138, 1)'],
+  [0.55, 'rgba(249, 115, 22, 0.55)'],
+  [1, 'rgba(249, 115, 22, 0)'],
+] as const;
+
+const PLATE_STROKE = 'rgba(15, 23, 42, 0.92)';
 
 export function renderCrystalWalls(
   ctx: CanvasRenderingContext2D,
@@ -94,6 +97,8 @@ export function renderActor(
     aimPower: number;
     isCharging: boolean;
     timeSec: number;
+    /** Bitmap pixels per world unit for cached sprites. */
+    spriteScale: number;
   },
 ): void {
   if (!actor.alive) return;
@@ -126,16 +131,10 @@ export function renderActor(
   ctx.fill();
 
   if (actor.dander >= GUNNY_WORLD.MAX_DANDER || actor.powActive) {
-    const pulse = 0.55 + Math.sin(timeSec * 9) * 0.3;
-    const auraR = isBoss ? 86 : 44;
-    const aura = ctx.createRadialGradient(x, y - 28, 6, x, y - 28, auraR);
-    aura.addColorStop(0, `rgba(254, 240, 138, ${pulse})`);
-    aura.addColorStop(0.55, `rgba(249, 115, 22, ${pulse * 0.55})`);
-    aura.addColorStop(1, 'rgba(249, 115, 22, 0)');
-    ctx.fillStyle = aura;
-    ctx.beginPath();
-    ctx.arc(x, y - 28, auraR, 0, Math.PI * 2);
-    ctx.fill();
+    const baseAlpha = ctx.globalAlpha;
+    ctx.globalAlpha = baseAlpha * (0.55 + Math.sin(timeSec * 9) * 0.3);
+    drawDisc(ctx, glowSprite(AURA_GLOW), x, y - 28, isBoss ? 86 : 44);
+    ctx.globalAlpha = baseAlpha;
   }
 
   if (actor.statuses.noHoleTurns > 0) {
@@ -155,6 +154,7 @@ export function renderActor(
       options.aimAngle,
       options.isCharging ? options.aimPower : 0,
       timeSec,
+      options.spriteScale,
     );
   }
 
@@ -164,13 +164,18 @@ export function renderActor(
 
   if (isBoss && actor.bossId) {
     const bossSpec = GUNNY_BOSSES[actor.bossId];
-    const sprite = gunnyImageCache.get(bossSpec.spriteUrl);
     const drawW = bossSpec.hitboxHalfW * 2.55;
     const drawH = bossSpec.hitboxHeight * 1.28;
+    const sprite = artSprite(
+      bossSpec.spriteUrl,
+      drawW,
+      drawH,
+      options.spriteScale,
+    );
     ctx.save();
     if (actor.facing === 1) ctx.scale(-1, 1);
     if (sprite) {
-      ctx.drawImage(sprite, -drawW / 2, -drawH + 8, drawW, drawH);
+      ctx.drawImage(sprite.canvas, -drawW / 2, -drawH + 8, drawW, drawH);
     } else {
       drawBossFallback(ctx, bossSpec.accentColor, drawW, drawH);
     }
@@ -180,13 +185,14 @@ export function renderActor(
   } else {
     const avatarSpec = GUNNY_AVATARS[actor.avatarId];
     const weaponSpec = GUNNY_WEAPONS[actor.weaponId];
-    const avatarImg = gunnyImageCache.get(avatarSpec.spriteUrl);
-    const weaponImg = gunnyImageCache.get(weaponSpec.spriteUrl);
+    const scale = options.spriteScale;
+    const avatarImg = artSprite(avatarSpec.spriteUrl, 66, 66, scale);
+    const weaponImg = artSprite(weaponSpec.spriteUrl, 36, 36, scale);
 
     ctx.save();
     if (actor.facing === -1) ctx.scale(-1, 1);
     if (avatarImg) {
-      ctx.drawImage(avatarImg, -33, -64, 66, 66);
+      ctx.drawImage(avatarImg.canvas, -33, -64, 66, 66);
     } else {
       drawChibiFallback(ctx, avatarSpec.accentColor, actor.team);
     }
@@ -198,7 +204,7 @@ export function renderActor(
     if (actor.facing === -1) ctx.scale(-1, 1);
     ctx.rotate((-aimAngle * Math.PI) / 180);
     if (weaponImg) {
-      ctx.drawImage(weaponImg, -10, -18, 36, 36);
+      ctx.drawImage(weaponImg.canvas, -10, -18, 36, 36);
     } else {
       ctx.fillStyle = weaponSpec.accentColor;
       ctx.strokeStyle = '#0f172a';
@@ -262,17 +268,35 @@ export function renderActor(
     ctx.lineTo(cx, cy + pulseR + 8);
     ctx.stroke();
 
-    ctx.font = '900 13px Inter, system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#0f172a';
-    ctx.strokeText('ĐIỂM YẾU! BẮN NGAY!', cx, cy - pulseR - 12);
-    ctx.fillStyle = '#fef08a';
-    ctx.fillText('ĐIỂM YẾU! BẮN NGAY!', cx, cy - pulseR - 12);
+    drawCentered(
+      ctx,
+      textSprite(
+        'ĐIỂM YẾU! BẮN NGAY!',
+        {
+          weight: 900,
+          size: 13,
+          color: '#fef08a',
+          stroke: '#0f172a',
+          strokeWidth: 4,
+        },
+        options.spriteScale,
+      ),
+      cx,
+      cy - pulseR - 17,
+    );
     ctx.restore();
   }
 
-  renderActorHudPlate(ctx, actor, x, y, isBoss, options.isActive, timeSec);
+  renderActorHudPlate(
+    ctx,
+    actor,
+    x,
+    y,
+    isBoss,
+    options.isActive,
+    timeSec,
+    options.spriteScale,
+  );
   ctx.restore();
 }
 
@@ -284,6 +308,7 @@ function renderAimProtractor(
   aimAngle: number,
   chargingPower: number,
   timeSec: number,
+  spriteScale: number,
 ): void {
   const weapon = GUNNY_WEAPONS[actor.weaponId];
   const r = 54;
@@ -358,11 +383,22 @@ function renderAimProtractor(
   ctx.fill();
   ctx.stroke();
 
-  ctx.font = '800 12px Inter, system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#fef08a';
-  ctx.fillText(`${Math.round(aimAngle)}°`, bx, by + 0.5);
+  drawCentered(
+    ctx,
+    textSprite(
+      `${Math.round(aimAngle)}°`,
+      {
+        weight: 800,
+        size: 12,
+        color: '#fef08a',
+        stroke: 'rgba(15, 23, 42, 0)',
+        strokeWidth: 1,
+      },
+      spriteScale,
+    ),
+    bx,
+    by + 0.5,
+  );
 
   const bob = Math.sin(timeSec * 6) * 4;
   ctx.fillStyle = '#fde047';
@@ -386,61 +422,76 @@ function renderActorHudPlate(
   isBoss: boolean,
   isActive: boolean,
   timeSec: number,
+  spriteScale: number,
 ): void {
   const plateY = y + 14;
   const barW = isBoss ? 116 : 62;
   const barH = isBoss ? 10 : 7;
   const hpRatio = Math.max(0, Math.min(1, actor.hp / Math.max(1, actor.maxHp)));
 
-  ctx.save();
   ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
   ctx.beginPath();
   ctx.roundRect(x - barW / 2 - 1, plateY - 1, barW + 2, barH + 2, 4);
   ctx.fill();
 
-  ctx.fillStyle =
-    actor.team === 1
-      ? hpRatio > 0.35
-        ? '#22c55e'
-        : '#f97316'
-      : isBoss
-        ? '#ef4444'
-        : '#f43f5e';
-  ctx.beginPath();
-  ctx.roundRect(x - barW / 2, plateY, barW * hpRatio, barH, 3);
-  ctx.fill();
+  if (hpRatio > 0) {
+    ctx.fillStyle =
+      actor.team === 1
+        ? hpRatio > 0.35
+          ? '#22c55e'
+          : '#f97316'
+        : isBoss
+          ? '#ef4444'
+          : '#f43f5e';
+    ctx.beginPath();
+    ctx.roundRect(x - barW / 2, plateY, barW * hpRatio, barH, 3);
+    ctx.fill();
+  }
 
-  ctx.font = isBoss
-    ? '800 13px Inter, system-ui, sans-serif'
-    : '700 11px Inter, system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
-  ctx.lineWidth = 3.5;
-  ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
-  const nameText = isActive ? `★ ${actor.displayName}` : actor.displayName;
-  ctx.strokeText(nameText, x, plateY + barH + 3);
-  ctx.fillStyle = isActive
-    ? '#fef08a'
-    : actor.team === 1
-      ? '#bfdbfe'
-      : '#fecaca';
-  ctx.fillText(nameText, x, plateY + barH + 3);
+  const nameStyle: GunnyTextStyle = {
+    weight: isBoss ? 800 : 700,
+    size: isBoss ? 13 : 11,
+    color: isActive ? '#fef08a' : actor.team === 1 ? '#bfdbfe' : '#fecaca',
+    stroke: PLATE_STROKE,
+    strokeWidth: 3.5,
+  };
+  drawCentered(
+    ctx,
+    textSprite(
+      isActive ? `★ ${actor.displayName}` : actor.displayName,
+      nameStyle,
+      spriteScale,
+    ),
+    x,
+    plateY + barH + 3 + nameStyle.size / 2,
+  );
 
+  const { statuses } = actor;
   const badges: string[] = [];
-  if (actor.statuses.frozenTurns > 0) badges.push('❄ BĂNG');
-  if (actor.statuses.burnTurns > 0) badges.push('🔥 ĐỐT');
-  if (actor.statuses.sealTurns > 0) badges.push('🔒 PHONG ẤN');
-  if (actor.statuses.noHoleTurns > 0) badges.push('🛡 MIỄN HỐ');
-  if (actor.statuses.hideTurns > 0) badges.push('👁 ẨN');
+  if (statuses.frozenTurns > 0) badges.push('❄ BĂNG');
+  if (statuses.burnTurns > 0) badges.push('🔥 ĐỐT');
+  if (statuses.sealTurns > 0) badges.push('🔒 PHONG ẤN');
+  if (statuses.noHoleTurns > 0) badges.push('🛡 MIỄN HỐ');
+  if (statuses.hideTurns > 0) badges.push('👁 ẨN');
 
   if (badges.length > 0) {
-    const topY = y - (isBoss ? 142 : 76) + Math.sin(timeSec * 4) * 2;
-    ctx.font = '800 10px Inter, system-ui, sans-serif';
-    ctx.strokeText(badges.join(' '), x, topY);
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillText(badges.join(' '), x, topY);
+    drawCentered(
+      ctx,
+      textSprite(
+        badges.join(' '),
+        {
+          weight: 800,
+          size: 10,
+          color: '#f8fafc',
+          stroke: PLATE_STROKE,
+          strokeWidth: 3.5,
+        },
+        spriteScale,
+      ),
+      x,
+      y - (isBoss ? 142 : 76) + Math.sin(timeSec * 4) * 2 + 5,
+    );
   }
-  ctx.restore();
 }
 
 export function renderProjectile(
@@ -489,20 +540,22 @@ export function renderProjectile(
     ctx.stroke();
   } else {
     const r = style === 'pow' ? 14 : style === 'boss_cannon' ? 12 : 9;
-    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, r * 2.2);
-    glow.addColorStop(
-      0,
+    const glow =
       style === 'acid'
         ? '#bef264'
         : style === 'pow'
           ? '#fef08a'
-          : weapon.trailColor,
+          : weapon.trailColor;
+    drawDisc(
+      ctx,
+      glowSprite([
+        [0, glow],
+        [1, 'rgba(255,255,255,0)'],
+      ]),
+      0,
+      0,
+      r * 2.2,
     );
-    glow.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 2.2, 0, Math.PI * 2);
-    ctx.fill();
 
     ctx.rotate(timeSec * 12);
     ctx.fillStyle =

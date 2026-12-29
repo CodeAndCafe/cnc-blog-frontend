@@ -161,6 +161,10 @@ export interface ProjectileSimInput {
   shooterId: string;
   shooterTeam: 1 | 2;
   ignoreEntities?: boolean;
+  /** The Go engine probes terrain at whole pixels; set to match it exactly. */
+  roundTerrainProbe?: boolean;
+  /** Skip recording the flight path (aim solvers only need the impact). */
+  skipPoints?: boolean;
   terrain: GunnyTerrain;
   actors: readonly GunnyActorState[];
   crystalWalls: readonly GunnyCrystalWall[];
@@ -201,11 +205,22 @@ export function simulateProjectile(
   let wf = input.wind * 18.0 * input.ball.wind * effMass;
   let guidedLock = false;
 
-  const points: Array<{ x: number; y: number; t: number }> = [
-    { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, t: 0 },
-  ];
+  const points: Array<{ x: number; y: number; t: number }> = [];
+  const recordPoint = (px: number, py: number, step: number): void => {
+    if (input.skipPoints) return;
+    points.push({
+      x: Math.round(px * 10) / 10,
+      y: Math.round(py * 10) / 10,
+      t: Math.round(step * dt * 100) / 100,
+    });
+  };
+  recordPoint(x, y, 0);
 
-  const livingTargets = input.actors.filter((a) => a.alive);
+  // Actors do not move during a flight, so their boxes are resolved once.
+  const livingTargets = input.actors
+    .filter((a) => a.alive)
+    .map((actor) => ({ actor, box: getActorHitbox(actor) }));
+  const roundProbe = input.roundTerrainProbe === true;
 
   for (let step = 1; step <= GUNNY_WORLD.MAX_SIM_STEPS; step += 1) {
     const prevX = x;
@@ -213,23 +228,21 @@ export function simulateProjectile(
 
     // Homing / Guide lock on descent
     if (input.controlBall && !guidedLock && vy > 0) {
-      let bestTarget: GunnyActorState | null = null;
+      let bestBox: ActorHitbox | null = null;
       let bestDist = 160;
-      for (const actor of livingTargets) {
+      for (const { actor, box } of livingTargets) {
         if (actor.team === input.shooterTeam) continue;
-        const box = getActorHitbox(actor);
         const dx = box.centerX - x;
         const dy = box.centerY - y;
         const d = Math.sqrt(dx * dx + dy * dy);
         if (d <= bestDist) {
           bestDist = d;
-          bestTarget = actor;
+          bestBox = box;
         }
       }
-      if (bestTarget) {
-        const box = getActorHitbox(bestTarget);
-        const dx = box.centerX - x;
-        const dy = box.centerY - y;
+      if (bestBox) {
+        const dx = bestBox.centerX - x;
+        const dy = bestBox.centerY - y;
         const len = Math.max(1, Math.sqrt(dx * dx + dy * dy));
         vx = (dx / len) * 950;
         vy = (dy / len) * 950;
@@ -262,11 +275,7 @@ export function simulateProjectile(
         sx > GUNNY_WORLD.WORLD_WIDTH + 120 ||
         sy > GUNNY_WORLD.WORLD_HEIGHT + 70
       ) {
-        points.push({
-          x: Math.round(sx * 10) / 10,
-          y: Math.round(sy * 10) / 10,
-          t: Math.round(step * dt * 100) / 100,
-        });
+        recordPoint(sx, sy, step);
         return {
           points,
           impactX: sx,
@@ -286,11 +295,7 @@ export function simulateProjectile(
           sy >= wall.y - wall.height &&
           sy <= wall.y
         ) {
-          points.push({
-            x: Math.round(sx * 10) / 10,
-            y: Math.round(sy * 10) / 10,
-            t: Math.round(step * dt * 100) / 100,
-          });
+          recordPoint(sx, sy, step);
           return {
             points,
             impactX: sx,
@@ -305,7 +310,7 @@ export function simulateProjectile(
 
       // Check entities (ignore shooter during first 4 steps = 0.16s muzzle clearance)
       if (!input.ignoreEntities) {
-        for (const actor of livingTargets) {
+        for (const { actor, box } of livingTargets) {
           if (actor.id === input.shooterId && step < 4) continue;
           // Check Mathias exposed glowing weak-point first!
           if (
@@ -320,11 +325,7 @@ export function simulateProjectile(
               sy >= wp.y - 6 &&
               sy <= wp.y + wp.height + 6
             ) {
-              points.push({
-                x: Math.round(sx * 10) / 10,
-                y: Math.round(sy * 10) / 10,
-                t: Math.round(step * dt * 100) / 100,
-              });
+              recordPoint(sx, sy, step);
               return {
                 points,
                 impactX: sx,
@@ -338,18 +339,13 @@ export function simulateProjectile(
             }
           }
 
-          const box = getActorHitbox(actor);
           if (
             sx >= box.left - 3 &&
             sx <= box.right + 3 &&
             sy >= box.top - 3 &&
             sy <= box.bottom + 3
           ) {
-            points.push({
-              x: Math.round(sx * 10) / 10,
-              y: Math.round(sy * 10) / 10,
-              t: Math.round(step * dt * 100) / 100,
-            });
+            recordPoint(sx, sy, step);
             return {
               points,
               impactX: sx,
@@ -364,12 +360,16 @@ export function simulateProjectile(
       }
 
       // Check terrain 6x6 quick rect
-      if (sy >= 0 && input.terrain.isRectSolidQuick(sx, sy, 3, 3)) {
-        points.push({
-          x: Math.round(sx * 10) / 10,
-          y: Math.round(sy * 10) / 10,
-          t: Math.round(step * dt * 100) / 100,
-        });
+      if (
+        sy >= 0 &&
+        input.terrain.isRectSolidQuick(
+          roundProbe ? Math.round(sx) : sx,
+          roundProbe ? Math.round(sy) : sy,
+          3,
+          3,
+        )
+      ) {
+        recordPoint(sx, sy, step);
         return {
           points,
           impactX: sx,
@@ -381,11 +381,7 @@ export function simulateProjectile(
       }
     }
 
-    points.push({
-      x: Math.round(x * 10) / 10,
-      y: Math.round(y * 10) / 10,
-      t: Math.round(step * dt * 100) / 100,
-    });
+    recordPoint(x, y, step);
   }
 
   return {
@@ -476,6 +472,7 @@ export function solveBallisticShot(params: {
         shooterId: params.shooter.id,
         shooterTeam: params.shooter.team,
         ignoreEntities: params.ignoreEntities,
+        skipPoints: true,
         terrain: params.terrain,
         actors: params.actors,
         crystalWalls: params.crystalWalls,
@@ -505,6 +502,7 @@ export function solveBallisticShot(params: {
         shooterId: params.shooter.id,
         shooterTeam: params.shooter.team,
         ignoreEntities: params.ignoreEntities,
+        skipPoints: true,
         terrain: params.terrain,
         actors: params.actors,
         crystalWalls: params.crystalWalls,

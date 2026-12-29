@@ -63,6 +63,12 @@ class GunnySoundEngine {
     return { ctx: this.ctx, out: this.masterBus };
   }
 
+  /** Open the audio device ahead of the first sound. */
+  public prewarm(): void {
+    const audio = this.ensureContext();
+    if (audio) this.getNoiseBuffer(audio.ctx);
+  }
+
   private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
     if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
       return this.noiseBuffer;
@@ -355,6 +361,10 @@ export function playGunnySfx(
   options?: PlayGunnySfxOptions,
 ): void {
   gunnySoundSingleton.play(name, options);
+}
+
+export function prewarmGunnySfx(): void {
+  gunnySoundSingleton.prewarm();
 }
 
 export function playWeaponFireSfx(weaponId: WeaponId): void {

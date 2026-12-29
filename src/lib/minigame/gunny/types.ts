@@ -444,6 +444,8 @@ export interface GunnyRoomPlayerSummary {
 
 export interface GunnyRoomSnapshot {
   id: string;
+  /** Grows with every server-side change; null when the server omits it. */
+  version?: number | null;
   roomCode: string;
   status: GunnyRoomStatus;
   mode: GunnyMode;

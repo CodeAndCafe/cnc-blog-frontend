@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { memo, useState } from 'react';
 
 import { canUseItem } from '@/lib/minigame/gunny/items';
 import type { GunnyActorState, ItemId } from '@/lib/minigame/gunny/types';
@@ -15,7 +15,11 @@ export interface GunnyItemBarProps {
   onUseItem: (itemId: ItemId) => void;
 }
 
-export function GunnyItemBar({ actor, canAct, onUseItem }: GunnyItemBarProps) {
+export const GunnyItemBar = memo(function GunnyItemBar({
+  actor,
+  canAct,
+  onUseItem,
+}: GunnyItemBarProps) {
   const [mobileTab, setMobileTab] = useState<'combo' | 'utility'>('combo');
   const isSealed = (actor?.statuses.sealTurns ?? 0) > 0;
 
@@ -106,4 +110,4 @@ export function GunnyItemBar({ actor, canAct, onUseItem }: GunnyItemBarProps) {
       </div>
     </div>
   );
-}
+});

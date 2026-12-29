@@ -512,6 +512,7 @@ export function normalizeGunnyRoomSnapshot(
 
   return {
     id,
+    version: typeof r.version === 'number' ? r.version : null,
     roomCode: asStr(r.roomCode, id.slice(0, 6).toUpperCase()),
     status,
     mode: normalizeMode(r.mode),

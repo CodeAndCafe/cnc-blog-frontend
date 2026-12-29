@@ -41,6 +41,18 @@
   user-select: none;
 }
 
+.gn-shell:focus {
+  outline: none;
+}
+
+/* The sticky site header blurs what is beneath it; over the arena that would
+   be recomputed on every animation frame. */
+:root[data-gn-arena='on'] .cnc-hdr {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: hsl(var(--background));
+}
+
 .gn-topbar {
   display: flex;
   flex-direction: column;
@@ -49,7 +61,6 @@
   border-radius: 14px;
   background: var(--gn-panel-bg);
   border: 1px solid var(--gn-panel-border);
-  backdrop-filter: blur(10px);
 }
 
 .gn-topbar-row {
@@ -88,7 +99,7 @@
   color: #f8fafc;
   border: 2px solid #38bdf8;
   box-shadow: 0 4px 16px rgba(56, 189, 248, 0.28);
-  transition: transform 0.22s ease, border-color 0.22s ease;
+  transition: border-color 0.22s ease;
 }
 
 .gn-wind-gauge--medium {
@@ -102,7 +113,7 @@
 }
 
 .gn-wind-gauge--pulse {
-  transform: scale(1.09);
+  animation: gnPulse 0.3s 3 alternate;
 }
 
 .gn-wind-center {
@@ -318,6 +329,7 @@
   max-height: 540px;
   touch-action: none;
   cursor: grab;
+  contain: layout paint;
 }
 
 .gn-canvas-stage:active {
@@ -601,6 +613,8 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  touch-action: none;
+  -webkit-touch-callout: none;
 }
 
 .gn-ctrl-btn:hover:not(:disabled) {
@@ -626,6 +640,7 @@
   justify-content: space-between;
   gap: 8px;
   font-size: 12px;
+  contain: content;
 }
 
 .gn-power-title {
@@ -647,15 +662,39 @@
   overflow: visible;
 }
 
+.gn-power-num {
+  display: inline-block;
+  min-width: 3ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.gn-power-clip {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  contain: strict;
+}
+
+/* Moved with transform only, see PowerMeter. */
 .gn-power-fill {
+  position: relative;
   height: 100%;
   border-radius: 8px;
   background: linear-gradient(90deg, #22c55e 0%, #eab308 55%, #ef4444 100%);
-  transition: width 0.04s linear;
+  transform: translate3d(-100%, 0, 0);
+  will-change: transform;
 }
 
-.gn-power-fill.is-charging {
-  box-shadow: 0 0 18px rgba(249, 115, 22, 0.65);
+.gn-power-fill::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 3px;
+  background: #ffffff;
 }
 
 .gn-power-ticks {
@@ -698,6 +737,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  contain: content;
 }
 
 .gn-energy-label {
@@ -720,7 +760,7 @@
   height: 100%;
   border-radius: 999px;
   background: linear-gradient(90deg, #06b6d4, #22c55e);
-  transition: width 0.2s ease;
+  transform-origin: left center;
 }
 
 .gn-fire-cluster {
@@ -782,6 +822,7 @@
 }
 
 .gn-fire-btn {
+  position: relative;
   min-width: 106px;
   min-height: 64px;
   padding: 6px 14px;
@@ -796,12 +837,15 @@
   cursor: pointer;
   box-shadow: 0 8px 22px rgba(220, 38, 38, 0.42);
   touch-action: none;
+  -webkit-touch-callout: none;
+  contain: layout;
 }
 
 .gn-fire-btn span {
   font-size: 19px;
   font-weight: 900;
   letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
 }
 
 .gn-fire-btn small {
@@ -810,12 +854,23 @@
   opacity: 0.92;
 }
 
-.gn-fire-btn.is-charging {
-  transform: scale(0.96);
+/* The charging glow is painted up front and only faded in, see gnPulse. */
+.gn-fire-btn::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 14px;
   box-shadow: 0 0 26px rgba(250, 204, 21, 0.85);
+  opacity: 0.01;
+  will-change: opacity;
+  pointer-events: none;
 }
 
-.gn-fire-btn:disabled {
+.gn-fire-btn.is-charging::after {
+  opacity: 1;
+}
+
+.gn-fire-btn[aria-disabled='true'] {
   opacity: 0.45;
   cursor: not-allowed;
   box-shadow: none;
@@ -844,11 +899,14 @@
   cursor: not-allowed;
 }
 
+/* Opacity only. Scaling a box with text makes the GPU build a new shader and
+   repaint it, which froze the arena for up to 200 ms at the worst moments:
+   when charging starts, when the wind turns, in the last seconds of a turn. */
 @keyframes gnPulse {
   from {
-    transform: scale(1);
+    opacity: 1;
   }
   to {
-    transform: scale(1.06);
+    opacity: 0.62;
   }
 }

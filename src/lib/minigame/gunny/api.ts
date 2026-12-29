@@ -313,13 +313,19 @@ export async function submitGunnyAction(
   room: GunnyRoomSnapshot | null;
   offline: boolean;
   error?: string;
+  status?: number;
 }> {
   const res = await gunnyFetch(
     `${GUNNY_API_BASE}/rooms/${encodeURIComponent(roomId)}/action`,
     { method: 'POST', body: serializeGunnyAction(action), options },
   );
   if (!res.ok) {
-    return { room: null, offline: res.offline, error: res.error };
+    return {
+      room: null,
+      offline: res.offline,
+      error: res.error,
+      status: res.status,
+    };
   }
   return {
     room: normalizeGunnyRoomSnapshot(res.data),

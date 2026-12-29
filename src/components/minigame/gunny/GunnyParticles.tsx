@@ -1,6 +1,32 @@
 import type { MapSpec } from '@/lib/minigame/gunny/types';
 import { GUNNY_WORLD } from '@/lib/minigame/gunny/types';
 
+import {
+  dotSprite,
+  drawCentered,
+  drawDisc,
+  textSprite,
+} from '@/components/minigame/gunny/GunnySprites';
+
+const MAX_PARTICLES = 360;
+
+/** Order does not matter for effects, so removal need not shift the array. */
+function swapRemove<T>(list: T[], index: number): void {
+  const last = list.pop();
+  if (last !== undefined && index < list.length) list[index] = last;
+}
+
+const AMBIENT_LOOK: Record<
+  MapSpec['atmosphere'],
+  { color: string; radius: number }
+> = {
+  snow: { color: '#f0f9ff', radius: 0.75 },
+  embers: { color: '#fb923c', radius: 0.65 },
+  spores: { color: '#fde68a', radius: 0.7 },
+  leaves: { color: '#4ade80', radius: 1.1 },
+  clouds: { color: 'rgba(255, 255, 255, 0.25)', radius: 14 },
+};
+
 export interface GunnyParticle {
   x: number;
   y: number;
@@ -324,7 +350,7 @@ export class GunnyParticleSystem {
       const p = this.particles[i];
       p.life -= dt;
       if (p.life <= 0) {
-        this.particles.splice(i, 1);
+        swapRemove(this.particles, i);
         continue;
       }
       if (p.kind === 'ring') {
@@ -337,9 +363,8 @@ export class GunnyParticleSystem {
       }
     }
 
-    // Cap particle pool cleanly
-    if (this.particles.length > 360) {
-      this.particles.splice(0, this.particles.length - 360);
+    if (this.particles.length > MAX_PARTICLES) {
+      this.particles.splice(0, this.particles.length - MAX_PARTICLES);
     }
 
     for (let i = this.bolts.length - 1; i >= 0; i -= 1) {
@@ -389,44 +414,39 @@ export class GunnyParticleSystem {
   }
 
   public renderAmbient(ctx: CanvasRenderingContext2D, mapSpec: MapSpec): void {
+    const look = AMBIENT_LOOK[mapSpec.atmosphere];
+    const dot = dotSprite(look.color);
     ctx.save();
     for (const m of this.ambient) {
       ctx.globalAlpha = m.alpha;
-      if (mapSpec.atmosphere === 'snow') {
-        ctx.fillStyle = '#f0f9ff';
-        ctx.beginPath();
-        ctx.arc(m.x, m.y, m.size * 0.75, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (mapSpec.atmosphere === 'embers') {
-        ctx.fillStyle = '#fb923c';
-        ctx.beginPath();
-        ctx.arc(m.x, m.y, m.size * 0.65, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (mapSpec.atmosphere === 'spores') {
-        ctx.fillStyle = '#fde68a';
-        ctx.beginPath();
-        ctx.arc(m.x, m.y, m.size * 0.7, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (mapSpec.atmosphere === 'leaves') {
-        ctx.fillStyle = '#4ade80';
+      const r = m.size * look.radius;
+      if (mapSpec.atmosphere === 'leaves') {
         ctx.save();
         ctx.translate(m.x, m.y);
         ctx.rotate(m.phase);
-        ctx.beginPath();
-        ctx.ellipse(0, 0, m.size * 1.1, m.size * 0.5, 0, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.drawImage(dot.canvas, -r, -r * 0.45, r * 2, r * 0.9);
         ctx.restore();
+      } else if (mapSpec.atmosphere === 'clouds') {
+        const ry = m.size * 5;
+        ctx.drawImage(dot.canvas, m.x - r, m.y * 0.45 - ry, r * 2, ry * 2);
       } else {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
-        ctx.beginPath();
-        ctx.ellipse(m.x, m.y * 0.45, m.size * 14, m.size * 5, 0, 0, Math.PI * 2);
-        ctx.fill();
+        drawDisc(ctx, dot, m.x, m.y, r);
       }
     }
     ctx.restore();
   }
 
-  public renderWorldEffects(ctx: CanvasRenderingContext2D): void {
+  public renderWorldEffects(
+    ctx: CanvasRenderingContext2D,
+    spriteScale: number,
+  ): void {
+    if (
+      this.particles.length === 0 &&
+      this.bolts.length === 0 &&
+      this.popups.length === 0
+    ) {
+      return;
+    }
     ctx.save();
     for (const p of this.particles) {
       const ratio = Math.max(0, p.life / p.maxLife);
@@ -444,16 +464,16 @@ export class GunnyParticleSystem {
         ctx.fillStyle = p.color;
         ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.85);
         ctx.restore();
-      } else if (p.kind === 'smoke') {
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * (1.35 - ratio * 0.35), 0, Math.PI * 2);
-        ctx.fill();
       } else {
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, Math.max(1.2, p.size * ratio), 0, Math.PI * 2);
-        ctx.fill();
+        drawDisc(
+          ctx,
+          dotSprite(p.color),
+          p.x,
+          p.y,
+          p.kind === 'smoke'
+            ? p.size * (1.35 - ratio * 0.35)
+            : Math.max(1.2, p.size * ratio),
+        );
       }
     }
 
@@ -476,32 +496,46 @@ export class GunnyParticleSystem {
       ctx.stroke();
     }
 
-    // Floating combat popups
-    ctx.globalAlpha = 1;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
     for (const pop of this.popups) {
       const ratio = pop.life / pop.maxLife;
-      const popIn = ratio > 0.85 ? 1 + (1 - ratio) * 2.2 : 1;
-      const fade = ratio < 0.25 ? ratio / 0.25 : 1;
-      ctx.save();
-      ctx.globalAlpha = fade;
-      ctx.translate(pop.x, pop.y);
-      ctx.scale(pop.scale * popIn, pop.scale * popIn);
-      ctx.font = '900 26px Inter, system-ui, sans-serif';
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = pop.stroke;
-      ctx.strokeText(pop.text, 0, 0);
-      ctx.fillStyle = pop.color;
-      ctx.fillText(pop.text, 0, 0);
+      const zoom = pop.scale * (ratio > 0.85 ? 1 + (1 - ratio) * 2.2 : 1);
+      ctx.globalAlpha = ratio < 0.25 ? ratio / 0.25 : 1;
+      drawCentered(
+        ctx,
+        textSprite(
+          pop.text,
+          {
+            weight: 900,
+            size: 26,
+            color: pop.color,
+            stroke: pop.stroke,
+            strokeWidth: 5,
+          },
+          spriteScale,
+        ),
+        pop.x,
+        pop.y,
+        zoom,
+      );
       if (pop.subtext) {
-        ctx.font = '800 13px Inter, system-ui, sans-serif';
-        ctx.lineWidth = 3.5;
-        ctx.strokeText(pop.subtext, 0, -24);
-        ctx.fillStyle = '#fef08a';
-        ctx.fillText(pop.subtext, 0, -24);
+        drawCentered(
+          ctx,
+          textSprite(
+            pop.subtext,
+            {
+              weight: 800,
+              size: 13,
+              color: '#fef08a',
+              stroke: pop.stroke,
+              strokeWidth: 3.5,
+            },
+            spriteScale,
+          ),
+          pop.x,
+          pop.y - 24 * zoom,
+          zoom,
+        );
       }
-      ctx.restore();
     }
     ctx.restore();
   }
@@ -510,6 +544,7 @@ export class GunnyParticleSystem {
     ctx: CanvasRenderingContext2D,
     viewW: number,
     viewH: number,
+    pixelScale: number,
   ): void {
     const active = this.powBanner ?? this.bossBanner;
     if (!active) return;
@@ -543,20 +578,38 @@ export class GunnyParticleSystem {
     ctx.lineTo(viewW, bandY + bandH / 2);
     ctx.stroke();
 
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `900 ${Math.max(24, Math.min(44, viewW * 0.045))}px Inter, system-ui, sans-serif`;
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = '#0f172a';
-    ctx.strokeText(active.title, viewW / 2, bandY - 12);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(active.title, viewW / 2, bandY - 12);
-
-    ctx.font = `700 ${Math.max(12, Math.min(18, viewW * 0.02))}px Inter, system-ui, sans-serif`;
-    ctx.lineWidth = 4;
-    ctx.strokeText(active.subtitle, viewW / 2, bandY + 22);
-    ctx.fillStyle = '#fef08a';
-    ctx.fillText(active.subtitle, viewW / 2, bandY + 22);
+    drawCentered(
+      ctx,
+      textSprite(
+        active.title,
+        {
+          weight: 900,
+          size: Math.round(Math.max(24, Math.min(44, viewW * 0.045))),
+          color: '#ffffff',
+          stroke: '#0f172a',
+          strokeWidth: 6,
+        },
+        pixelScale,
+      ),
+      viewW / 2,
+      bandY - 12,
+    );
+    drawCentered(
+      ctx,
+      textSprite(
+        active.subtitle,
+        {
+          weight: 700,
+          size: Math.round(Math.max(12, Math.min(18, viewW * 0.02))),
+          color: '#fef08a',
+          stroke: '#0f172a',
+          strokeWidth: 4,
+        },
+        pixelScale,
+      ),
+      viewW / 2,
+      bandY + 22,
+    );
     ctx.restore();
   }
 }
