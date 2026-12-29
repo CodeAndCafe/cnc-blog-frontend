@@ -1,0 +1,576 @@
+/* ============================================================================
+ * Code & Cafe - /about 3D Engineering Showcase & Equal-Weight Team Stylesheet
+ * Fully synchronized with the active site theme preset (all 6 Light & Dark presets)
+ * - Content surfaces: crisp opaque layers mapped to active --surface-* & --ink-* tokens
+ * - Liquid Glass chrome: floating section dock & 3D stage HUD bars mapped to --surface-glass*
+ * - 3 equal discipline accents: Phuoc (#6941c6/#b692f6), Nguyen (#026aa2/#38bdf8), Hieu (#b82d08/#fb923c)
+ * ========================================================================== */
+
+.about-canvas {
+  --about-bg: var(--surface-page, #f2f2f7);
+  --about-bg-tinted: var(--color-13, #ebebf0);
+  --about-surface: color-mix(
+    in srgb,
+    var(--surface-page, #f2f2f7) 52%,
+    var(--surface-card, #ffffff)
+  );
+  --about-surface-elevated: var(--surface-card, #ffffff);
+  --about-surface-subtle: var(--surface-page, #f2f2f7);
+  --about-ink: var(--ink-primary, #1c1c1e);
+  --about-ink-secondary: var(--ink-secondary, #636366);
+  --about-ink-tertiary: var(--ink-muted, #6e6e73);
+  --about-hairline: var(--border-subtle, rgba(60, 60, 67, 0.11));
+  --about-hairline-strong: var(--border-strong, rgba(60, 60, 67, 0.22));
+
+  /* Primary controls synced directly to active site theme accent */
+  --about-primary-bg: hsl(var(--primary));
+  --about-primary-fg: hsl(var(--primary-foreground));
+  --about-primary-hover: var(--color-03, #005bb5);
+
+  /* 3 Equal Engineer Discipline Accents (Light WCAG AA+) */
+  --about-accent-phuoc: #6941c6;
+  --about-accent-phuoc-fg: #ffffff;
+  --about-accent-nguyen: #026aa2;
+  --about-accent-hieu: #b82d08;
+  --about-signal-ok: var(--color-08, #1d7d46);
+  --about-signal-warn: var(--color-07, #a85218);
+  --about-signal-err: var(--color-09, #c92a2a);
+
+  /* Elevation synced to active site theme */
+  --about-shadow-card: var(
+    --shadow-card,
+    0 2px 14px rgba(0, 0, 0, 0.045),
+    0 1px 2px rgba(0, 0, 0, 0.025)
+  );
+  --about-shadow-elevated: var(
+    --shadow-card-hover,
+    0 12px 28px rgba(0, 0, 0, 0.09),
+    0 2px 6px rgba(0, 0, 0, 0.04)
+  );
+
+  /* Floating Liquid Glass HUD/Dock ONLY (Light - synced to active theme glass) */
+  --about-glass-bg: var(--surface-glass-popover, rgba(255, 255, 255, 0.92));
+  --about-glass-opaque: var(--surface-card, #ffffff);
+  --about-glass-border: var(--border-strong, rgba(60, 60, 67, 0.22));
+  --about-glass-hover: var(
+    --surface-media-placeholder,
+    rgba(118, 118, 128, 0.1)
+  );
+  --about-glass-shadow: var(
+    --shadow-popover,
+    0 18px 44px rgba(0, 0, 0, 0.14),
+    0 2px 8px rgba(0, 0, 0, 0.06)
+  );
+  --about-font:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text',
+    var(--font-sans, 'Inter'), 'Segoe UI', sans-serif;
+  --about-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono',
+    monospace;
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  padding-bottom: 5.5rem;
+  overflow-x: clip;
+  background: var(--about-bg);
+  color: var(--about-ink);
+  font-family: var(--about-font);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.dark .about-canvas {
+  --about-bg: var(--surface-page, #07080c);
+  --about-bg-tinted: color-mix(
+    in srgb,
+    var(--surface-page, #07080c) 58%,
+    var(--surface-card, #15161c)
+  );
+  --about-surface: var(--surface-card, #15161c);
+  --about-surface-elevated: var(--surface-elevated, #1e2028);
+  --about-surface-subtle: color-mix(
+    in srgb,
+    var(--surface-page, #07080c) 45%,
+    var(--surface-card, #15161c)
+  );
+  --about-ink: var(--ink-primary, #f5f5f7);
+  --about-ink-secondary: var(--ink-secondary, #a1a1a6);
+  --about-ink-tertiary: var(--ink-muted, #8e8e93);
+  --about-hairline: var(--border-subtle, rgba(255, 255, 255, 0.1));
+  --about-hairline-strong: var(--border-strong, rgba(255, 255, 255, 0.2));
+  --about-primary-bg: hsl(var(--primary));
+  --about-primary-fg: hsl(var(--primary-foreground));
+  --about-primary-hover: var(--color-03, #0071e3);
+
+  /* 3 Equal Engineer Discipline Accents (Dark WCAG AA+) */
+  --about-accent-phuoc: #b692f6;
+  --about-accent-phuoc-fg: #090d1f;
+  --about-accent-nguyen: #38bdf8;
+  --about-accent-hieu: #fb923c;
+  --about-signal-ok: var(--color-08, #30d158);
+  --about-signal-warn: var(--color-07, #d9823b);
+  --about-signal-err: var(--color-09, #ff453a);
+  --about-shadow-card: var(
+    --shadow-card,
+    0 6px 24px rgba(0, 0, 0, 0.36),
+    0 1px 3px rgba(0, 0, 0, 0.24)
+  );
+  --about-shadow-elevated: var(
+    --shadow-card-hover,
+    0 14px 34px rgba(0, 0, 0, 0.5),
+    0 2px 8px rgba(0, 0, 0, 0.3)
+  );
+
+  /* Floating Liquid Glass HUD/Dock ONLY (Dark - synced to active theme glass) */
+  --about-glass-bg: var(--surface-glass-popover, rgba(24, 25, 32, 0.94));
+  --about-glass-opaque: var(--surface-card, #15161c);
+  --about-glass-border: var(--border-strong, rgba(255, 255, 255, 0.2));
+  --about-glass-hover: var(
+    --surface-media-placeholder,
+    rgba(255, 255, 255, 0.08)
+  );
+  --about-glass-shadow: var(
+    --shadow-popover,
+    0 22px 54px rgba(0, 0, 0, 0.56),
+    0 4px 14px rgba(0, 0, 0, 0.34)
+  );
+}
+
+.about-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.about-shell {
+  width: 100%;
+  max-width: 1200px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+@media (min-width: 768px) {
+  .about-shell {
+    padding: 0 2rem;
+  }
+}
+
+/* ============================================================================
+ * Compact Floating Bottom Section Dock (Apple-style fit-content pill)
+ * ========================================================================== */
+
+.about-glass-dock-wrap {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 25;
+  display: flex;
+  justify-content: center;
+  padding: 0 0.75rem;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition:
+    opacity 0.22s ease,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.about-glass-dock-wrap[data-visible='true'],
+.about-glass-dock-wrap:focus-within {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.about-glass-dock-wrap[data-visible='false'] .about-glass-dock {
+  pointer-events: none;
+}
+
+.about-glass-dock-wrap[data-visible='true'] .about-glass-dock,
+.about-glass-dock-wrap:focus-within .about-glass-dock {
+  pointer-events: auto;
+}
+
+@media (min-width: 768px) {
+  .about-glass-dock-wrap {
+    bottom: 20px;
+    padding: 0 2rem;
+  }
+}
+
+.about-glass-dock {
+  position: relative;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: fit-content;
+  max-width: min(100%, 720px);
+  padding: 0.28rem 0.32rem;
+  border-radius: 9999px;
+  overflow: hidden;
+  background: var(--about-glass-bg);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
+  border: 1px solid var(--about-glass-border);
+  box-shadow: var(--about-glass-shadow);
+}
+
+@media (max-width: 767px) {
+  .about-glass-dock {
+    background: color-mix(in srgb, var(--surface-card) 96%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.about-glass-dock__progress {
+  position: absolute;
+  left: 1.1rem;
+  right: 1.1rem;
+  bottom: 0;
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    var(--about-accent-phuoc),
+    var(--about-accent-nguyen),
+    var(--about-accent-hieu)
+  );
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+.about-glass-dock__nav {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.about-glass-dock__nav::-webkit-scrollbar {
+  display: none;
+}
+
+.about-glass-dock__link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0.3rem 0.85rem;
+  border-radius: 9999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--about-ink-secondary);
+  text-decoration: none;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.about-glass-dock__link:hover {
+  background: var(--about-glass-hover);
+  color: var(--about-ink);
+}
+
+.about-glass-dock__link:focus-visible {
+  outline: 2px solid var(--about-accent-nguyen);
+  outline-offset: -2px;
+}
+
+.about-glass-dock__link--active {
+  background: var(--about-primary-bg);
+  color: var(--about-primary-fg);
+  font-weight: 600;
+}
+
+.about-glass-dock__link--active:hover {
+  background: var(--about-primary-hover);
+  color: var(--about-primary-fg);
+}
+
+.about-glass-dock__tools {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-shrink: 0;
+  padding-left: 0.35rem;
+  border-left: 1px solid var(--about-hairline);
+}
+
+.about-glass-dock__member-link {
+  display: none;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 36px;
+  padding: 0 0.78rem;
+  border-radius: 9999px;
+  border: 1px solid var(--about-hairline-strong);
+  background: var(--about-surface-elevated);
+  color: var(--about-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+@media (min-width: 768px) {
+  .about-glass-dock__member-link {
+    display: inline-flex;
+  }
+}
+
+.about-glass-dock__member-link:hover {
+  background: var(--about-glass-hover);
+}
+
+/* ============================================================================
+ * Shared Buttons, Sections, Headers & ScrollStage3D
+ * ========================================================================== */
+
+.about-section {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+  scroll-margin-top: 84px;
+  padding: 2.5rem 0;
+}
+
+@media (min-width: 768px) {
+  .about-section {
+    padding: 3.75rem 0;
+  }
+}
+
+.about-section--stage {
+  padding-top: 1.75rem;
+  padding-bottom: 2.5rem;
+}
+
+@media (min-width: 768px) {
+  .about-section--stage {
+    padding-top: 1.75rem;
+    padding-bottom: 3.5rem;
+  }
+}
+
+.about-section--tinted {
+  background: var(--about-bg-tinted);
+  border-top: 1px solid var(--about-hairline);
+  border-bottom: 1px solid var(--about-hairline);
+}
+
+.about-section--team {
+  padding-bottom: 4.5rem;
+}
+
+/* Reserve desktop clearance for BlogChatRightDock when signed in */
+@media (min-width: 1024px) {
+  .about-canvas--authenticated .about-section--team {
+    padding-bottom: 6.5rem;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1560px) {
+  .about-canvas--authenticated .about-section--team > .about-shell {
+    padding-right: max(2rem, 204px - max(0px, (100vw - 1200px) / 2));
+  }
+}
+
+.about-section-head {
+  max-width: 72ch;
+  margin-bottom: 1.75rem;
+}
+
+@media (min-width: 768px) {
+  .about-section-head {
+    margin-bottom: 2.25rem;
+  }
+}
+
+.about-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.78rem;
+  border-radius: 9999px;
+  border: 1px solid var(--about-hairline-strong);
+  background: var(--about-surface-elevated);
+  color: var(--about-ink-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  margin-bottom: 0.75rem;
+}
+
+.about-kicker__dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.about-kicker__dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+}
+
+.about-section-title {
+  margin: 0;
+  font-size: clamp(1.55rem, 3.2vw, 2.25rem);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.18;
+  color: var(--about-ink);
+}
+
+.about-section-subtitle {
+  margin: 0.6rem 0 0;
+  font-size: 0.96rem;
+  line-height: 1.62;
+  color: var(--about-ink-secondary);
+}
+
+.about-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0.55rem 1.05rem;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.16s ease;
+}
+
+@media (max-width: 479px) {
+  .about-btn {
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+.about-btn:focus-visible {
+  outline: 2px solid var(--about-accent-nguyen);
+  outline-offset: 2px;
+}
+
+.about-btn--primary {
+  background: var(--about-primary-bg);
+  color: var(--about-primary-fg);
+}
+
+.about-btn--primary:hover {
+  background: var(--about-primary-hover);
+}
+
+.about-btn--secondary {
+  background: var(--about-surface-elevated);
+  color: var(--about-ink);
+  border-color: var(--about-hairline-strong);
+}
+
+.about-btn--secondary:hover {
+  background: var(--about-surface);
+  border-color: var(--about-ink-tertiary);
+}
+
+.about-btn--ghost {
+  background: transparent;
+  color: var(--about-ink);
+  border-color: var(--about-hairline);
+}
+
+.about-btn--ghost:hover {
+  background: var(--about-surface);
+  border-color: var(--about-hairline-strong);
+}
+
+/* ScrollStage3D helpers */
+.about-reveal3d-wrap {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.about-team-grid > .about-reveal3d-wrap {
+  height: 100%;
+}
+
+.about-team-grid > .about-reveal3d-wrap > .about-reveal3d {
+  height: 100%;
+}
+
+.about-reveal3d {
+  --reveal-p: 1;
+  opacity: 1;
+  transform: perspective(1200px)
+    translate3d(
+      0,
+      calc((1 - var(--reveal-p, 1)) * 22px),
+      calc((1 - var(--reveal-p, 1)) * -28px)
+    )
+    rotateX(calc((1 - var(--reveal-p, 1)) * 4.5deg))
+    scale(calc(0.98 + var(--reveal-p, 1) * 0.02));
+  transform-origin: center top;
+  will-change: transform, opacity;
+}
+
+.about-reveal3d[data-depth='subtle'] {
+  transform: perspective(1200px)
+    translate3d(0, calc((1 - var(--reveal-p, 1)) * 12px), 0);
+}
+
+.about-reveal3d[data-depth='deep'] {
+  transform: perspective(1200px)
+    translate3d(
+      0,
+      calc((1 - var(--reveal-p, 1)) * 32px),
+      calc((1 - var(--reveal-p, 1)) * -40px)
+    )
+    rotateX(calc((1 - var(--reveal-p, 1)) * 6deg))
+    scale(calc(0.975 + var(--reveal-p, 1) * 0.025));
+}
+
+.about-reveal3d[data-settled='true'] {
+  opacity: 1;
+  transform: none;
+  will-change: auto;
+}
+
+.about-tilt3d {
+  --tilt-rx: 0deg;
+  --tilt-ry: 0deg;
+  --mx: 50%;
+  --my: 50%;
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  transform: perspective(1100px) rotateX(var(--tilt-rx)) rotateY(var(--tilt-ry));
+  transform-style: preserve-3d;
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}

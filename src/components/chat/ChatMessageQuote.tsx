@@ -2,8 +2,8 @@
 
 import { FileText, Film, Image as ImageIcon, Paperclip, Play, X } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 
+import { useTranslation } from '@/lib/i18n/engine';
 import { useChatAttachmentBlobUrl } from '@/hooks/useChatAttachmentBlobUrl';
 
 import {

@@ -3,14 +3,15 @@ import { createHash } from 'node:crypto';
 
 import {
   buildDocumentCsp,
+  compileHtmlNonceTemplate,
   COOP_HEADER_VALUE,
   createHtmlNonceTransformStream,
   generateCspNonce,
   HSTS_HEADER_VALUE,
   isHttpsRequest,
   NON_HTML_CSP_VALUE,
-  SAMPLE_CSP_NONCE,
   SECURITY_HTML_STAMP_VERSION,
+  stampCompiledHtmlToBytes,
   stampHtmlWithNonce,
   XFO_HEADER_VALUE,
 } from '@/server/security-headers';
@@ -259,15 +260,15 @@ async function renderAndCacheSsrPage(
     return null;
   }
 
-  const rawBytes = htmlEncoder.encode(html);
-  const sampleStamped = stampHtmlWithNonce(html, SAMPLE_CSP_NONCE);
-  const stampedByteLength = htmlEncoder.encode(sampleStamped).byteLength;
+  const compiled = compileHtmlNonceTemplate(html);
+  const stampedByteLength = compiled.byteLength;
   const now = Date.now();
   const entry: ISsrPageCacheEntry = {
-    html,
+    html: '',
+    compiled,
     stampedByteLength,
-    byteLength: rawBytes.byteLength,
-    etag: computeWeakEtag(rawBytes, stampedByteLength),
+    byteLength: compiled.byteLength,
+    etag: computeWeakEtag(compiled.templateBytes, stampedByteLength),
     contentType,
     freshUntil: now + policy.freshMs,
     staleUntil: now + policy.staleMs,
@@ -346,11 +347,15 @@ function buildCachedPageResponse(
     );
   }
 
-  const stampedHtml = stampHtmlWithNonce(entry.html, nonce);
-  const stampedBytes = htmlEncoder.encode(stampedHtml);
+  const stampedBytes = entry.compiled
+    ? stampCompiledHtmlToBytes(entry.compiled, nonce)
+    : htmlEncoder.encode(stampHtmlWithNonce(entry.html, nonce));
   headers.set('Content-Length', String(stampedBytes.byteLength));
   return withSecurityHeaders(
-    new Response(stampedBytes, { status: 200, headers }),
+    new Response(stampedBytes as unknown as BodyInit, {
+      status: 200,
+      headers,
+    }),
     normalizedPath,
     {
       method: 'GET',

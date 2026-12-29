@@ -1,16 +1,11 @@
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { useEffect } from 'react';
 
-import {
-  loadBlogDetailClient,
-  seedBlogDetailLoaderCache,
-} from '@/lib/posts-client-cache';
 import { buildSeoHead } from '@/lib/seo/head';
 import {
   buildBlogPostingJsonLd,
   buildBreadcrumbJsonLd,
 } from '@/lib/seo/jsonld';
-import { detectContentLanguage, extractPostKeywords } from '@/lib/seo/keywords';
 import {
   DEFAULT_SITE_URL,
   normalizeSeoLocale,
@@ -23,7 +18,6 @@ import {
 } from '@/lib/seo/site';
 
 import BlogDetailClient from '@/components/pages/BlogDetailClient';
-import BlogDetailPending from '@/components/pages/BlogDetailPending';
 import { JsonLd } from '@/components/seo/JsonLd';
 
 import {
@@ -40,18 +34,20 @@ export const Route = createFileRoute('/blogs/$blogId/')({
   gcTime: 10 * 60_000,
   pendingMs: 120,
   pendingMinMs: 200,
-  pendingComponent: BlogDetailPending,
   loader: async ({ params }) => {
-    const result =
-      typeof window === 'undefined'
-        ? await getBlogDetailDataFn({
-            data: { blogId: params.blogId },
-          })
-        : await loadBlogDetailClient(params.blogId, () =>
-            getBlogDetailDataFn({
-              data: { blogId: params.blogId },
-            }),
-          );
+    let result: IBlogDetailLoaderData;
+    if (typeof window === 'undefined') {
+      result = await getBlogDetailDataFn({
+        data: { blogId: params.blogId, omitBody: true },
+      });
+    } else {
+      const { loadBlogDetailClient } = await import('@/lib/posts-client-cache');
+      result = await loadBlogDetailClient(params.blogId, () =>
+        getBlogDetailDataFn({
+          data: { blogId: params.blogId, omitBody: false },
+        }),
+      );
+    }
 
     if (!result.slugParam || result.status === 404) {
       throw notFound();
@@ -85,12 +81,14 @@ export const Route = createFileRoute('/blogs/$blogId/')({
     const canonicalPath = `/blogs/${encodeURIComponent(canonicalSlug)}`;
     const canonicalUrl = `${siteUrl}${canonicalPath}`;
 
-    const description = truncateDescription(
-      stripHtml(localized.description) ||
-        stripHtml(localized.content) ||
-        SITE_DESCRIPTION,
-      165,
-    );
+    const description =
+      data.ssrSeoDescription ||
+      truncateDescription(
+        stripHtml(localized.description) ||
+          stripHtml(localized.content) ||
+          SITE_DESCRIPTION,
+        165,
+      );
     const resolvedPostCover = resolveAbsoluteMediaUrl(post.image);
     const coverUrl = resolvedPostCover || `${canonicalUrl}/opengraph-image`;
     const isGeneratedOgImage = !resolvedPostCover;
@@ -105,21 +103,9 @@ export const Route = createFileRoute('/blogs/$blogId/')({
     const categories = Array.isArray(post.categories)
       ? post.categories.map((cat) => cat.trim()).filter(Boolean)
       : [];
-    const keywords = extractPostKeywords(
-      {
-        title: localized.title,
-        description: localized.description,
-        categories: post.categories,
-      },
-      12,
-    );
+    const keywords = data.seoKeywords ?? categories;
     const ogLocale =
-      post.translations || post.defaultLocale
-        ? POST_LOCALE_META[localized.resolvedLocale].ogLocale
-        : detectContentLanguage(`${localized.title} ${description}`).replace(
-            '-',
-            '_',
-          );
+      data.seoOgLocale || POST_LOCALE_META[localized.resolvedLocale].ogLocale;
     const ogAlternateLocales = localized.availableLocales
       .filter((loc) => loc !== localized.resolvedLocale)
       .map((loc) => POST_LOCALE_META[loc].ogLocale);
@@ -155,10 +141,24 @@ export const Route = createFileRoute('/blogs/$blogId/')({
 
 function BlogDetailPage() {
   const loaderData = Route.useLoaderData();
-  const { post, recentPosts, slugParam, siteUrl, initialLocale } = loaderData;
+  const {
+    post,
+    recentPosts,
+    slugParam,
+    siteUrl,
+    initialLocale,
+    ssrBodyOmitted,
+    ssrSeoDescription,
+    ssrWordCount,
+    ssrReadingMinutes,
+  } = loaderData;
 
   useEffect(() => {
-    seedBlogDetailLoaderCache(loaderData);
+    void import('@/lib/posts-client-cache').then(
+      ({ seedBlogDetailLoaderCache }) => {
+        seedBlogDetailLoaderCache(loaderData);
+      },
+    );
   }, [loaderData]);
 
   const baseUrl = siteUrl.replace(/\/+$/, '');
@@ -176,7 +176,11 @@ function BlogDetailPage() {
         <>
           <JsonLd
             id="jsonld-blog-posting"
-            data={buildBlogPostingJsonLd(post, baseUrl, locale)}
+            data={buildBlogPostingJsonLd(post, baseUrl, locale, {
+              seoDescription: ssrSeoDescription,
+              wordCount: ssrWordCount,
+              readingMinutes: ssrReadingMinutes,
+            })}
           />
           <JsonLd
             id="jsonld-blog-breadcrumb"
@@ -191,6 +195,9 @@ function BlogDetailPage() {
         initialPost={post}
         initialRecentPosts={recentPosts}
         slugParam={slugParam}
+        initialLocale={locale}
+        ssrBodyOmitted={ssrBodyOmitted}
+        ssrReadingMinutes={ssrReadingMinutes}
       />
     </>
   );

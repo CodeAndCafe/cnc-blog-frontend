@@ -7,13 +7,11 @@ import React, {
   useEffect,
   useState,
 } from 'react';
-import { CookiesProvider } from 'react-cookie';
-import { Provider } from 'react-redux';
 
-import { getBrowserCookies } from '@/lib/axios';
+import { CookiesProvider, getBrowserCookies } from '@/lib/cookies';
 import { InitialAuthProvider } from '@/hooks/useAuthViewer';
 
-import { persistor, store } from '@/store/auth.store';
+import { persistor, store, StoreProvider } from '@/store/auth.store';
 
 import { CallProvider } from '@/providers/CallProvider';
 import { ChatProvider } from '@/providers/ChatProvider';
@@ -107,7 +105,7 @@ export function AppProviders({
           disableTransitionOnChange
         >
           <WinterSnowfallGate />
-          <Provider store={store}>
+          <StoreProvider store={store}>
             <I18nProviders initialLang={initialLang}>
               <NotificationProvider>
                 <ChatProvider>
@@ -115,7 +113,7 @@ export function AppProviders({
                 </ChatProvider>
               </NotificationProvider>
             </I18nProviders>
-          </Provider>
+          </StoreProvider>
         </ThemeProvider>
       </InitialAuthProvider>
     </CookiesProvider>

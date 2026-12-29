@@ -2,9 +2,9 @@
 
 import { useLocation } from '@tanstack/react-router';
 import { useEffect } from 'react';
-import { useCookies } from 'react-cookie';
-import { useTranslation } from 'react-i18next';
 
+import { useCookies } from '@/lib/cookies';
+import { useTranslation } from '@/lib/i18n/engine';
 import { changeAppLanguage, ensureLocaleLoaded } from '@/lib/i18n/loader';
 
 const SUPPORTED_HTML_LANGS = new Set(['vi', 'en', 'ja']);

@@ -3,7 +3,8 @@
 import { Link } from '@tanstack/react-router';
 import { ArrowUpRight, FileText } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+
+import { useTranslation } from '@/lib/i18n/engine';
 
 import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
 

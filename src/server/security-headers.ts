@@ -669,6 +669,67 @@ export function stampHtmlWithNonce(html: string, nonce: string): string {
   return rewriter.push(html) + rewriter.flush();
 }
 
+const NONCE_SLOT_SENTINEL = '__CNC_NONCE_SLOT_00001__';
+const NONCE_BYTE_LENGTH = 24;
+const sharedUtf8Encoder = new TextEncoder();
+const SENTINEL_BYTES = sharedUtf8Encoder.encode(NONCE_SLOT_SENTINEL);
+
+export interface ICompiledNonceHtml {
+  templateBytes: Uint8Array;
+  slotOffsets: number[];
+  byteLength: number;
+}
+
+/**
+ * Pre-compile an SSR HTML document ONCE into UTF-8 bytes plus exact byte
+ * offsets of every 24-byte CSP nonce slot so cached HIT responses stamp a
+ * fresh per-request nonce in O(slots) memcpy without re-parsing HTML.
+ */
+export function compileHtmlNonceTemplate(html: string): ICompiledNonceHtml {
+  const marked = stampHtmlWithNonce(html, NONCE_SLOT_SENTINEL);
+  const templateBytes = sharedUtf8Encoder.encode(marked);
+  const slotOffsets: number[] = [];
+  const limit = templateBytes.byteLength - NONCE_BYTE_LENGTH;
+  const firstByte = SENTINEL_BYTES[0];
+
+  outer: for (let i = 0; i <= limit; i += 1) {
+    if (templateBytes[i] !== firstByte) continue;
+    for (let j = 1; j < NONCE_BYTE_LENGTH; j += 1) {
+      if (templateBytes[i + j] !== SENTINEL_BYTES[j]) continue outer;
+    }
+    slotOffsets.push(i);
+    i += NONCE_BYTE_LENGTH - 1;
+  }
+
+  return {
+    templateBytes,
+    slotOffsets,
+    byteLength: templateBytes.byteLength,
+  };
+}
+
+/**
+ * Stamp a fresh 24-character ASCII cryptographic nonce directly into a cloned
+ * pre-encoded HTML byte buffer in O(slots).
+ */
+export function stampCompiledHtmlToBytes(
+  compiled: ICompiledNonceHtml,
+  nonce: string,
+): Uint8Array {
+  if (nonce.length !== NONCE_BYTE_LENGTH) {
+    throw new Error('Expected 24-char base64 CSP nonce');
+  }
+  const out = compiled.templateBytes.slice();
+  const offsets = compiled.slotOffsets;
+  for (let s = 0; s < offsets.length; s += 1) {
+    const base = offsets[s];
+    for (let i = 0; i < NONCE_BYTE_LENGTH; i += 1) {
+      out[base + i] = nonce.charCodeAt(i);
+    }
+  }
+  return out;
+}
+
 export function createHtmlNonceTransformStream(
   nonce: string,
 ): TransformStream<Uint8Array, Uint8Array> {

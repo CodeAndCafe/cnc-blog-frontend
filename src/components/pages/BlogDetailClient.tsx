@@ -1,7 +1,6 @@
 'use client';
 
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
-import dayjs from 'dayjs';
 import {
   ArrowLeft,
   Check,
@@ -19,11 +18,12 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useTranslation } from 'react-i18next';
 
+import { useTranslation } from '@/lib/i18n/engine';
 import { ensureLocaleLoaded } from '@/lib/i18n/loader';
 import { estimateReadingMinutes } from '@/lib/seo/keywords';
 import { isReservedUsername } from '@/lib/seo/site';
+import { getSsrPostBodyHtml } from '@/lib/ssr-post-body';
 import { useAuthViewer } from '@/hooks/useAuthViewer';
 import { useLocale } from '@/hooks/useLocale';
 
@@ -44,6 +44,7 @@ import {
   applyImageFallbackOnError,
   buildPostCoverImageProps,
 } from '@/utils/image-opt';
+import { enhancePostHtml } from '@/utils/post-html';
 import { POST_LOCALE_META, resolveLocalizedPost } from '@/utils/post-i18n';
 import {
   canEditPost,
@@ -52,7 +53,7 @@ import {
   POST_UPDATED_FLASH_KEY,
   resolvePostCoverUrl,
 } from '@/utils/post-ownership';
-import { formatEditorialDate } from '@/utils/realtimeUi';
+import { formatEditorialDate, toIsoDateString } from '@/utils/realtimeUi';
 
 import type { IPostItem, IPostItemDetail } from '@/types/model/posts';
 
@@ -60,6 +61,9 @@ export interface BlogDetailClientProps {
   initialPost: IPostItemDetail | null;
   initialRecentPosts: IPostItem[] | null;
   slugParam: string;
+  initialLocale?: string;
+  ssrBodyOmitted?: boolean;
+  ssrReadingMinutes?: number;
 }
 
 const PostCommentsSection = lazy(async () => {
@@ -87,48 +91,21 @@ function hasCommentDeepLinkHash(): boolean {
 }
 
 function toIsoDate(date?: string): string | undefined {
-  if (!date) return undefined;
-  const parsed = dayjs(date);
-  return parsed.isValid() ? parsed.toISOString() : undefined;
+  return toIsoDateString(date);
 }
 
-function enhancePostHtml(html?: string | null): string {
-  if (!html) return '';
-  const demoted = html
-    .replace(/<h1(\b[^>]*)>/gi, '<h2$1>')
-    .replace(/<\/h1>/gi, '</h2>');
-  const wrappedTables = demoted.replace(
-    /(<div\s+class=["'][^"']*\bpost-table-wrap\b[^"']*["'][^>]*>[\s\S]*?<\/div>)|(<table\b[^>]*>[\s\S]*?<\/table>)/gi,
-    (
-      match,
-      alreadyWrapped: string | undefined,
-      tableHtml: string | undefined,
-    ) => {
-      if (alreadyWrapped) return alreadyWrapped;
-      return `<div class="post-table-wrap">${tableHtml ?? match}</div>`;
-    },
-  );
-  return wrappedTables.replace(
-    /<img\b([^>]*)>/gi,
-    (fullMatch, attrs: string) => {
-      const hasLoading = /\bloading\s*=/i.test(attrs);
-      const hasDecoding = /\bdecoding\s*=/i.test(attrs);
-      if (hasLoading && hasDecoding) {
-        return fullMatch;
-      }
-      const trimmed = attrs.trimEnd();
-      const selfClosing = trimmed.endsWith('/');
-      const coreAttrs = selfClosing ? trimmed.slice(0, -1).trimEnd() : trimmed;
-      const extras = `${hasLoading ? '' : ' loading="lazy"'}${hasDecoding ? '' : ' decoding="async"'}`;
-      return `<img${coreAttrs}${extras}${selfClosing ? ' />' : '>'}`;
-    },
-  );
-}
+const CLIENT_INITIAL_POST_BODY_HTML =
+  typeof document !== 'undefined'
+    ? (document.getElementById('cnc-post-body-html')?.innerHTML ?? '')
+    : '';
 
 export default function BlogDetailClient({
   initialPost,
   initialRecentPosts,
   slugParam,
+  initialLocale,
+  ssrBodyOmitted = false,
+  ssrReadingMinutes,
 }: BlogDetailClientProps) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -138,6 +115,17 @@ export default function BlogDetailClient({
   const [fallbackPost, setFallbackPost] = useState<IPostItemDetail | null>(
     null,
   );
+  const [hydratedFullPost, setHydratedFullPost] =
+    useState<IPostItemDetail | null>(null);
+  const [ssrDomBodyState] = useState<{ slug: string; html: string }>(() => ({
+    slug: (initialPost?.slug || slugParam || '').trim(),
+    html:
+      typeof document !== 'undefined'
+        ? CLIENT_INITIAL_POST_BODY_HTML ||
+          document.getElementById('cnc-post-body-html')?.innerHTML ||
+          ''
+        : '',
+  }));
   const [fallbackRecentPosts, setFallbackRecentPosts] = useState<IPostItem[]>(
     [],
   );
@@ -217,7 +205,42 @@ export default function BlogDetailClient({
     };
   }, [initialRecentPosts]);
 
-  const post = initialPost ?? fallbackPost;
+  useEffect(() => {
+    setHydratedFullPost(null);
+  }, [slugParam]);
+
+  useEffect(() => {
+    if (!ssrBodyOmitted || !slugParam || hydratedFullPost) return;
+    const currentSlug = (initialPost?.slug || slugParam || '').trim();
+    const needsOtherLocale =
+      Boolean(initialLocale) && currentLocale !== initialLocale;
+    const missingDomBody =
+      !ssrDomBodyState.html || ssrDomBodyState.slug !== currentSlug;
+    if (!needsOtherLocale && !missingDomBody) return;
+
+    let cancelled = false;
+    void getPostDetailRequest(slugParam)
+      .then((full) => {
+        if (!cancelled && full) {
+          setHydratedFullPost(full);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    ssrBodyOmitted,
+    slugParam,
+    hydratedFullPost,
+    initialPost?.slug,
+    initialLocale,
+    currentLocale,
+    ssrDomBodyState.html,
+    ssrDomBodyState.slug,
+  ]);
+
+  const post = hydratedFullPost ?? initialPost ?? fallbackPost;
   const localized = useMemo(
     () => (post ? resolveLocalizedPost(post, currentLocale) : null),
     [post, currentLocale],
@@ -245,11 +268,13 @@ export default function BlogDetailClient({
       })
       .slice(0, 3);
   }, [initialRecentPosts, fallbackRecentPosts, post, slugParam]);
-  const readingMinutes = useMemo(
-    () =>
-      localized?.content ? estimateReadingMinutes(localized.content) : null,
-    [localized?.content],
-  );
+  const readingMinutes = useMemo(() => {
+    if (localized?.content) return estimateReadingMinutes(localized.content);
+    if (typeof ssrReadingMinutes === 'number' && ssrReadingMinutes > 0) {
+      return ssrReadingMinutes;
+    }
+    return null;
+  }, [localized?.content, ssrReadingMinutes]);
 
   const canEdit = useMemo(() => canEditPost(post, viewer), [post, viewer]);
   const editTargetRef = useMemo(
@@ -395,10 +420,31 @@ export default function BlogDetailClient({
     return formatEditorialDate(date, i18n.resolvedLanguage || i18n.language);
   };
 
-  const processedContent = useMemo(
-    () => enhancePostHtml(localized?.content),
-    [localized?.content],
-  );
+  const processedContent = useMemo(() => {
+    if (localized?.content) {
+      return enhancePostHtml(localized.content);
+    }
+    if (ssrBodyOmitted && post && localized) {
+      const canonicalSlug = (post.slug || slugParam || post.id || '').trim();
+      if (typeof window === 'undefined') {
+        return (
+          getSsrPostBodyHtml(`${canonicalSlug}:${localized.resolvedLocale}`) ||
+          ''
+        );
+      }
+      if (ssrDomBodyState.slug === canonicalSlug && ssrDomBodyState.html) {
+        return ssrDomBodyState.html;
+      }
+    }
+    return '';
+  }, [
+    localized,
+    ssrBodyOmitted,
+    post,
+    slugParam,
+    ssrDomBodyState.slug,
+    ssrDomBodyState.html,
+  ]);
 
   const authorUsername = post?.authorProfile?.username?.trim() || '';
   const hasPublicAuthorProfile = Boolean(
@@ -662,6 +708,7 @@ export default function BlogDetailClient({
                 />
               )}
               <div
+                id="cnc-post-body-html"
                 className="post-content"
                 dangerouslySetInnerHTML={{ __html: processedContent }}
               />

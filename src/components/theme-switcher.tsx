@@ -10,13 +10,14 @@ import React, {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useTranslation } from 'react-i18next';
 
+import { useTranslation } from '@/lib/i18n/engine';
 import {
   type ThemePresetCategory,
   type ThemePresetId,
   type ThemePresetMeta,
   getThemePresetMeta,
+  THEME_PRESETS,
 } from '@/lib/theme-presets';
 
 import { type Theme, useTheme } from '@/providers/theme-provider';
@@ -105,11 +106,11 @@ function ThemePickerPanelContent({
     resolvedTheme,
     preset,
     setPreset,
-    presets,
     isWinterSeason,
     snowfallEnabled,
     setSnowfallEnabled,
   } = useTheme();
+  const presets = THEME_PRESETS;
   const isDark = resolvedTheme === 'dark';
   const activeMeta = useMemo(() => getThemePresetMeta(preset), [preset]);
   const [activeCategory, setActiveCategory] = useState<ThemePresetCategory>(

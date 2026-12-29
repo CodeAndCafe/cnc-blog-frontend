@@ -1,0 +1,611 @@
+/* ============================================================================
+ * Block Grid & Style Variants (Content Layer: Zero Glass)
+ * ========================================================================== */
+.cv-blocks-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+@media (min-width: 768px) {
+  .cv-blocks-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cv-block {
+  min-width: 0;
+  border-radius: 1.25rem;
+  scroll-margin-top: 9.5rem;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 380px;
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+.cv-block--full {
+  grid-column: 1 / -1;
+}
+.cv-block--half {
+  grid-column: span 1;
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .cv-block--half .cv-credentials-grid,
+  .cv-block--half .cv-specs-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.cv-block--card {
+  padding: 1rem;
+  border: 1px solid var(--cv-hairline);
+  background: var(--cv-surface);
+  box-shadow: var(--cv-card-shadow);
+}
+@media (min-width: 640px) {
+  .cv-block--card {
+    padding: 1.5rem;
+  }
+}
+@media (min-width: 768px) {
+  .cv-block--card {
+    padding: 1.85rem;
+  }
+}
+.cv-block--bordered {
+  padding: 1rem;
+  border: 1px solid var(--cv-hairline-strong);
+  background: var(--cv-surface-elevated);
+}
+@media (min-width: 640px) {
+  .cv-block--bordered {
+    padding: 1.5rem;
+  }
+}
+@media (min-width: 768px) {
+  .cv-block--bordered {
+    padding: 1.85rem;
+  }
+}
+.cv-block--accent {
+  padding: 1rem;
+  border: 1px solid var(--cv-accent-border);
+  background:
+    radial-gradient(
+      circle at 90% 10%,
+      color-mix(in srgb, var(--cv-accent) 9%, transparent),
+      transparent 58%
+    ),
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--cv-accent) 7%, var(--cv-surface)),
+      color-mix(in srgb, var(--cv-accent) 2%, var(--cv-surface))
+    );
+}
+@media (min-width: 640px) {
+  .cv-block--accent {
+    padding: 1.5rem;
+  }
+}
+@media (min-width: 768px) {
+  .cv-block--accent {
+    padding: 1.85rem;
+  }
+}
+.cv-block--default {
+  padding: 1.5rem 0;
+  border-top: 1px solid var(--cv-hairline);
+  border-radius: 0;
+}
+.cv-block--minimal {
+  padding: 0.5rem 0;
+  border-radius: 0;
+}
+
+.dark
+  .cv-canvas:not(.cv-polarity-light):not(.cv-polarity-print)
+  .cv-block--accent,
+.cv-canvas.cv-polarity-dark .cv-block--accent {
+  background:
+    radial-gradient(
+      circle at 90% 12%,
+      color-mix(in srgb, var(--cv-accent-ink) 18%, transparent),
+      transparent 60%
+    ),
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--cv-accent-ink) 10%, var(--cv-surface)),
+      var(--cv-surface)
+    );
+}
+
+.cv-block-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  color: var(--cv-ink);
+  overflow-wrap: break-word;
+}
+
+.cv-block-subtitle {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--cv-ink-secondary);
+  max-width: 68ch;
+  overflow-wrap: break-word;
+}
+
+/* ============================================================================
+ * 1) Apple Bento Grid (12-Column Asymmetrical Keynote Matrix)
+ * ========================================================================== */
+.cv-bento-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+@media (min-width: 640px) {
+  .cv-bento-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 1.125rem;
+  }
+}
+@media (min-width: 960px) {
+  .cv-bento-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+}
+
+.cv-bento-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
+  min-width: 0;
+  border-radius: 1.375rem;
+  padding: 1rem;
+  border: 1px solid var(--cv-hairline);
+  transition:
+    transform 0.22s ease,
+    border-color 0.22s ease;
+  grid-column: span 1;
+}
+@media (min-width: 640px) {
+  .cv-bento-tile {
+    padding: 1.5rem;
+  }
+}
+@media (min-width: 768px) {
+  .cv-bento-tile {
+    padding: 1.75rem;
+  }
+}
+.cv-bento-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--cv-hairline-strong);
+}
+@media (min-width: 640px) {
+  .cv-bento-tile--wide {
+    grid-column: span 6;
+  }
+}
+@media (min-width: 960px) {
+  .cv-bento-tile--wide {
+    grid-column: span 7;
+  }
+}
+@media (min-width: 640px) {
+  .cv-bento-tile--square {
+    grid-column: span 3;
+  }
+}
+@media (min-width: 960px) {
+  .cv-bento-tile--square {
+    grid-column: span 5;
+  }
+}
+@media (min-width: 640px) {
+  .cv-bento-tile--third {
+    grid-column: span 3;
+  }
+}
+@media (min-width: 960px) {
+  .cv-bento-tile--third {
+    grid-column: span 4;
+  }
+}
+.cv-bento-tile--surface {
+  background: var(--cv-surface);
+}
+.cv-bento-tile--elevated {
+  background: var(--cv-surface-elevated);
+  box-shadow: var(--cv-card-shadow);
+}
+.cv-bento-tile--accent {
+  border-color: var(--cv-accent-border);
+  background:
+    radial-gradient(
+      circle at 88% 12%,
+      color-mix(in srgb, var(--cv-accent) 9%, transparent),
+      transparent 62%
+    ),
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--cv-accent) 7%, var(--cv-surface)),
+      color-mix(in srgb, var(--cv-accent) 2%, var(--cv-surface))
+    );
+}
+.cv-bento-tile--accent:hover {
+  border-color: color-mix(in srgb, var(--cv-accent-ink) 45%, transparent);
+}
+
+.dark
+  .cv-canvas:not(.cv-polarity-light):not(.cv-polarity-print)
+  .cv-bento-tile--accent,
+.cv-canvas.cv-polarity-dark .cv-bento-tile--accent {
+  background:
+    radial-gradient(
+      circle at 88% 14%,
+      color-mix(in srgb, var(--cv-accent-ink) 18%, transparent),
+      transparent 60%
+    ),
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--cv-accent-ink) 10%, var(--cv-surface)),
+      var(--cv-surface)
+    );
+}
+
+.cv-bento-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 0.75rem;
+  background: var(--cv-surface-elevated);
+  border: 1px solid var(--cv-hairline);
+  color: var(--cv-ink);
+}
+.cv-bento-icon--accent {
+  background: var(--cv-accent-soft);
+  border-color: var(--cv-accent-border);
+  color: var(--cv-accent-ink);
+}
+
+.cv-bento-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cv-ink-secondary);
+}
+
+.cv-bento-metric {
+  font-size: clamp(2rem, 3.6vw, 2.85rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.04;
+  font-variant-numeric: tabular-nums;
+  color: var(--cv-ink);
+  overflow-wrap: break-word;
+}
+.cv-bento-metric--accent {
+  color: var(--cv-accent-ink);
+}
+
+.cv-bento-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: var(--cv-ink);
+  overflow-wrap: break-word;
+}
+
+.cv-bento-desc {
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--cv-ink-secondary);
+  overflow-wrap: break-word;
+}
+
+/* ============================================================================
+ * 2) Impact Case Study Spotlight
+ * ========================================================================== */
+.cv-spotlight-card {
+  min-width: 0;
+  border-radius: 1.5rem;
+  border: 1px solid var(--cv-hairline);
+  background: var(--cv-surface);
+  padding: 1rem;
+  box-shadow: var(--cv-card-shadow);
+  transition:
+    border-color 0.22s ease,
+    transform 0.22s ease;
+}
+@media (min-width: 640px) {
+  .cv-spotlight-card {
+    padding: 1.5rem;
+  }
+}
+@media (min-width: 768px) {
+  .cv-spotlight-card {
+    padding: 2rem;
+  }
+}
+.cv-spotlight-card:hover {
+  border-color: var(--cv-hairline-strong);
+  transform: translateY(-2px);
+}
+
+.cv-spotlight-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  gap: 1rem;
+  padding: 1.25rem 0;
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--cv-hairline);
+  border-bottom: 1px solid var(--cv-hairline);
+}
+.cv-spotlight-kpis > * {
+  min-width: 0;
+}
+
+.cv-spotlight-kpi-val {
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--cv-accent-ink);
+  overflow-wrap: break-word;
+}
+
+.cv-spotlight-kpi-label {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--cv-ink-secondary);
+  overflow-wrap: break-word;
+}
+
+.cv-spotlight-trio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  margin-top: 1.25rem;
+}
+@media (min-width: 768px) {
+  .cv-spotlight-trio {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+  }
+}
+
+.cv-spotlight-pillar {
+  min-width: 0;
+  border-radius: 1rem;
+  border: 1px solid var(--cv-hairline);
+  background: var(--cv-surface-elevated);
+  padding: 1rem;
+}
+@media (min-width: 640px) {
+  .cv-spotlight-pillar {
+    padding: 1.1rem 1.2rem;
+  }
+}
+
+.cv-spotlight-pillar__kicker {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cv-ink-secondary);
+  margin-bottom: 0.45rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.cv-tech-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--cv-ink-secondary);
+  background: var(--cv-surface-elevated);
+  border: 1px solid var(--cv-hairline);
+}
+
+/* ============================================================================
+ * 3) Tech Specs Ecosystem Matrix
+ * ========================================================================== */
+.cv-specs-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+@media (min-width: 768px) {
+  .cv-specs-grid--cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+}
+@media (min-width: 768px) {
+  .cv-specs-grid--cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .cv-specs-grid--cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+}
+
+.cv-specs-group {
+  min-width: 0;
+  border-radius: 1.25rem;
+  border: 1px solid var(--cv-hairline);
+  background: var(--cv-surface);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+@media (min-width: 640px) {
+  .cv-specs-group {
+    padding: 1.35rem 1.45rem;
+  }
+}
+
+.cv-spec-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  border-radius: 9999px;
+  padding: 0.3rem 0.78rem;
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  transition: border-color 0.15s ease;
+}
+.cv-spec-chip--core {
+  background: var(--cv-surface-elevated);
+  border: 1px solid var(--cv-hairline-strong);
+  color: var(--cv-ink);
+  font-weight: 600;
+}
+.cv-spec-chip--proficient {
+  background: var(--cv-surface-elevated);
+  border: 1px solid var(--cv-hairline);
+  color: var(--cv-ink);
+  font-weight: 500;
+}
+.cv-spec-chip--familiar {
+  background: transparent;
+  border: 1px solid var(--cv-hairline);
+  color: var(--cv-ink-secondary);
+  font-weight: 400;
+}
+
+.cv-spec-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--cv-accent-ink);
+  flex-shrink: 0;
+}
+
+/* ============================================================================
+ * 4) Keynote Quote / Manifesto
+ * ========================================================================== */
+.cv-manifesto {
+  padding: 2rem 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+@media (min-width: 768px) {
+  .cv-manifesto {
+    padding: 3rem 1.5rem;
+  }
+}
+.cv-manifesto--center {
+  align-items: center;
+  text-align: center;
+}
+.cv-manifesto--left {
+  align-items: flex-start;
+  text-align: left;
+}
+.cv-manifesto__quote {
+  font-size: clamp(1.375rem, 2.8vw, 2.15rem);
+  font-weight: 600;
+  letter-spacing: -0.028em;
+  line-height: 1.3;
+  color: var(--cv-ink);
+  max-width: 34ch;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.cv-manifesto__rule {
+  width: 2.5rem;
+  height: 2px;
+  border-radius: 9999px;
+  background: var(--cv-accent-ink);
+  opacity: 0.65;
+}
+
+/* ============================================================================
+ * 5) Credentials & Spec Strip (Education, Languages, Certifications, Awards)
+ * ========================================================================== */
+.cv-credentials-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+@media (min-width: 640px) {
+  .cv-credentials-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .cv-credentials-grid--wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.2rem;
+  }
+}
+@media (min-width: 1024px) {
+  .cv-credentials-grid--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.2rem;
+  }
+}
+
+.cv-credential-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.85rem;
+  min-width: 0;
+  border-radius: 1.15rem;
+  border: 1px solid var(--cv-hairline);
+  background: var(--cv-surface);
+  padding: 1rem;
+}
+@media (min-width: 640px) {
+  .cv-credential-card {
+    padding: 1.25rem 1.35rem;
+  }
+}
+
+.cv-credential-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 0.65rem;
+  background: var(--cv-surface-elevated);
+  border: 1px solid var(--cv-hairline);
+  color: var(--cv-accent-ink);
+  flex-shrink: 0;
+}
+
+.cv-proficiency-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.cv-proficiency-seg {
+  width: 1.45rem;
+  height: 0.32rem;
+  border-radius: 9999px;
+  background: var(--cv-hairline-strong);
+}
+.cv-proficiency-seg--filled {
+  background: var(--cv-accent-ink);
+}

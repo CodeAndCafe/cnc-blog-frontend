@@ -1,0 +1,399 @@
+/* ============================================================================
+ * Section 3 (#architecture): Code & Cafe 5-Layer Exploded 3D Architecture
+ * ========================================================================== */
+
+.about-arch3d {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  width: 100%;
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .about-arch3d {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 1.5rem;
+    align-items: start;
+  }
+}
+
+.about-arch3d__stage-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.about-arch3d__viewport {
+  position: relative;
+  width: 100%;
+  height: clamp(320px, 44vh, 400px);
+  border-radius: 1.35rem;
+  overflow: hidden;
+  border: 1px solid var(--about-hairline-strong);
+  background: var(--about-surface-elevated);
+  box-shadow: var(--about-shadow-card);
+}
+
+@media (min-width: 768px) {
+  .about-arch3d__viewport {
+    height: clamp(420px, 50vh, 500px);
+  }
+}
+
+.about-arch3d__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.about-arch3d__canvas.is-dragging {
+  cursor: grabbing;
+}
+
+.about-arch3d__presets {
+  position: absolute;
+  top: 0.65rem;
+  left: 0.65rem;
+  z-index: 4;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--surface-card) 94%, transparent);
+  border: 1px solid var(--about-glass-border);
+  box-shadow: var(--about-glass-shadow);
+  max-width: calc(100% - 1.3rem);
+}
+
+.about-arch3d__preset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 44px;
+  padding: 0 0.7rem;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--about-ink-secondary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (min-width: 768px) {
+  .about-arch3d__preset-btn {
+    min-height: 34px;
+  }
+}
+
+.about-arch3d__preset-btn:hover {
+  background: var(--about-glass-hover);
+  color: var(--about-ink);
+}
+
+.about-arch3d__preset-btn.is-active {
+  background: var(--about-primary-bg);
+  color: var(--about-primary-fg);
+}
+
+.about-arch3d__engine-pill {
+  position: absolute;
+  right: 0.65rem;
+  bottom: 0.65rem;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--surface-card) 94%, transparent);
+  border: 1px solid var(--about-glass-border);
+  font-family: var(--about-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--about-ink-secondary);
+  pointer-events: none;
+}
+
+.about-arch3d__plate-tags {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.about-arch3d__plate-tag {
+  --plate-accent: var(--about-accent-nguyen);
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(-50%, -50%);
+  will-change: transform;
+  pointer-events: auto;
+  padding: 0.22rem 0.55rem;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--surface-card) 94%, transparent);
+  border: 1px solid
+    color-mix(in srgb, var(--plate-accent) 45%, var(--about-glass-border));
+  font-family: var(--about-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--about-ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.about-arch3d__plate-tag.is-active {
+  background: var(--about-primary-bg);
+  color: var(--about-primary-fg);
+  border-color: var(--plate-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--plate-accent) 32%, transparent);
+}
+
+.about-arch3d__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.95rem 1rem;
+  border-radius: 1.1rem;
+  background: var(--about-surface-elevated);
+  border: 1px solid var(--about-hairline-strong);
+}
+
+.about-arch3d__explode-control {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--about-ink);
+}
+
+.about-arch3d__explode-control > div,
+.about-arch3d__explode-control label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.about-arch3d__explode-control output,
+.about-arch3d__explode-control span:last-child {
+  font-family: var(--about-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--about-ink-secondary);
+}
+
+.about-arch3d__slider {
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  accent-color: var(--about-accent-nguyen);
+  cursor: pointer;
+}
+
+.about-arch3d__layer-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.about-arch3d__layer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0.35rem 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--about-hairline-strong);
+  background: var(--about-surface);
+  color: var(--about-ink-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease,
+    color 0.16s ease;
+}
+
+@media (min-width: 768px) {
+  .about-arch3d__layer-pill {
+    min-height: 38px;
+  }
+}
+
+.about-arch3d__layer-pill:hover {
+  color: var(--about-ink);
+  border-color: var(--about-ink-tertiary);
+}
+
+.about-arch3d__layer-pill.is-active {
+  background: var(--about-primary-bg);
+  color: var(--about-primary-fg);
+  border-color: transparent;
+}
+
+.about-arch3d__layer-idx {
+  font-family: var(--about-mono);
+  font-size: 0.7rem;
+  opacity: 0.75;
+  flex-shrink: 0;
+}
+
+.about-arch3d__layer-name {
+  overflow-wrap: anywhere;
+}
+
+.about-arch3d__inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  padding: 1.25rem;
+  border-radius: 1.35rem;
+  background: var(--about-surface-elevated);
+  border: 1px solid var(--about-hairline-strong);
+  box-shadow: var(--about-shadow-card);
+}
+
+@media (min-width: 768px) {
+  .about-arch3d__inspector {
+    padding: 1.5rem;
+  }
+}
+
+.about-arch3d__inspector-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.about-arch3d__code-badge {
+  --plate-accent: var(--about-primary-bg);
+  padding: 0.22rem 0.6rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--plate-accent) 16%, var(--about-surface));
+  border: 1px solid color-mix(in srgb, var(--plate-accent) 48%, transparent);
+  color: var(--plate-accent);
+  font-family: var(--about-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.about-arch3d__protocol-pill {
+  padding: 0.22rem 0.65rem;
+  border-radius: 9999px;
+  background: var(--about-surface);
+  border: 1px solid var(--about-hairline-strong);
+  font-family: var(--about-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--about-ink-secondary);
+}
+
+.about-arch3d__inspector-title {
+  margin: 0;
+  font-size: 1.22rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--about-ink);
+}
+
+.about-arch3d__inspector-subtitle {
+  margin: -0.5rem 0 0;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--about-ink-secondary);
+}
+
+.about-arch3d__inspector-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--about-hairline);
+}
+
+.about-arch3d__block-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--about-ink-tertiary);
+}
+
+.about-arch3d__decision {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--about-ink-secondary);
+}
+
+.about-arch3d__tags,
+.about-arch3d__contributors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.about-arch3d__tag {
+  padding: 0.26rem 0.6rem;
+  border-radius: 0.55rem;
+  background: var(--about-surface);
+  border: 1px solid var(--about-hairline);
+  font-family: var(--about-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--about-ink);
+}
+
+.about-arch3d__contributor-chip {
+  --member-accent: var(--about-accent-nguyen);
+  --node-accent: var(--member-accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.28rem 0.68rem;
+  border-radius: 9999px;
+  background: var(--about-surface);
+  border: 1px solid
+    color-mix(in srgb, var(--member-accent) 45%, var(--about-hairline));
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--about-ink);
+}
+
+.about-arch3d__live-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  margin-top: 0.25rem;
+  padding: 0.55rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--about-primary-bg);
+  color: var(--about-primary-fg);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  align-self: flex-start;
+  transition: background-color 0.16s ease;
+}
+
+.about-arch3d__live-link:hover {
+  background: var(--about-primary-hover);
+}

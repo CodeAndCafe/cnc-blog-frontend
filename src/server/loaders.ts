@@ -4,6 +4,7 @@ import { getCookie } from '@tanstack/react-start/server';
 import {
   type AboutLocale,
   type IAboutTeamPayload,
+  ABOUT_METADATA,
   normalizeAboutLocale,
   sanitizeCvForAbout,
   TEAM_USERNAMES,
@@ -11,11 +12,19 @@ import {
 import {
   type IMobileAppRelease,
   fetchLatestMobileReleaseServer,
+  MOBILE_APP_SEO_META,
 } from '@/lib/mobile-app/release';
 import {
   type IRuntimeConfig,
   getServerRuntimeConfig,
 } from '@/lib/runtime-config';
+import {
+  countPlainWords,
+  detectContentLanguage,
+  estimateReadingMinutes,
+  extractCvKeywords,
+  extractPostKeywords,
+} from '@/lib/seo/keywords';
 import {
   fetchPostBySlugServer,
   fetchPostsServer,
@@ -28,9 +37,15 @@ import {
   getSiteUrl,
   isReservedUsername,
   normalizeSeoLocale,
+  SITE_DESCRIPTION,
+  stripHtml,
+  truncateDescription,
 } from '@/lib/seo/site';
+import { setSsrPostBodyHtml } from '@/lib/ssr-post-body';
 
 import { isValidUuid } from '@/utils/auth';
+import { enhancePostHtml } from '@/utils/post-html';
+import { POST_LOCALE_META, resolveLocalizedPost } from '@/utils/post-i18n';
 import { decodeJwtUser } from '@/utils/post-ownership';
 
 import type { ICvEnvelopeResponse } from '@/types/model/cv';
@@ -78,6 +93,110 @@ function decodeRouteParam(raw: string): string {
   } catch {
     return (raw || '').trim();
   }
+}
+
+/**
+ * Strip heavy `content` and non-active locale translations from post card
+ * items serialized into SSR `$_TSR` payloads, and deduplicate identical
+ * `authorProfile` object references so seroval serializes each author once.
+ */
+function trimPostCardsForSsr(
+  posts: IPostItem[],
+  locale: SeoLocale,
+): IPostItem[] {
+  const authorPool = new Map<string, NonNullable<IPostItem['authorProfile']>>();
+  return posts.map((post) => {
+    const localized = resolveLocalizedPost(post, locale);
+    let sharedAuthor = post.authorProfile;
+    if (sharedAuthor) {
+      const key = `${sharedAuthor.id || ''}|${sharedAuthor.username || ''}|${sharedAuthor.fullName || ''}|${sharedAuthor.avatarUrl || ''}`;
+      const existing = authorPool.get(key);
+      if (existing) {
+        sharedAuthor = existing;
+      } else {
+        const cleanAuthor: NonNullable<IPostItem['authorProfile']> = {
+          id: sharedAuthor.id,
+          username: sharedAuthor.username,
+          fullName: sharedAuthor.fullName || '',
+          avatarUrl: sharedAuthor.avatarUrl || '',
+        };
+        authorPool.set(key, cleanAuthor);
+        sharedAuthor = cleanAuthor;
+      }
+    }
+    return {
+      id: post.id,
+      ...(post._id ? { _id: post._id } : {}),
+      slug: post.slug,
+      title: localized.title,
+      description: localized.description,
+      image: post.image,
+      categories: post.categories,
+      createdAt: post.createdAt,
+      ...(post.user_id ? { user_id: post.user_id } : {}),
+      ...(sharedAuthor ? { authorProfile: sharedAuthor } : {}),
+      defaultLocale: localized.resolvedLocale,
+    };
+  });
+}
+
+/**
+ * Strip heavy article `content` and unused locale translation bodies from a
+ * detail post during SSR document render. The active locale's pre-enhanced
+ * HTML is passed through `setSsrPostBodyHtml` and hydrated from the DOM.
+ */
+function trimPostDetailForSsr(
+  post: IPostItemDetail,
+  locale: SeoLocale,
+  slugParam: string,
+): {
+  slimPost: IPostItemDetail;
+  ssrSeoDescription: string;
+  ssrWordCount: number;
+  ssrReadingMinutes: number;
+} {
+  const localized = resolveLocalizedPost(post, locale);
+  const plainContent = stripHtml(localized.content);
+  const ssrSeoDescription = truncateDescription(
+    stripHtml(localized.description) || plainContent || SITE_DESCRIPTION,
+    200,
+  );
+  const ssrWordCount = countPlainWords(plainContent);
+  const ssrReadingMinutes = estimateReadingMinutes(plainContent);
+  const enhancedHtml = enhancePostHtml(localized.content);
+  const canonicalSlug = (post.slug || slugParam || post.id || '').trim();
+  setSsrPostBodyHtml(`${canonicalSlug}:${localized.resolvedLocale}`, enhancedHtml);
+
+  const slimPost: IPostItemDetail = {
+    id: post.id,
+    ...(post._id ? { _id: post._id } : {}),
+    slug: post.slug,
+    title: localized.title,
+    description: localized.description,
+    content: '',
+    image: post.image,
+    categories: post.categories,
+    createdAt: post.createdAt,
+    ...(post.updatedAt ? { updatedAt: post.updatedAt } : {}),
+    ...(post.user_id ? { user_id: post.user_id } : {}),
+    author: post.author || '',
+    ...(post.authorProfile ? { authorProfile: post.authorProfile } : {}),
+    defaultLocale: localized.defaultLocale,
+    availableLocales: localized.availableLocales,
+    translations: {
+      [localized.resolvedLocale]: {
+        title: localized.title,
+        description: localized.description,
+      },
+    },
+  };
+
+  return {
+    slimPost,
+    ssrSeoDescription,
+    ssrWordCount,
+    ssrReadingMinutes,
+  };
 }
 
 export interface IInitialAuthState {
@@ -139,26 +258,36 @@ export interface IHomeLoaderData {
   initialTotalPages: number;
   initialLocale: SeoLocale;
   siteUrl: string;
+  ssrTrimmed?: boolean;
 }
 
 export const getHomeDataFn = createServerFn({ method: 'GET' })
-  .validator((input: { page?: number }) => ({
+  .validator((input: { page?: number; slim?: boolean }) => ({
     page:
       typeof input?.page === 'number' &&
       Number.isFinite(input.page) &&
       input.page >= 1
         ? Math.floor(input.page)
         : 1,
+    slim: Boolean(input?.slim),
   }))
   .handler(async ({ data }): Promise<IHomeLoaderData> => {
     const page = data.page;
     const initialLocale = normalizeSeoLocale(resolveLangFromCookies());
     if (page === 1) {
       const postsResult = await fetchPostsServer(1, 6);
-      const initialPosts = postsResult ? postsResult.posts : null;
-      const initialRecentPosts = postsResult
-        ? postsResult.posts.slice(0, 3)
-        : null;
+      const rawPosts = postsResult ? postsResult.posts : null;
+      const initialPosts =
+        rawPosts && data.slim
+          ? trimPostCardsForSsr(rawPosts, initialLocale)
+          : rawPosts;
+      // On SSR page 1, omit duplicate initialRecentPosts so the first 3 posts
+      // are not serialized twice into `$_TSR`; HomeClient slices initialPosts.
+      const initialRecentPosts = data.slim
+        ? null
+        : initialPosts
+          ? initialPosts.slice(0, 3)
+          : null;
       const initialTotalPages = postsResult
         ? Math.max(
             1,
@@ -174,6 +303,7 @@ export const getHomeDataFn = createServerFn({ method: 'GET' })
         initialTotalPages,
         initialLocale,
         siteUrl: getSiteUrl(),
+        ...(data.slim ? { ssrTrimmed: true } : {}),
       };
     }
 
@@ -196,7 +326,17 @@ export const getHomeDataFn = createServerFn({ method: 'GET' })
       }
     }
 
-    const initialPosts = postsResult ? postsResult.posts : null;
+    const rawPosts = postsResult ? postsResult.posts : null;
+    const initialPosts =
+      rawPosts && data.slim
+        ? trimPostCardsForSsr(rawPosts, initialLocale)
+        : rawPosts;
+    if (initialRecentPosts && data.slim) {
+      initialRecentPosts = trimPostCardsForSsr(
+        initialRecentPosts,
+        initialLocale,
+      );
+    }
     const initialTotalPages = postsResult
       ? Math.max(
           1,
@@ -211,6 +351,7 @@ export const getHomeDataFn = createServerFn({ method: 'GET' })
       initialTotalPages,
       initialLocale,
       siteUrl: getSiteUrl(),
+      ...(data.slim ? { ssrTrimmed: true } : {}),
     };
   });
 
@@ -218,6 +359,11 @@ export interface IAboutLoaderData {
   initialLocale: AboutLocale;
   initialTeam: IAboutTeamPayload;
   siteUrl: string;
+  seoMeta: {
+    title: string;
+    description: string;
+    keywords: string[];
+  };
 }
 
 const ABOUT_CV_FRESH_TTL_MS = 5 * 60_000;
@@ -265,10 +411,16 @@ export const getAboutDataFn = createServerFn({ method: 'GET' }).handler(
       ),
     };
 
+    const meta = ABOUT_METADATA[initialLocale] || ABOUT_METADATA.vi;
     return {
       initialLocale,
       initialTeam,
       siteUrl: getSiteUrl(),
+      seoMeta: {
+        title: meta.title,
+        description: meta.description,
+        keywords: meta.keywords,
+      },
     };
   },
 );
@@ -280,11 +432,18 @@ export interface IBlogDetailLoaderData {
   slugParam: string;
   initialLocale: SeoLocale;
   siteUrl: string;
+  ssrBodyOmitted?: boolean;
+  ssrSeoDescription?: string;
+  ssrWordCount?: number;
+  ssrReadingMinutes?: number;
+  seoKeywords?: string[];
+  seoOgLocale?: string;
 }
 
 export const getBlogDetailDataFn = createServerFn({ method: 'GET' })
-  .validator((input: { blogId?: string }) => ({
+  .validator((input: { blogId?: string; omitBody?: boolean }) => ({
     blogId: typeof input?.blogId === 'string' ? input.blogId : '',
+    omitBody: Boolean(input?.omitBody),
   }))
   .handler(async ({ data }): Promise<IBlogDetailLoaderData> => {
     const decodedSlug = decodeRouteParam(data.blogId);
@@ -309,14 +468,14 @@ export const getBlogDetailDataFn = createServerFn({ method: 'GET' })
       : fetchRecentPostsServer(4).catch(() => [] as IPostItem[]);
 
     const postResult = await postPromise;
-    const post = postResult.data;
+    const rawPost = postResult.data;
 
     let initialRecentPosts: IPostItem[] | null = cachedRecent;
     if (!initialRecentPosts && recentPromise) {
       const raced = await raceWithTimeout(recentPromise, RECENT_POSTS_GRACE_MS);
       if (raced.settled) {
         initialRecentPosts =
-          post !== null || raced.value.length > 0 ? raced.value : null;
+          rawPost !== null || raced.value.length > 0 ? raced.value : null;
       } else {
         initialRecentPosts = peekCachedRecentPostsServer(4, {
           allowStale: true,
@@ -324,13 +483,72 @@ export const getBlogDetailDataFn = createServerFn({ method: 'GET' })
       }
     }
 
+    const computeBlogSeo = (sourcePost: IPostItemDetail, descFallback: string) => {
+      const loc = resolveLocalizedPost(sourcePost, initialLocale);
+      const seoKeywords = extractPostKeywords(
+        {
+          title: loc.title,
+          description: loc.description,
+          categories: sourcePost.categories,
+        },
+        12,
+      );
+      const seoOgLocale =
+        sourcePost.translations || sourcePost.defaultLocale
+          ? POST_LOCALE_META[loc.resolvedLocale].ogLocale
+          : detectContentLanguage(`${loc.title} ${descFallback}`).replace(
+              '-',
+              '_',
+            );
+      return { seoKeywords, seoOgLocale };
+    };
+
+    if (data.omitBody && rawPost) {
+      const { slimPost, ssrSeoDescription, ssrWordCount, ssrReadingMinutes } =
+        trimPostDetailForSsr(rawPost, initialLocale, decodedSlug);
+      const slimRecent = initialRecentPosts
+        ? trimPostCardsForSsr(initialRecentPosts, initialLocale)
+        : null;
+      const { seoKeywords, seoOgLocale } = computeBlogSeo(
+        rawPost,
+        ssrSeoDescription,
+      );
+      return {
+        status: postResult.status,
+        post: slimPost,
+        recentPosts: slimRecent,
+        slugParam: decodedSlug,
+        initialLocale,
+        siteUrl,
+        ssrBodyOmitted: true,
+        ssrSeoDescription,
+        ssrWordCount,
+        ssrReadingMinutes,
+        seoKeywords,
+        seoOgLocale,
+      };
+    }
+
+    const blogSeo = rawPost
+      ? computeBlogSeo(
+          rawPost,
+          truncateDescription(
+            stripHtml(rawPost.description) ||
+              stripHtml(rawPost.content) ||
+              SITE_DESCRIPTION,
+            165,
+          ),
+        )
+      : {};
+
     return {
       status: postResult.status,
-      post,
+      post: rawPost,
       recentPosts: initialRecentPosts,
       slugParam: decodedSlug,
       initialLocale,
       siteUrl,
+      ...blogSeo,
     };
   });
 
@@ -341,6 +559,7 @@ export interface IPublicCvLoaderData {
   username: string;
   initialLocale: SeoLocale;
   siteUrl: string;
+  seoKeywords?: string[];
 }
 
 export const getPublicCvDataFn = createServerFn({
@@ -375,6 +594,9 @@ export const getPublicCvDataFn = createServerFn({
       username: decodedUsername,
       initialLocale,
       siteUrl,
+      ...(cvResult.data
+        ? { seoKeywords: extractCvKeywords(cvResult.data) }
+        : {}),
     };
   });
 
@@ -382,17 +604,38 @@ export interface IMobileAppLoaderData {
   initialLocale: SeoLocale;
   siteUrl: string;
   release: IMobileAppRelease;
+  seoMeta: {
+    title: string;
+    description: string;
+    keywords: string[];
+  };
 }
 
 export const getMobileAppDataFn = createServerFn({ method: 'GET' }).handler(
   async (): Promise<IMobileAppLoaderData> => {
     const initialLocale = normalizeSeoLocale(resolveLangFromCookies());
-    const release = await fetchLatestMobileReleaseServer();
+    const fullRelease = await fetchLatestMobileReleaseServer();
+    const activeChangelog =
+      fullRelease.changelog[initialLocale] || fullRelease.changelog.vi;
+    const release: IMobileAppRelease = {
+      ...fullRelease,
+      changelog: {
+        vi: initialLocale === 'vi' ? activeChangelog : [],
+        en: initialLocale === 'en' ? activeChangelog : [],
+        ja: initialLocale === 'ja' ? activeChangelog : [],
+      },
+    };
+    const meta = MOBILE_APP_SEO_META[initialLocale] || MOBILE_APP_SEO_META.vi;
 
     return {
       initialLocale,
       siteUrl: getSiteUrl(),
       release,
+      seoMeta: {
+        title: meta.title,
+        description: meta.description,
+        keywords: meta.keywords,
+      },
     };
   },
 );

@@ -440,6 +440,12 @@ export function seedHomeLoaderCache(data: IHomeLoaderData): void {
   }
   if (data.initialRecentPosts && data.initialRecentPosts.length > 0) {
     storeRecentPostsEntry(data.initialRecentPosts, now);
+  } else if (
+    data.initialPage === 1 &&
+    data.initialPosts &&
+    data.initialPosts.length > 0
+  ) {
+    storeRecentPostsEntry(data.initialPosts.slice(0, 3), now);
   }
 }
 
@@ -448,7 +454,12 @@ export function seedBlogDetailLoaderCache(data: IBlogDetailLoaderData): void {
     return;
   }
   const now = Date.now();
-  if (data.post && data.status >= 200 && data.status < 300) {
+  if (
+    data.post &&
+    !data.ssrBodyOmitted &&
+    data.status >= 200 &&
+    data.status < 300
+  ) {
     storePostDetailEntry(data.slugParam, data.status, data.post, now);
   }
   if (data.recentPosts && data.recentPosts.length > 0) {

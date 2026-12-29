@@ -2,9 +2,9 @@
 
 import { Sticker } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 
 import { getLocalizedStickerLabel } from '@/lib/chat-stickers';
+import { useTranslation } from '@/lib/i18n/engine';
 
 import type { IChatSticker } from '@/types/model/chat';
 

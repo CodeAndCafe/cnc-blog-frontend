@@ -1,0 +1,185 @@
+/* Interactive Account-to-CV Renderer & Studio Styles
+ * Synchronized 14-Preset Theme Token System (Light, Dark & Print Polarity)
+ * - Content layer: crisp opaque semantic surfaces derived from live Website tokens
+ * - Functional layer: Liquid Glass strictly reserved for floating Apple nav bar
+ * - Scoped [data-cv-theme-preset] + .cv-polarity-{light,dark,print} support
+ * - Adaptive WCAG contrast for both Preset accents and Custom user hex accents
+ */
+.cv-canvas {
+  /* Re-resolve alias tokens on scoped CV containers so nested PostBlog/UI matches preset */
+  --surface-page: var(--color-11);
+  --ink-primary: var(--color-01);
+  --ink-secondary: var(--color-05);
+  --ink-masthead: var(--color-12);
+  /* Live Website Semantic Surfaces & Inks */
+  --cv-bg: var(--color-11);
+  --cv-surface: var(--surface-card);
+  --cv-surface-elevated: var(--surface-elevated);
+  --cv-surface-subtle: color-mix(
+    in srgb,
+    var(--surface-card) 72%,
+    var(--color-11)
+  );
+  --cv-ink: var(--color-01);
+  --cv-ink-secondary: var(--color-05);
+  --cv-ink-tertiary: var(--ink-muted);
+  --cv-hairline: var(--border-subtle);
+  --cv-hairline-strong: var(--border-strong);
+  --cv-card-shadow: var(--shadow-card);
+  --cv-card-shadow-hover: var(--shadow-card-hover);
+  /* Liquid Glass Functional Layer Tokens */
+  --cv-glass-bg: var(--surface-glass);
+  --cv-glass-bg-opaque: var(--surface-card);
+  --cv-glass-border: var(--border-subtle);
+  --cv-glass-hover: color-mix(in srgb, var(--color-01) 8%, transparent);
+  --cv-glass-shadow:
+    0 10px 32px color-mix(in srgb, var(--color-01) 8%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--surface-card) 60%, transparent);
+  /* Preset-Synchronized Accent Tokens */
+  --cv-accent: hsl(var(--primary));
+  --cv-accent-ink: var(--brand-accent-ink);
+  --cv-accent-fg: hsl(var(--primary-foreground));
+  --cv-accent-soft: color-mix(in srgb, var(--cv-accent-ink) 12%, transparent);
+  --cv-accent-border: color-mix(in srgb, var(--cv-accent-ink) 28%, transparent);
+  --cv-font-apple:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter',
+    'Segoe UI', sans-serif;
+  color: var(--cv-ink);
+  background: var(--cv-bg);
+  width: 100%;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.cv-canvas.cv-polarity-light {
+  color-scheme: light;
+}
+
+.dark .cv-canvas:not(.cv-polarity-light):not(.cv-polarity-print),
+.cv-canvas.cv-polarity-dark {
+  color-scheme: dark;
+  --cv-accent-soft: color-mix(in srgb, var(--cv-accent-ink) 15%, transparent);
+  --cv-accent-border: color-mix(in srgb, var(--cv-accent-ink) 32%, transparent);
+  --cv-glass-hover: color-mix(in srgb, var(--color-01) 12%, transparent);
+  --cv-glass-shadow:
+    0 12px 36px rgba(0, 0, 0, 0.44),
+    inset 0 1px 0 color-mix(in srgb, var(--color-01) 12%, transparent);
+}
+
+/* Adaptive WCAG Contrast Derivation when author picks a Custom Accent Hex */
+.cv-canvas[data-cv-custom-accent='true'] {
+  --cv-accent-ink: color-mix(in srgb, var(--cv-accent) 82%, #000000);
+  --cv-accent-soft: color-mix(in srgb, var(--cv-accent-ink) 11%, transparent);
+  --cv-accent-border: color-mix(in srgb, var(--cv-accent-ink) 28%, transparent);
+}
+@supports (color: oklch(from red l c h)) {
+  .cv-canvas[data-cv-custom-accent='true'] {
+    --cv-accent-ink: oklch(from var(--cv-accent) clamp(0.24, l, 0.45) c h);
+  }
+}
+
+.dark
+  .cv-canvas[data-cv-custom-accent='true']:not(.cv-polarity-light):not(
+    .cv-polarity-print
+  ),
+.cv-canvas.cv-polarity-dark[data-cv-custom-accent='true'] {
+  --cv-accent-ink: color-mix(in srgb, var(--cv-accent) 55%, #ffffff);
+  --cv-accent-soft: color-mix(in srgb, var(--cv-accent-ink) 15%, transparent);
+  --cv-accent-border: color-mix(in srgb, var(--cv-accent-ink) 32%, transparent);
+}
+@supports (color: oklch(from red l c h)) {
+  .dark
+    .cv-canvas[data-cv-custom-accent='true']:not(.cv-polarity-light):not(
+      .cv-polarity-print
+    ),
+  .cv-canvas.cv-polarity-dark[data-cv-custom-accent='true'] {
+    --cv-accent-ink: oklch(
+      from var(--cv-accent) clamp(0.74, l, 0.86) min(c, 0.16) h
+    );
+  }
+}
+
+.cv-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.cv-measure {
+  max-width: 68ch;
+}
+
+.cv-shell {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 4rem;
+  font-family: var(--cv-font-apple);
+}
+@media (min-width: 640px) {
+  .cv-shell {
+    padding: 2rem 1.25rem 4.5rem;
+  }
+}
+@media (min-width: 768px) {
+  .cv-shell {
+    padding: 2.75rem 2.5rem 5.5rem;
+  }
+}
+.cv-shell--apple {
+  max-width: 1040px;
+  padding: 1.5rem 1rem 5rem;
+}
+@media (min-width: 640px) {
+  .cv-shell--apple {
+    padding: 2rem 1.25rem 5.5rem;
+  }
+}
+@media (min-width: 768px) {
+  .cv-shell--apple {
+    padding: 3rem 2rem 6.5rem;
+  }
+}
+.cv-shell--apple .cv-blocks-grid {
+  gap: 2.25rem;
+}
+@media (min-width: 768px) {
+  .cv-shell--apple .cv-blocks-grid {
+    gap: 2.75rem;
+  }
+}
+.cv-shell--apple .cv-block {
+  border-radius: 1.5rem;
+}
+.cv-shell--apple .cv-block-title {
+  font-size: clamp(1.375rem, 2.2vw, 1.75rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.18;
+  color: var(--cv-ink);
+  overflow-wrap: break-word;
+}
+.cv-shell--apple .cv-block-subtitle {
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--cv-ink-secondary);
+  max-width: 68ch;
+  overflow-wrap: break-word;
+}
+.cv-shell--editorial {
+  max-width: 960px;
+  font-family: inherit;
+}
+.cv-shell--minimal {
+  max-width: 880px;
+}
+.cv-shell--compact {
+  padding-top: 1.5rem;
+  padding-bottom: 3rem;
+}
+.cv-shell--compact .cv-blocks-grid {
+  gap: 1.25rem;
+}
+.cv-shell--compact .cv-apple-hero {
+  padding-top: 1.5rem;
+  padding-bottom: 1.75rem;
+}

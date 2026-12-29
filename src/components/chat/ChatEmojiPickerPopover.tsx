@@ -13,7 +13,6 @@ import {
   X,
 } from 'lucide-react';
 import React, { startTransition, useEffect, useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 
 import {
   type EmojiCategoryId,
@@ -32,6 +31,7 @@ import {
   STICKER_COOLDOWN_MS,
   useStickerCatalog,
 } from '@/lib/chat-stickers';
+import { useTranslation } from '@/lib/i18n/engine';
 
 import { shouldPreventFocusStealOnMouseDown } from '@/components/chat/chatComposerHelpers';
 

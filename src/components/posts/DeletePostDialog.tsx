@@ -2,7 +2,8 @@
 
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { AlertCircle, Loader2, Trash2, X } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
+
+import { useTranslation } from '@/lib/i18n/engine';
 
 export { getDeletePostErrorMessage } from '@/utils/delete-post-error';
 

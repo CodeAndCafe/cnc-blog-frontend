@@ -1,3 +1,5 @@
+import type { ICompiledNonceHtml } from '@/server/security-headers';
+
 export interface ISsrPageCachePolicy {
   freshMs: number;
   staleMs: number;
@@ -8,6 +10,7 @@ export interface ISsrPageCachePolicy {
 
 export interface ISsrPageCacheEntry {
   html: string;
+  compiled?: ICompiledNonceHtml;
   stampedByteLength: number;
   byteLength: number;
   etag: string;

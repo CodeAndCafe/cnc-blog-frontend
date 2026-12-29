@@ -14,7 +14,7 @@ const config = {
     './src/components/pages/BlogDetailClient.tsx',
     './src/components/pages/BlogDetailPending.tsx',
     './src/components/post-blog.tsx',
-    './src/components/base/**/*.{ts,tsx}',
+    './src/components/base/BaseTab.tsx',
     './src/components/brand/**/*.{ts,tsx}',
     './src/components/ui/button.tsx',
     './src/components/ui/pagination*.{ts,tsx}',

@@ -1,12 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect } from 'react';
 
-import {
-  loadHomeDataClient,
-  seedHomeLoaderCache,
-} from '@/lib/posts-client-cache';
 import { type SeoLinkTag, buildSeoHead } from '@/lib/seo/head';
-import { buildHomeCollectionJsonLd } from '@/lib/seo/jsonld';
+import { buildHomeCollectionJsonLd } from '@/lib/seo/jsonld-root';
 import {
   DEFAULT_SITE_URL,
   normalizeSeoLocale,
@@ -45,12 +41,15 @@ export const Route = createFileRoute('/')({
   gcTime: 10 * 60_000,
   pendingMs: 120,
   pendingMinMs: 200,
-  loader: ({ deps }) =>
-    typeof window === 'undefined'
-      ? getHomeDataFn({ data: { page: deps.page } })
-      : loadHomeDataClient(deps.page, () =>
-          getHomeDataFn({ data: { page: deps.page } }),
-        ),
+  loader: async ({ deps }) => {
+    if (typeof window === 'undefined') {
+      return getHomeDataFn({ data: { page: deps.page, slim: true } });
+    }
+    const { loadHomeDataClient } = await import('@/lib/posts-client-cache');
+    return loadHomeDataClient(deps.page, () =>
+      getHomeDataFn({ data: { page: deps.page } }),
+    );
+  },
   head: ({ loaderData }) => {
     const data = loaderData as IHomeLoaderData | undefined;
     const page = data?.initialPage ?? 1;
@@ -111,7 +110,9 @@ function HomePage() {
   const data = Route.useLoaderData();
 
   useEffect(() => {
-    seedHomeLoaderCache(data);
+    void import('@/lib/posts-client-cache').then(({ seedHomeLoaderCache }) => {
+      seedHomeLoaderCache(data);
+    });
   }, [data]);
 
   const baseUrl = (data.siteUrl || DEFAULT_SITE_URL).replace(/\/+$/, '');
@@ -136,6 +137,8 @@ function HomePage() {
         initialPosts={data.initialPosts}
         initialPage={data.initialPage}
         initialTotalPages={data.initialTotalPages}
+        initialLocale={data.initialLocale}
+        ssrTrimmed={data.ssrTrimmed}
       />
     </>
   );

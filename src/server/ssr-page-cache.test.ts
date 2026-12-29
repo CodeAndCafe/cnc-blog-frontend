@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  compileHtmlNonceTemplate,
   generateCspNonce,
   SAMPLE_CSP_NONCE,
+  stampCompiledHtmlToBytes,
   stampHtmlWithNonce,
 } from '@/server/security-headers';
 import {
@@ -232,5 +234,19 @@ describe('SsrPageLruCache', () => {
     assert.ok(stampedA.includes(`nonce="${nonceA}"`));
     assert.ok(stampedB.includes(`nonce="${nonceB}"`));
     assert.equal(stampedA.includes(nonceB), false);
+
+    // O(1) pre-compiled byte template produces exact byte-for-byte parity with stampHtmlWithNonce
+    const compiled = compileHtmlNonceTemplate(rawHtml);
+    assert.equal(compiled.byteLength, sampleBytes);
+    assert.ok(compiled.slotOffsets.length >= 2);
+    const fastA = new TextDecoder().decode(
+      stampCompiledHtmlToBytes(compiled, nonceA),
+    );
+    const fastB = new TextDecoder().decode(
+      stampCompiledHtmlToBytes(compiled, nonceB),
+    );
+    assert.equal(fastA, stampedA);
+    assert.equal(fastB, stampedB);
+    assert.notEqual(fastA, fastB);
   });
 });

@@ -1,11 +1,10 @@
 import { Link, useRouter } from '@tanstack/react-router';
-import { ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
 import * as React from 'react';
-import { useTranslation } from 'react-i18next';
 
+import { useTranslation } from '@/lib/i18n/engine';
 import { cn } from '@/lib/utils';
 
-import { ButtonProps, buttonVariants } from '@/components/ui/button';
+import type { ButtonProps } from '@/components/ui/button';
 
 const Pagination = ({ className, ...props }: React.ComponentProps<'nav'>) => (
   <nav
@@ -33,7 +32,7 @@ const PaginationItem = React.forwardRef<
   HTMLLIElement,
   React.ComponentProps<'li'>
 >(({ className, ...props }, ref) => (
-  <li ref={ref} className={cn('', className)} {...props} />
+  <li ref={ref} className={className || undefined} {...props} />
 ));
 PaginationItem.displayName = 'PaginationItem';
 
@@ -60,14 +59,10 @@ const PaginationLink = ({
 }: PaginationLinkProps) => {
   const router = useRouter();
   const classes = cn(
-    buttonVariants({
-      variant: isActive ? 'outline' : 'ghost',
-      size,
-    }),
-    size === 'icon'
-      ? 'h-11 w-11 min-h-[44px] min-w-[44px]'
-      : 'h-11 min-h-[44px] min-w-[44px]',
-    disabled && 'pointer-events-none opacity-50',
+    'cnc-pg-btn',
+    size === 'icon' && 'cnc-pg-icon',
+    isActive && 'cnc-pg-act',
+    disabled && 'cnc-pg-dis',
     className,
   );
 
@@ -193,10 +188,12 @@ const PaginationPrevious = ({
       href={href}
       to={to}
       search={search}
-      className={cn('gap-1 px-2.5 sm:pl-2.5 sm:pr-4', className)}
+      className={cn('sm:pl-2.5 sm:pr-4', className)}
       {...props}
     >
-      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+      <svg className="h-4 w-4" aria-hidden="true">
+        <use href="/s.svg#cl" />
+      </svg>
       <span className="hidden sm:inline" suppressHydrationWarning>
         {t('common.previous')}
       </span>
@@ -223,13 +220,15 @@ const PaginationNext = ({
       href={href}
       to={to}
       search={search}
-      className={cn('gap-1 px-2.5 sm:pl-4 sm:pr-2.5', className)}
+      className={cn('sm:pl-4 sm:pr-2.5', className)}
       {...props}
     >
       <span className="hidden sm:inline" suppressHydrationWarning>
         {t('common.next')}
       </span>
-      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+      <svg className="h-4 w-4" aria-hidden="true">
+        <use href="/s.svg#cr" />
+      </svg>
     </PaginationLink>
   );
 };
@@ -249,7 +248,9 @@ const PaginationEllipsis = ({
       )}
       {...props}
     >
-      <MoreHorizontal className="h-4 w-4" />
+      <svg className="h-4 w-4" aria-hidden="true">
+        <use href="/s.svg#mh" />
+      </svg>
       <span className="sr-only">{t('common.morePages')}</span>
     </span>
   );

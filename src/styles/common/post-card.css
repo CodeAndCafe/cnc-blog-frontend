@@ -1,6 +1,175 @@
 @layer components {
+  .cnc-hdr {
+    @apply sticky top-0 z-40 w-full shrink-0 transform-gpu border-b border-[var(--border-subtle)] bg-[var(--surface-glass)] backdrop-blur-md;
+  }
+
+  .cnc-hdr-in {
+    @apply mx-auto flex h-16 w-full max-w-[1280px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 xl:px-12;
+  }
+
+  .cnc-brand-a {
+    @apply inline-flex shrink-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-11)];
+  }
+
+  .cnc-pill-cap {
+    @apply inline-flex h-9 items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-1 shadow-sm;
+  }
+
+  .cnc-login-btn {
+    @apply inline-flex h-9 items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-03)] px-4 text-[13px] font-semibold text-[hsl(var(--primary-foreground))] shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-11)];
+  }
+
+  .cnc-mob-btn {
+    @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--color-01)] transition-colors hover:border-[var(--brand-accent-ink)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)];
+  }
+
+  .cnc-ftr {
+    @apply mt-auto w-full border-t border-[var(--border-subtle)] bg-[var(--color-11)];
+  }
+
+  .cnc-ftr-in {
+    @apply mx-auto flex w-full max-w-[1280px] flex-col items-center justify-between gap-3 px-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] pt-6 text-sm text-[var(--color-05)] sm:flex-row sm:px-6 sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:px-12;
+  }
+
+  .cnc-ftr-home {
+    @apply inline-flex min-h-[44px] items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)];
+  }
+
+  .cnc-ftr-a {
+    @apply inline-flex min-h-[44px] items-center px-2 transition-colors hover:text-[var(--color-01)];
+  }
+
+  .cnc-author-link {
+    @apply relative z-10 inline-flex min-h-[24px] items-center gap-1.5 hover:underline;
+  }
+
+  .cnc-av-xs {
+    @apply h-6 w-6 shrink-0 rounded-full border border-foreground/20 object-cover;
+  }
+
+  .cnc-av-fb {
+    @apply inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-[var(--ink-accent)];
+  }
+
+  .cnc-nav-pill {
+    @apply inline-flex h-9 items-center whitespace-nowrap rounded-full px-3.5 text-[13.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)];
+  }
+
+  .cnc-nav-pill-active {
+    @apply bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)];
+  }
+
+  .cnc-nav-pill-idle {
+    @apply text-[var(--color-05)] hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--color-01)];
+  }
+
+  .cnc-icon-btn {
+    @apply relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--color-01)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)];
+  }
+
+  .cnc-lang-btn {
+    @apply relative inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-semibold tracking-wide text-[var(--color-01)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)];
+  }
+
+  .cnc-sep {
+    @apply mx-0.5 h-4 w-px bg-[var(--border-subtle)];
+  }
+
+  .cnc-th-dot {
+    @apply absolute bottom-0.5 right-0.5 h-2 w-2 rounded-full bg-[var(--color-02)] ring-[1.5px] ring-[var(--color-11)];
+  }
+
+  .cnc-bw {
+    @apply relative inline-block leading-none;
+  }
+
+  .cnc-ba {
+    @apply font-semibold text-[var(--brand-amp,#a85218)];
+  }
+
+  .cnc-snow-cap {
+    position: absolute;
+    top: -0.11em;
+    left: 0;
+    height: 0.4em;
+    width: 100%;
+    pointer-events: none;
+    user-select: none;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+  }
+
+  .cnc-snow-cap-code {
+    background-image: url('/brand/snow-code.svg');
+  }
+
+  .cnc-snow-cap-cafe {
+    background-image: url('/brand/snow-cafe.svg');
+  }
+
+  .cnc-tag {
+    @apply inline-flex w-fit max-w-full items-center break-words rounded-full bg-black/[0.06] px-[10px] py-[3px] text-xs font-semibold leading-5 dark:bg-white/[0.09];
+  }
+
+  .cnc-tag-0 { color: #2c2c2e; }
+  .dark .cnc-tag-0 { color: #e5e5ea; }
+  .cnc-tag-1 { color: #1e3a5f; }
+  .dark .cnc-tag-1 { color: #bfdbfe; }
+  .cnc-tag-2 { color: #4a2545; }
+  .dark .cnc-tag-2 { color: #e9d5ff; }
+  .cnc-tag-3 { color: #164e63; }
+  .dark .cnc-tag-3 { color: #bae6fd; }
+  .cnc-tag-4 { color: #5c3419; }
+  .dark .cnc-tag-4 { color: #fed7aa; }
+  .cnc-tag-5 { color: #14532d; }
+  .dark .cnc-tag-5 { color: #bbf7d0; }
+  .cnc-tag-6 { color: #581c2e; }
+  .dark .cnc-tag-6 { color: #fecdd3; }
+  .cnc-tag-7 { color: #334155; }
+  .dark .cnc-tag-7 { color: #cbd5e1; }
+
+  .cnc-ic {
+    @apply h-3 w-3 shrink-0;
+  }
+
+  .cnc-pg-btn {
+    @apply inline-flex h-11 min-h-[44px] min-w-[44px] items-center justify-center gap-1 whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium ring-offset-background transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2;
+  }
+
+  .cnc-pg-icon {
+    @apply w-11 gap-2 px-0 py-0;
+  }
+
+  .cnc-pg-act {
+    @apply border border-input bg-background;
+  }
+
+  .cnc-pg-dis {
+    @apply pointer-events-none opacity-50;
+  }
+
+  .cnc-card-actions {
+    @apply relative z-10 mt-2 flex flex-wrap items-center gap-2 border-t border-foreground/15 pt-2.5;
+  }
+
+  .cnc-card-btn {
+    @apply inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full border border-foreground/25 bg-[var(--color-11)] px-3 py-2 text-[11px] font-semibold text-[var(--color-01)] transition-colors hover:border-[var(--ink-accent)] hover:bg-primary/[0.06] hover:text-[var(--ink-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px] sm:px-2.5 sm:py-1.5;
+  }
+
+  .cnc-card-btn-accent {
+    @apply inline-flex min-h-[40px] min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap rounded-full border border-primary/35 bg-primary/[0.06] px-3 py-2 text-[11px] font-semibold text-[var(--ink-accent)] transition-colors hover:bg-[var(--color-03)] hover:text-[hsl(var(--primary-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[34px] sm:px-2.5 sm:py-1.5;
+  }
+
+  .cnc-card-btn-accent > span {
+    @apply max-w-full truncate;
+  }
+
+  .cnc-post-link {
+    @apply text-inherit no-underline after:absolute after:inset-0 after:z-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-[var(--color-02)];
+  }
+
   .post {
-    @apply flex w-full min-w-0 cursor-pointer flex-col gap-5 rounded-[18px] bg-[var(--surface-card)] p-4;
+    @apply relative flex w-full min-w-0 cursor-pointer flex-col gap-5 rounded-[18px] bg-[var(--surface-card)] p-4;
     border: 1px solid var(--border-subtle);
     box-shadow: var(--shadow-card);
     contain: layout style;
@@ -25,7 +194,7 @@
   }
 
   .post .post-content .post-date-time {
-    @apply text-sm font-semibold text-[var(--ink-accent)];
+    @apply flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold text-[var(--ink-accent)];
   }
 
   .post .post-content .post-title-row {
@@ -37,7 +206,11 @@
   }
 
   .post .post-content .post-arrow {
-    @apply mt-1 text-[var(--ink-primary)] opacity-85;
+    @apply mt-1 h-5 w-5 shrink-0 text-[var(--ink-primary)] opacity-85 transition-transform duration-200;
+  }
+
+  .post:hover .post-arrow {
+    transform: translate(2px, -2px);
   }
 
   .post .post-content .post-description {

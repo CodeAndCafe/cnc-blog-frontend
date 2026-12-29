@@ -9,9 +9,9 @@ import React, {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useTranslation } from 'react-i18next';
 
 import { QUICK_REACTION_EMOJIS } from '@/lib/chat/emojiCatalog';
+import { useTranslation } from '@/lib/i18n/engine';
 
 import ChatEmojiPickerPopover from '@/components/chat/ChatEmojiPickerPopover';
 import { TeamsQuoteIcon } from '@/components/chat/ChatMessageQuote';

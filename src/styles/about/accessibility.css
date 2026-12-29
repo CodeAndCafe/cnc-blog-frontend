@@ -1,0 +1,48 @@
+/* ============================================================================
+ * Accessibility Media Queries (Reduced Transparency, High Contrast, Reduced Motion)
+ * ========================================================================== */
+
+@media (prefers-reduced-transparency: reduce) {
+  .about-glass-dock,
+  .about-hero3d__modes,
+  .about-hero3d__cam-controls,
+  .about-hero3d__node-pill,
+  .about-hero3d__selection-card,
+  .about-hero3d__telemetry,
+  .about-arch3d__presets,
+  .about-arch3d__engine-pill,
+  .about-arch3d__plate-tag {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--about-glass-opaque);
+  }
+}
+
+@media (prefers-contrast: more) {
+  .about-canvas {
+    --about-hairline: rgba(15, 23, 42, 0.28);
+    --about-hairline-strong: rgba(15, 23, 42, 0.48);
+    --about-ink-secondary: #1e293b;
+  }
+  .dark .about-canvas {
+    --about-hairline: rgba(245, 245, 247, 0.3);
+    --about-hairline-strong: rgba(245, 245, 247, 0.5);
+    --about-ink-secondary: #e2e8f0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about-canvas *,
+  .about-canvas *::before,
+  .about-canvas *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .about-reveal3d,
+  .about-tilt3d {
+    transform: none !important;
+    opacity: 1 !important;
+    will-change: auto !important;
+  }
+}

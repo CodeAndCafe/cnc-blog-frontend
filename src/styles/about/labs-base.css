@@ -1,0 +1,302 @@
+/* ============================================================================
+ * Section 2 (#labs): Equal 3-Member Interactive Tech Labs
+ * ========================================================================== */
+
+.about-labs {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.about-labs__tabs {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.65rem;
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .about-labs__tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.about-labs__tab {
+  --lab-accent: var(--about-accent-phuoc);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 60px;
+  width: 100%;
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--about-hairline-strong);
+  background: var(--about-surface-elevated);
+  color: var(--about-ink);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--about-shadow-card);
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.about-labs__tab:hover {
+  border-color: var(--lab-accent);
+}
+
+.about-labs__tab:focus-visible {
+  outline: 2px solid var(--lab-accent);
+  outline-offset: 2px;
+}
+
+.about-labs__tab.is-active {
+  border-color: var(--lab-accent);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--lab-accent) 24%, transparent),
+    var(--about-shadow-card);
+}
+
+.about-labs__tab-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: var(--lab-accent);
+  flex-shrink: 0;
+}
+
+.about-labs__tab-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.about-labs__tab-owner {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--about-ink-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.about-labs__tab-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--about-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.about-labs__panel {
+  width: 100%;
+  min-width: 0;
+  padding: 1.1rem;
+  border-radius: 1.35rem;
+  background: var(--about-surface-elevated);
+  border: 1px solid var(--about-hairline-strong);
+  box-shadow: var(--about-shadow-card);
+}
+
+@media (min-width: 768px) {
+  .about-labs__panel {
+    padding: 1.5rem;
+  }
+}
+
+.about-labs__panel-head {
+  margin-bottom: 1.15rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--about-hairline);
+}
+
+.about-labs__panel-head h3 {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 750;
+  color: var(--about-ink);
+}
+
+.about-labs__panel-head p {
+  margin: 0.3rem 0 0;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: var(--about-ink-secondary);
+}
+
+.about-lab__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  width: 100%;
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .about-lab__grid {
+    grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+  }
+}
+
+.about-lab__controls,
+.about-lab__stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.about-lab__controls {
+  padding: 1rem;
+  border-radius: 1rem;
+  background: var(--about-surface);
+  border: 1px solid var(--about-hairline);
+}
+
+.about-lab__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.about-lab__preset-btn,
+.about-lab__seg-btn,
+.about-lab__action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0.35rem 0.78rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--about-hairline-strong);
+  background: var(--about-surface-elevated);
+  color: var(--about-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+
+@media (min-width: 768px) {
+  .about-lab__preset-btn,
+  .about-lab__seg-btn,
+  .about-lab__action-btn {
+    min-height: 36px;
+  }
+}
+
+.about-lab__preset-btn:hover,
+.about-lab__seg-btn:hover,
+.about-lab__action-btn:hover {
+  border-color: var(--about-ink-tertiary);
+}
+
+.about-lab__preset-btn.is-active,
+.about-lab__preset-btn.is-primary,
+.about-lab__seg-btn.is-active,
+.about-lab__seg-btn.is-primary,
+.about-lab__action-btn.is-active,
+.about-lab__action-btn.is-primary {
+  background: var(--about-primary-bg);
+  color: var(--about-primary-fg);
+  border-color: transparent;
+}
+
+.about-lab__control-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  color: var(--about-ink-secondary);
+}
+
+.about-lab__control-row label,
+.about-lab__control-row > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-weight: 600;
+  color: var(--about-ink);
+}
+
+.about-lab__control-row code,
+.about-lab__control-row output {
+  font-family: var(--about-mono);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--about-ink-secondary);
+}
+
+.about-lab__slider {
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  accent-color: var(--about-accent-nguyen);
+  cursor: pointer;
+}
+
+.about-lab__segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.about-lab__metrics-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  width: 100%;
+}
+
+@media (min-width: 640px) {
+  .about-lab__metrics-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.about-lab__metric-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.7rem 0.8rem;
+  border-radius: 0.85rem;
+  background: var(--about-surface);
+  border: 1px solid var(--about-hairline);
+}
+
+.about-lab__metric-label {
+  font-size: 0.71rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--about-ink-tertiary);
+}
+
+.about-lab__metric-value {
+  font-family: var(--about-mono);
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--about-ink);
+}
+
+.about-lab__metric-sub {
+  font-size: 0.72rem;
+  color: var(--about-ink-secondary);
+}

@@ -1,0 +1,370 @@
+/* ============================================================================
+ * Split Layout, Timeline, Rich HTML, Studio Quill, Posts
+ * ========================================================================== */
+.cv-split-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+}
+@media (min-width: 1024px) {
+  .cv-split-grid {
+    grid-template-columns: 330px minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.cv-split-rail {
+  min-width: 0;
+}
+@media (min-width: 1024px) {
+  .cv-split-rail {
+    position: sticky;
+    top: 5.5rem;
+  }
+}
+
+/* Timeline styling */
+.cv-timeline {
+  position: relative;
+  padding-left: 1.5rem;
+  border-left: 1.5px solid var(--cv-hairline-strong);
+}
+
+.cv-timeline-dot {
+  position: absolute;
+  left: -1.86rem;
+  top: 0.4rem;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: var(--cv-accent-ink);
+  box-shadow: 0 0 0 3px var(--cv-bg);
+}
+
+.cv-block--card .cv-timeline-dot {
+  box-shadow: 0 0 0 3px var(--cv-surface);
+}
+
+/* Rich Canvas Typography */
+.cv-rich-html {
+  color: var(--cv-ink);
+  line-height: 1.75;
+  font-size: 1rem;
+  max-width: 68ch;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.cv-rich-html h1,
+.cv-rich-html h2,
+.cv-rich-html h3,
+.cv-rich-html h4 {
+  color: var(--cv-ink);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-top: 1.15rem;
+  margin-bottom: 0.5rem;
+  overflow-wrap: break-word;
+}
+.cv-rich-html p {
+  margin-bottom: 0.8rem;
+}
+.cv-rich-html a {
+  color: var(--cv-accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+.cv-rich-html blockquote {
+  border-left: 2.5px solid var(--cv-accent-ink);
+  padding-left: 1.1rem;
+  margin: 1.15rem 0;
+  font-style: italic;
+  color: var(--cv-ink-secondary);
+}
+.cv-rich-html ul,
+.cv-rich-html ol {
+  padding-left: 1.4rem;
+  margin: 0.7rem 0;
+}
+.cv-rich-html ul {
+  list-style-type: disc;
+}
+.cv-rich-html ol {
+  list-style-type: decimal;
+}
+.cv-rich-html img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.875rem;
+  margin: 0.9rem 0;
+}
+.cv-rich-html table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.cv-rich-html code {
+  overflow-wrap: break-word;
+}
+.cv-rich-html pre {
+  max-width: 100%;
+  padding: 0.95rem 1.1rem;
+  border-radius: 0.75rem;
+  overflow-x: auto;
+  background: var(--cv-surface);
+  border: 1px solid var(--cv-hairline);
+  font-size: 0.88rem;
+}
+
+/* CV Studio Quill overrides */
+.cv-studio-quill .ql-toolbar.ql-snow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  border-color: color-mix(in srgb, var(--border-color-01) 28%, transparent);
+  border-radius: 0.5rem 0.5rem 0 0;
+  background: color-mix(in srgb, var(--color-01) 3%, var(--color-11));
+}
+.cv-studio-quill .ql-toolbar.ql-snow .ql-formats {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-right: 6px;
+}
+.cv-studio-quill .ql-container.ql-snow {
+  border-color: color-mix(in srgb, var(--border-color-01) 28%, transparent);
+  border-radius: 0 0 0.5rem 0.5rem;
+  min-height: 170px;
+  font-family: inherit;
+  font-size: 0.95rem;
+}
+.cv-studio-quill .ql-container.ql-snow .ql-tooltip {
+  max-width: calc(100% - 16px);
+  white-space: normal;
+  box-sizing: border-box;
+}
+.cv-studio-quill .ql-container.ql-snow .ql-tooltip:not(.ql-hidden) {
+  left: 8px !important;
+  right: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.cv-studio-quill .ql-container.ql-snow .ql-tooltip input[type='text'] {
+  flex: 1 1 140px;
+  min-width: 0;
+  max-width: 100%;
+}
+.cv-studio-quill .ql-editor {
+  min-height: 170px;
+  color: var(--color-01);
+}
+.cv-studio-quill .ql-stroke {
+  stroke: var(--color-01);
+}
+.cv-studio-quill .ql-fill {
+  fill: var(--color-01);
+}
+.cv-studio-quill .ql-picker {
+  color: var(--color-01);
+}
+
+/* Published blog posts grid on public CV page */
+.cv-posts-grid .post {
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 1.15rem;
+  border: 1px solid var(--cv-hairline);
+  background: var(--cv-surface);
+}
+.cv-posts-grid .post .post-image {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+}
+.cv-posts-grid .post .post-title {
+  font-size: 18px;
+  line-height: 1.4;
+  color: var(--cv-ink);
+}
+.cv-posts-grid .post .post-description {
+  font-size: 14px;
+  color: var(--cv-ink-secondary);
+}
+
+/* ============================================================================
+ * Apple HIG Accessibility Preferences
+ * ========================================================================== */
+@media (prefers-reduced-transparency: reduce) {
+  .cv-apple-floatbar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--cv-glass-bg-opaque);
+  }
+}
+@media (prefers-contrast: more) {
+  .cv-canvas {
+    --cv-hairline: color-mix(in srgb, var(--cv-ink) 26%, transparent);
+    --cv-hairline-strong: color-mix(in srgb, var(--cv-ink) 44%, transparent);
+    --cv-ink-secondary: color-mix(in srgb, var(--cv-ink) 84%, var(--cv-bg));
+  }
+  .cv-apple-floatbar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--cv-glass-bg-opaque);
+    border-color: var(--cv-hairline-strong);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv-canvas *,
+  .cv-canvas *::before,
+  .cv-canvas *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .cv-bento-tile:hover,
+  .cv-spotlight-card:hover,
+  .cv-apple-link-pill:hover,
+  .cv-block:hover {
+    transform: none !important;
+  }
+}
+/* ============================================================================
+ * Studio Print Preview Simulation & Real @media print PDF Optimization
+ * ========================================================================== */
+.cv-canvas.cv-polarity-print,
+.dark .cv-canvas.cv-polarity-print {
+  color-scheme: light;
+  --cv-bg: #ffffff;
+  --cv-surface: #f8f8fa;
+  --cv-surface-elevated: #ffffff;
+  --cv-surface-subtle: #fbfbfd;
+  --cv-ink: #111111;
+  --cv-ink-secondary: #4a4a4f;
+  --cv-ink-tertiary: #636366;
+  --cv-hairline: rgba(17, 17, 17, 0.14);
+  --cv-hairline-strong: rgba(17, 17, 17, 0.24);
+  --cv-card-shadow: none;
+  --cv-card-shadow-hover: none;
+  --cv-glass-bg: #f8f8fa;
+  --cv-glass-bg-opaque: #f8f8fa;
+  --cv-glass-border: rgba(17, 17, 17, 0.16);
+  --cv-accent-ink: color-mix(in srgb, var(--cv-accent) 82%, #111111);
+  --cv-accent-soft: color-mix(in srgb, var(--cv-accent-ink) 10%, transparent);
+  --cv-accent-border: color-mix(in srgb, var(--cv-accent-ink) 28%, transparent);
+  background: #ffffff;
+  color: #111111;
+}
+@supports (color: oklch(from red l c h)) {
+  .cv-canvas.cv-polarity-print,
+  .dark .cv-canvas.cv-polarity-print {
+    --cv-accent-ink: oklch(from var(--cv-accent) clamp(0.18, l, 0.42) c h);
+  }
+}
+.cv-canvas.cv-polarity-print .cv-no-print,
+.cv-canvas.cv-polarity-print .cv-apple-floatbar,
+.dark .cv-canvas.cv-polarity-print .cv-no-print,
+.dark .cv-canvas.cv-polarity-print .cv-apple-floatbar {
+  display: none;
+}
+.cv-canvas.cv-polarity-print .cv-block,
+.dark .cv-canvas.cv-polarity-print .cv-block {
+  content-visibility: visible;
+}
+
+.cv-canvas.cv-polarity-print .cv-hero,
+.cv-canvas.cv-polarity-print .cv-block,
+.cv-canvas.cv-polarity-print .cv-bento-tile,
+.cv-canvas.cv-polarity-print .cv-spotlight-card,
+.cv-canvas.cv-polarity-print .cv-credential-card,
+.dark .cv-canvas.cv-polarity-print .cv-block,
+.dark .cv-canvas.cv-polarity-print .cv-block {
+  content-visibility: visible;
+}
+
+.cv-canvas.cv-polarity-print .cv-hero,
+.dark .cv-canvas.cv-polarity-print .cv-block,
+.dark .cv-canvas.cv-polarity-print .cv-bento-tile,
+.dark .cv-canvas.cv-polarity-print .cv-spotlight-card,
+.dark .cv-canvas.cv-polarity-print .cv-credential-card {
+  box-shadow: none;
+}
+
+.cv-canvas.cv-polarity-print[data-cv-theme-preset='geist-mono']:not(
+    [data-cv-custom-accent='true']
+  ) {
+  --cv-accent: #171717;
+  --cv-accent-ink: #171717;
+  --cv-accent-fg: #ffffff;
+}
+
+@media print {
+  header,
+  footer,
+  .cv-no-print,
+  .cv-apple-floatbar {
+    display: none !important;
+  }
+  body,
+  .cv-canvas,
+  .dark .cv-canvas,
+  .cv-canvas.cv-polarity-dark,
+  .cv-canvas.cv-polarity-light {
+    --cv-bg: #ffffff;
+    --cv-surface: #f8f8fa;
+    --cv-surface-elevated: #ffffff;
+    --cv-surface-subtle: #fbfbfd;
+    --cv-ink: #111111;
+    --cv-ink-secondary: #4a4a4f;
+    --cv-ink-tertiary: #636366;
+    --cv-hairline: rgba(0, 0, 0, 0.14);
+    --cv-hairline-strong: rgba(0, 0, 0, 0.24);
+    --cv-accent-ink: color-mix(in srgb, var(--cv-accent) 82%, #111111);
+    --cv-accent-soft: color-mix(in srgb, var(--cv-accent-ink) 10%, transparent);
+    --cv-accent-border: color-mix(
+      in srgb,
+      var(--cv-accent-ink) 28%,
+      transparent
+    );
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+  @supports (color: oklch(from red l c h)) {
+    body,
+    .cv-canvas,
+    .dark .cv-canvas,
+    .cv-canvas.cv-polarity-dark,
+    .cv-canvas.cv-polarity-light {
+      --cv-accent-ink: oklch(from var(--cv-accent) clamp(0.18, l, 0.42) c h);
+    }
+  }
+  .dark[data-theme-preset='geist-mono']
+    .cv-canvas:not([data-cv-theme-preset]):not([data-cv-custom-accent='true']),
+  .cv-canvas[data-cv-theme-preset='geist-mono']:not(
+      [data-cv-custom-accent='true']
+    ) {
+    --cv-accent: #171717;
+    --cv-accent-ink: #171717;
+    --cv-accent-fg: #ffffff;
+  }
+  .cv-shell {
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+  .cv-block {
+    content-visibility: visible;
+  }
+  .cv-hero,
+  .cv-block,
+  .cv-bento-tile,
+  .cv-spotlight-card,
+  .cv-credential-card {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+}

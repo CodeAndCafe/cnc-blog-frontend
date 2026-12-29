@@ -10,15 +10,13 @@ import React, {
   useState,
 } from 'react';
 
+import type { ThemePresetId } from '@/lib/theme-presets';
 import {
-  type ThemePresetId,
-  type ThemePresetMeta,
   DEFAULT_THEME_PRESET,
-  getThemePresetMeta,
   isValidThemePreset,
+  THEME_CANVAS_SWATCHES,
   THEME_PRESET_STORAGE_KEY,
-  THEME_PRESETS,
-} from '@/lib/theme-presets';
+} from '@/lib/theme-presets-core';
 import {
   isWinterSnowSeason,
   msUntilNextLocalMidnight,
@@ -50,7 +48,6 @@ export interface UseThemeResult {
   themes: Theme[];
   preset: ThemePresetId;
   setPreset: (preset: ThemePresetId) => void;
-  presets: readonly ThemePresetMeta[];
   isWinterSeason: boolean;
   snowfallEnabled: boolean;
   setSnowfallEnabled: (enabled: boolean) => void;
@@ -157,18 +154,18 @@ function syncThemeColorMeta(
   if (typeof document === 'undefined') {
     return;
   }
-  const meta = getThemePresetMeta(preset);
-  const bg =
-    resolved === 'dark' ? meta.swatches.canvasDark : meta.swatches.canvasLight;
+  const [canvasLight, canvasDark] =
+    THEME_CANVAS_SWATCHES[preset] ?? THEME_CANVAS_SWATCHES['apple-glass'];
+  const bg = resolved === 'dark' ? canvasDark : canvasLight;
   const tags = document.querySelectorAll('meta[name="theme-color"]');
   tags.forEach((tag) => {
     const media = tag.getAttribute('media');
     const nextContent = !media
       ? bg
       : media.includes('dark')
-        ? meta.swatches.canvasDark
+        ? canvasDark
         : media.includes('light')
-          ? meta.swatches.canvasLight
+          ? canvasLight
           : null;
     if (nextContent && tag.getAttribute('content') !== nextContent) {
       tag.setAttribute('content', nextContent);
@@ -215,6 +212,28 @@ function clearThemeBootInlineStyles(root: HTMLElement): void {
   root.style.color = '';
   for (const prop of THEME_BOOT_INLINE_PROPS) {
     root.style.removeProperty(prop);
+  }
+}
+
+function saveThemeBootCache(
+  root: HTMLElement,
+  preset: ThemePresetId,
+  resolved: ResolvedTheme,
+): void {
+  if (typeof window === 'undefined' || preset === DEFAULT_THEME_PRESET) return;
+  try {
+    const cs = window.getComputedStyle(root);
+    const vars: Record<string, string> = {};
+    for (const prop of THEME_BOOT_INLINE_PROPS) {
+      const val = cs.getPropertyValue(prop).trim();
+      if (val) vars[prop] = val;
+    }
+    window.localStorage.setItem(
+      'cncThemeBootCache',
+      JSON.stringify({ p: preset, d: resolved === 'dark' ? 1 : 0, v: vars }),
+    );
+  } catch {
+    // Ignore storage write errors
   }
 }
 
@@ -271,6 +290,7 @@ function applyDocumentTheme(
         ) {
           clearThemeBootInlineStyles(document.documentElement);
           finishBootTransitionSuppress(document.documentElement);
+          saveThemeBootCache(document.documentElement, preset, resolved);
         }
       });
     } else {
@@ -296,6 +316,19 @@ function applyDocumentTheme(
   root.setAttribute('data-theme-preset', preset);
   root.style.colorScheme = resolved;
   syncThemeColorMeta(resolved, preset);
+  if (presetsReadyPromise) {
+    void presetsReadyPromise.then(() => {
+      if (document.documentElement.getAttribute('data-theme-preset') === preset) {
+        saveThemeBootCache(document.documentElement, preset, resolved);
+      }
+    });
+  } else {
+    try {
+      window.localStorage.removeItem('cncThemeBootCache');
+    } catch {
+      // Ignore storage errors
+    }
+  }
 
   restoreTransitions?.();
 }
@@ -542,7 +575,6 @@ export function ThemeProvider({
       themes: enableSystem ? ['light', 'dark', 'system'] : ['light', 'dark'],
       preset,
       setPreset,
-      presets: THEME_PRESETS,
       isWinterSeason,
       snowfallEnabled,
       setSnowfallEnabled,
@@ -577,7 +609,6 @@ export function useTheme(): UseThemeResult {
       themes: ['light', 'dark', 'system'],
       preset: DEFAULT_THEME_PRESET,
       setPreset: () => {},
-      presets: THEME_PRESETS,
       isWinterSeason: false,
       snowfallEnabled: true,
       setSnowfallEnabled: () => {},

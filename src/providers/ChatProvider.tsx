@@ -13,8 +13,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { useCookies } from 'react-cookie';
 
+import { useCookies } from '@/lib/cookies';
 import { ensureLocaleLoaded } from '@/lib/i18n/loader';
 
 import { ensureRoutesExtraStylesheetLoaded } from '@/styles/stylesheet-loader';

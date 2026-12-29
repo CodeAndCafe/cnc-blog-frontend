@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { I18nextProvider } from 'react-i18next';
+
+import { I18nextProvider } from '@/lib/i18n/engine';
 
 import { I18nClient } from '@/components/I18nClient';
 

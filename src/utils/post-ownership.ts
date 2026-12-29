@@ -1,5 +1,5 @@
 import { isValidUuid } from '@/utils/auth';
-import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
+import { resolveMediaUrl } from '@/utils/media-url';
 
 const SAFE_RASTER_DATA_IMAGE_RE =
   /^data:image\/(png|jpeg|jpg|gif|webp|avif|bmp);base64,[a-z0-9+/=\s]+$/i;

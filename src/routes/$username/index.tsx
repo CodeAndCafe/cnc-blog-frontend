@@ -1,12 +1,9 @@
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 
-import { preloadRouteStylesheets } from '@/lib/posts-client-cache';
+import { preloadRouteStylesheets } from '@/lib/preload-css';
 import { buildSeoHead } from '@/lib/seo/head';
-import {
-  buildBreadcrumbJsonLd,
-  buildProfilePageJsonLd,
-} from '@/lib/seo/jsonld';
-import { extractCvKeywords } from '@/lib/seo/keywords';
+import { buildBreadcrumbJsonLd } from '@/lib/seo/jsonld';
+import { buildProfilePageJsonLd } from '@/lib/seo/jsonld-cv';
 import {
   DEFAULT_SITE_URL,
   normalizeSeoLocale,
@@ -113,7 +110,7 @@ export const Route = createFileRoute('/$username/')({
       summaryParts.join(' - ') || fallbackBio,
       165,
     );
-    const keywords = extractCvKeywords(cvData);
+    const keywords = data.seoKeywords ?? [];
 
     return buildSeoHead({
       title,

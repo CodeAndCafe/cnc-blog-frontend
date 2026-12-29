@@ -22,7 +22,6 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { useTranslation } from 'react-i18next';
 
 import {
   type AboutLocale,
@@ -34,6 +33,7 @@ import {
   getAboutCopy,
   normalizeAboutLocale,
 } from '@/lib/about/team-data';
+import { useTranslation } from '@/lib/i18n/engine';
 import { cn } from '@/lib/utils';
 import { useAuthViewer } from '@/hooks/useAuthViewer';
 

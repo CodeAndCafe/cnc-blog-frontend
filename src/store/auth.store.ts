@@ -1,116 +1,259 @@
-// store.ts
-import { type PayloadAction,configureStore, createSlice } from '@reduxjs/toolkit';
-// import storage from 'redux-persist/lib/storage'; // Sử dụng localStorage
-import {
-  FLUSH,
-  PAUSE,
-  PERSIST,
-  persistReducer,
-  persistStore,
-  PURGE,
-  REGISTER,
-  REHYDRATE,
-} from 'redux-persist';
-import createWebStorage from 'redux-persist/es/storage/createWebStorage';
+import React, { useCallback, useSyncExternalStore } from 'react';
 
-export function createPersistStore() {
-  const isServer = typeof window === 'undefined';
-  if (isServer) {
-    return {
-      getItem() {
-        return Promise.resolve(null);
-      },
-      setItem() {
-        return Promise.resolve();
-      },
-      removeItem() {
-        return Promise.resolve();
-      },
-    };
-  }
-  return createWebStorage('local');
+import type { IPost, IUser, IUserState } from '@/types/store';
+
+const PERSIST_STORAGE_KEY = 'persist:root';
+
+export interface IProfileMetaPayload {
+  username?: string | null;
+  fullName?: string | null;
+  avatarImageUrl?: string | null;
 }
-const storage =
-  typeof window !== 'undefined'
-    ? createWebStorage('local')
-    : createPersistStore();
 
-const persistConfig = {
-  key: 'root',
-  storage,
-};
+export type AuthStoreAction =
+  | { type: 'user/login'; payload: string | null }
+  | { type: 'user/setUsername'; payload: string | null }
+  | { type: 'user/setProfileMeta'; payload: IProfileMetaPayload }
+  | { type: 'user/logout' }
+  | { type: 'user/updatePostId'; payload: IPost };
 
-const normalizeOptionalMeta = (value: string | null | undefined): string | null => {
+const normalizeOptionalMeta = (
+  value: string | null | undefined,
+): string | null => {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   return trimmed ? trimmed : null;
 };
 
-const userSlice = createSlice({
-  name: 'user',
-  initialState: {
-    userId: null as string | null,
-    username: null as string | null,
-    fullName: null as string | null,
-    avatarImageUrl: null as string | null,
-    postId: {
-      id: null as string | null,
-      name: null as string | null,
-    },
+const INITIAL_USER_STATE: IUser = {
+  userId: null,
+  username: null,
+  fullName: null,
+  avatarImageUrl: null,
+  postId: {
+    id: null,
+    name: null,
   },
-  reducers: {
-    login: (state, action) => {
-      state.userId = action.payload;
-    },
-    setUsername: (state, action) => {
-      state.username = action.payload;
-    },
-    setProfileMeta: (
-      state,
-      action: PayloadAction<{
-        username?: string | null;
-        fullName?: string | null;
-        avatarImageUrl?: string | null;
-      }>,
-    ) => {
-      const { username, fullName, avatarImageUrl } = action.payload || {};
-      if (username !== undefined) {
-        state.username = normalizeOptionalMeta(username);
-      }
-      if (fullName !== undefined) {
-        state.fullName = normalizeOptionalMeta(fullName);
-      }
-      if (avatarImageUrl !== undefined) {
-        state.avatarImageUrl = normalizeOptionalMeta(avatarImageUrl);
-      }
-    },
-    logout: (state) => {
-      state.userId = null;
-      state.username = null;
-      state.fullName = null;
-      state.avatarImageUrl = null;
-    },
-    updatePostId: (state, action) => {
-      state.postId = action.payload;
-    },
-  },
+};
+
+const SERVER_SNAPSHOT: IUserState = Object.freeze({
+  user: Object.freeze({
+    ...INITIAL_USER_STATE,
+    postId: Object.freeze({ ...INITIAL_USER_STATE.postId }),
+  }),
 });
 
-// Xuất actions và reducer
-export const { login, setUsername, setProfileMeta, logout, updatePostId } =
-  userSlice.actions;
-const persistedReducer = persistReducer(persistConfig, userSlice.reducer);
-
-export const store = configureStore({
-  reducer: {
-    user: persistedReducer,
+let currentState: IUserState = {
+  user: {
+    ...INITIAL_USER_STATE,
+    postId: { ...INITIAL_USER_STATE.postId },
   },
-  middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware({
-      serializableCheck: {
-        ignoredActions: [FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER],
+};
+let isBootstrapped = false;
+const listeners = new Set<() => void>();
+
+function emitChange(): void {
+  listeners.forEach((listener) => {
+    listener();
+  });
+}
+
+function parsePersistedField<T>(raw: unknown, fallback: T): T {
+  if (raw === undefined || raw === null) return fallback;
+  if (typeof raw === 'string') {
+    try {
+      return JSON.parse(raw) as T;
+    } catch {
+      return raw as unknown as T;
+    }
+  }
+  return raw as T;
+}
+
+function hydrateFromStorage(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = window.localStorage.getItem(PERSIST_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return;
+
+    const userId = parsePersistedField<string | null>(parsed.userId, null);
+    const username = parsePersistedField<string | null>(parsed.username, null);
+    const fullName = parsePersistedField<string | null>(parsed.fullName, null);
+    const avatarImageUrl = parsePersistedField<string | null>(
+      parsed.avatarImageUrl,
+      null,
+    );
+    const rawPostId = parsePersistedField<IPost | null>(parsed.postId, null);
+    const postId: IPost =
+      rawPostId && typeof rawPostId === 'object'
+        ? {
+            id: rawPostId.id ?? null,
+            name: rawPostId.name ?? null,
+          }
+        : { id: null, name: null };
+
+    currentState = {
+      user: {
+        userId: typeof userId === 'string' ? userId : null,
+        username: normalizeOptionalMeta(username),
+        fullName: normalizeOptionalMeta(fullName),
+        avatarImageUrl: normalizeOptionalMeta(avatarImageUrl),
+        postId,
       },
-    }),
+    };
+    emitChange();
+  } catch {
+    // Ignore corrupted storage payloads
+  }
+}
+
+function writeToStorage(user: IUser): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const serialized = JSON.stringify({
+      userId: JSON.stringify(user.userId ?? null),
+      username: JSON.stringify(user.username ?? null),
+      fullName: JSON.stringify(user.fullName ?? null),
+      avatarImageUrl: JSON.stringify(user.avatarImageUrl ?? null),
+      postId: JSON.stringify(user.postId ?? { id: null, name: null }),
+    });
+    window.localStorage.setItem(PERSIST_STORAGE_KEY, serialized);
+  } catch {
+    // Ignore restricted storage write errors
+  }
+}
+
+function reduceUser(state: IUser, action: AuthStoreAction): IUser {
+  switch (action.type) {
+    case 'user/login':
+      return {
+        ...state,
+        userId: action.payload,
+      };
+    case 'user/setUsername':
+      return {
+        ...state,
+        username: action.payload,
+      };
+    case 'user/setProfileMeta': {
+      const { username, fullName, avatarImageUrl } = action.payload || {};
+      return {
+        ...state,
+        ...(username !== undefined
+          ? { username: normalizeOptionalMeta(username) }
+          : {}),
+        ...(fullName !== undefined
+          ? { fullName: normalizeOptionalMeta(fullName) }
+          : {}),
+        ...(avatarImageUrl !== undefined
+          ? { avatarImageUrl: normalizeOptionalMeta(avatarImageUrl) }
+          : {}),
+      };
+    }
+    case 'user/logout':
+      return {
+        ...state,
+        userId: null,
+        username: null,
+        fullName: null,
+        avatarImageUrl: null,
+      };
+    case 'user/updatePostId':
+      return {
+        ...state,
+        postId: action.payload,
+      };
+    default:
+      return state;
+  }
+}
+
+export const login = (payload: string | null): AuthStoreAction => ({
+  type: 'user/login',
+  payload,
 });
 
-export const persistor = persistStore(store);
+export const setUsername = (payload: string | null): AuthStoreAction => ({
+  type: 'user/setUsername',
+  payload,
+});
+
+export const setProfileMeta = (
+  payload: IProfileMetaPayload,
+): AuthStoreAction => ({
+  type: 'user/setProfileMeta',
+  payload,
+});
+
+export const logout = (): AuthStoreAction => ({
+  type: 'user/logout',
+});
+
+export const updatePostId = (payload: IPost): AuthStoreAction => ({
+  type: 'user/updatePostId',
+  payload,
+});
+
+export const store = {
+  getState(): IUserState {
+    return currentState;
+  },
+  dispatch(action: AuthStoreAction): AuthStoreAction {
+    const nextUser = reduceUser(currentState.user, action);
+    if (nextUser !== currentState.user) {
+      currentState = { user: nextUser };
+      writeToStorage(nextUser);
+      emitChange();
+    }
+    return action;
+  },
+  subscribe(listener: () => void): () => void {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+};
+
+export const persistor = {
+  getState() {
+    return {
+      bootstrapped: isBootstrapped,
+      registry: [] as string[],
+    };
+  },
+  persist() {
+    if (isBootstrapped) return;
+    isBootstrapped = true;
+    hydrateFromStorage();
+  },
+};
+
+export function StoreProvider({
+  children,
+}: {
+  store?: typeof store;
+  children: React.ReactNode;
+}) {
+  return React.createElement(React.Fragment, null, children);
+}
+
+export function useDispatch(): typeof store.dispatch {
+  return store.dispatch;
+}
+
+export function useSelector<TSelected>(
+  selector: (state: IUserState) => TSelected,
+): TSelected {
+  const getSnapshot = useCallback(
+    () => selector(store.getState()),
+    [selector],
+  );
+  const getServerSnapshot = useCallback(
+    () => selector(SERVER_SNAPSHOT),
+    [selector],
+  );
+  return useSyncExternalStore(store.subscribe, getSnapshot, getServerSnapshot);
+}

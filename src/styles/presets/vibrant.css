@@ -1,0 +1,529 @@
+/* ---------------------------------------------------------------------------
+   6. Preset: Sakura Velvet (rose-noir) - Rosé Pine Silk & Luminous Blossom
+   --------------------------------------------------------------------------- */
+:root[data-theme-preset='rose-noir'],
+[data-cv-theme-preset='rose-noir'],
+[data-cv-theme-preset='rose-noir'].cv-polarity-light {
+  --background: 345 44% 96%;
+  --foreground: 330 25% 13%;
+  --card: 340 100% 99%;
+  --card-foreground: 330 25% 13%;
+  --popover: 340 100% 99%;
+  --popover-foreground: 330 25% 13%;
+  --primary: 338 63% 46%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 343 33% 92%;
+  --secondary-foreground: 330 25% 13%;
+  --muted: 343 33% 92%;
+  --muted-foreground: 334 15% 40%;
+  --accent: 341 29% 88%;
+  --accent-foreground: 330 25% 13%;
+  --border: 342 22% 84%;
+  --input: 342 22% 84%;
+  --ring: 338 63% 46%;
+
+  --color-01: #281820;
+  --color-02: #be2b60;
+  --color-03: #9a1f4c;
+  --color-05: #755764;
+  --color-06: #a82455;
+  --color-10: #573746;
+  --color-11: #faf2f4;
+  --color-12: #1f1219;
+  --color-13: #f2e4e8;
+  --color-14: #281820;
+  --color-11-opacity: rgba(250, 242, 244, 0.78);
+  --border-color-01: rgba(40, 24, 32, 0.24);
+
+  --ink-primary: var(--color-01);
+  --ink-secondary: var(--color-05);
+  --ink-muted: #826270;
+  --ink-accent: #a82455;
+  --ink-masthead: var(--color-12);
+  --surface-page: var(--color-11);
+  --surface-card: #fffcfd;
+  --surface-elevated: #f2e4e8;
+  --surface-glass: rgba(251, 243, 245, 0.82);
+  --surface-glass-popover: rgba(255, 252, 253, 0.94);
+  --surface-accent-soft: rgba(190, 43, 96, 0.11);
+  --border-subtle: rgba(68, 34, 50, 0.11);
+  --border-strong: rgba(68, 34, 50, 0.23);
+  --border-divider: var(--border-color-01);
+
+  --brand-code-start: #be2b60;
+  --brand-code-end: #9a1f4c;
+  --brand-accent-ink: #a82455;
+  --brand-bracket-start: #281820;
+  --brand-bracket-end: #755764;
+}
+
+.dark[data-theme-preset='rose-noir'],
+.dark [data-cv-theme-preset='rose-noir']:not(.cv-polarity-light),
+[data-cv-theme-preset='rose-noir'].cv-polarity-dark {
+  --background: 267 22% 8%;
+  --foreground: 327 33% 95%;
+  --card: 266 22% 13%;
+  --card-foreground: 327 33% 95%;
+  --popover: 265 22% 17%;
+  --popover-foreground: 327 33% 95%;
+  --primary: 338 69% 55%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 265 22% 17%;
+  --secondary-foreground: 327 33% 95%;
+  --muted: 265 22% 17%;
+  --muted-foreground: 306 13% 69%;
+  --accent: 265 21% 22%;
+  --accent-foreground: 327 33% 95%;
+  --border: 268 18% 25%;
+  --input: 268 18% 25%;
+  --ring: 326 86% 82%;
+
+  --color-01: #f7eef3;
+  --color-02: #db3d78;
+  --color-03: #b82e63;
+  --color-05: #baa7b8;
+  --color-06: #f9a8d4;
+  --color-10: #554259;
+  --color-11: #141019;
+  --color-12: #f7eef3;
+  --color-13: #f2e4e8;
+  --color-14: #141019;
+  --color-11-opacity: rgba(20, 16, 25, 0.78);
+  --border-color-01: rgba(247, 238, 243, 0.24);
+
+  --ink-primary: var(--color-01);
+  --ink-secondary: var(--color-05);
+  --ink-muted: #9c889b;
+  --ink-accent: #f9a8d4;
+  --ink-masthead: var(--color-12);
+  --surface-page: var(--color-11);
+  --surface-card: #1f1927;
+  --surface-elevated: #2a2235;
+  --surface-glass: rgba(24, 19, 31, 0.82);
+  --surface-glass-popover: rgba(34, 27, 44, 0.95);
+  --surface-accent-soft: rgba(244, 114, 182, 0.17);
+  --border-subtle: rgba(248, 218, 236, 0.11);
+  --border-strong: rgba(248, 218, 236, 0.23);
+  --border-divider: var(--border-color-01);
+
+  --brand-code-start: #f9a8d4;
+  --brand-code-end: #ebbcba;
+  --brand-accent-ink: #f9a8d4;
+  --brand-bracket-start: #f7eef3;
+  --brand-bracket-end: #baa7b8;
+}
+
+/* ---------------------------------------------------------------------------
+   7. Iconic Preset: Catppuccin (catppuccin) - Latte & Mocha Mauve
+   --------------------------------------------------------------------------- */
+:root[data-theme-preset='catppuccin'],
+[data-cv-theme-preset='catppuccin'],
+[data-cv-theme-preset='catppuccin'].cv-polarity-light {
+  --background: 220 23% 95%;
+  --foreground: 234 21% 26%;
+  --card: 225 67% 99%;
+  --card-foreground: 234 21% 26%;
+  --popover: 225 67% 99%;
+  --popover-foreground: 234 21% 26%;
+  --primary: 266 85% 58%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 220 22% 92%;
+  --secondary-foreground: 234 21% 26%;
+  --muted: 220 22% 92%;
+  --muted-foreground: 234 16% 37%;
+  --accent: 220 22% 88%;
+  --accent-foreground: 234 21% 26%;
+  --border: 223 18% 83%;
+  --input: 223 18% 83%;
+  --ring: 266 69% 50%;
+
+  --color-01: #353852;
+  --color-02: #8839ef;
+  --color-03: #7227d6;
+  --color-04: #c4123b;
+  --color-05: #50536e;
+  --color-06: #7227d6;
+  --color-07: #ab4807;
+  --color-08: #26732a;
+  --color-09: #c4123b;
+  --color-10: #5b5e78;
+  --color-11: #eff1f5;
+  --color-12: #353852;
+  --color-13: #e6e9ef;
+  --color-14: #353852;
+  --color-11-opacity: rgba(239, 241, 245, 0.78);
+  --border-color-01: rgba(53, 56, 82, 0.24);
+
+  --ink-primary: var(--color-01);
+  --ink-secondary: var(--color-05);
+  --ink-muted: #5b5e78;
+  --ink-accent: #7227d6;
+  --ink-masthead: var(--color-12);
+  --surface-page: var(--color-11);
+  --surface-card: #fafbfe;
+  --surface-elevated: #e6e9ef;
+  --surface-glass: rgba(239, 241, 245, 0.82);
+  --surface-glass-popover: rgba(250, 251, 254, 0.94);
+  --surface-accent-soft: rgba(136, 57, 239, 0.11);
+  --surface-media-placeholder: rgba(80, 83, 110, 0.1);
+  --border-subtle: rgba(53, 56, 82, 0.11);
+  --border-strong: rgba(53, 56, 82, 0.22);
+  --border-divider: var(--border-color-01);
+  --shadow-card:
+    0 2px 14px rgba(30, 32, 54, 0.05), 0 1px 2px rgba(30, 32, 54, 0.03);
+  --shadow-card-hover:
+    0 12px 28px rgba(30, 32, 54, 0.1), 0 2px 6px rgba(30, 32, 54, 0.045);
+  --shadow-popover:
+    0 18px 44px rgba(30, 32, 54, 0.14), 0 2px 8px rgba(30, 32, 54, 0.06);
+
+  --brand-code-start: #8839ef;
+  --brand-code-end: #5c46e8;
+  --brand-accent-ink: #7227d6;
+  --brand-bracket-start: #353852;
+  --brand-bracket-end: #50536e;
+  --brand-amp: #a85218;
+}
+
+.dark[data-theme-preset='catppuccin'],
+.dark [data-cv-theme-preset='catppuccin']:not(.cv-polarity-light),
+[data-cv-theme-preset='catppuccin'].cv-polarity-dark {
+  --background: 240 21% 12%;
+  --foreground: 226 64% 88%;
+  --card: 240 21% 15%;
+  --card-foreground: 226 64% 88%;
+  --popover: 237 16% 23%;
+  --popover-foreground: 226 64% 88%;
+  --primary: 265 90% 61%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 237 16% 23%;
+  --secondary-foreground: 226 64% 88%;
+  --muted: 237 16% 23%;
+  --muted-foreground: 227 35% 80%;
+  --accent: 237 16% 27%;
+  --accent-foreground: 226 64% 88%;
+  --border: 237 16% 27%;
+  --input: 237 16% 27%;
+  --ring: 267 84% 81%;
+
+  --color-01: #cdd6f4;
+  --color-02: #8f44f5;
+  --color-03: #7a2ee0;
+  --color-04: #f38ba8;
+  --color-05: #bac2de;
+  --color-06: #cba6f7;
+  --color-07: #fab387;
+  --color-08: #a6e3a1;
+  --color-09: #f38ba8;
+  --color-10: #98a0bc;
+  --color-11: #181825;
+  --color-12: #cdd6f4;
+  --color-13: #313244;
+  --color-14: #181825;
+  --color-11-opacity: rgba(24, 24, 37, 0.78);
+  --border-color-01: rgba(205, 214, 244, 0.24);
+
+  --ink-primary: var(--color-01);
+  --ink-secondary: var(--color-05);
+  --ink-muted: #98a0bc;
+  --ink-accent: #cba6f7;
+  --ink-masthead: var(--color-12);
+  --surface-page: var(--color-11);
+  --surface-card: #1e1e2e;
+  --surface-elevated: #313244;
+  --surface-glass: rgba(24, 24, 37, 0.82);
+  --surface-glass-popover: rgba(30, 30, 46, 0.95);
+  --surface-accent-soft: rgba(203, 166, 247, 0.16);
+  --surface-media-placeholder: rgba(205, 214, 244, 0.06);
+  --border-subtle: rgba(205, 214, 244, 0.11);
+  --border-strong: rgba(205, 214, 244, 0.22);
+  --border-divider: var(--border-color-01);
+  --shadow-card: 0 6px 24px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.24);
+  --shadow-card-hover:
+    0 14px 34px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-popover:
+    0 22px 54px rgba(0, 0, 0, 0.56), 0 4px 14px rgba(0, 0, 0, 0.34);
+
+  --brand-code-start: #cba6f7;
+  --brand-code-end: #b4befe;
+  --brand-accent-ink: #cba6f7;
+  --brand-bracket-start: #cdd6f4;
+  --brand-bracket-end: #bac2de;
+  --brand-amp: #d9823b;
+}
+
+/* ---------------------------------------------------------------------------
+   8. Iconic Preset: Tokyo Night (tokyo-night) - Midnight Navy & Electric Blue
+   --------------------------------------------------------------------------- */
+:root[data-theme-preset='tokyo-night'],
+[data-cv-theme-preset='tokyo-night'],
+[data-cv-theme-preset='tokyo-night'].cv-polarity-light {
+  --background: 227 31% 94%;
+  --foreground: 225 45% 22%;
+  --card: 225 40% 98%;
+  --card-foreground: 225 45% 22%;
+  --popover: 225 40% 98%;
+  --popover-foreground: 225 45% 22%;
+  --primary: 217 70% 45%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 230 11% 89%;
+  --secondary-foreground: 225 45% 22%;
+  --muted: 230 11% 89%;
+  --muted-foreground: 224 31% 35%;
+  --accent: 228 16% 85%;
+  --accent-foreground: 225 45% 22%;
+  --border: 226 18% 82%;
+  --input: 226 18% 82%;
+  --ring: 218 71% 41%;
+
+  --color-01: #1f2c52;
+  --color-02: #2260c4;
+  --color-03: #194da3;
+  --color-04: #c21d4f;
+  --color-05: #3d4c75;
+  --color-06: #1e55b3;
+  --color-07: #944d00;
+  --color-08: #1f6e49;
+  --color-09: #c21d4f;
+  --color-10: #4a5880;
+  --color-11: #eceef5;
+  --color-12: #1f2c52;
+  --color-13: #e1e2e7;
+  --color-14: #1f2c52;
+  --color-11-opacity: rgba(236, 238, 245, 0.78);
+  --border-color-01: rgba(31, 44, 82, 0.24);
+
+  --ink-primary: var(--color-01);
+  --ink-secondary: var(--color-05);
+  --ink-muted: #4a5880;
+  --ink-accent: #1e55b3;
+  --ink-masthead: var(--color-12);
+  --surface-page: var(--color-11);
+  --surface-card: #f8f9fc;
+  --surface-elevated: #e1e2e7;
+  --surface-glass: rgba(236, 238, 245, 0.82);
+  --surface-glass-popover: rgba(248, 249, 252, 0.94);
+  --surface-accent-soft: rgba(34, 96, 196, 0.11);
+  --surface-media-placeholder: rgba(61, 76, 117, 0.1);
+  --border-subtle: rgba(31, 44, 82, 0.11);
+  --border-strong: rgba(31, 44, 82, 0.22);
+  --border-divider: var(--border-color-01);
+  --shadow-card:
+    0 2px 14px rgba(18, 27, 56, 0.05), 0 1px 2px rgba(18, 27, 56, 0.03);
+  --shadow-card-hover:
+    0 12px 28px rgba(18, 27, 56, 0.1), 0 2px 6px rgba(18, 27, 56, 0.045);
+  --shadow-popover:
+    0 18px 44px rgba(18, 27, 56, 0.14), 0 2px 8px rgba(18, 27, 56, 0.06);
+
+  --brand-code-start: #2260c4;
+  --brand-code-end: #683fd1;
+  --brand-accent-ink: #1e55b3;
+  --brand-bracket-start: #1f2c52;
+  --brand-bracket-end: #3d4c75;
+  --brand-amp: #a85218;
+}
+
+.dark[data-theme-preset='tokyo-night'],
+.dark [data-cv-theme-preset='tokyo-night']:not(.cv-polarity-light),
+[data-cv-theme-preset='tokyo-night'].cv-polarity-dark {
+  --background: 235 19% 13%;
+  --foreground: 229 73% 86%;
+  --card: 230 24% 19%;
+  --card-foreground: 229 73% 86%;
+  --popover: 228 24% 24%;
+  --popover-foreground: 229 73% 86%;
+  --primary: 222 73% 55%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 228 24% 24%;
+  --secondary-foreground: 229 73% 86%;
+  --muted: 228 24% 24%;
+  --muted-foreground: 229 35% 75%;
+  --accent: 228 24% 28%;
+  --accent-foreground: 229 73% 86%;
+  --border: 228 24% 28%;
+  --input: 228 24% 28%;
+  --ring: 221 89% 72%;
+
+  --color-01: #c0caf5;
+  --color-02: #396ce0;
+  --color-03: #2b59c4;
+  --color-04: #f7768e;
+  --color-05: #a9b1d6;
+  --color-06: #7aa2f7;
+  --color-07: #e0af68;
+  --color-08: #9ece6a;
+  --color-09: #f7768e;
+  --color-10: #929cc4;
+  --color-11: #1a1b26;
+  --color-12: #c0caf5;
+  --color-13: #2f354d;
+  --color-14: #1a1b26;
+  --color-11-opacity: rgba(26, 27, 38, 0.78);
+  --border-color-01: rgba(192, 202, 245, 0.24);
+
+  --ink-primary: var(--color-01);
+  --ink-secondary: var(--color-05);
+  --ink-muted: #929cc4;
+  --ink-accent: #7aa2f7;
+  --ink-masthead: var(--color-12);
+  --surface-page: var(--color-11);
+  --surface-card: #24283b;
+  --surface-elevated: #2f354d;
+  --surface-glass: rgba(26, 27, 38, 0.82);
+  --surface-glass-popover: rgba(36, 40, 59, 0.95);
+  --surface-accent-soft: rgba(122, 162, 247, 0.17);
+  --surface-media-placeholder: rgba(192, 202, 245, 0.06);
+  --border-subtle: rgba(192, 202, 245, 0.12);
+  --border-strong: rgba(192, 202, 245, 0.24);
+  --border-divider: var(--border-color-01);
+  --shadow-card: 0 6px 24px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.24);
+  --shadow-card-hover:
+    0 14px 34px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-popover:
+    0 22px 54px rgba(0, 0, 0, 0.56), 0 4px 14px rgba(0, 0, 0, 0.34);
+
+  --brand-code-start: #7aa2f7;
+  --brand-code-end: #7dcfff;
+  --brand-accent-ink: #7aa2f7;
+  --brand-bracket-start: #c0caf5;
+  --brand-bracket-end: #a9b1d6;
+  --brand-amp: #d9823b;
+}
+
+/* ---------------------------------------------------------------------------
+   9. Iconic Preset: Dracula (dracula) - Alucard Parchment & Gothic Purple
+   --------------------------------------------------------------------------- */
+:root[data-theme-preset='dracula'],
+[data-cv-theme-preset='dracula'],
+[data-cv-theme-preset='dracula'].cv-polarity-light {
+  --background: 48 56% 91%;
+  --foreground: 0 0% 12%;
+  --card: 48 100% 96%;
+  --card-foreground: 0 0% 12%;
+  --popover: 48 100% 96%;
+  --popover-foreground: 0 0% 12%;
+  --primary: 252 54% 54%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 47 38% 85%;
+  --secondary-foreground: 0 0% 12%;
+  --muted: 47 38% 85%;
+  --muted-foreground: 46 16% 26%;
+  --accent: 47 35% 81%;
+  --accent-foreground: 0 0% 12%;
+  --border: 46 28% 78%;
+  --input: 46 28% 78%;
+  --ring: 252 51% 49%;
+
+  --color-01: #1f1f1f;
+  --color-02: #644ac9;
+  --color-03: #5038b0;
+  --color-04: #b82d1f;
+  --color-05: #4d4838;
+  --color-06: #583ebd;
+  --color-07: #9c4710;
+  --color-08: #14710a;
+  --color-09: #b82d1f;
+  --color-10: #5d5742;
+  --color-11: #f5f0dc;
+  --color-12: #1f1f1f;
+  --color-13: #e8e2cc;
+  --color-14: #1f1f1f;
+  --color-11-opacity: rgba(245, 240, 220, 0.78);
+  --border-color-01: rgba(31, 31, 31, 0.24);
+
+  --ink-primary: var(--color-01);
+  --ink-secondary: var(--color-05);
+  --ink-muted: #5d5742;
+  --ink-accent: #583ebd;
+  --ink-masthead: var(--color-12);
+  --surface-page: var(--color-11);
+  --surface-card: #fffbeb;
+  --surface-elevated: #e8e2cc;
+  --surface-glass: rgba(245, 240, 220, 0.82);
+  --surface-glass-popover: rgba(255, 251, 235, 0.94);
+  --surface-accent-soft: rgba(100, 74, 201, 0.11);
+  --surface-media-placeholder: rgba(77, 72, 56, 0.1);
+  --border-subtle: rgba(31, 31, 31, 0.11);
+  --border-strong: rgba(31, 31, 31, 0.23);
+  --border-divider: var(--border-color-01);
+  --shadow-card:
+    0 2px 14px rgba(42, 36, 20, 0.055), 0 1px 2px rgba(42, 36, 20, 0.03);
+  --shadow-card-hover:
+    0 12px 28px rgba(42, 36, 20, 0.11), 0 2px 6px rgba(42, 36, 20, 0.05);
+  --shadow-popover:
+    0 18px 44px rgba(42, 36, 20, 0.14), 0 2px 8px rgba(42, 36, 20, 0.06);
+
+  --brand-code-start: #644ac9;
+  --brand-code-end: #a3144d;
+  --brand-accent-ink: #583ebd;
+  --brand-bracket-start: #1f1f1f;
+  --brand-bracket-end: #4d4838;
+  --brand-amp: #a85218;
+}
+
+.dark[data-theme-preset='dracula'],
+.dark [data-cv-theme-preset='dracula']:not(.cv-polarity-light),
+[data-cv-theme-preset='dracula'].cv-polarity-dark {
+  --background: 235 14% 15%;
+  --foreground: 60 30% 96%;
+  --card: 231 15% 18%;
+  --card-foreground: 60 30% 96%;
+  --popover: 231 15% 26%;
+  --popover-foreground: 60 30% 96%;
+  --primary: 259 74% 62%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 231 15% 26%;
+  --secondary-foreground: 60 30% 96%;
+  --muted: 231 15% 26%;
+  --muted-foreground: 230 28% 83%;
+  --accent: 231 15% 30%;
+  --accent-foreground: 60 30% 96%;
+  --border: 231 15% 30%;
+  --input: 231 15% 30%;
+  --ring: 265 89% 78%;
+
+  --color-01: #f8f8f2;
+  --color-02: #8558e6;
+  --color-03: #7043d4;
+  --color-04: #ff6e6e;
+  --color-05: #c8cce0;
+  --color-06: #bd93f9;
+  --color-07: #ffb86c;
+  --color-08: #50fa7b;
+  --color-09: #ff6e6e;
+  --color-10: #9aa6d1;
+  --color-11: #21222c;
+  --color-12: #f8f8f2;
+  --color-13: #383b4c;
+  --color-14: #21222c;
+  --color-11-opacity: rgba(33, 34, 44, 0.78);
+  --border-color-01: rgba(248, 248, 242, 0.24);
+
+  --ink-primary: var(--color-01);
+  --ink-secondary: var(--color-05);
+  --ink-muted: #9aa6d1;
+  --ink-accent: #bd93f9;
+  --ink-masthead: var(--color-12);
+  --surface-page: var(--color-11);
+  --surface-card: #282a36;
+  --surface-elevated: #383b4c;
+  --surface-glass: rgba(33, 34, 44, 0.82);
+  --surface-glass-popover: rgba(40, 42, 54, 0.95);
+  --surface-accent-soft: rgba(189, 147, 249, 0.17);
+  --surface-media-placeholder: rgba(248, 248, 242, 0.06);
+  --border-subtle: rgba(248, 248, 242, 0.11);
+  --border-strong: rgba(248, 248, 242, 0.23);
+  --border-divider: var(--border-color-01);
+  --shadow-card: 0 6px 24px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.24);
+  --shadow-card-hover:
+    0 14px 34px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-popover:
+    0 22px 54px rgba(0, 0, 0, 0.56), 0 4px 14px rgba(0, 0, 0, 0.34);
+
+  --brand-code-start: #bd93f9;
+  --brand-code-end: #ff79c6;
+  --brand-accent-ink: #bd93f9;
+  --brand-bracket-start: #f8f8f2;
+  --brand-bracket-end: #c8cce0;
+  --brand-amp: #d9823b;
+}
+

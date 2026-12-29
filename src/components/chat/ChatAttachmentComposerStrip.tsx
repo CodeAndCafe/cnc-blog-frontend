@@ -15,7 +15,8 @@ import {
   X,
 } from 'lucide-react';
 import React, { useState } from 'react';
-import { useTranslation } from 'react-i18next';
+
+import { useTranslation } from '@/lib/i18n/engine';
 
 import type { ChatTranslateFn } from '@/components/chat/chatHelpers';
 import {

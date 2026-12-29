@@ -3,7 +3,8 @@
 import type { RemoteAudioTrack } from 'livekit-client';
 import { AlertCircle, X } from 'lucide-react';
 import React, { useEffect, useRef } from 'react';
-import { useTranslation } from 'react-i18next';
+
+import { useTranslation } from '@/lib/i18n/engine';
 
 import CallPipWidget from '@/components/call/CallPipWidget';
 import CallStageModal from '@/components/call/CallStageModal';

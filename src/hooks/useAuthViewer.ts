@@ -8,8 +8,10 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { useCookies } from 'react-cookie';
-import { useSelector } from 'react-redux';
+
+import { useCookies } from '@/lib/cookies';
+
+import { useSelector } from '@/store/auth.store';
 
 import type { IInitialAuthState } from '@/server/loaders';
 import { isValidUuid } from '@/utils/auth';

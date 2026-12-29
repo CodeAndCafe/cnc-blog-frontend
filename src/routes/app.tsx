@@ -1,12 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import {
-  type MobileAppLocale,
-  MOBILE_APP_SEO_META,
-} from '@/lib/mobile-app/release';
-import { preloadRouteStylesheets } from '@/lib/posts-client-cache';
+import type { MobileAppLocale } from '@/lib/mobile-app/release';
+import { preloadRouteStylesheets } from '@/lib/preload-css';
 import { buildSeoHead } from '@/lib/seo/head';
-import { buildBreadcrumbJsonLd, buildMobileAppJsonLd } from '@/lib/seo/jsonld';
+import { buildBreadcrumbJsonLd } from '@/lib/seo/jsonld';
+import { buildMobileAppJsonLd } from '@/lib/seo/jsonld-app';
 import { DEFAULT_SITE_URL, SITE_NAME } from '@/lib/seo/site';
 
 import MobileAppClient from '@/components/pages/MobileAppClient';
@@ -16,6 +14,7 @@ import {
   type IMobileAppLoaderData,
   getMobileAppDataFn,
 } from '@/server/loaders';
+import appPageCss from '@/styles/app-page.css?url';
 import routesExtraCss from '@/styles/routes-extra.css?url';
 
 const OG_LOCALE_MAP: Record<MobileAppLocale, string> = {
@@ -40,7 +39,7 @@ export const Route = createFileRoute('/app')({
     }
     const [data] = await Promise.all([
       getMobileAppDataFn(),
-      preloadRouteStylesheets([routesExtraCss]),
+      preloadRouteStylesheets([routesExtraCss, appPageCss]),
     ]);
     return data;
   },
@@ -51,7 +50,11 @@ export const Route = createFileRoute('/app')({
     const data = loaderData as IMobileAppLoaderData | undefined;
     const locale: MobileAppLocale = data?.initialLocale ?? 'vi';
     const siteUrl = (data?.siteUrl ?? DEFAULT_SITE_URL).replace(/\/+$/, '');
-    const meta = MOBILE_APP_SEO_META[locale] || MOBILE_APP_SEO_META.vi;
+    const meta = data?.seoMeta ?? {
+      title: 'Download Code & Cafe Mobile App (Android APK)',
+      description: 'Download the latest signed Code & Cafe Android APK release.',
+      keywords: ['Code & Cafe Mobile', 'Android APK'],
+    };
     const ogLocale = OG_LOCALE_MAP[locale] || 'vi_VN';
     const canonicalUrl = `${siteUrl}/app`;
 
@@ -74,7 +77,10 @@ export const Route = createFileRoute('/app')({
         height: 630,
         alt: `${SITE_NAME} Mobile App (Android APK)`,
       },
-      extraLinks: [{ rel: 'stylesheet', href: routesExtraCss }],
+      extraLinks: [
+        { rel: 'stylesheet', href: routesExtraCss },
+        { rel: 'stylesheet', href: appPageCss },
+      ],
     });
   },
   component: MobileAppPage,

@@ -1,9 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { type AboutLocale, ABOUT_METADATA } from '@/lib/about/meta';
-import { preloadRouteStylesheets } from '@/lib/posts-client-cache';
+import type { AboutLocale } from '@/lib/about/meta';
+import { preloadRouteStylesheets } from '@/lib/preload-css';
 import { buildSeoHead } from '@/lib/seo/head';
-import { buildAboutPageJsonLd, buildBreadcrumbJsonLd } from '@/lib/seo/jsonld';
+import { buildBreadcrumbJsonLd } from '@/lib/seo/jsonld';
+import { buildAboutPageJsonLd } from '@/lib/seo/jsonld-about';
 import { DEFAULT_SITE_URL, SITE_NAME } from '@/lib/seo/site';
 
 import AboutClient from '@/components/pages/AboutClient';
@@ -44,7 +45,11 @@ export const Route = createFileRoute('/about')({
     const data = loaderData as IAboutLoaderData | undefined;
     const locale: AboutLocale = data?.initialLocale ?? 'vi';
     const siteUrl = (data?.siteUrl ?? DEFAULT_SITE_URL).replace(/\/+$/, '');
-    const meta = ABOUT_METADATA[locale] || ABOUT_METADATA.vi;
+    const meta = data?.seoMeta ?? {
+      title: 'About Code & Cafe Engineering Team',
+      description: 'Code & Cafe engineering team, interactive labs, and 3D architecture.',
+      keywords: ['Code & Cafe', 'Engineering Team'],
+    };
     const ogLocale = OG_LOCALE_MAP[locale] || 'vi_VN';
     const canonicalUrl = `${siteUrl}/about`;
 

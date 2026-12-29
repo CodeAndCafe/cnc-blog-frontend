@@ -10,20 +10,14 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { useCookies } from 'react-cookie';
 
+import { useCookies } from '@/lib/cookies';
 import { ensureLocaleLoaded } from '@/lib/i18n/loader';
 import { useInitialAuth } from '@/hooks/useAuthViewer';
 
 import { ensureRoutesExtraStylesheetLoaded } from '@/styles/stylesheet-loader';
 
 import type { INotificationItem } from '@/types/model/notification';
-
-export {
-  getNotificationActionKey,
-  NotificationAvatar,
-  NotificationKindBadge,
-} from '@/providers/notification-shared';
 
 export interface INotificationContextValue {
   mounted: boolean;

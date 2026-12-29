@@ -9,14 +9,12 @@ import {
   Scripts,
   useLocation,
 } from '@tanstack/react-router';
-import { ArrowLeft, RotateCcw } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import ssrAppCssInline from 'virtual:app-css-inline';
 import ssrThemePresetBootMap from 'virtual:theme-preset-boot-map';
 
+import { useTranslation } from '@/lib/i18n/engine';
 import { ensureLocaleLoaded, getSsrLocaleSeed } from '@/lib/i18n/loader';
-import { buildWebSiteOrganizationJsonLd } from '@/lib/seo/jsonld';
+import { buildWebSiteOrganizationJsonLd } from '@/lib/seo/jsonld-root';
 import {
   DEFAULT_SITE_URL,
   normalizeSeoLocale,
@@ -39,14 +37,6 @@ import tokensPresetsCssUrl from '@/styles/tokens-presets.css?url';
 
 const DEFAULT_API_PRECONNECT_ORIGIN = 'https://api.codeandcafe.com';
 
-// Snapshot SSR inline CSS and bootstrap script at module load time (before
-// React hydrateRoot runs) so even if a hydration recovery or remount clears
-// <head>, core styles are never lost.
-const CLIENT_INITIAL_INLINE_APP_CSS =
-  typeof document !== 'undefined'
-    ? (document.getElementById('cnc-app-css')?.textContent ?? '')
-    : '';
-
 const CLIENT_INITIAL_BOOTSTRAP_SCRIPT =
   typeof document !== 'undefined'
     ? (document.getElementById('cnc-bootstrap-script')?.textContent ?? '')
@@ -57,33 +47,12 @@ const CLIENT_INITIAL_THEME_INIT_SCRIPT =
     ? (document.getElementById('cnc-theme-init')?.textContent ?? '')
     : '';
 
-const CLIENT_INITIAL_THEME_PRESETS_SCRIPT =
-  typeof document !== 'undefined'
-    ? (document.getElementById('cnc-theme-presets-init')?.textContent ?? '')
-    : '';
-
 function buildThemeInitScript(): string {
-  const keysJson = JSON.stringify(ssrThemePresetBootMap.keys);
-  const presetsJson = JSON.stringify(ssrThemePresetBootMap.presets);
-  // Runs at the very top of <head> (before any CSS or render-blocking links) and
-  // only mutates documentElement attributes/styles so React 18 <head> hydration
-  // stays exact while matching every preset, dark mode, and winter snow cap on frame 1.
-  return `(function(){try{var t=localStorage.getItem('theme');var d=t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var p=localStorage.getItem('themePreset');var keys=${keysJson};var map=${presetsJson};var preset=p&&Object.prototype.hasOwnProperty.call(map,p)?p:'apple-glass';var r=document.documentElement;if(d){r.classList.add('dark');}else{r.classList.remove('dark');}r.setAttribute('data-theme-preset',preset);r.style.colorScheme=d?'dark':'light';var now=new Date(),mo=now.getMonth()+1,dy=now.getDate();if(((mo===12&&dy>=10)||(mo===1&&dy<=6))&&localStorage.getItem('snowfallEnabled')!=='false'){r.setAttribute('data-winter-snow','1');}else{r.removeAttribute('data-winter-snow');}if(preset==='apple-glass'){r.style.backgroundColor=d?'#07080c':'#f2f2f7';r.style.color=d?'#f5f5f7':'#1c1c1e';return;}var vals=map[preset][d?1:0];r.setAttribute('data-cnc-booting','1');for(var i=0;i<keys.length;i++){var v=vals[i];if(v){r.style.setProperty(keys[i],v);}}var bg=vals[12],fg=vals[8],fgHsl=vals[1],inkAcc=vals[16];if(bg){r.style.backgroundColor=bg;}if(fg){r.style.color=fg;r.style.setProperty('--brand-bracket-start',fg);}if(fgHsl){r.style.setProperty('--card-foreground',fgHsl);}if(inkAcc){r.style.setProperty('--brand-accent-ink',inkAcc);}}catch(e){}})();`;
-}
-
-function buildThemePresetsInitScript(): string {
-  const allBootProps = [
-    ...ssrThemePresetBootMap.keys,
-    '--card-foreground',
-    '--brand-accent-ink',
-    '--brand-bracket-start',
-  ];
-  const propsJson = JSON.stringify(allBootProps);
-  // Runs at the end of <head> (after <HeadContent />) so any appended preset
-  // stylesheet is a trailing <head> sibling (zero hydration mismatch) and sits
-  // after cnc-app-css in the cascade. Keeps data-cnc-booting="1" active until
-  // after inline vars are cleared and styles flush so 0 CSS transitions fire.
-  return `(function(){try{var r=document.documentElement;var preset=r.getAttribute('data-theme-preset');if(!preset||preset==='apple-glass'){r.removeAttribute('data-cnc-booting');return;}var href=${JSON.stringify(tokensPresetsCssUrl)};var props=${propsJson};var done=false;var finish=function(){if(done)return;done=true;if(r.getAttribute('data-theme-preset')===preset){r.style.backgroundColor='';r.style.color='';for(var i=0;i<props.length;i++){r.style.removeProperty(props[i]);}void window.getComputedStyle(r).color;}window.requestAnimationFrame(function(){r.removeAttribute('data-cnc-booting');});};var existing=document.getElementById(${JSON.stringify(THEME_PRESETS_LINK_ID)})||document.querySelector('link[rel="stylesheet"][href="'+href+'"]');if(existing){if(existing.sheet){finish();}else{existing.addEventListener('load',finish,{once:true});existing.addEventListener('error',finish,{once:true});window.setTimeout(finish,2000);}return;}var l=document.createElement('link');l.id=${JSON.stringify(THEME_PRESETS_LINK_ID)};l.rel='stylesheet';l.href=href;l.addEventListener('load',finish,{once:true});l.addEventListener('error',finish,{once:true});window.setTimeout(finish,2000);document.head.appendChild(l);}catch(e){try{document.documentElement.removeAttribute('data-cnc-booting');}catch(_){}}})();`;
+  if (!import.meta.env.SSR) return '';
+  const m = JSON.stringify(ssrThemePresetBootMap.presets);
+  const h = JSON.stringify(tokensPresetsCssUrl);
+  const id = JSON.stringify(THEME_PRESETS_LINK_ID);
+  return `(function(){try{var l=localStorage,t=l.getItem('theme'),d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme:dark)').matches),p=l.getItem('themePreset'),m=${m},pr=p&&m[p]?p:'apple-glass',r=document.documentElement,s=r.style;r.classList.toggle('dark',d);r.setAttribute('data-theme-preset',pr);s.colorScheme=d?'dark':'light';var n=new Date(),mo=n.getMonth()+1,dy=n.getDate();if(((mo===12&&dy>=10)||(mo===1&&dy<=6))&&l.getItem('snowfallEnabled')!=='false')r.setAttribute('data-winter-snow','1');else r.removeAttribute('data-winter-snow');if(pr==='apple-glass'){s.backgroundColor=d?'#07080c':'#f2f2f7';s.color=d?'#f5f5f7':'#1c1c1e';return;}r.setAttribute('data-cnc-booting','1');var c=l.getItem('cncThemeBootCache'),ok=0;if(c){try{var j=JSON.parse(c);if(j&&j.p===pr&&j.d===(d?1:0)&&j.v){for(var x in j.v)s.setProperty(x,j.v[x]);if(j.v['--color-11'])s.backgroundColor=j.v['--color-11'];if(j.v['--color-01'])s.color=j.v['--color-01'];ok=1;}}catch(_){}}if(!ok){var v=m[pr].split(',');var fg=v[d?2:0],bg=v[d?3:1];if(fg){s.setProperty('--color-01',fg);s.color=fg;}if(bg){s.setProperty('--color-11',bg);s.backgroundColor=bg;}}var done=0,fin=function(){if(done)return;done=1;if(r.getAttribute('data-theme-preset')===pr){r.removeAttribute('style');s.colorScheme=r.classList.contains('dark')?'dark':'light';void getComputedStyle(r).color;}requestAnimationFrame(function(){r.removeAttribute('data-cnc-booting');});};var lk=document.getElementById(${id});if(!lk){lk=document.createElement('link');lk.id=${id};lk.rel='stylesheet';lk.href=${h};document.head.appendChild(lk);}if(lk.sheet)fin();else{lk.onload=lk.onerror=fin;setTimeout(fin,2000);}}catch(_){try{document.documentElement.removeAttribute('data-cnc-booting');}catch(__){}}})();`;
 }
 
 function parseHttpOrigin(raw?: string): string | null {
@@ -102,8 +71,6 @@ function parseHttpOrigin(raw?: string): string | null {
 export const Route = createRootRoute({
   beforeLoad: async ({ location }) => {
     if (typeof window !== 'undefined' && location.pathname !== '/') {
-      // Core locale bundle already covers Home, About, and Blog Detail reading
-      // routes; warm full locale asynchronously so navigation never stalls.
       const isCoreCoveredRoute =
         location.pathname === '/about' ||
         (location.pathname.startsWith('/blogs/') &&
@@ -188,20 +155,6 @@ function RootShell({ children }: { children: React.ReactNode }) {
     DEFAULT_API_PRECONNECT_ORIGIN;
   const siteOrigin = parseHttpOrigin(siteUrl);
 
-  const [inlineAppCss] = useState<string>(() => {
-    if (import.meta.env.DEV) {
-      return '';
-    }
-    if (typeof document !== 'undefined') {
-      return (
-        CLIENT_INITIAL_INLINE_APP_CSS ||
-        document.getElementById('cnc-app-css')?.textContent ||
-        ''
-      );
-    }
-    return ssrAppCssInline;
-  });
-
   const [themeInitScript] = useState<string>(() => {
     if (typeof document !== 'undefined') {
       const existing =
@@ -212,18 +165,6 @@ function RootShell({ children }: { children: React.ReactNode }) {
       }
     }
     return buildThemeInitScript();
-  });
-
-  const [themePresetsInitScript] = useState<string>(() => {
-    if (typeof document !== 'undefined') {
-      const existing =
-        CLIENT_INITIAL_THEME_PRESETS_SCRIPT ||
-        document.getElementById('cnc-theme-presets-init')?.textContent;
-      if (existing) {
-        return existing;
-      }
-    }
-    return buildThemePresetsInitScript();
   });
 
   const [bootstrapScript] = useState<string>(() => {
@@ -279,27 +220,12 @@ function RootShell({ children }: { children: React.ReactNode }) {
           suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: themeInitScript }}
         />
-        {import.meta.env.DEV ? (
-          <link rel="stylesheet" href={appCssUrl} />
-        ) : inlineAppCss ? (
-          <style
-            id="cnc-app-css"
-            suppressHydrationWarning
-            dangerouslySetInnerHTML={{ __html: inlineAppCss }}
-          />
-        ) : (
-          <link rel="stylesheet" href={appCssUrl} />
-        )}
+        <link rel="stylesheet" href={appCssUrl} />
         <HeadContent />
         <script
           id="cnc-bootstrap-script"
           suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: bootstrapScript }}
-        />
-        <script
-          id="cnc-theme-presets-init"
-          suppressHydrationWarning
-          dangerouslySetInnerHTML={{ __html: themePresetsInitScript }}
         />
       </head>
       <body className="font-sans antialiased">
@@ -347,13 +273,36 @@ function RootErrorComponent({ error, reset }: ErrorComponentProps) {
       <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
         {reset && (
           <Button type="button" onClick={() => reset()} className="gap-2">
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            <svg
+              className="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
             <span>{t('errors.tryAgain')}</span>
           </Button>
         )}
         <Button asChild variant="outline" className="gap-2">
           <Link to="/">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <svg
+              className="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m12 19-7-7 7-7M19 12H5" />
+            </svg>
             <span>{t('errors.returnHome')}</span>
           </Link>
         </Button>
@@ -379,7 +328,18 @@ function RootNotFoundComponent() {
       <div className="pt-2">
         <Button asChild variant="outline" className="gap-2">
           <Link to="/">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <svg
+              className="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m12 19-7-7 7-7M19 12H5" />
+            </svg>
             <span>{t('errors.returnHome')}</span>
           </Link>
         </Button>

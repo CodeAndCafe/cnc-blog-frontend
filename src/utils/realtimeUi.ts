@@ -1,13 +1,36 @@
-import dayjs from 'dayjs';
-
 const INTL_LOCALE_MAP: Record<string, string> = {
   vi: 'vi-VN',
   en: 'en-US',
   ja: 'ja-JP',
 };
 
+const SHORT_EN_MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
 const EDITORIAL_DATE_TIMEZONE = 'Asia/Ho_Chi_Minh';
 const EDITORIAL_DATE_FORMATTER_CACHE = new Map<string, Intl.DateTimeFormat>();
+
+function pad2(n: number): string {
+  return n < 10 ? `0${n}` : String(n);
+}
+
+function parseValidDate(isoString?: string | null): Date | null {
+  if (!isoString) return null;
+  const parsed = new Date(isoString);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
 
 function getEditorialDateFormatter(
   locale: 'vi' | 'en' | 'ja',
@@ -41,18 +64,28 @@ function resolveBaseLocale(raw?: string | null): 'vi' | 'en' | 'ja' {
   return 'vi';
 }
 
+export function toIsoDateString(date?: string): string | undefined {
+  const parsed = parseValidDate(date);
+  return parsed ? parsed.toISOString() : undefined;
+}
+
+export function formatServerDate(date: string | Date): string {
+  const parsed = date instanceof Date ? date : parseValidDate(date);
+  if (!parsed || Number.isNaN(parsed.getTime())) return '';
+  return `${parsed.getFullYear()}-${pad2(parsed.getMonth() + 1)}-${pad2(parsed.getDate())}`;
+}
+
 /**
  * Format an ISO timestamp into a clean localized editorial date string.
  */
 export function formatEditorialDate(isoString?: string, lang = 'vi'): string {
-  if (!isoString) return '';
-  const parsed = dayjs(isoString);
-  if (!parsed.isValid()) return '';
+  const parsed = parseValidDate(isoString);
+  if (!parsed) return '';
   const locale = resolveBaseLocale(lang);
   try {
-    return getEditorialDateFormatter(locale).format(parsed.toDate());
+    return getEditorialDateFormatter(locale).format(parsed);
   } catch {
-    return parsed.format('dddd, D MMM YYYY');
+    return `${parsed.getDate()} ${SHORT_EN_MONTHS[parsed.getMonth()]} ${parsed.getFullYear()}`;
   }
 }
 
@@ -64,12 +97,11 @@ export function formatRelativeTime(
   lang = 'vi',
   nowMs = Date.now(),
 ): string {
-  if (!isoString) return '';
-  const parsed = dayjs(isoString);
-  if (!parsed.isValid()) return '';
+  const parsed = parseValidDate(isoString);
+  if (!parsed) return '';
 
   const locale = resolveBaseLocale(lang);
-  const diffSeconds = Math.floor((nowMs - parsed.valueOf()) / 1000);
+  const diffSeconds = Math.floor((nowMs - parsed.getTime()) / 1000);
   if (diffSeconds < 45) {
     if (locale === 'en') return 'Just now';
     if (locale === 'ja') return 'たった今';
@@ -104,15 +136,18 @@ export function formatRelativeTime(
     return `${diffWeeks} tuần`;
   }
 
-  if (parsed.year() === dayjs(nowMs).year()) {
-    if (locale === 'en') return parsed.format('MMM D');
-    if (locale === 'ja') return parsed.format('M月D日');
-    return parsed.format('D [thg] M');
+  const y = parsed.getFullYear();
+  const m = parsed.getMonth() + 1;
+  const d = parsed.getDate();
+  if (y === new Date(nowMs).getFullYear()) {
+    if (locale === 'en') return `${SHORT_EN_MONTHS[m - 1]} ${d}`;
+    if (locale === 'ja') return `${m}月${d}日`;
+    return `${d} thg ${m}`;
   }
 
-  if (locale === 'ja') return parsed.format('YYYY/MM/DD');
-  if (locale === 'en') return parsed.format('MMM D, YYYY');
-  return parsed.format('DD/MM/YYYY');
+  if (locale === 'ja') return `${y}/${pad2(m)}/${pad2(d)}`;
+  if (locale === 'en') return `${SHORT_EN_MONTHS[m - 1]} ${d}, ${y}`;
+  return `${pad2(d)}/${pad2(m)}/${y}`;
 }
 
 export function formatRelativeTimeVi(
@@ -123,13 +158,17 @@ export function formatRelativeTimeVi(
 }
 
 export function formatFullTimestamp(isoString: string, lang = 'vi'): string {
-  if (!isoString) return '';
-  const parsed = dayjs(isoString);
-  if (!parsed.isValid()) return '';
+  const parsed = parseValidDate(isoString);
+  if (!parsed) return '';
   const locale = resolveBaseLocale(lang);
-  if (locale === 'ja') return parsed.format('YYYY/MM/DD HH:mm');
-  if (locale === 'en') return parsed.format('MMM D, YYYY HH:mm');
-  return parsed.format('HH:mm, DD/MM/YYYY');
+  const y = parsed.getFullYear();
+  const m = parsed.getMonth() + 1;
+  const d = parsed.getDate();
+  const hh = pad2(parsed.getHours());
+  const mm = pad2(parsed.getMinutes());
+  if (locale === 'ja') return `${y}/${pad2(m)}/${pad2(d)} ${hh}:${mm}`;
+  if (locale === 'en') return `${SHORT_EN_MONTHS[m - 1]} ${d}, ${y} ${hh}:${mm}`;
+  return `${hh}:${mm}, ${pad2(d)}/${pad2(m)}/${y}`;
 }
 
 export function formatFullTimestampVi(isoString: string): string {

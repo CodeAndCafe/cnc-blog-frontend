@@ -3,7 +3,8 @@
 import type { ConnectionQuality, Track } from 'livekit-client';
 import { Maximize2, MicOff, Monitor, Scan, Wifi, WifiOff } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+
+import { useTranslation } from '@/lib/i18n/engine';
 
 import { ChatUserAvatar } from '@/components/chat/ChatAvatar';
 

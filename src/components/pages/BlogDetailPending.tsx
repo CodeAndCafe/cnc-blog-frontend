@@ -3,8 +3,8 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
 
+import { useTranslation } from '@/lib/i18n/engine';
 import { peekPostPreview } from '@/lib/posts-client-cache';
 import { useLocale } from '@/hooks/useLocale';
 

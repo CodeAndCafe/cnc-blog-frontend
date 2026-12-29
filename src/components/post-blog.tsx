@@ -1,23 +1,20 @@
 'use client';
 
 import { Link } from '@tanstack/react-router';
-import dayjs from 'dayjs';
-import { ArrowUpRight, Pencil } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { useDispatch } from 'react-redux';
 
+import { useTranslation } from '@/lib/i18n/engine';
 import { isReservedUsername } from '@/lib/seo/site';
 import { useAuthViewer } from '@/hooks/useAuthViewer';
 import { useLocale } from '@/hooks/useLocale';
 
-import { ChatUserAvatar } from '@/components/chat/ChatAvatar';
 import PostShareActions from '@/components/chat/PostShareActions';
 
-import { updatePostId } from '@/store/auth.store';
+import { updatePostId, useDispatch } from '@/store/auth.store';
 
 import {
   applyImageFallbackOnError,
+  buildOptimizedImageUrl,
   buildPostCoverImageProps,
 } from '@/utils/image-opt';
 import { resolveLocalizedPost } from '@/utils/post-i18n';
@@ -26,7 +23,11 @@ import {
   getPostEditRef,
   resolvePostCoverUrl,
 } from '@/utils/post-ownership';
-import { formatEditorialDate } from '@/utils/realtimeUi';
+import {
+  formatEditorialDate,
+  getAvatarInitials,
+  toIsoDateString,
+} from '@/utils/realtimeUi';
 
 import BaseTab from './base/BaseTab';
 
@@ -39,9 +40,7 @@ interface IPostBlogProps extends IPostType {
 }
 
 function toIsoDate(date?: string): string | undefined {
-  if (!date) return undefined;
-  const parsed = dayjs(date);
-  return parsed.isValid() ? parsed.toISOString() : undefined;
+  return toIsoDateString(date);
 }
 
 const PostBlog = React.memo(function PostBlog({
@@ -119,6 +118,12 @@ const PostBlog = React.memo(function PostBlog({
   );
   const authorDisplayName =
     postItems.authorProfile?.fullName?.trim() || authorUsername;
+  const authorAvatarRaw = resolvePostCoverUrl(
+    postItems.authorProfile?.avatarUrl || '',
+  );
+  const authorAvatarSrc = authorAvatarRaw
+    ? buildOptimizedImageUrl(authorAvatarRaw, 48, { quality: 82 })
+    : '';
   const isoDate = toIsoDate(postItems.createdAt);
 
   const handleNavigate = () => {
@@ -136,14 +141,18 @@ const PostBlog = React.memo(function PostBlog({
   };
 
   return (
-    <article className={`post group relative ${customClass}`}>
+    <article className={customClass ? `post ${customClass}` : 'post'}>
       {coverImage && (
         <img
           ref={coverImgRef}
           className="post-image"
           src={useRawCoverFallback ? coverImage.fallbackSrc : coverImage.src}
-          srcSet={useRawCoverFallback ? undefined : coverImage.srcSet}
-          sizes={useRawCoverFallback ? undefined : coverImage.sizes}
+          srcSet={
+            priority && !useRawCoverFallback ? coverImage.srcSet : undefined
+          }
+          sizes={
+            priority && !useRawCoverFallback ? coverImage.sizes : undefined
+          }
           alt={displayTitle || t('pages.posts.cover_alt')}
           width={800}
           height={500}
@@ -163,21 +172,29 @@ const PostBlog = React.memo(function PostBlog({
       )}
       <div className="post-content">
         {(postItems.createdAt || hasPublicAuthorProfile) && (
-          <div className="post-date-time flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <div className="post-date-time">
             {hasPublicAuthorProfile && (
               <>
                 <Link
                   to="/$username"
                   params={{ username: authorUsername }}
-                  className="relative z-10 inline-flex min-h-[24px] items-center gap-1.5 hover:underline"
+                  className="cnc-author-link"
                 >
-                  <ChatUserAvatar
-                    user={postItems.authorProfile}
-                    fallbackName={authorDisplayName}
-                    size="xs"
-                    decorative
-                    priority={priority || eagerLoad}
-                  />
+                  {authorAvatarSrc ? (
+                    <img
+                      src={authorAvatarSrc}
+                      alt=""
+                      width={24}
+                      height={24}
+                      loading={priority || eagerLoad ? 'eager' : 'lazy'}
+                      decoding={priority || eagerLoad ? 'sync' : 'async'}
+                      className="cnc-av-xs"
+                    />
+                  ) : (
+                    <span className="cnc-av-fb" aria-hidden="true">
+                      {getAvatarInitials(authorDisplayName)}
+                    </span>
+                  )}
                   <span>{authorDisplayName}</span>
                 </Link>
                 {postItems.createdAt && <span aria-hidden="true">•</span>}
@@ -192,13 +209,13 @@ const PostBlog = React.memo(function PostBlog({
         )}
         {displayTitle && (
           <div className="post-title-row">
-            <h3 className="post-title" title={displayTitle}>
+            <h3 className="post-title">
               {slugOrTitle ? (
                 <Link
                   to="/blogs/$blogId"
                   params={{ blogId: slugOrTitle }}
                   onClick={handleNavigate}
-                  className="text-inherit no-underline after:absolute after:inset-0 after:z-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-[var(--color-02)]"
+                  className="cnc-post-link"
                 >
                   {displayTitle}
                 </Link>
@@ -206,25 +223,22 @@ const PostBlog = React.memo(function PostBlog({
                 <Link
                   to="/"
                   onClick={handleNavigate}
-                  className="text-inherit no-underline after:absolute after:inset-0 after:z-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-[var(--color-02)]"
+                  className="cnc-post-link"
                 >
                   {displayTitle}
                 </Link>
               )}
             </h3>
-            <ArrowUpRight
-              className="post-arrow h-5 w-5 shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-              aria-hidden="true"
-            />
+            <svg className="post-arrow" aria-hidden="true">
+              <use href="/s.svg#au" />
+            </svg>
           </div>
         )}
         {displayDescription && (
-          <p className="post-description" title={displayDescription}>
-            {displayDescription}
-          </p>
+          <p className="post-description">{displayDescription}</p>
         )}
         {!!postItems?.categories?.length && (
-          <div className="post-category flex flex-wrap gap-2">
+          <div className="post-category">
             {postItems.categories.map((item, index) => (
               <BaseTab key={`${item}-${index}`} name={item} />
             ))}
@@ -233,17 +247,27 @@ const PostBlog = React.memo(function PostBlog({
         <PostShareActions
           post={localizedShareTarget}
           variant="card"
-          className="relative z-10"
           leadingActions={
             canEdit ? (
               <Link
                 to="/blogs/$blogId/edit"
                 params={{ blogId: editRef }}
                 onClick={(e) => e.stopPropagation()}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-primary/35 bg-primary/[0.06] px-3 py-2 text-[11px] font-semibold text-[var(--ink-accent)] transition-colors hover:bg-[var(--color-03)] hover:text-[hsl(var(--primary-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px] sm:px-2.5 sm:py-1.5"
+                className="cnc-card-btn-accent"
               >
-                <Pencil className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span className="whitespace-nowrap">{t('common.edit')}</span>
+                <svg
+                  className="cnc-ic"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+                </svg>
+                <span>{t('common.edit')}</span>
               </Link>
             ) : undefined
           }

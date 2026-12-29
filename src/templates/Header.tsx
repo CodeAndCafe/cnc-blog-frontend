@@ -1,16 +1,6 @@
 'use client';
 
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
-import {
-  Bell,
-  Globe,
-  LogOut,
-  Menu,
-  MessageCircle,
-  Moon,
-  Palette,
-  Sun,
-} from 'lucide-react';
 import React, {
   lazy,
   startTransition,
@@ -19,18 +9,16 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { useCookies } from 'react-cookie';
-import { useTranslation } from 'react-i18next';
-import { useDispatch, useSelector } from 'react-redux';
 
+import { useCookies } from '@/lib/cookies';
+import { useTranslation } from '@/lib/i18n/engine';
 import { ensureLocaleLoaded } from '@/lib/i18n/loader';
 import { useInitialAuth } from '@/hooks/useAuthViewer';
 import { LOCALE_OPTIONS, useLocale } from '@/hooks/useLocale';
 
 import BrandLogo from '@/components/brand/BrandLogo';
-import { ChatUserAvatar } from '@/components/chat/ChatAvatar';
 
-import { login, logout, setProfileMeta, setUsername } from '@/store/auth.store';
+import { login, logout, setProfileMeta, setUsername, useDispatch, useSelector } from '@/store/auth.store';
 
 import * as httpCode from '@/constants/enum/httpStatus';
 import { useChatMeta } from '@/providers/ChatProvider';
@@ -38,10 +26,52 @@ import { useTheme } from '@/providers/theme-provider';
 import { ensureRoutesExtraStylesheetLoaded } from '@/styles/stylesheet-loader';
 import type { HeaderMobileNavItem } from '@/templates/HeaderMobileDrawer';
 import { isApiError } from '@/utils/error';
-import { decodeJwtUser } from '@/utils/post-ownership';
+import { buildOptimizedImageUrl } from '@/utils/image-opt';
+import { decodeJwtUser, resolvePostCoverUrl } from '@/utils/post-ownership';
+import { getAvatarInitials } from '@/utils/realtimeUi';
 import { isUuidV7 } from '@/utils/uuid';
 
 import type { IUserState } from '@/types/store';
+
+function HeaderUserAvatar({
+  avatarUrl,
+  displayName,
+}: {
+  avatarUrl?: string | null;
+  displayName: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const rawUrl = resolvePostCoverUrl(avatarUrl || undefined);
+  const src = rawUrl
+    ? buildOptimizedImageUrl(rawUrl, 64, { quality: 75 })
+    : '';
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  if (src && !failed) {
+    return (
+      <img
+        src={src}
+        alt={displayName}
+        width={20}
+        height={20}
+        loading="eager"
+        decoding="sync"
+        onError={() => setFailed(true)}
+        className="h-5 w-5 shrink-0 rounded-full border border-foreground/20 object-cover"
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/[0.08] text-[10px] font-bold text-[var(--ink-accent)]"
+    >
+      {getAvatarInitials(displayName)}
+    </span>
+  );
+}
 
 const LazyNotificationBell = lazy(async () => {
   const [mod] = await Promise.all([
@@ -147,9 +177,11 @@ const DeferredLanguageSwitcher = React.memo(
           pendingOpenRef.current = true;
           setActivated(true);
         }}
-        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-semibold tracking-wide text-[var(--color-01)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
+        className="cnc-lang-btn"
       >
-        <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <svg className="h-3.5 w-3.5 shrink-0" aria-hidden="true">
+          <use href="/s.svg#glb" />
+        </svg>
         <span suppressHydrationWarning>{activeOption.shortLabel}</span>
       </button>
     );
@@ -219,13 +251,12 @@ const DeferredThemeSwitcher = React.memo(function DeferredThemeSwitcher() {
         pendingOpenRef.current = true;
         setActivated(true);
       }}
-      className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--color-01)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
+      className="cnc-icon-btn"
     >
-      <Palette className="h-4 w-4" aria-hidden="true" />
-      <span
-        aria-hidden="true"
-        className="absolute bottom-0.5 right-0.5 h-2 w-2 rounded-full bg-[var(--color-02)] ring-[1.5px] ring-[var(--color-11)]"
-      />
+      <svg className="h-4 w-4" aria-hidden="true">
+        <use href="/s.svg#pal" />
+      </svg>
+      <span aria-hidden="true" className="cnc-th-dot" />
     </button>
   );
 
@@ -272,10 +303,19 @@ const NotificationBellFallback = React.memo(function NotificationBellFallback({
             : 'relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--color-01)] transition-colors hover:border-[var(--brand-accent-ink)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]'
         }
       >
-        <Bell
+        <svg
           className={compact ? 'h-4 w-4' : 'h-[18px] w-[18px]'}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
           aria-hidden="true"
-        />
+        >
+          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+        </svg>
       </button>
     </div>
   );
@@ -528,13 +568,13 @@ const Header = React.memo(function Header() {
 
   return (
     <>
-      <header className="cv-no-print sticky top-0 z-40 w-full shrink-0 transform-gpu border-b border-[var(--border-subtle)] bg-[var(--surface-glass)] backdrop-blur-md">
-        <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 xl:px-12">
+      <header className="cv-no-print cnc-hdr">
+        <div className="cnc-hdr-in">
           {/* Left: Brand */}
           <Link
             to="/"
             aria-label="Code & Cafe - Home"
-            className="inline-flex shrink-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-11)]"
+            className="cnc-brand-a"
           >
             <BrandLogo variant="horizontal" size="md" />
           </Link>
@@ -551,11 +591,7 @@ const Header = React.memo(function Header() {
                   key={item.path}
                   to={item.path}
                   aria-current={active ? 'page' : undefined}
-                  className={`inline-flex h-9 items-center whitespace-nowrap rounded-full px-3.5 text-[13.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
-                    active
-                      ? 'bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
-                      : 'text-[var(--color-05)] hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--color-01)]'
-                  }`}
+                  className={`cnc-nav-pill ${active ? 'cnc-nav-pill-active' : 'cnc-nav-pill-idle'}`}
                 >
                   {item.name}
                 </Link>
@@ -566,7 +602,7 @@ const Header = React.memo(function Header() {
           {/* Right: Desktop Unified h-9 Rounded-Full Capsules */}
           <div className="hidden shrink-0 items-center gap-2 lg:flex">
             {/* Utility Capsule: Chat, Notifications, Quick Mode, Theme Palette */}
-            <div className="inline-flex h-9 items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-1 shadow-sm">
+            <div className="cnc-pill-cap">
               {isAuthenticated && (
                 <>
                   <Link
@@ -586,7 +622,9 @@ const Header = React.memo(function Header() {
                         : 'text-[var(--color-01)] hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)]'
                     }`}
                   >
-                    <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                    <svg className="h-4 w-4" aria-hidden="true">
+                      <use href="/s.svg#mc" />
+                    </svg>
                     {chatUnreadCount > 0 && (
                       <span className="absolute -right-0.5 -top-0.5 inline-flex min-h-[16px] min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-none text-white shadow-sm ring-2 ring-[var(--surface-card)]">
                         {chatBadgeText}
@@ -608,10 +646,7 @@ const Header = React.memo(function Header() {
               )}
 
               <DeferredLanguageSwitcher />
-              <span
-                aria-hidden="true"
-                className="mx-0.5 h-4 w-px bg-[var(--border-subtle)]"
-              />
+              <span aria-hidden="true" className="cnc-sep" />
 
               <button
                 type="button"
@@ -621,16 +656,20 @@ const Header = React.memo(function Header() {
                 title={isDark ? t('header.lightMode') : t('header.darkMode')}
                 onClick={onToggleThemeMode}
                 suppressHydrationWarning
-                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--color-01)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
+                className="cnc-icon-btn"
               >
-                <Sun
+                <svg
                   className="hidden h-4 w-4 text-[var(--brand-amp)] dark:block"
                   aria-hidden="true"
-                />
-                <Moon
+                >
+                  <use href="/s.svg#sun" />
+                </svg>
+                <svg
                   className="block h-4 w-4 text-[var(--brand-accent-ink)] dark:hidden"
                   aria-hidden="true"
-                />
+                >
+                  <use href="/s.svg#mn" />
+                </svg>
               </button>
 
               <DeferredThemeSwitcher />
@@ -651,18 +690,11 @@ const Header = React.memo(function Header() {
                           : 'text-[var(--color-01)] hover:bg-[var(--surface-media-placeholder)]'
                       }`}
                     >
-                      <ChatUserAvatar
-                        user={{
-                          username: currentUsername || '',
-                          fullName: reduxUser.fullName || currentUsername || '',
-                          avatarUrl: reduxUser.avatarImageUrl || '',
-                        }}
-                        fallbackName={
+                      <HeaderUserAvatar
+                        avatarUrl={reduxUser.avatarImageUrl}
+                        displayName={
                           reduxUser.fullName || currentUsername || 'U'
                         }
-                        size="xs"
-                        priority
-                        className="h-5 w-5 text-[10px]"
                       />
                       <span className="max-w-[116px] truncate xl:max-w-[140px]">
                         @{currentUsername}
@@ -682,7 +714,20 @@ const Header = React.memo(function Header() {
                   title={t('header.logout')}
                   className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium text-[var(--color-05)] transition-colors hover:bg-rose-500/10 hover:text-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
                 >
-                  <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <svg
+                    className="h-3.5 w-3.5 shrink-0"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                    <polyline points="16 17 21 12 16 7" />
+                    <line x1="21" x2="9" y1="12" y2="12" />
+                  </svg>
                   <span className="hidden xl:inline" suppressHydrationWarning>
                     {t('header.logout')}
                   </span>
@@ -691,7 +736,7 @@ const Header = React.memo(function Header() {
             ) : (
               <Link
                 to="/login"
-                className="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-03)] px-4 text-[13px] font-semibold text-[hsl(var(--primary-foreground))] shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-11)]"
+                className="cnc-login-btn"
                 suppressHydrationWarning
               >
                 {t('header.login')}
@@ -718,10 +763,9 @@ const Header = React.memo(function Header() {
                       : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--color-01)] hover:border-[var(--brand-accent-ink)] hover:text-[var(--brand-accent-ink)]'
                   }`}
                 >
-                  <MessageCircle
-                    className="h-[18px] w-[18px]"
-                    aria-hidden="true"
-                  />
+                  <svg className="h-[18px] w-[18px]" aria-hidden="true">
+                    <use href="/s.svg#mc" />
+                  </svg>
                   {chatUnreadCount > 0 && (
                     <span className="absolute -right-1 -top-1 inline-flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-none text-white shadow-sm ring-2 ring-[var(--color-11)]">
                       {chatBadgeText}
@@ -743,9 +787,11 @@ const Header = React.memo(function Header() {
               aria-label={t('header.openMenu')}
               aria-expanded={showMenu}
               onClick={handleOpenMenu}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--color-01)] transition-colors hover:border-[var(--brand-accent-ink)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]"
+              className="cnc-mob-btn"
             >
-              <Menu className="h-5 w-5" aria-hidden="true" />
+              <svg className="h-5 w-5" aria-hidden="true">
+                <use href="/s.svg#mnu" />
+              </svg>
             </button>
           </div>
         </div>

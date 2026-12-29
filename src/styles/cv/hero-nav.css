@@ -1,0 +1,547 @@
+/* ============================================================================
+ * Apple Showcase Hero & Ambient Mesh
+ * ========================================================================== */
+.cv-apple-hero {
+  position: relative;
+  padding: 2.25rem 0 2.5rem;
+  margin-bottom: 1.5rem;
+}
+@media (min-width: 768px) {
+  .cv-apple-hero {
+    padding: 3rem 0 3.25rem;
+  }
+}
+.cv-apple-hero__mesh {
+  position: absolute;
+  inset: -2rem -1rem auto -1rem;
+  height: 360px;
+  pointer-events: none;
+  border-radius: 2rem;
+  z-index: 0;
+  background:
+    radial-gradient(
+      60% 70% at 18% 12%,
+      color-mix(in srgb, var(--cv-accent) 13%, transparent),
+      transparent 68%
+    ),
+    radial-gradient(
+      48% 60% at 86% 18%,
+      color-mix(in srgb, var(--cv-accent) 8%, transparent),
+      transparent 70%
+    );
+}
+@media (min-width: 768px) {
+  .cv-apple-hero__mesh {
+    inset: -2rem -1.5rem auto -1.5rem;
+  }
+}
+.cv-apple-hero__content {
+  position: relative;
+  z-index: 1;
+}
+.cv-apple-hero__banner {
+  width: 100%;
+  height: 180px;
+  border-radius: 1.5rem;
+  overflow: hidden;
+  border: 1px solid var(--cv-hairline);
+  margin-bottom: 2rem;
+}
+@media (min-width: 768px) {
+  .cv-apple-hero__banner {
+    height: 220px;
+  }
+}
+.cv-apple-hero__banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.dark
+  .cv-canvas:not(.cv-polarity-light):not(.cv-polarity-print)
+  .cv-apple-hero__mesh,
+.cv-canvas.cv-polarity-dark .cv-apple-hero__mesh {
+  background:
+    radial-gradient(
+      58% 68% at 18% 10%,
+      color-mix(in srgb, var(--cv-accent) 24%, transparent),
+      transparent 68%
+    ),
+    radial-gradient(
+      46% 58% at 84% 16%,
+      color-mix(in srgb, var(--cv-accent-ink) 14%, transparent),
+      transparent 72%
+    );
+}
+
+.cv-apple-avatar {
+  width: 88px;
+  height: 88px;
+  border-radius: 9999px;
+  border: 1px solid var(--cv-hairline-strong);
+  background: var(--cv-surface);
+  box-shadow: var(--cv-card-shadow);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+@media (min-width: 768px) {
+  .cv-apple-avatar {
+    width: 108px;
+    height: 108px;
+  }
+}
+
+.dark
+  .cv-canvas:not(.cv-polarity-light):not(.cv-polarity-print)
+  .cv-apple-avatar,
+.cv-canvas.cv-polarity-dark .cv-apple-avatar {
+  box-shadow:
+    0 0 0 1px var(--cv-hairline),
+    0 16px 36px rgba(0, 0, 0, 0.45);
+}
+
+.cv-apple-name {
+  font-size: clamp(2.125rem, 4.5vw, 3.5rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.07;
+  color: var(--cv-ink);
+  overflow-wrap: break-word;
+}
+
+.cv-apple-headline {
+  font-size: clamp(1.125rem, 2.1vw, 1.45rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: var(--cv-accent-ink);
+  overflow-wrap: break-word;
+}
+
+.cv-apple-tagline {
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--cv-ink-secondary);
+  max-width: 64ch;
+  overflow-wrap: break-word;
+}
+
+.cv-apple-bio {
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  color: var(--cv-ink-secondary);
+  max-width: 68ch;
+  overflow-wrap: break-word;
+}
+
+.cv-apple-link-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0.5rem 0.95rem;
+  border-radius: 9999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--cv-ink);
+  background: var(--cv-surface);
+  border: 1px solid var(--cv-hairline);
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    transform 0.2s ease;
+}
+@media (min-width: 1024px) and (pointer: fine) {
+  .cv-apple-link-pill {
+    min-height: 36px;
+    padding: 0.45rem 0.9rem;
+  }
+}
+.cv-apple-link-pill:hover {
+  border-color: var(--cv-hairline-strong);
+  background: var(--cv-surface-elevated);
+  transform: translateY(-1px);
+}
+
+/* ============================================================================
+ * Liquid Glass Floating Functional Bar (ONLY element with glass blur per HIG)
+ * ========================================================================== */
+.cv-apple-floatbar {
+  position: sticky;
+  top: 78px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0 auto 2rem;
+  padding: 0.35rem 0.4rem 0.35rem 0.55rem;
+  border-radius: 9999px;
+  background: var(--cv-glass-bg);
+  -webkit-backdrop-filter: blur(10px) saturate(1.25);
+  backdrop-filter: blur(10px) saturate(1.25);
+  border: 1px solid var(--cv-glass-border);
+  box-shadow: var(--cv-glass-shadow);
+  transition: border-color 0.22s ease;
+}
+@media (max-width: 767px) {
+  .cv-apple-floatbar {
+    background: var(--cv-glass-bg-opaque);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (min-width: 640px) {
+  .cv-apple-floatbar {
+    gap: 0.75rem;
+    margin-bottom: 2.5rem;
+    padding: 0.4rem 0.5rem 0.4rem 0.7rem;
+  }
+}
+.cv-apple-floatbar--preview {
+  top: 12px;
+}
+.cv-apple-floatbar__nav {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  min-width: 0;
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cv-apple-floatbar__nav::-webkit-scrollbar {
+  display: none;
+}
+.cv-apple-floatbar__link {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  min-height: 44px;
+  padding: 0.35rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--cv-ink);
+  opacity: 0.8;
+  transition:
+    background-color 0.18s ease,
+    opacity 0.18s ease;
+}
+@media (min-width: 640px) {
+  .cv-apple-floatbar__link {
+    padding: 0.35rem 0.85rem;
+  }
+}
+@media (min-width: 1024px) and (pointer: fine) {
+  .cv-apple-floatbar__link {
+    min-height: 36px;
+  }
+}
+.cv-apple-floatbar__link:hover {
+  opacity: 1;
+  background: var(--cv-glass-hover);
+}
+.cv-apple-floatbar__link:focus-visible {
+  opacity: 1;
+  background: var(--cv-glass-hover);
+  outline: 2px solid var(--cv-accent-ink);
+  outline-offset: -2px;
+}
+.cv-apple-floatbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+  padding-left: 0.35rem;
+  border-left: 1px solid var(--cv-glass-border);
+}
+@media (min-width: 640px) {
+  .cv-apple-floatbar__actions {
+    gap: 0.35rem;
+    padding-left: 0.5rem;
+  }
+}
+.cv-apple-floatbar__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.35rem;
+  border-radius: 9999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--cv-ink);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    opacity 0.18s ease;
+}
+@media (min-width: 640px) {
+  .cv-apple-floatbar__btn {
+    padding: 0.35rem 0.8rem;
+  }
+}
+@media (min-width: 1024px) and (pointer: fine) {
+  .cv-apple-floatbar__btn {
+    min-height: 36px;
+    min-width: 36px;
+  }
+}
+.cv-apple-floatbar__btn:hover {
+  background: var(--cv-glass-hover);
+}
+.cv-apple-floatbar__btn:focus-visible {
+  background: var(--cv-glass-hover);
+  outline: 2px solid var(--cv-accent-ink);
+  outline-offset: 2px;
+}
+/* Single prominent tinted action per Apple Liquid Glass HIG */
+.cv-apple-floatbar__btn--primary {
+  background: var(--cv-accent);
+  color: var(--cv-accent-fg);
+  border-color: var(--cv-accent);
+  font-weight: 600;
+}
+.cv-apple-floatbar__btn--primary:hover {
+  background: var(--cv-accent);
+  opacity: 0.92;
+}
+.cv-apple-floatbar__btn--primary:focus-visible {
+  background: var(--cv-accent);
+  outline: 2px solid var(--cv-ink);
+  outline-offset: 2px;
+}
+
+/* ============================================================================
+ * Classic / Split / Bento / Editorial / Minimal Hero & Covers
+ * ========================================================================== */
+.cv-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.375rem;
+  border: 1px solid var(--cv-hairline);
+  background: var(--cv-surface-elevated);
+  box-shadow: var(--cv-card-shadow);
+  margin-bottom: 2rem;
+}
+.cv-hero--minimal {
+  border-radius: 0.875rem;
+  border-top: 3px solid var(--cv-accent);
+  box-shadow: none;
+}
+
+.cv-cover {
+  position: relative;
+  height: 148px;
+  width: 100%;
+  overflow: hidden;
+}
+@media (min-width: 768px) {
+  .cv-cover {
+    height: 184px;
+  }
+}
+.cv-cover--apple_mesh {
+  background:
+    radial-gradient(
+      circle at 14% 24%,
+      color-mix(in srgb, var(--cv-accent) 28%, transparent),
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 82% 20%,
+      color-mix(in srgb, var(--cv-accent) 16%, transparent),
+      transparent 54%
+    ),
+    radial-gradient(
+      circle at 52% 95%,
+      color-mix(in srgb, var(--cv-accent) 12%, transparent),
+      transparent 62%
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--cv-accent) 8%, var(--cv-surface)),
+      var(--cv-bg)
+    );
+}
+.cv-cover--aurora {
+  background:
+    radial-gradient(
+      circle at 15% 25%,
+      color-mix(in srgb, var(--cv-accent) 42%, transparent),
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 82% 20%,
+      color-mix(in srgb, var(--color-04) 28%, transparent),
+      transparent 55%
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--cv-accent) 18%, var(--cv-bg)),
+      color-mix(in srgb, var(--color-03) 14%, var(--cv-bg))
+    );
+}
+.cv-cover--grid {
+  background-color: color-mix(in srgb, var(--cv-accent) 9%, var(--cv-bg));
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--cv-accent) 18%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--cv-accent) 18%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 28px 28px;
+}
+.cv-cover--editorial {
+  height: 92px;
+  background: linear-gradient(
+    90deg,
+    var(--cv-accent),
+    color-mix(in srgb, var(--cv-accent) 45%, var(--cv-bg))
+  );
+}
+.cv-cover--minimal {
+  height: 0;
+  display: none;
+}
+.cv-cover__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.dark
+  .cv-canvas:not(.cv-polarity-light):not(.cv-polarity-print)
+  .cv-cover--apple_mesh,
+.cv-canvas.cv-polarity-dark .cv-cover--apple_mesh {
+  background:
+    radial-gradient(
+      circle at 16% 24%,
+      color-mix(in srgb, var(--cv-accent) 34%, transparent),
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 84% 20%,
+      color-mix(in srgb, var(--cv-accent-ink) 20%, transparent),
+      transparent 55%
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--cv-accent-ink) 12%, var(--cv-surface)),
+      var(--cv-bg)
+    );
+}
+
+.cv-hero-body {
+  padding: 1rem;
+}
+@media (min-width: 640px) {
+  .cv-hero-body {
+    padding: 1.5rem;
+  }
+}
+@media (min-width: 768px) {
+  .cv-hero-body {
+    padding: 2rem 2.25rem 2.25rem;
+  }
+}
+
+.cv-avatar-ring {
+  width: 96px;
+  height: 96px;
+  border-radius: 9999px;
+  border: 4px solid var(--cv-bg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--cv-accent) 14%, var(--cv-surface));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+@media (min-width: 768px) {
+  .cv-avatar-ring {
+    width: 112px;
+    height: 112px;
+  }
+}
+.cv-avatar-ring--pulled {
+  margin-top: -4.25rem;
+  position: relative;
+  z-index: 2;
+}
+
+/* ============================================================================
+ * Adaptive Semantic Accent & Pill Utilities
+ * ========================================================================== */
+.cv-availability-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.28rem 0.78rem;
+  border-radius: 9999px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  background: var(--cv-accent-soft);
+  color: var(--cv-accent-ink);
+  border: 1px solid var(--cv-accent-border);
+}
+
+.cv-availability-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--cv-accent-ink);
+  flex-shrink: 0;
+}
+
+.cv-accent-text {
+  color: var(--cv-accent-ink);
+}
+
+.cv-accent-badge {
+  background: var(--cv-accent-soft);
+  color: var(--cv-accent-ink);
+  border: 1px solid var(--cv-accent-border);
+}
+
+.cv-accent-btn {
+  background: var(--cv-accent);
+  color: var(--cv-accent-fg);
+  border-color: var(--cv-accent);
+}
+.cv-accent-btn:hover {
+  opacity: 0.92;
+}
+
+.cv-neutral-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  background: var(--cv-surface);
+  color: var(--cv-ink-secondary);
+  border: 1px solid var(--cv-hairline);
+}

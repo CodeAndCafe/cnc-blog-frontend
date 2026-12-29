@@ -9,15 +9,16 @@ import React, {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useTranslation } from 'react-i18next';
+
+import { useTranslation } from '@/lib/i18n/engine';
 
 import { Skeleton } from '@/components/ui/skeleton';
 
 import {
   getNotificationActionKey,
   NotificationAvatar,
-  useNotifications,
-} from '@/providers/NotificationProvider';
+} from '@/providers/notification-shared';
+import { useNotifications } from '@/providers/NotificationProvider';
 import { formatFullTimestamp, formatRelativeTime } from '@/utils/realtimeUi';
 
 import type { INotificationItem } from '@/types/model/notification';

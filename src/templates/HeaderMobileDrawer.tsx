@@ -10,7 +10,8 @@ import {
 } from 'lucide-react';
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { useTranslation } from 'react-i18next';
+
+import { useTranslation } from '@/lib/i18n/engine';
 
 import BrandLogo from '@/components/brand/BrandLogo';
 import { ChatUserAvatar } from '@/components/chat/ChatAvatar';

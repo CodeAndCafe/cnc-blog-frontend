@@ -1,0 +1,516 @@
+/* ============================================================================
+ * Section 1 (#stage): Compact Header Intro + Commanding WebGL2 3D Stage
+ * ========================================================================== */
+
+.about-hero-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+@media (min-width: 900px) {
+  .about-hero-intro {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 2rem;
+    margin-bottom: 1.5rem;
+  }
+}
+
+.about-hero-intro__copy {
+  min-width: 0;
+  max-width: 42rem;
+}
+
+.about-hero-intro__title {
+  margin: 0;
+  font-size: clamp(1.75rem, 3.8vw, 2.75rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  color: var(--about-ink);
+}
+
+.about-hero-intro__subtitle {
+  margin: 0.6rem 0 0;
+  font-size: 0.96rem;
+  line-height: 1.62;
+  color: var(--about-ink-secondary);
+}
+
+.about-hero-intro__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  flex-shrink: 0;
+}
+
+@media (max-width: 479px) {
+  .about-hero-intro__actions {
+    width: 100%;
+  }
+  .about-hero-intro__actions .about-btn {
+    flex: 1 1 auto;
+  }
+}
+
+.about-hero3d {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  height: clamp(300px, 46vh, 380px);
+  border-radius: 1.35rem;
+  overflow: hidden;
+  border: 1px solid var(--about-hairline-strong);
+  background: radial-gradient(
+    ellipse at 50% 42%,
+    var(--surface-accent-soft, rgba(105, 65, 198, 0.08)),
+    var(--about-surface-elevated) 62%,
+    var(--about-bg) 100%
+  );
+  box-shadow: var(--about-shadow-elevated);
+}
+
+@media (min-width: 768px) {
+  .about-hero3d {
+    height: clamp(440px, 60vh, 620px);
+    border-radius: 1.6rem;
+  }
+}
+
+.about-hero3d__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.about-hero3d__canvas.is-dragging {
+  cursor: grabbing;
+}
+
+.about-hero3d__hud-top {
+  position: absolute;
+  top: 0.65rem;
+  left: 0.65rem;
+  right: 0.65rem;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .about-hero3d__hud-top {
+    top: 0.5rem;
+    left: 0.5rem;
+    right: 0.5rem;
+    flex-wrap: nowrap;
+    gap: 0.3rem;
+  }
+}
+
+@media (max-width: 340px) {
+  .about-hero3d__hud-top {
+    flex-wrap: wrap;
+  }
+}
+
+@media (min-width: 768px) {
+  .about-hero3d__hud-top {
+    top: 0.9rem;
+    left: 0.9rem;
+    right: 0.9rem;
+  }
+}
+
+.about-hero3d__modes,
+.about-hero3d__cam-controls {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--surface-card) 94%, transparent);
+  border: 1px solid var(--about-glass-border);
+  box-shadow: var(--about-glass-shadow);
+  max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  .about-hero3d__modes,
+  .about-hero3d__cam-controls {
+    gap: 0.1rem;
+    padding: 0.15rem;
+    flex-shrink: 0;
+  }
+}
+
+.about-hero3d__mode-btn,
+.about-hero3d__cam-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 0.58rem;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--about-ink-secondary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease;
+}
+
+@media (max-width: 640px) {
+  .about-hero3d__mode-btn,
+  .about-hero3d__cam-btn {
+    min-height: 36px;
+    min-width: 0;
+    padding: 0 0.5rem;
+    font-size: 0.7rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .about-hero3d__mode-btn,
+  .about-hero3d__cam-btn {
+    min-height: 36px;
+    min-width: 36px;
+    padding: 0 0.75rem;
+    font-size: 0.76rem;
+  }
+}
+
+.about-hero3d__mode-btn:hover,
+.about-hero3d__cam-btn:hover {
+  background: var(--about-glass-hover);
+  color: var(--about-ink);
+}
+
+.about-hero3d__mode-btn:focus-visible,
+.about-hero3d__cam-btn:focus-visible {
+  outline: 2px solid var(--about-accent-nguyen);
+  outline-offset: -2px;
+}
+
+.about-hero3d__mode-btn.is-active,
+.about-hero3d__cam-btn.is-active {
+  background: var(--about-primary-bg);
+  color: var(--about-primary-fg);
+}
+
+@media (max-width: 640px) {
+  .about-hero3d__cam-btn {
+    min-width: 34px;
+    padding: 0;
+  }
+}
+
+.about-hero3d__anchors {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.about-hero3d__node-pill {
+  --node-accent: var(--about-accent-nguyen);
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(-50%, -50%);
+  will-change: transform;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 36px;
+  padding: 0.28rem 0.65rem;
+  border-radius: 9999px;
+  border: 1px solid var(--about-glass-border);
+  background: color-mix(in srgb, var(--surface-card) 94%, transparent);
+  color: var(--about-ink);
+  font-size: 0.74rem;
+  line-height: 1.15;
+  box-shadow: var(--about-glass-shadow);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    border-color 0.16s ease,
+    opacity 0.16s ease;
+}
+
+.about-hero3d__node-pill--phuoc {
+  --node-accent: var(--about-accent-phuoc);
+}
+
+.about-hero3d__node-pill--nguyen {
+  --node-accent: var(--about-accent-nguyen);
+}
+
+.about-hero3d__node-pill--hieu {
+  --node-accent: var(--about-accent-hieu);
+}
+
+.about-hero3d__node-pill--core {
+  --node-accent: var(--about-ink);
+}
+
+.about-hero3d__node-pill.is-hovered,
+.about-hero3d__node-pill.is-selected {
+  border-color: var(--node-accent);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--node-accent) 28%, transparent),
+    var(--about-glass-shadow);
+}
+
+.about-hero3d__node-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--node-accent);
+  flex-shrink: 0;
+}
+
+.about-hero3d__node-name {
+  font-weight: 700;
+  color: var(--about-ink);
+}
+
+.about-hero3d__node-role {
+  display: none;
+  color: var(--about-ink-secondary);
+  font-weight: 500;
+}
+
+@media (min-width: 768px) {
+  .about-hero3d__node-role {
+    display: inline;
+  }
+}
+
+.about-hero3d__selection-card {
+  position: absolute;
+  left: 0.65rem;
+  right: 0.65rem;
+  bottom: 3.7rem;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.9rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--surface-card) 94%, transparent);
+  border: 1px solid var(--about-glass-border);
+  box-shadow: var(--about-glass-shadow);
+  font-size: 0.82rem;
+  color: var(--about-ink);
+}
+
+@media (max-width: 640px) {
+  .about-hero3d__selection-card {
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: 3.15rem;
+    padding: 0.42rem 0.65rem;
+    gap: 0.4rem 0.6rem;
+    font-size: 0.78rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .about-hero3d__selection-card {
+    left: 0.9rem;
+    right: auto;
+    max-width: 480px;
+    bottom: 3.9rem;
+  }
+}
+
+.about-hero3d__jump-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0.35rem 0.85rem;
+  border-radius: 9999px;
+  border: none;
+  background: var(--about-primary-bg);
+  color: var(--about-primary-fg);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .about-hero3d__jump-btn {
+    min-height: 36px;
+    padding: 0.25rem 0.72rem;
+    font-size: 0.74rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .about-hero3d__jump-btn {
+    min-height: 36px;
+  }
+}
+
+.about-hero3d__telemetry {
+  position: absolute;
+  left: 0.65rem;
+  right: 0.65rem;
+  bottom: 0.65rem;
+  z-index: 4;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--surface-card) 94%, transparent);
+  border: 1px solid var(--about-glass-border);
+  box-shadow: var(--about-glass-shadow);
+  font-family: var(--about-mono);
+  font-size: 0.72rem;
+  color: var(--about-ink-secondary);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.about-hero3d__telemetry::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .about-hero3d__telemetry {
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    justify-content: space-between;
+    gap: 0.4rem;
+    padding: 0.34rem 0.55rem;
+    font-size: 0.66rem;
+    overflow-x: hidden;
+  }
+}
+
+@media (min-width: 768px) {
+  .about-hero3d__telemetry {
+    left: 0.9rem;
+    right: 0.9rem;
+    bottom: 0.85rem;
+    gap: 0.85rem;
+  }
+}
+
+.about-hero3d__renderer-badge {
+  --node-accent: var(--about-signal-ok);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 9999px;
+  background: var(--about-surface);
+  border: 1px solid var(--about-hairline-strong);
+  color: var(--about-ink);
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .about-hero3d__renderer-badge {
+    padding: 0.12rem 0.42rem;
+    gap: 0.28rem;
+  }
+}
+
+.about-hero3d__metric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .about-hero3d__metric--detail {
+    display: none;
+  }
+}
+
+.about-hero3d__metric-k {
+  color: var(--about-ink-tertiary);
+  text-transform: uppercase;
+  font-size: 0.66rem;
+}
+
+.about-hero3d__metric-v {
+  display: inline-block;
+  color: var(--about-ink);
+  font-weight: 700;
+  text-align: right;
+}
+
+.about-hero3d__metric-v--sm {
+  min-width: 2.5ch;
+}
+
+.about-hero3d__metric-v--md {
+  min-width: 5.5ch;
+}
+
+.about-hero3d__metric-v--lg {
+  min-width: 6.5ch;
+}
+
+.about-hero3d__metric-v--angles {
+  min-width: 7.5ch;
+}
+
+.about-hero3d__hint {
+  display: none;
+  margin-left: auto;
+  font-family: var(--about-font);
+  font-size: 0.74rem;
+  color: var(--about-ink-secondary);
+  white-space: nowrap;
+}
+
+@media (min-width: 1024px) {
+  .about-hero3d__hint {
+    display: inline;
+  }
+}
+
+.dark .about-hero3d {
+  background: radial-gradient(
+    ellipse at 50% 42%,
+    var(--surface-accent-soft, rgba(56, 189, 248, 0.12)),
+    var(--about-surface) 62%,
+    var(--about-bg) 100%
+  );
+}

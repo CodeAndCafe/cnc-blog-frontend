@@ -17,8 +17,8 @@ import {
   X,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 
+import { useTranslation } from '@/lib/i18n/engine';
 import { useAuthViewer } from '@/hooks/useAuthViewer';
 import { useLocale } from '@/hooks/useLocale';
 

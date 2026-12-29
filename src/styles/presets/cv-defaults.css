@@ -1,0 +1,75 @@
+/* =============================================================================
+   Secondary Theme Presets (13 Presets) & Scoped CV Polarity Defaults
+   Lazy-loaded on demand when a non-default preset is selected or on CV routes.
+   ============================================================================= */
+/* ---------------------------------------------------------------------------
+   0. Scoped CV Container Polarity Defaults (zero-specificity :where resets)
+      Prevents global :root/.dark tokens from leaking into a scoped CV container
+      whose preset or polarity differs from the active website theme.
+   --------------------------------------------------------------------------- */
+:where([data-cv-theme-preset]) {
+  color-scheme: light;
+  --destructive: 4 90% 58%;
+  --destructive-foreground: 0 0% 100%;
+  --color-04: #c11574;
+  --color-07: #a85218;
+  --color-08: #1d7d46;
+  --color-09: #c92a2a;
+  --filter-01: unset;
+  --brightness-02: 100;
+  --brightness-03: 0;
+  --ink-primary: var(--color-01);
+  --ink-secondary: var(--color-05);
+  --ink-masthead: var(--color-12);
+  --surface-page: var(--color-11);
+  --surface-media-placeholder: rgba(118, 118, 128, 0.1);
+  --border-divider: var(--border-color-01);
+  --shadow-card:
+    0 2px 14px rgba(0, 0, 0, 0.045), 0 1px 2px rgba(0, 0, 0, 0.025);
+  --shadow-card-hover:
+    0 12px 28px rgba(0, 0, 0, 0.09), 0 2px 6px rgba(0, 0, 0, 0.04);
+  --shadow-popover:
+    0 18px 44px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.06);
+  --brand-cafe-start: #a85218;
+  --brand-cafe-end: #c46d22;
+  --brand-bean-start: #d98032;
+  --brand-bean-end: #8f4212;
+  --brand-bean-shade-start: #c46d22;
+  --brand-bean-shade-end: #7b360d;
+  --brand-amp: #a85218;
+}
+
+:where(
+  .dark [data-cv-theme-preset]:not(.cv-polarity-light),
+  [data-cv-theme-preset].cv-polarity-dark
+) {
+  color-scheme: dark;
+  --destructive: 3 76% 46%;
+  --destructive-foreground: 0 0% 100%;
+  --color-04: #ff375f;
+  --color-07: #d9823b;
+  --color-08: #30d158;
+  --color-09: #ff453a;
+  --filter-01: brightness(100);
+  --brightness-02: 0;
+  --brightness-03: 100;
+  --ink-primary: var(--color-01);
+  --ink-secondary: var(--color-05);
+  --ink-masthead: var(--color-12);
+  --surface-page: var(--color-11);
+  --surface-media-placeholder: rgba(255, 255, 255, 0.06);
+  --border-divider: var(--border-color-01);
+  --shadow-card: 0 6px 24px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.24);
+  --shadow-card-hover:
+    0 14px 34px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-popover:
+    0 22px 54px rgba(0, 0, 0, 0.56), 0 4px 14px rgba(0, 0, 0, 0.34);
+  --brand-cafe-start: #d9823b;
+  --brand-cafe-end: #e89c5e;
+  --brand-bean-start: #f8c484;
+  --brand-bean-end: #d47428;
+  --brand-bean-shade-start: #e8aa63;
+  --brand-bean-shade-end: #bf621d;
+  --brand-amp: #d9823b;
+}
+

@@ -2,7 +2,8 @@
 
 import { Check, Loader2, Search, UserPlus, X } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+
+import { useTranslation } from '@/lib/i18n/engine';
 
 import { ChatUserAvatar } from '@/components/chat/ChatAvatar';
 import { resolveUserPresence } from '@/components/chat/chatHelpers';

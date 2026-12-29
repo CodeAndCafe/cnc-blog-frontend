@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback } from 'react';
-import { useCookies } from 'react-cookie';
-import { useTranslation } from 'react-i18next';
 
+import { useCookies } from '@/lib/cookies';
+import { useTranslation } from '@/lib/i18n/engine';
 import { changeAppLanguage } from '@/lib/i18n/loader';
 
 export const SUPPORTED_LOCALES = ['vi', 'en', 'ja'] as const;

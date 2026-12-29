@@ -1,7 +1,8 @@
 'use client';
 
 import { startTransition, useCallback, useEffect, useState } from 'react';
-import { useCookies } from 'react-cookie';
+
+import { useCookies } from '@/lib/cookies';
 
 import {
   fetchChatAttachmentBlob,

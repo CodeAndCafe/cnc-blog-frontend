@@ -1,4 +1,4 @@
-import { Cookies } from 'react-cookie';
+import { Cookies } from '@/lib/cookies';
 
 import { AUTH } from '@/constants/redirect';
 

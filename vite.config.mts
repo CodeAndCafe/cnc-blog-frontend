@@ -5,11 +5,11 @@ import viteReact from '@vitejs/plugin-react';
 import { nitro } from 'nitro/vite';
 import { type Plugin, defineConfig } from 'vite';
 
-const VIRTUAL_APP_CSS_INLINE = 'virtual:app-css-inline';
-const RESOLVED_APP_CSS_INLINE = `\0${VIRTUAL_APP_CSS_INLINE}`;
-
 const VIRTUAL_I18N_CORE_VI = 'virtual:i18n-core-vi';
 const RESOLVED_I18N_CORE_VI = `\0${VIRTUAL_I18N_CORE_VI}`;
+
+const VIRTUAL_I18N_MOBILE_APP_VI = 'virtual:i18n-mobile-app-vi';
+const RESOLVED_I18N_MOBILE_APP_VI = `\0${VIRTUAL_I18N_MOBILE_APP_VI}`;
 
 const VIRTUAL_I18N_SSR_RESOURCES = 'virtual:i18n-ssr-resources';
 const RESOLVED_I18N_SSR_RESOURCES = `\0${VIRTUAL_I18N_SSR_RESOURCES}`;
@@ -17,39 +17,31 @@ const RESOLVED_I18N_SSR_RESOURCES = `\0${VIRTUAL_I18N_SSR_RESOURCES}`;
 const VIRTUAL_THEME_PRESET_BOOT_MAP = 'virtual:theme-preset-boot-map';
 const RESOLVED_THEME_PRESET_BOOT_MAP = `\0${VIRTUAL_THEME_PRESET_BOOT_MAP}`;
 
-const THEME_PRESET_BOOT_KEYS = [
-  '--background',
-  '--foreground',
-  '--card',
-  '--primary',
-  '--primary-foreground',
-  '--muted',
-  '--muted-foreground',
-  '--border',
-  '--color-01',
-  '--color-02',
-  '--color-03',
-  '--color-05',
-  '--color-11',
-  '--color-12',
-  '--color-13',
-  '--border-color-01',
-  '--ink-accent',
-  '--ink-muted',
-  '--surface-card',
-  '--surface-elevated',
-  '--surface-glass',
-  '--surface-accent-soft',
-  '--surface-media-placeholder',
-  '--border-subtle',
-  '--border-strong',
-  '--brand-bracket-end',
-  '--brand-amp',
-] as const;
+// 2 paint-critical first-frame tokens cover canvas & ink across the 13 non-default
+// presets in ~480 B; returning visitors apply all 27 tokens from localStorage.cncThemeBootCache.
+const THEME_PRESET_BOOT_KEYS = ['--color-01', '--color-11'] as const;
+
+function readCssWithImports(
+  entryPath: string,
+  addWatchFile: (p: string) => void,
+): string {
+  addWatchFile(entryPath);
+  const raw = fs.readFileSync(entryPath, 'utf8');
+  const dir = path.dirname(entryPath);
+  return raw.replace(
+    /@import\s+['"]([^'"]+)['"]\s*;/g,
+    (match, rel: string) => {
+      if (!rel.startsWith('.')) return match;
+      const target = path.resolve(dir, rel);
+      if (!fs.existsSync(target)) return match;
+      return readCssWithImports(target, addWatchFile);
+    },
+  );
+}
 
 function extractThemePresetBootMap(cssText: string): {
   keys: readonly string[];
-  presets: Record<string, [string[], string[]]>;
+  presets: Record<string, string>;
 } {
   const blockRe =
     /(:root\[data-theme-preset='([^']+)'\][^{]*\{([^}]+)\}|\.dark\[data-theme-preset='([^']+)'\][^{]*\{([^}]+)\})/g;
@@ -75,12 +67,15 @@ function extractThemePresetBootMap(cssText: string): {
     }
   }
 
-  const presets: Record<string, [string[], string[]]> = {};
+  const presets: Record<string, string> = {};
   for (const [id, modes] of Object.entries(parsed)) {
+    if (id === 'apple-glass') continue;
     presets[id] = [
-      THEME_PRESET_BOOT_KEYS.map((key) => modes.light[key] || ''),
-      THEME_PRESET_BOOT_KEYS.map((key) => modes.dark[key] || ''),
-    ];
+      modes.light['--color-01'] || '',
+      modes.light['--color-11'] || '',
+      modes.dark['--color-01'] || '',
+      modes.dark['--color-11'] || '',
+    ].join(',');
   }
 
   return {
@@ -164,8 +159,8 @@ function cncPerfVirtualModulesPlugin(): Plugin {
   return {
     name: 'cnc-perf-virtual-modules',
     resolveId(id) {
-      if (id === VIRTUAL_APP_CSS_INLINE) return RESOLVED_APP_CSS_INLINE;
       if (id === VIRTUAL_I18N_CORE_VI) return RESOLVED_I18N_CORE_VI;
+      if (id === VIRTUAL_I18N_MOBILE_APP_VI) return RESOLVED_I18N_MOBILE_APP_VI;
       if (id === VIRTUAL_I18N_SSR_RESOURCES) return RESOLVED_I18N_SSR_RESOURCES;
       if (id === VIRTUAL_THEME_PRESET_BOOT_MAP)
         return RESOLVED_THEME_PRESET_BOOT_MAP;
@@ -174,13 +169,6 @@ function cncPerfVirtualModulesPlugin(): Plugin {
     load(id, options) {
       const isSsr = this.environment?.name === 'ssr' || Boolean(options?.ssr);
 
-      if (id === RESOLVED_APP_CSS_INLINE) {
-        if (isSsr) {
-          return "import css from '/src/styles/app.css?inline';\nexport default css;\n";
-        }
-        return "export default '';\n";
-      }
-
       if (id === RESOLVED_I18N_CORE_VI) {
         this.addWatchFile(viLocalePath);
         const fullVi = JSON.parse(
@@ -188,6 +176,14 @@ function cncPerfVirtualModulesPlugin(): Plugin {
         ) as Record<string, unknown>;
         const coreVi = extractCoreLocaleSlice(fullVi);
         return `export default ${JSON.stringify(coreVi)};\n`;
+      }
+
+      if (id === RESOLVED_I18N_MOBILE_APP_VI) {
+        this.addWatchFile(viLocalePath);
+        const fullVi = JSON.parse(
+          fs.readFileSync(viLocalePath, 'utf8'),
+        ) as Record<string, unknown>;
+        return `export default ${JSON.stringify(fullVi.mobileApp ?? {})};\n`;
       }
 
       if (id === RESOLVED_I18N_SSR_RESOURCES) {
@@ -204,8 +200,9 @@ function cncPerfVirtualModulesPlugin(): Plugin {
 
       if (id === RESOLVED_THEME_PRESET_BOOT_MAP) {
         if (isSsr) {
-          this.addWatchFile(tokensPresetsPath);
-          const cssText = fs.readFileSync(tokensPresetsPath, 'utf8');
+          const cssText = readCssWithImports(tokensPresetsPath, (p) =>
+            this.addWatchFile(p),
+          );
           const bootMap = extractThemePresetBootMap(cssText);
           return `export default ${JSON.stringify(bootMap)};\n`;
         }
@@ -231,6 +228,12 @@ export default defineConfig({
         '@fontsource/inter*',
       ],
       routeRules: {
+        '/assets/**': {
+          headers: {
+            'Cache-Control': 'public, max-age=31536000, immutable',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        },
         '/brand/**': {
           headers: {
             'Cache-Control': 'public, max-age=31536000, immutable',
@@ -238,6 +241,12 @@ export default defineConfig({
           },
         },
         '/icons/**': {
+          headers: {
+            'Cache-Control': 'public, max-age=31536000, immutable',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        },
+        '/s.svg': {
           headers: {
             'Cache-Control': 'public, max-age=31536000, immutable',
             'X-Content-Type-Options': 'nosniff',
@@ -261,6 +270,32 @@ export default defineConfig({
     client: {
       build: {
         sourcemap: true,
+        rolldownOptions: {
+          output: {
+            codeSplitting: {
+              groups: [
+                {
+                  name: 'vendor-react',
+                  test: /[\\/]node_modules[\\/](react|react-dom|scheduler|use-sync-external-store)[\\/]/,
+                  priority: 30,
+                  includeDependenciesRecursively: false,
+                },
+                {
+                  name: 'vendor-tanstack',
+                  test: /[\\/]node_modules[\\/](@tanstack[\\/](router-core|react-router|start-client-core|history|store|react-store)|seroval|seroval-plugins|cookie-es)[\\/]/,
+                  priority: 25,
+                  includeDependenciesRecursively: false,
+                },
+                {
+                  name: 'app-shell',
+                  tags: ['$initial'],
+                  priority: 10,
+                  includeDependenciesRecursively: false,
+                },
+              ],
+            },
+          },
+        },
       },
     },
     ssr: {

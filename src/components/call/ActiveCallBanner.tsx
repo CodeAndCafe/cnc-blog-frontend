@@ -2,7 +2,8 @@
 
 import { Maximize2, Phone, Video } from 'lucide-react';
 import React from 'react';
-import { useTranslation } from 'react-i18next';
+
+import { useTranslation } from '@/lib/i18n/engine';
 
 import { useCallActions, useCallDirectory } from '@/providers/CallProvider';
 

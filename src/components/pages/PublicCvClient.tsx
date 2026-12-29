@@ -3,8 +3,9 @@
 import { Link } from '@tanstack/react-router';
 import { ArrowLeft, EyeOff, Sparkles, UserPlus } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
-import { useCookies } from 'react-cookie';
-import { useTranslation } from 'react-i18next';
+
+import { useCookies } from '@/lib/cookies';
+import { useTranslation } from '@/lib/i18n/engine';
 
 import CvRenderer from '@/components/cv/CvRenderer';
 import { Button } from '@/components/ui/button';

@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
 
 import { STICKER_COOLDOWN_MS } from '@/lib/chat-stickers';
+import { useTranslation } from '@/lib/i18n/engine';
 
 import { ChatEmojiStickerPanel } from '@/components/chat/ChatEmojiPickerPopover';
 
