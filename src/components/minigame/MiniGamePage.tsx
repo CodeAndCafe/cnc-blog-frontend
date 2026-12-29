@@ -1,6 +1,5 @@
 'use client';
 
-import { Check, X } from 'lucide-react';
 import React, {
   lazy,
   Suspense,
@@ -11,21 +10,6 @@ import React, {
 } from 'react';
 
 import {
-  createGunnyRoom,
-  joinGunnyRoom,
-  leaveGunnyRoom,
-  openGunnyRoomStream,
-  startGunnyRoom,
-  updateGunnyLoadout,
-} from '@/lib/minigame/gunny/api';
-import type {
-  AvatarId,
-  BossId,
-  GunnyRoomSnapshot,
-  MapId,
-  WeaponId,
-} from '@/lib/minigame/gunny/types';
-import {
   claimGuestSession,
   createMonopolyRoom,
   initOrFetchGuestSession,
@@ -33,10 +17,7 @@ import {
   startMonopolyRoom,
   updateGuestProfile,
 } from '@/lib/minigame/monopoly/api';
-import {
-  DEFAULT_GAME_RULES,
-  TOKEN_SPECS,
-} from '@/lib/minigame/monopoly/boardData';
+import { DEFAULT_GAME_RULES } from '@/lib/minigame/monopoly/boardData';
 import { getStoredGuestToken } from '@/lib/minigame/monopoly/guestSession';
 import type {
   GuestProfile,
@@ -51,25 +32,25 @@ import {
 import { useAuthViewer } from '@/hooks/useAuthViewer';
 
 import {
-  type GunnyLocalLaunchState,
   ArcadeGameSwitcher,
+  ArcadeNoticeBanners,
+  buildOfflineMonopolyPlayers,
   CAMERA_MODE_STORAGE_KEY,
   GunnyArenaSkeleton,
   isValidCameraMode,
-  MONOPOLY_BOT_NAMES,
+  KittensArenaSkeleton,
   MonopolyArenaSkeleton,
   MonopolyCameraRibbon,
-  resolveGunnyTeamSize,
   SharedIdentityBar,
   syncMiniGameUrlSearch,
+  UnoArenaSkeleton,
 } from '@/components/minigame/ArcadeHeaderBar';
-import {
-  type GunnyBossLaunchConfig,
-  type GunnyOnlineCreateConfig,
-  type GunnySoloLaunchConfig,
-  GunnyHubView,
-} from '@/components/minigame/gunny/GunnyHubView';
+import { GunnyHubView } from '@/components/minigame/gunny/GunnyHubView';
 import { GunnyWaitingLobby } from '@/components/minigame/gunny/GunnyWaitingLobby';
+import { useGunnySession } from '@/components/minigame/gunny/useGunnySession';
+import { KittensHubView } from '@/components/minigame/kittens/KittensHubView';
+import { KittensWaitingLobby } from '@/components/minigame/kittens/KittensWaitingLobby';
+import { useKittensSession } from '@/components/minigame/kittens/useKittensSession';
 import {
   type HubTab,
   type OnlineRoomCreateConfig,
@@ -77,6 +58,9 @@ import {
   MiniGameHub,
 } from '@/components/minigame/MiniGameHub';
 import type { MonopolyCameraMode } from '@/components/minigame/monopoly/MonopolyGameShell';
+import { UnoHubView } from '@/components/minigame/uno/UnoHubView';
+import { UnoWaitingLobby } from '@/components/minigame/uno/UnoWaitingLobby';
+import { useUnoSession } from '@/components/minigame/uno/useUnoSession';
 
 const LazyMonopolyGameShell = lazy(
   () => import('@/components/minigame/monopoly/MonopolyGameShell'),
@@ -84,6 +68,14 @@ const LazyMonopolyGameShell = lazy(
 
 const LazyGunnyGameShell = lazy(
   () => import('@/components/minigame/gunny/GunnyGameShell'),
+);
+
+const LazyUnoGameShell = lazy(
+  () => import('@/components/minigame/uno/UnoGameShell'),
+);
+
+const LazyKittensGameShell = lazy(
+  () => import('@/components/minigame/kittens/KittensGameShell'),
 );
 
 export interface MiniGamePageProps {
@@ -120,17 +112,24 @@ export function MiniGamePage({
   const [lastSoloConfig, setLastSoloConfig] =
     useState<SoloBotLaunchConfig | null>(null);
 
-  // Gunny loadout & session state
-  const [gunnyWeapon, setGunnyWeapon] = useState<WeaponId>('luudan');
-  const [gunnyAvatar, setGunnyAvatar] = useState<AvatarId>('knight');
-  const [activeGunnyRoom, setActiveGunnyRoom] =
-    useState<GunnyRoomSnapshot | null>(null);
-  const [activeGunnyLocal, setActiveGunnyLocal] =
-    useState<GunnyLocalLaunchState | null>(null);
-  const [updatingGunnyLoadout, setUpdatingGunnyLoadout] = useState(false);
-
+  const urlInitializedRef = useRef(false);
   const deepLinkJoinedRef = useRef(false);
   const guestInitPromiseRef = useRef<Promise<GuestProfile | null> | null>(null);
+
+  const bumpLeaderboard = useCallback(
+    () => setLeaderboardRefreshKey((k) => k + 1),
+    [],
+  );
+
+  const runBusy = useCallback(async (key: string, fn: () => Promise<void>) => {
+    setBusyAction(key);
+    setErrorMessage(null);
+    try {
+      await fn();
+    } finally {
+      setBusyAction(null);
+    }
+  }, []);
 
   const ensureGuestReady =
     useCallback(async (): Promise<GuestProfile | null> => {
@@ -148,6 +147,44 @@ export function MiniGamePage({
       }
       return guestInitPromiseRef.current;
     }, [guestProfile, viewer.isAuthenticated]);
+
+  const viewerIdentityId = viewer.isAuthenticated
+    ? viewer.userId
+    : (guestProfile?.id ?? null);
+
+  // Extracted session hooks (keeps MiniGamePage clean and compact across all 4 games)
+  const gunny = useGunnySession({
+    authToken: viewer.token,
+    viewerIdentityId,
+    ensureGuestReady,
+    setBusyAction,
+    setErrorMessage,
+    onRefreshLeaderboard: bumpLeaderboard,
+  });
+
+  const uno = useUnoSession({
+    authToken: viewer.token,
+    isAuthenticated: viewer.isAuthenticated,
+    username: viewer.username,
+    viewerIdentityId,
+    guestProfile,
+    ensureGuestReady,
+    setBusyAction,
+    setErrorMessage,
+    onRefreshLeaderboard: bumpLeaderboard,
+  });
+
+  const kittens = useKittensSession({
+    authToken: viewer.token,
+    isAuthenticated: viewer.isAuthenticated,
+    username: viewer.username,
+    viewerIdentityId,
+    guestProfile,
+    ensureGuestReady,
+    setBusyAction,
+    setErrorMessage,
+    onRefreshLeaderboard: bumpLeaderboard,
+  });
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -170,7 +207,7 @@ export function MiniGamePage({
     }
   }, []);
 
-  // Identity Initialization (shared across Monopoly & Gunny II)
+  // Identity Initialization (shared across Monopoly, Gunny II, UNO HD & Mèo Nổ HD)
   useEffect(() => {
     if (!viewer.mounted) return;
     if (viewer.isAuthenticated) {
@@ -180,26 +217,6 @@ export function MiniGamePage({
     setHasClaimableGuest(false);
     void ensureGuestReady();
   }, [ensureGuestReady, viewer.isAuthenticated, viewer.mounted]);
-
-  const waitingGunnyRoomId =
-    activeGunnyRoom && activeGunnyRoom.status === 'waiting'
-      ? activeGunnyRoom.id
-      : null;
-
-  // Live SSE sync while inside Gunny Waiting Lobby
-  useEffect(() => {
-    if (!waitingGunnyRoomId) return;
-    return openGunnyRoomStream(waitingGunnyRoomId, {
-      authToken: viewer.token,
-      onRoomUpdate: (updated) => {
-        setActiveGunnyRoom((prev) =>
-          prev && prev.id === updated.id
-            ? { ...updated, myActorId: prev.myActorId ?? updated.myActorId }
-            : updated,
-        );
-      },
-    });
-  }, [waitingGunnyRoomId, viewer.token]);
 
   const handleSwitchGame = useCallback(
     (slug: MiniGameSlug) => {
@@ -227,15 +244,15 @@ export function MiniGamePage({
       setHasClaimableGuest(false);
       setClaimNotice(
         res.mergedGames && res.mergedGames > 0
-          ? `Đã gộp thành công ${res.mergedGames} trận đấu Khách (Cờ Tỷ Phú & Gunny II) vào tài khoản!`
+          ? `Đã gộp thành công ${res.mergedGames} trận đấu Khách (Tỷ Phú, Gunny II, UNO HD & Mèo Nổ HD) vào tài khoản!`
           : 'Đã gộp thành tích Khách vào tài khoản chính thức của bạn!',
       );
-      setLeaderboardRefreshKey((k) => k + 1);
+      bumpLeaderboard();
     } else if (res.error) {
       setErrorMessage(`Không thể gộp phiên Khách: ${res.error}`);
     }
     setClaimingGuest(false);
-  }, [claimingGuest, viewer.isAuthenticated, viewer.token]);
+  }, [bumpLeaderboard, claimingGuest, viewer.isAuthenticated, viewer.token]);
 
   const handleRenameGuest = useCallback(async (newName: string) => {
     setErrorMessage(null);
@@ -250,57 +267,30 @@ export function MiniGamePage({
       const { createMonopolyGame } = await import(
         '@/lib/minigame/monopoly/engine'
       );
-      const humanDisplayName = viewer.isAuthenticated
-        ? viewer.username || 'Thành viên'
-        : guestProfile?.displayName || 'Khách Tỷ Phú';
-      const remainingTokens = TOKEN_SPECS.map((t) => t.id).filter(
-        (id) => id !== config.tokenId,
-      );
-      const players = [
-        {
-          id: 'local-human',
-          playerType: viewer.isAuthenticated
-            ? ('user' as const)
-            : ('guest' as const),
-          playerId: viewer.isAuthenticated
-            ? viewer.userId
-            : (guestProfile?.id ?? null),
-          displayName: humanDisplayName,
-          username: viewer.isAuthenticated ? viewer.username : null,
-          tokenId: config.tokenId,
-        },
-        ...Array.from({ length: config.botCount }).map((_, idx) => ({
-          id: `bot-${idx + 1}`,
-          playerType: 'bot' as const,
-          displayName: MONOPOLY_BOT_NAMES[idx % MONOPOLY_BOT_NAMES.length],
-          tokenId: remainingTokens[idx % remainingTokens.length],
-          botDifficulty: config.botDifficulty,
-        })),
-      ];
       const localGame = createMonopolyGame({
         mode: 'solo_ai',
         botDifficulty: config.botDifficulty,
         rules: { ...DEFAULT_GAME_RULES, ...config.rules },
-        players,
+        players: buildOfflineMonopolyPlayers({
+          isAuthenticated: viewer.isAuthenticated,
+          username: viewer.username,
+          userId: viewer.userId,
+          guestProfile,
+          tokenId: config.tokenId,
+          botCount: config.botCount,
+          botDifficulty: config.botDifficulty,
+        }),
       });
       setActiveRoom(null);
       setActiveOfflineState(localGame);
     },
-    [
-      guestProfile?.displayName,
-      guestProfile?.id,
-      viewer.isAuthenticated,
-      viewer.userId,
-      viewer.username,
-    ],
+    [guestProfile, viewer.isAuthenticated, viewer.userId, viewer.username],
   );
 
   const handleStartSoloBot = useCallback(
-    async (config: SoloBotLaunchConfig) => {
-      setBusyAction('solo');
-      setErrorMessage(null);
+    (config: SoloBotLaunchConfig) => {
       setLastSoloConfig(config);
-      try {
+      return runBusy('solo', async () => {
         await ensureGuestReady();
         const res = await createMonopolyRoom(
           {
@@ -330,18 +320,14 @@ export function MiniGamePage({
           }
         }
         await launchOfflineMonopolySolo(config);
-      } finally {
-        setBusyAction(null);
-      }
+      });
     },
-    [ensureGuestReady, launchOfflineMonopolySolo, viewer.token],
+    [ensureGuestReady, launchOfflineMonopolySolo, runBusy, viewer.token],
   );
 
   const handleCreateOnlineRoom = useCallback(
-    async (config: OnlineRoomCreateConfig) => {
-      setBusyAction('create');
-      setErrorMessage(null);
-      try {
+    (config: OnlineRoomCreateConfig) =>
+      runBusy('create', async () => {
         await ensureGuestReady();
         const res = await createMonopolyRoom(
           {
@@ -365,20 +351,15 @@ export function MiniGamePage({
             ? 'Máy chủ phòng Online hiện chưa sẵn sàng. Bạn có thể chọn "Chơi Ngay với Bot AI" ở bên trái!'
             : res.error || 'Không thể tạo phòng Online lúc này.',
         );
-      } finally {
-        setBusyAction(null);
-      }
-    },
-    [ensureGuestReady, viewer.token],
+      }),
+    [ensureGuestReady, runBusy, viewer.token],
   );
 
   const handleJoinOnlineRoom = useCallback(
-    async (code: string, tokenId: TokenId) => {
+    (code: string, tokenId: TokenId) => {
       const cleanCode = code.trim().toUpperCase();
-      if (!cleanCode) return;
-      setBusyAction('join');
-      setErrorMessage(null);
-      try {
+      if (!cleanCode) return Promise.resolve();
+      return runBusy('join', async () => {
         await ensureGuestReady();
         const res = await joinMonopolyRoom(
           cleanCode,
@@ -395,261 +376,25 @@ export function MiniGamePage({
             ? 'Không thể kết nối máy chủ phòng Online.'
             : res.error || `Không tìm thấy phòng với mã "${cleanCode}".`,
         );
-      } finally {
-        setBusyAction(null);
-      }
-    },
-    [ensureGuestReady, viewer.token],
-  );
-
-  // --- GUNNY II LAUNCH HANDLERS ---
-  const launchGunnyWithFallback = useCallback(
-    async (
-      busyKey: 'gunny_solo' | 'gunny_boss',
-      localCfg: GunnyLocalLaunchState,
-      maxPlayers: number,
-    ) => {
-      setBusyAction(busyKey);
-      setErrorMessage(null);
-      try {
-        await ensureGuestReady();
-        const res = await createGunnyRoom(
-          {
-            mode: localCfg.mode,
-            mapId: localCfg.mapId,
-            bossId: localCfg.bossId,
-            maxPlayers,
-            botDifficulty: localCfg.botDifficulty,
-            weaponId: localCfg.weaponId,
-            avatarId: localCfg.avatarId,
-          },
-          { authToken: viewer.token },
-        );
-        if (res.room) {
-          if (res.room.gameState) {
-            setActiveGunnyLocal(null);
-            setActiveGunnyRoom(res.room);
-            return;
-          }
-          const started = await startGunnyRoom(res.room.id, {
-            authToken: viewer.token,
-          });
-          if (started.room && started.room.gameState) {
-            setActiveGunnyLocal(null);
-            setActiveGunnyRoom({
-              ...started.room,
-              myActorId: res.room.myActorId ?? started.room.myActorId,
-            });
-            return;
-          }
-        }
-        setActiveGunnyRoom(null);
-        setActiveGunnyLocal(localCfg);
-      } finally {
-        setBusyAction(null);
-      }
-    },
-    [ensureGuestReady, viewer.token],
-  );
-
-  const handleLaunchGunnySolo = useCallback(
-    (config: GunnySoloLaunchConfig) =>
-      launchGunnyWithFallback(
-        'gunny_solo',
-        {
-          mode: 'solo_pvp',
-          mapId: config.mapId,
-          weaponId: config.weaponId,
-          avatarId: config.avatarId,
-          teamSize: config.teamSize,
-          botDifficulty: config.botDifficulty,
-        },
-        config.teamSize * 2,
-      ),
-    [launchGunnyWithFallback],
-  );
-
-  const handleLaunchGunnyBoss = useCallback(
-    async (config: GunnyBossLaunchConfig) => {
-      if (config.partyMode === 'online_coop') {
-        setBusyAction('gunny_boss');
-        setErrorMessage(null);
-        try {
-          await ensureGuestReady();
-          const res = await createGunnyRoom(
-            {
-              mode: 'boss_raid',
-              mapId: config.mapId,
-              bossId: config.bossId,
-              maxPlayers: 2,
-              botDifficulty: config.botDifficulty,
-              weaponId: config.weaponId,
-              avatarId: config.avatarId,
-              isPrivate: false,
-            },
-            { authToken: viewer.token },
-          );
-          if (res.room) {
-            setActiveGunnyLocal(null);
-            setActiveGunnyRoom(res.room);
-            return;
-          }
-          setErrorMessage(
-            res.offline
-              ? 'Máy chủ phòng Online chưa sẵn sàng. Bạn có thể chọn "Co-op + Bot AI" để săn Boss ngay!'
-              : res.error || 'Không thể tạo phòng Co-op Boss lúc này.',
-          );
-        } finally {
-          setBusyAction(null);
-        }
-        return;
-      }
-
-      const teamSize: 1 | 2 = config.partyMode === 'solo' ? 1 : 2;
-      await launchGunnyWithFallback(
-        'gunny_boss',
-        {
-          mode: 'boss_raid',
-          mapId: config.mapId,
-          bossId: config.bossId,
-          weaponId: config.weaponId,
-          avatarId: config.avatarId,
-          teamSize,
-          botDifficulty: config.botDifficulty,
-        },
-        teamSize,
-      );
-    },
-    [ensureGuestReady, launchGunnyWithFallback, viewer.token],
-  );
-
-  const handleCreateGunnyOnline = useCallback(
-    async (config: GunnyOnlineCreateConfig) => {
-      setBusyAction('gunny_create');
-      setErrorMessage(null);
-      try {
-        await ensureGuestReady();
-        const res = await createGunnyRoom(config, { authToken: viewer.token });
-        if (res.room) {
-          setActiveGunnyLocal(null);
-          setActiveGunnyRoom(res.room);
-          return;
-        }
-        setErrorMessage(
-          res.offline
-            ? 'Máy chủ phòng Online Gunny chưa sẵn sàng. Hãy thử chế độ Solo vs AI hoặc Phó Bản Boss!'
-            : res.error || 'Không thể tạo phòng Gunny Online lúc này.',
-        );
-      } finally {
-        setBusyAction(null);
-      }
-    },
-    [ensureGuestReady, viewer.token],
-  );
-
-  const handleJoinGunnyOnline = useCallback(
-    async (code: string, weaponId: WeaponId, avatarId: AvatarId) => {
-      const cleanCode = code.trim().toUpperCase();
-      if (!cleanCode) return;
-      setBusyAction('gunny_join');
-      setErrorMessage(null);
-      try {
-        await ensureGuestReady();
-        const res = await joinGunnyRoom(
-          cleanCode,
-          { weaponId, avatarId },
-          { authToken: viewer.token },
-        );
-        if (res.room) {
-          setActiveGunnyLocal(null);
-          setActiveGunnyRoom(res.room);
-          return;
-        }
-        setErrorMessage(
-          res.offline
-            ? 'Không thể kết nối máy chủ phòng Online Gunny.'
-            : res.error || `Không tìm thấy phòng Gunny với mã "${cleanCode}".`,
-        );
-      } finally {
-        setBusyAction(null);
-      }
-    },
-    [ensureGuestReady, viewer.token],
-  );
-
-  const handleUpdateGunnyLobbyLoadout = useCallback(
-    async (patch: {
-      weaponId?: WeaponId;
-      avatarId?: AvatarId;
-      mapId?: MapId;
-      bossId?: BossId;
-      team?: 1 | 2;
-    }) => {
-      if (!activeGunnyRoom) return;
-      if (patch.weaponId) setGunnyWeapon(patch.weaponId);
-      if (patch.avatarId) setGunnyAvatar(patch.avatarId);
-      setUpdatingGunnyLoadout(true);
-      const res = await updateGunnyLoadout(activeGunnyRoom.id, patch, {
-        authToken: viewer.token,
       });
-      const updatedRoom = res.room;
-      if (updatedRoom) {
-        setActiveGunnyRoom((prev) => ({
-          ...updatedRoom,
-          myActorId: prev?.myActorId ?? updatedRoom.myActorId,
-        }));
-      } else if (res.error) {
-        setErrorMessage(res.error);
-      }
-      setUpdatingGunnyLoadout(false);
     },
-    [activeGunnyRoom, viewer.token],
+    [ensureGuestReady, runBusy, viewer.token],
   );
 
-  const handleStartGunnyLobbyMatch = useCallback(async () => {
-    if (!activeGunnyRoom) return;
-    setBusyAction('gunny_start');
-    setErrorMessage(null);
-    const res = await startGunnyRoom(activeGunnyRoom.id, {
-      authToken: viewer.token,
-    });
-    const updatedRoom = res.room;
-    if (updatedRoom) {
-      setActiveGunnyRoom((prev) => ({
-        ...updatedRoom,
-        myActorId: prev?.myActorId ?? updatedRoom.myActorId,
-      }));
-    } else if (res.error) {
-      setErrorMessage(res.error);
-    }
-    setBusyAction(null);
-  }, [activeGunnyRoom, viewer.token]);
+  const { gunnyAvatar, gunnyWeapon, handleJoinGunnyOnline } = gunny;
+  const { handleJoinUnoOnline } = uno;
+  const { handleJoinKittensOnline } = kittens;
 
-  const handleCloseGunnyShell = useCallback(() => {
-    // GunnyGameShell already dispatches leaveGunnyRoom() for online rooms on exit.
-    setActiveGunnyRoom(null);
-    setActiveGunnyLocal(null);
-    setLeaderboardRefreshKey((k) => k + 1);
-  }, []);
-
-  const handleLeaveGunnyLobby = useCallback(async () => {
-    if (activeGunnyRoom) {
-      await leaveGunnyRoom(activeGunnyRoom.id, { authToken: viewer.token });
-    }
-    setActiveGunnyRoom(null);
-    setActiveGunnyLocal(null);
-    setLeaderboardRefreshKey((k) => k + 1);
-  }, [activeGunnyRoom, viewer.token]);
-
-  // URL Deep-Link Initialization (`?game=gunny|monopoly`, `?room=CODE`, `?tab=...`)
+  // URL Deep-Link Initialization (`?game=kittens|uno|gunny|monopoly`, `?room=CODE`, `?tab=...`)
   useEffect(() => {
     if (
       !viewer.mounted ||
-      deepLinkJoinedRef.current ||
+      urlInitializedRef.current ||
       typeof window === 'undefined'
     ) {
       return;
     }
+    urlInitializedRef.current = true;
     const params = new URLSearchParams(window.location.search);
     const normalized = resolveMiniGameSearch({
       game: initialGame ?? params.get('game') ?? undefined,
@@ -658,10 +403,14 @@ export function MiniGamePage({
     });
     setActiveGame(normalized.game);
     if (normalized.tab) setActiveTab(normalized.tab);
-    if (normalized.room) {
+    if (normalized.room && !deepLinkJoinedRef.current) {
       deepLinkJoinedRef.current = true;
       if (normalized.game === 'gunny') {
         void handleJoinGunnyOnline(normalized.room, gunnyWeapon, gunnyAvatar);
+      } else if (normalized.game === 'uno') {
+        void handleJoinUnoOnline(normalized.room);
+      } else if (normalized.game === 'kittens') {
+        void handleJoinKittensOnline(normalized.room);
       } else {
         void handleJoinOnlineRoom(normalized.room, 'nonla');
       }
@@ -670,7 +419,9 @@ export function MiniGamePage({
     gunnyAvatar,
     gunnyWeapon,
     handleJoinGunnyOnline,
+    handleJoinKittensOnline,
     handleJoinOnlineRoom,
+    handleJoinUnoOnline,
     initialGame,
     initialRoom,
     initialTab,
@@ -682,9 +433,9 @@ export function MiniGamePage({
       setActiveRoom(null);
       setActiveOfflineState(null);
       setActiveTab(targetTab);
-      setLeaderboardRefreshKey((k) => k + 1);
+      bumpLeaderboard();
     },
-    [],
+    [bumpLeaderboard],
   );
 
   const handleMonopolyPlayAgain = useCallback(() => {
@@ -696,31 +447,9 @@ export function MiniGamePage({
   }, [handleLeaveMonopolyToHub, handleStartSoloBot, lastSoloConfig]);
 
   const inMonopolyArena = Boolean(activeRoom || activeOfflineState);
-  const inGunnyWaitingLobby = Boolean(
-    activeGunnyRoom &&
-      activeGunnyRoom.status === 'waiting' &&
-      !activeGunnyRoom.gameState,
-  );
-  const inGunnyArena = Boolean(
-    activeGunnyLocal || (activeGunnyRoom && activeGunnyRoom.gameState),
-  );
-  const viewerIdentityId = viewer.isAuthenticated
-    ? viewer.userId
-    : (guestProfile?.id ?? null);
   const resolvedPlayerName = viewer.isAuthenticated
     ? viewer.username || 'Thành viên'
     : guestProfile?.displayName || 'Xạ Thủ Khách';
-
-  const gunnyRoomMyActorId = activeGunnyRoom
-    ? (activeGunnyRoom.myActorId ??
-      activeGunnyRoom.players.find(
-        (p) => p.playerId && p.playerId === viewerIdentityId,
-      )?.id ??
-      activeGunnyRoom.hostActorId)
-    : null;
-  const gunnyRoomMyPlayer = activeGunnyRoom
-    ? activeGunnyRoom.players.find((p) => p.id === gunnyRoomMyActorId)
-    : null;
 
   return (
     <main className="mx-auto w-full max-w-[1440px] flex-1 px-3 py-5 sm:px-6 sm:py-7">
@@ -739,48 +468,108 @@ export function MiniGamePage({
             onPlayAgain={handleMonopolyPlayAgain}
           />
         </Suspense>
-      ) : inGunnyWaitingLobby && activeGunnyRoom ? (
+      ) : gunny.inGunnyWaitingLobby && gunny.activeGunnyRoom ? (
         <GunnyWaitingLobby
-          room={activeGunnyRoom}
-          myActorId={gunnyRoomMyActorId}
+          room={gunny.activeGunnyRoom}
+          myActorId={gunny.gunnyRoomMyActorId}
           starting={busyAction === 'gunny_start'}
-          updatingLoadout={updatingGunnyLoadout}
-          onUpdateLoadout={(patch) => void handleUpdateGunnyLobbyLoadout(patch)}
-          onStartMatch={() => void handleStartGunnyLobbyMatch()}
-          onLeaveRoom={() => void handleLeaveGunnyLobby()}
+          updatingLoadout={gunny.updatingGunnyLoadout}
+          onUpdateLoadout={(patch) =>
+            void gunny.handleUpdateGunnyLobbyLoadout(patch)
+          }
+          onStartMatch={() => void gunny.handleStartGunnyLobbyMatch()}
+          onLeaveRoom={() => void gunny.handleLeaveGunnyLobby()}
         />
-      ) : inGunnyArena ? (
+      ) : gunny.inGunnyArena ? (
         <Suspense fallback={<GunnyArenaSkeleton />}>
           <LazyGunnyGameShell
-            mode={activeGunnyRoom?.mode ?? activeGunnyLocal?.mode ?? 'solo_pvp'}
-            initialState={activeGunnyRoom?.gameState ?? undefined}
-            roomId={activeGunnyRoom?.id}
-            roomCode={activeGunnyRoom?.roomCode}
-            myPlayerId={gunnyRoomMyActorId ?? undefined}
-            mapId={
-              activeGunnyRoom?.mapId ?? activeGunnyLocal?.mapId ?? 'bridge'
+            mode={
+              gunny.activeGunnyRoom?.mode ??
+              gunny.activeGunnyLocal?.mode ??
+              'solo_pvp'
             }
-            bossId={activeGunnyRoom?.bossId ?? activeGunnyLocal?.bossId}
+            initialState={gunny.activeGunnyRoom?.gameState ?? undefined}
+            roomId={gunny.activeGunnyRoom?.id}
+            roomCode={gunny.activeGunnyRoom?.roomCode}
+            myPlayerId={gunny.gunnyRoomMyActorId ?? undefined}
+            mapId={
+              gunny.activeGunnyRoom?.mapId ??
+              gunny.activeGunnyLocal?.mapId ??
+              'bridge'
+            }
+            bossId={
+              gunny.activeGunnyRoom?.bossId ?? gunny.activeGunnyLocal?.bossId
+            }
             weaponId={
-              gunnyRoomMyPlayer?.weaponId ??
-              activeGunnyLocal?.weaponId ??
-              gunnyWeapon
+              gunny.gunnyRoomMyPlayer?.weaponId ??
+              gunny.activeGunnyLocal?.weaponId ??
+              gunny.gunnyWeapon
             }
             avatarId={
-              gunnyRoomMyPlayer?.avatarId ??
-              activeGunnyLocal?.avatarId ??
-              gunnyAvatar
+              gunny.gunnyRoomMyPlayer?.avatarId ??
+              gunny.activeGunnyLocal?.avatarId ??
+              gunny.gunnyAvatar
             }
-            teamSize={resolveGunnyTeamSize(activeGunnyRoom, activeGunnyLocal)}
+            teamSize={gunny.gunnyTeamSize}
             botDifficulty={
-              activeGunnyRoom?.botDifficulty ??
-              activeGunnyLocal?.botDifficulty ??
+              gunny.activeGunnyRoom?.botDifficulty ??
+              gunny.activeGunnyLocal?.botDifficulty ??
               'medium'
             }
             playerName={resolvedPlayerName}
             isGuest={!viewer.isAuthenticated}
-            onExit={handleCloseGunnyShell}
-            onMatchFinished={() => setLeaderboardRefreshKey((k) => k + 1)}
+            onExit={gunny.handleCloseGunnyShell}
+            onMatchFinished={bumpLeaderboard}
+          />
+        </Suspense>
+      ) : uno.inUnoWaitingLobby && uno.activeUnoRoom ? (
+        <UnoWaitingLobby
+          room={uno.activeUnoRoom}
+          myActorId={uno.unoRoomMyActorId}
+          starting={busyAction === 'uno_start'}
+          updatingConfig={uno.updatingUnoConfig}
+          onUpdateConfig={(patch) => void uno.handleUpdateUnoLobbyConfig(patch)}
+          onStartMatch={() => void uno.handleStartUnoLobbyMatch()}
+          onLeaveRoom={() => void uno.handleLeaveUnoLobby()}
+        />
+      ) : uno.inUnoArena ? (
+        <Suspense fallback={<UnoArenaSkeleton />}>
+          <LazyUnoGameShell
+            initialState={uno.activeUnoRoom?.gameState ?? undefined}
+            localConfig={uno.activeUnoLocal ?? undefined}
+            roomId={uno.activeUnoRoom?.id}
+            roomCode={uno.activeUnoRoom?.roomCode}
+            isSoloAiRoom={uno.isSoloAiRoom}
+            myPlayerId={uno.unoRoomMyActorId ?? undefined}
+            authToken={viewer.token}
+            onExit={uno.handleCloseUnoShell}
+            onMatchFinished={bumpLeaderboard}
+          />
+        </Suspense>
+      ) : kittens.inKittensWaitingLobby && kittens.activeKittensRoom ? (
+        <KittensWaitingLobby
+          room={kittens.activeKittensRoom}
+          myActorId={kittens.kittensRoomMyActorId}
+          starting={busyAction === 'kittens_start'}
+          updatingConfig={kittens.updatingKittensConfig}
+          onUpdateConfig={(patch) =>
+            void kittens.handleUpdateKittensLobbyConfig(patch)
+          }
+          onStartMatch={() => void kittens.handleStartKittensLobbyMatch()}
+          onLeaveRoom={() => void kittens.handleLeaveKittensLobby()}
+        />
+      ) : kittens.inKittensArena ? (
+        <Suspense fallback={<KittensArenaSkeleton />}>
+          <LazyKittensGameShell
+            initialState={kittens.activeKittensRoom?.gameState ?? undefined}
+            localConfig={kittens.activeKittensLocal ?? undefined}
+            roomId={kittens.activeKittensRoom?.id}
+            roomCode={kittens.activeKittensRoom?.roomCode}
+            isSoloAiRoom={kittens.isSoloAiRoom}
+            myPlayerId={kittens.kittensRoomMyActorId ?? undefined}
+            authToken={viewer.token}
+            onExit={kittens.handleCloseKittensShell}
+            onMatchFinished={bumpLeaderboard}
           />
         </Suspense>
       ) : (
@@ -796,29 +585,11 @@ export function MiniGamePage({
             onRenameGuest={handleRenameGuest}
           />
 
-          {claimNotice ? (
-            <div className="flex items-center gap-2 rounded-2xl border border-emerald-500/45 bg-emerald-500/15 px-4 py-3 text-sm font-semibold text-emerald-800 dark:text-emerald-200">
-              <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{claimNotice}</span>
-            </div>
-          ) : null}
-
-          {errorMessage ? (
-            <div
-              role="alert"
-              className="flex items-center justify-between gap-2 rounded-2xl border border-rose-500/45 bg-rose-500/15 px-4 py-3 text-sm font-semibold text-rose-800 dark:text-rose-200"
-            >
-              <span>{errorMessage}</span>
-              <button
-                type="button"
-                aria-label="Đóng thông báo lỗi"
-                onClick={() => setErrorMessage(null)}
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-rose-500/20"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          ) : null}
+          <ArcadeNoticeBanners
+            claimNotice={claimNotice}
+            errorMessage={errorMessage}
+            onClearError={() => setErrorMessage(null)}
+          />
 
           <ArcadeGameSwitcher
             activeGame={activeGame}
@@ -835,15 +606,59 @@ export function MiniGamePage({
               guestProfile={guestProfile}
               busyAction={busyAction}
               leaderboardRefreshKey={leaderboardRefreshKey}
-              selectedWeapon={gunnyWeapon}
-              selectedAvatar={gunnyAvatar}
-              onSelectWeapon={setGunnyWeapon}
-              onSelectAvatar={setGunnyAvatar}
-              onLaunchSolo={(cfg) => void handleLaunchGunnySolo(cfg)}
-              onLaunchBoss={(cfg) => void handleLaunchGunnyBoss(cfg)}
-              onCreateOnlineRoom={(cfg) => void handleCreateGunnyOnline(cfg)}
+              selectedWeapon={gunny.gunnyWeapon}
+              selectedAvatar={gunny.gunnyAvatar}
+              onSelectWeapon={gunny.setGunnyWeapon}
+              onSelectAvatar={gunny.setGunnyAvatar}
+              onLaunchSolo={(cfg) => void gunny.handleLaunchGunnySolo(cfg)}
+              onLaunchBoss={(cfg) => void gunny.handleLaunchGunnyBoss(cfg)}
+              onCreateOnlineRoom={(cfg) =>
+                void gunny.handleCreateGunnyOnline(cfg)
+              }
               onJoinOnlineRoom={(code, wpn, av) =>
-                void handleJoinGunnyOnline(code, wpn, av)
+                void gunny.handleJoinGunnyOnline(code, wpn, av)
+              }
+            />
+          ) : activeGame === 'uno' ? (
+            <UnoHubView
+              activeTab={activeTab}
+              onTabChange={handleTabChange}
+              isAuthenticated={viewer.isAuthenticated}
+              authToken={viewer.token}
+              username={viewer.username}
+              guestProfile={guestProfile}
+              busyAction={busyAction}
+              leaderboardRefreshKey={leaderboardRefreshKey}
+              selectedAvatar={uno.unoAvatar}
+              selectedTheme={uno.unoTheme}
+              onSelectAvatar={uno.setUnoAvatar}
+              onSelectTheme={uno.setUnoTheme}
+              onLaunchSolo={(cfg) => void uno.handleLaunchUnoSolo(cfg)}
+              onCreateOnlineRoom={(cfg) => void uno.handleCreateUnoOnline(cfg)}
+              onJoinOnlineRoom={(code, av) =>
+                void uno.handleJoinUnoOnline(code, av)
+              }
+            />
+          ) : activeGame === 'kittens' ? (
+            <KittensHubView
+              activeTab={activeTab}
+              onTabChange={handleTabChange}
+              isAuthenticated={viewer.isAuthenticated}
+              authToken={viewer.token}
+              username={viewer.username}
+              guestProfile={guestProfile}
+              busyAction={busyAction}
+              leaderboardRefreshKey={leaderboardRefreshKey}
+              selectedAvatar={kittens.kittensAvatar}
+              selectedTheme={kittens.kittensTheme}
+              onSelectAvatar={kittens.setKittensAvatar}
+              onSelectTheme={kittens.setKittensTheme}
+              onLaunchSolo={(cfg) => void kittens.handleLaunchKittensSolo(cfg)}
+              onCreateOnlineRoom={(cfg) =>
+                void kittens.handleCreateKittensOnline(cfg)
+              }
+              onJoinOnlineRoom={(code, av) =>
+                void kittens.handleJoinKittensOnline(code, av)
               }
             />
           ) : (

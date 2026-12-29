@@ -31,7 +31,9 @@ function MiniGameSkeleton() {
       className="mx-auto flex min-h-[calc(100dvh-140px)] w-full max-w-[1440px] flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8"
     >
       <div className="h-16 w-full animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)]" />
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="h-44 animate-pulse rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)]" />
+        <div className="h-44 animate-pulse rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)]" />
         <div className="h-44 animate-pulse rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)]" />
         <div className="h-44 animate-pulse rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)]" />
       </div>
@@ -55,15 +57,16 @@ export const Route = createFileRoute('/mini-game')({
   },
   loaderDeps: ({ search }) => ({ game: search.game }),
   loader: async ({ deps }) => {
+    const includeMonopolyCss = !deps.game || deps.game === 'monopoly';
     if (typeof window !== 'undefined') {
-      const sheets =
-        deps.game === 'gunny'
-          ? [routesExtraCss]
-          : [routesExtraCss, minigameMonopolyCss];
+      const sheets = includeMonopolyCss
+        ? [routesExtraCss, minigameMonopolyCss]
+        : [routesExtraCss];
       await preloadRouteStylesheets(sheets);
     }
     return {
       siteUrl: getSiteUrl(),
+      includeMonopolyCss,
     };
   },
   staleTime: 5 * 60_000,
@@ -74,10 +77,11 @@ export const Route = createFileRoute('/mini-game')({
       /\/+$/,
       '',
     );
+    const includeMonopolyCss = loaderData?.includeMonopolyCss ?? true;
     const canonicalUrl = `${siteUrl}/mini-game`;
-    const title = `Mini Game Arcade - Ai Là Tỷ Phú? & Gunny II | ${SITE_NAME}`;
+    const title = `Mini Game Arcade - Ai Là Tỷ Phú?, Gunny II, UNO HD & Mèo Nổ Đại Chiến HD | ${SITE_NAME}`;
     const description =
-      'Trung tâm Mini Game trực tuyến Code & Cafe: chơi Ai Là Tỷ Phú? (Cờ Tỷ Phú Việt Nam 40 ô 3D/2.5D) và Gunny II: Huyền Thoại Gà (Bắn tọa độ phá địa hình HD, 3 Phó Bản Boss & PvP Online) cùng Bảng Xếp Hạng ELO cho cả Thành viên lẫn Khách.';
+      'Trung tâm Mini Game trực tuyến Code & Cafe: chơi Ai Là Tỷ Phú? (Cờ Tỷ Phú Việt Nam 40 ô 3D/2.5D), Gunny II: Huyền Thoại Gà (Bắn tọa độ phá địa hình HD, 3 Phó Bản Boss), UNO Studio-HD (Classic 108 lá, Party Luật Nhà & No Mercy 168 lá) và Mèo Nổ Đại Chiến HD (Exploding Kittens Classic, Imploding & Chaos Pro) cùng Bảng Xếp Hạng ELO cho cả Thành viên lẫn Khách.';
 
     return buildSeoHead({
       title,
@@ -88,6 +92,12 @@ export const Route = createFileRoute('/mini-game')({
         'Cờ Tỷ Phú Việt Nam',
         'Gunny II Huyền Thoại Gà',
         'Bắn tọa độ online',
+        'UNO Studio-HD',
+        'UNO Đại Chiến',
+        'UNO No Mercy Online',
+        'Mèo Nổ Đại Chiến HD',
+        'Exploding Kittens Online',
+        'Mèo Nổ Online',
         'Monopoly Vietnam',
         'Code & Cafe',
       ],
@@ -104,10 +114,12 @@ export const Route = createFileRoute('/mini-game')({
         height: 630,
         alt: title,
       },
-      extraLinks: [
-        { rel: 'stylesheet', href: routesExtraCss },
-        { rel: 'stylesheet', href: minigameMonopolyCss },
-      ],
+      extraLinks: includeMonopolyCss
+        ? [
+            { rel: 'stylesheet', href: routesExtraCss },
+            { rel: 'stylesheet', href: minigameMonopolyCss },
+          ]
+        : [{ rel: 'stylesheet', href: routesExtraCss }],
     });
   },
   component: MiniGameRoutePage,

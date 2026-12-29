@@ -30,10 +30,12 @@ import type { MiniGameSlug } from '@/lib/minigame/registry';
 import { cn } from '@/lib/utils';
 
 import { GunnyRulesSection } from '@/components/minigame/gunny/GunnyRulesSection';
+import { KittensRulesSection } from '@/components/minigame/kittens/KittensRulesSection';
 import {
   getGroupAccentColor,
   getRegionLabelVi,
 } from '@/components/minigame/monopoly/monopolyUiHelpers';
+import { UnoRulesSection } from '@/components/minigame/uno/UnoRulesSection';
 
 export interface RulesEncyclopediaProps {
   game?: MiniGameSlug;
@@ -268,6 +270,12 @@ export function RulesEncyclopedia({
 
   if (game === 'gunny') {
     return <GunnyRulesSection />;
+  }
+  if (game === 'uno') {
+    return <UnoRulesSection />;
+  }
+  if (game === 'kittens') {
+    return <KittensRulesSection />;
   }
 
   const activeCards =

@@ -221,7 +221,7 @@ const NotificationBell = React.memo(function NotificationBell({
         aria-haspopup="true"
         className={
           compact
-            ? `relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
+            ? `relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
                 isOpen
                   ? 'bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
                   : 'text-[var(--color-01)] hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)]'

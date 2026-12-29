@@ -1,4 +1,4 @@
-export type MiniGameSlug = 'monopoly' | 'gunny';
+export type MiniGameSlug = 'monopoly' | 'gunny' | 'uno' | 'kittens';
 
 export type MiniGameHubTab = 'lobby' | 'leaderboard' | 'rules';
 
@@ -18,7 +18,7 @@ export interface MiniGameCatalogEntry {
   liveBadgeVi: string;
   liveBadgeEn: string;
   liveBadgeJa: string;
-  accentTone: 'emerald' | 'sky';
+  accentTone: 'emerald' | 'sky' | 'rose' | 'orange';
   playerRangeVi: string;
   featureChipsVi: readonly string[];
   supportsSolo: boolean;
@@ -82,15 +82,73 @@ export const MINIGAME_CATALOG: readonly MiniGameCatalogEntry[] = [
     supportsBossRaid: true,
     supportsLeaderboard: true,
   },
+  {
+    slug: 'uno',
+    titleVi: 'UNO Đại Chiến HD',
+    titleEn: 'UNO Studio-HD',
+    titleJa: 'UNO スタジオHD',
+    subtitleVi: 'Classic 108 · Party Luật Nhà · No Mercy 168',
+    subtitleEn: 'Classic 108, Party House Rules & No Mercy 168',
+    subtitleJa: 'クラシック・パーティ・ノーマーシー168枚対戦',
+    taglineVi:
+      'Chơi UNO chuẩn Mattel 108 lá, 7 Luật Nhà Party và No Mercy 168 lá (+6/+10, Loại >=25 lá) với AI & Online.',
+    taglineEn:
+      'Play official 108-card Classic, 7-toggle Party House Rules, and 168-card No Mercy Chaos vs AI or Online.',
+    taglineJa:
+      '公式108枚クラシック、7種のハウスルール、168枚ノーマーシー(+6/+10・25枚脱落)をAIやオンラインで対戦。',
+    heroBanner: '/minigames/uno/poster_uno_studio_hd.webp',
+    trophyIcon: '/minigames/uno/emblem_uno_crown_callout.webp',
+    liveBadgeVi: 'Studio-HD',
+    liveBadgeEn: 'Studio-HD',
+    liveBadgeJa: 'Studio-HD',
+    accentTone: 'rose',
+    playerRangeVi: '2-4 người',
+    featureChipsVi: ['Classic 108 Lá', '7 Luật Nhà Party', 'No Mercy 168 Lá'],
+    supportsSolo: true,
+    supportsOnline: true,
+    supportsBossRaid: false,
+    supportsLeaderboard: true,
+  },
+  {
+    slug: 'kittens',
+    titleVi: 'Mèo Nổ Đại Chiến HD',
+    titleEn: 'Exploding Kittens Studio-HD',
+    titleJa: 'こねこ爆発スタジオHD',
+    subtitleVi: 'Classic 56 · Imploding Tự Hủy · Chaos Hỗn Chiến',
+    subtitleEn: 'Classic 56, Imploding Kittens & Streaking Chaos Pro',
+    subtitleJa: 'クラシック・自爆こねこ・カオス大乱戦',
+    taglineVi:
+      'Rút bài né Mèo Nổ, gài bom bí mật bằng Defuse, chặn bài NOPE/YUP, đánh Combo cướp bài và sinh tồn cuối cùng.',
+    taglineEn:
+      'Dodge Exploding Kittens, secretly plant Defused bombs, chain NOPE/YUP interrupts, pull steal combos, and be the last cat standing.',
+    taglineJa:
+      '爆弾こねこを回避し、Defuseで秘密の再配置、NOPE/YUP応酬やコンボ強奪で最後の生存者を目指せ。',
+    heroBanner: '/minigames/kittens/poster_kittens_studio_hd.webp',
+    trophyIcon: '/minigames/kittens/art_exploding_kitten.webp',
+    liveBadgeVi: 'Mèo Nổ HD',
+    liveBadgeEn: 'Kittens HD',
+    liveBadgeJa: 'こねこHD',
+    accentTone: 'orange',
+    playerRangeVi: '2-5 người',
+    featureChipsVi: ['3 Chế Độ Mèo Nổ', 'Chuỗi NOPE / YUP', 'Combo 2-3-5 Lá'],
+    supportsSolo: true,
+    supportsOnline: true,
+    supportsBossRaid: false,
+    supportsLeaderboard: true,
+  },
 ] as const;
 
 export const MINIGAME_BY_SLUG: Record<MiniGameSlug, MiniGameCatalogEntry> = {
   monopoly: MINIGAME_CATALOG[0],
   gunny: MINIGAME_CATALOG[1],
+  uno: MINIGAME_CATALOG[2],
+  kittens: MINIGAME_CATALOG[3],
 };
 
 export function isValidMiniGameSlug(raw: unknown): raw is MiniGameSlug {
-  return raw === 'monopoly' || raw === 'gunny';
+  return (
+    raw === 'monopoly' || raw === 'gunny' || raw === 'uno' || raw === 'kittens'
+  );
 }
 
 export function isValidMiniGameHubTab(raw: unknown): raw is MiniGameHubTab {
@@ -106,7 +164,7 @@ export interface NormalizedMiniGameSearch {
 /**
  * Normalizes `/mini-game` query parameters with strict backward compatibility:
  * - `?room=CODE` without `game` defaults to `monopoly`.
- * - `?game=gunny&room=CODE` routes straight into Gunny room join.
+ * - `?game=gunny&room=CODE`, `?game=uno&room=CODE`, and `?game=kittens&room=CODE` route straight into room join.
  * - Unknown/empty `game` values safely fall back to `monopoly`.
  */
 export function resolveMiniGameSearch(

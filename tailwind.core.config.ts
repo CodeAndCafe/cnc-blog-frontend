@@ -8,6 +8,7 @@ const config = {
     './src/routes/index.tsx',
     './src/layouts/**/*.{ts,tsx}',
     './src/templates/Header.tsx',
+    './src/templates/HeaderMoreMenu.tsx',
     './src/templates/HeaderMobileDrawer.tsx',
     './src/templates/Footer.tsx',
     './src/components/pages/HomeClient.tsx',

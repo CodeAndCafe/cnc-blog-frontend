@@ -1,0 +1,8 @@
+/* =============================================================================
+   Exploding Kittens Studio-HD - Lazy Arena Stylesheet
+   Imported exclusively inside KittensGameShell.tsx for zero hub bundle bloat.
+   ============================================================================= */
+
+@import '../components/minigame/kittens/kittens-table.css';
+@import '../components/minigame/kittens/kittens-cards.css';
+@import '../components/minigame/kittens/kittens-modals.css';

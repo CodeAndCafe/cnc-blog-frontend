@@ -3,10 +3,12 @@
 import { Link } from '@tanstack/react-router';
 import {
   Award,
+  Bomb,
   Box,
   Check,
   Crosshair,
   Edit3,
+  Flame,
   Gamepad2,
   Layers,
   LayoutGrid,
@@ -75,6 +77,96 @@ export function syncMiniGameUrlSearch(game: MiniGameSlug, tab: MiniGameHubTab) {
   } catch {
     // Ignore history API errors in restricted environments
   }
+}
+
+export function buildOfflineMonopolyPlayers(params: {
+  isAuthenticated: boolean;
+  username?: string;
+  userId?: string | null;
+  guestProfile: GuestProfile | null;
+  tokenId: TokenId;
+  botCount: number;
+  botDifficulty: 'easy' | 'medium' | 'hard';
+}) {
+  const displayName = params.isAuthenticated
+    ? params.username || 'Thành viên'
+    : params.guestProfile?.displayName || 'Khách Tỷ Phú';
+  const remaining = TOKEN_SPECS.map((t) => t.id).filter(
+    (id) => id !== params.tokenId,
+  );
+  return [
+    {
+      id: 'local-human',
+      playerType: params.isAuthenticated
+        ? ('user' as const)
+        : ('guest' as const),
+      playerId: params.isAuthenticated
+        ? params.userId
+        : (params.guestProfile?.id ?? null),
+      displayName,
+      username: params.isAuthenticated ? params.username : null,
+      tokenId: params.tokenId,
+    },
+    ...Array.from({ length: params.botCount }).map((_, idx) => ({
+      id: `bot-${idx + 1}`,
+      playerType: 'bot' as const,
+      displayName: MONOPOLY_BOT_NAMES[idx % MONOPOLY_BOT_NAMES.length],
+      tokenId: remaining[idx % remaining.length],
+      botDifficulty: params.botDifficulty,
+    })),
+  ];
+}
+
+export function resolveGunnyMyActor(
+  room: GunnyRoomSnapshot | null,
+  viewerIdentityId: string | null,
+) {
+  if (!room) return { actorId: null, player: null };
+  const actorId =
+    room.myActorId ??
+    room.players.find((p) => p.playerId && p.playerId === viewerIdentityId)
+      ?.id ??
+    room.hostActorId;
+  const player = room.players.find((p) => p.id === actorId) ?? null;
+  return { actorId, player };
+}
+
+export function ArcadeNoticeBanners({
+  claimNotice,
+  errorMessage,
+  onClearError,
+}: {
+  claimNotice: string | null;
+  errorMessage: string | null;
+  onClearError: () => void;
+}) {
+  return (
+    <>
+      {claimNotice ? (
+        <div className="flex items-center gap-2 rounded-2xl border border-emerald-500/45 bg-emerald-500/15 px-4 py-3 text-sm font-semibold text-emerald-800 dark:text-emerald-200">
+          <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{claimNotice}</span>
+        </div>
+      ) : null}
+
+      {errorMessage ? (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-2 rounded-2xl border border-rose-500/45 bg-rose-500/15 px-4 py-3 text-sm font-semibold text-rose-800 dark:text-rose-200"
+        >
+          <span>{errorMessage}</span>
+          <button
+            type="button"
+            aria-label="Đóng thông báo lỗi"
+            onClick={onClearError}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-rose-500/20"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
 }
 
 export function resolveGunnyTeamSize(
@@ -182,6 +274,70 @@ export function GunnyArenaSkeleton() {
   );
 }
 
+export function UnoArenaSkeleton() {
+  return (
+    <section
+      aria-label="Đang trải thảm bàn đấu UNO Studio-HD"
+      className="space-y-3 pb-10"
+    >
+      <div className="flex min-h-[60px] items-center justify-between gap-2 rounded-2xl border border-rose-500/35 bg-[var(--surface-card)] px-4 py-2.5 shadow-sm">
+        <div className="flex items-center gap-2">
+          <div className="h-7 w-28 animate-pulse rounded-lg bg-[var(--surface-elevated)]" />
+          <div className="h-7 w-24 animate-pulse rounded-lg bg-[var(--surface-elevated)]" />
+        </div>
+        <div className="h-11 w-24 animate-pulse rounded-xl bg-[var(--surface-elevated)]" />
+      </div>
+
+      <div className="relative min-h-[540px] w-full overflow-hidden rounded-3xl border-2 border-rose-500/40 bg-gradient-to-br from-rose-950 via-slate-950 to-amber-950 shadow-xl">
+        <div className="flex h-full min-h-[540px] w-full flex-col items-center justify-center gap-3 p-6 text-center">
+          <Flame
+            className="h-10 w-10 animate-pulse text-amber-300"
+            aria-hidden="true"
+          />
+          <p className="text-sm font-black tracking-wide text-white sm:text-base">
+            Đang trải thảm bàn đấu UNO Studio-HD...
+          </p>
+          <p className="text-xs text-rose-200/85">
+            Khởi tạo bộ bài, nhân vật Chibi và hiệu ứng âm thanh
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function KittensArenaSkeleton() {
+  return (
+    <section
+      aria-label="Đang mở bàn đấu Mèo Nổ Đại Chiến HD"
+      className="space-y-3 pb-10"
+    >
+      <div className="flex min-h-[60px] items-center justify-between gap-2 rounded-2xl border border-orange-500/35 bg-[var(--surface-card)] px-4 py-2.5 shadow-sm">
+        <div className="flex items-center gap-2">
+          <div className="h-7 w-28 animate-pulse rounded-lg bg-[var(--surface-elevated)]" />
+          <div className="h-7 w-24 animate-pulse rounded-lg bg-[var(--surface-elevated)]" />
+        </div>
+        <div className="h-11 w-24 animate-pulse rounded-xl bg-[var(--surface-elevated)]" />
+      </div>
+
+      <div className="relative min-h-[540px] w-full overflow-hidden rounded-3xl border-2 border-orange-500/40 bg-gradient-to-br from-orange-950 via-slate-950 to-red-950 shadow-xl">
+        <div className="flex h-full min-h-[540px] w-full flex-col items-center justify-center gap-3 p-6 text-center">
+          <Bomb
+            className="h-10 w-10 animate-pulse text-amber-300"
+            aria-hidden="true"
+          />
+          <p className="text-sm font-black tracking-wide text-white sm:text-base">
+            Đang mở bàn đấu Mèo Nổ Đại Chiến HD...
+          </p>
+          <p className="text-xs text-orange-200/85">
+            Trộn bộ bài bom, nạp Mèo Chibi HD và hiệu ứng âm thanh
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export interface SharedIdentityBarProps {
   activeGame: MiniGameSlug;
   isAuthenticated: boolean;
@@ -232,7 +388,8 @@ export function SharedIdentityBar({
             {username || 'Thành viên Code & Cafe'}
           </span>
           <span className="text-xs text-[var(--ink-secondary)]">
-            · Lưu ELO & Bảng Vàng vĩnh viễn trên cả Ai Là Tỷ Phú? và Gunny II
+            · Lưu ELO & Bảng Vàng vĩnh viễn trên Tỷ Phú, Gunny II, UNO HD & Mèo
+            Nổ HD
           </span>
         </div>
       ) : (
@@ -279,7 +436,7 @@ export function SharedIdentityBar({
                   {guestProfile?.displayName ?? 'Khách Tỷ Phú'}
                 </span>
                 <span className="hidden text-xs leading-5 text-[var(--ink-secondary)] md:inline">
-                  · Dùng chung mã Khách cho cả Cờ Tỷ Phú & Gunny II
+                  · Dùng chung mã Khách cho Tỷ Phú, Gunny II, UNO HD & Mèo Nổ HD
                 </span>
               </>
             )}
@@ -321,7 +478,7 @@ export function SharedIdentityBar({
           <Award className="h-4 w-4" aria-hidden="true" />
           {claimingGuest
             ? 'Đang gộp thành tích Khách...'
-            : 'Gộp thành tích Khách (Cờ Tỷ Phú & Gunny II)'}
+            : 'Gộp thành tích Khách (Tỷ Phú, Gunny, UNO & Mèo Nổ)'}
         </button>
       ) : null}
     </section>
@@ -338,11 +495,35 @@ export function ArcadeGameSwitcher({
   return (
     <section
       aria-label="Chọn trò chơi Mini Game"
-      className="grid grid-cols-1 gap-3.5 md:grid-cols-2"
+      className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
     >
       {MINIGAME_CATALOG.map((entry) => {
         const active = activeGame === entry.slug;
-        const isGunny = entry.slug === 'gunny';
+        const accentActiveCls =
+          entry.accentTone === 'sky'
+            ? 'border-sky-500 shadow-lg shadow-sky-500/15 ring-2 ring-sky-500/30'
+            : entry.accentTone === 'rose'
+              ? 'border-rose-500 shadow-lg shadow-rose-500/15 ring-2 ring-rose-500/30'
+              : entry.accentTone === 'orange'
+                ? 'border-orange-500 shadow-lg shadow-orange-500/15 ring-2 ring-orange-500/30'
+                : 'border-emerald-500 shadow-lg shadow-emerald-500/15 ring-2 ring-emerald-500/30';
+        const badgeCls =
+          entry.accentTone === 'sky'
+            ? 'bg-sky-600/90 text-white'
+            : entry.accentTone === 'rose'
+              ? 'bg-rose-600/90 text-white'
+              : entry.accentTone === 'orange'
+                ? 'bg-orange-600/90 text-white'
+                : 'bg-emerald-600/90 text-white';
+        const pillCls =
+          entry.accentTone === 'sky'
+            ? 'bg-sky-600 text-white'
+            : entry.accentTone === 'rose'
+              ? 'bg-rose-600 text-white'
+              : entry.accentTone === 'orange'
+                ? 'bg-orange-600 text-white'
+                : 'bg-emerald-600 text-white';
+
         return (
           <button
             key={entry.slug}
@@ -352,13 +533,11 @@ export function ArcadeGameSwitcher({
             className={cn(
               'group relative flex min-h-[152px] overflow-hidden rounded-3xl border-2 bg-[var(--surface-card)] text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400',
               active
-                ? isGunny
-                  ? 'border-sky-500 shadow-lg shadow-sky-500/15 ring-2 ring-sky-500/30'
-                  : 'border-emerald-500 shadow-lg shadow-emerald-500/15 ring-2 ring-emerald-500/30'
+                ? accentActiveCls
                 : 'border-[var(--border-subtle)] hover:border-amber-500/55',
             )}
           >
-            <div className="relative w-[38%] shrink-0 self-stretch overflow-hidden bg-slate-900 sm:w-[40%]">
+            <div className="relative w-[36%] shrink-0 self-stretch overflow-hidden bg-slate-900 sm:w-[38%]">
               <img
                 src={entry.heroBanner}
                 alt={entry.titleVi}
@@ -368,19 +547,17 @@ export function ArcadeGameSwitcher({
               />
               <span
                 className={cn(
-                  'absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-black shadow-sm backdrop-blur-md',
-                  isGunny
-                    ? 'bg-sky-600/90 text-white'
-                    : 'bg-emerald-600/90 text-white',
+                  'absolute left-2 top-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black shadow-sm backdrop-blur-md',
+                  badgeCls,
                 )}
               >
                 {entry.liveBadgeVi}
               </span>
             </div>
 
-            <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 p-3.5 sm:p-4">
+            <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 p-3.5">
               <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-1.5">
                   <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-muted)]">
                     <Gamepad2 className="h-3 w-3" aria-hidden="true" />
                     {entry.playerRangeVi}
@@ -388,17 +565,15 @@ export function ArcadeGameSwitcher({
                   {active ? (
                     <span
                       className={cn(
-                        'rounded-full px-2.5 py-0.5 text-[10px] font-black',
-                        isGunny
-                          ? 'bg-sky-600 text-white'
-                          : 'bg-emerald-600 text-white',
+                        'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black',
+                        pillCls,
                       )}
                     >
                       Đang chọn
                     </span>
                   ) : null}
                 </div>
-                <h2 className="truncate text-base font-black text-[var(--ink-primary)] sm:text-lg">
+                <h2 className="truncate text-base font-black text-[var(--ink-primary)]">
                   {entry.titleVi}
                 </h2>
                 <p className="line-clamp-2 text-xs leading-relaxed text-[var(--ink-secondary)]">

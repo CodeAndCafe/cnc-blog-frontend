@@ -34,6 +34,7 @@ import {
 import { useTheme } from '@/providers/theme-provider';
 import { ensureRoutesExtraStylesheetLoaded } from '@/styles/stylesheet-loader';
 import type { HeaderMobileNavItem } from '@/templates/HeaderMobileDrawer';
+import HeaderMoreMenu from '@/templates/HeaderMoreMenu';
 import { isApiError } from '@/utils/error';
 import { buildOptimizedImageUrl } from '@/utils/image-opt';
 import { resolvePostCoverUrl } from '@/utils/post-ownership';
@@ -352,7 +353,7 @@ const DeferredNotificationBell = React.memo(function DeferredNotificationBell({
         }}
         className={
           compact
-            ? 'relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--color-01)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]'
+            ? 'relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-01)] transition-colors hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]'
             : 'relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--color-01)] transition-colors hover:border-[var(--brand-accent-ink)] hover:text-[var(--brand-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)]'
         }
       >
@@ -658,6 +659,14 @@ const Header = React.memo(function Header() {
     setShowMenu(false);
   }, [pathName]);
 
+  const overflowDesktopMenuList: HeaderMobileNavItem[] = isAuthenticated
+    ? [
+        { name: t('header.newsletter'), path: '/new-post' as const },
+        { name: t('header.cvStudio'), path: '/cv-studio' as const },
+        { name: t('header.interviews'), path: '/interviews' as const },
+      ]
+    : [];
+
   const isProfileActive =
     Boolean(currentUsername) && pathName === `/${currentUsername}`;
 
@@ -677,16 +686,22 @@ const Header = React.memo(function Header() {
           {/* Center: Clean, Uniform Navigation Pills (Desktop) */}
           <nav
             aria-label="Primary navigation"
-            className="hidden min-w-0 items-center gap-1 lg:flex"
+            className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 lg:flex xl:gap-1"
           >
             {menuList.map((item) => {
               const active = isNavItemActive(item.path);
+              const collapseBelowXl =
+                item.path === '/new-post' ||
+                item.path === '/cv-studio' ||
+                item.path === '/interviews';
               return (
                 <Link
                   key={item.path}
                   to={item.path}
                   aria-current={active ? 'page' : undefined}
-                  className={`cnc-nav-pill ${active ? 'cnc-nav-pill-active' : 'cnc-nav-pill-idle'}`}
+                  className={`cnc-nav-pill ${active ? 'cnc-nav-pill-active' : 'cnc-nav-pill-idle'} ${
+                    collapseBelowXl ? 'cnc-nav-pill-xl' : ''
+                  }`}
                 >
                   {item.path === '/mini-game' && (
                     <svg
@@ -711,9 +726,14 @@ const Header = React.memo(function Header() {
                 </Link>
               );
             })}
+            <HeaderMoreMenu
+              label={t('header.more', { defaultValue: 'More' })}
+              items={overflowDesktopMenuList}
+              isNavItemActive={isNavItemActive}
+            />
           </nav>
 
-          {/* Right: Desktop Unified h-9 Rounded-Full Capsules */}
+          {/* Right: Desktop Unified h-11 Rounded-Full Capsules */}
           <div className="hidden shrink-0 items-center gap-2 lg:flex">
             {/* Utility Capsule: Chat, Notifications, Quick Mode, Theme Palette */}
             <div className="cnc-pill-cap">
@@ -730,7 +750,7 @@ const Header = React.memo(function Header() {
                         : t('header.messenger')
                     }
                     title={t('header.messenger')}
-                    className={`relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
+                    className={`relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
                       isMessengerActive
                         ? 'bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
                         : 'text-[var(--color-01)] hover:bg-[var(--surface-media-placeholder)] hover:text-[var(--brand-accent-ink)]'
@@ -785,14 +805,14 @@ const Header = React.memo(function Header() {
 
             {/* Account Capsule */}
             {isAuthenticated ? (
-              <div className="inline-flex h-9 items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] p-1 shadow-sm">
+              <div className="inline-flex h-11 items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] p-1 shadow-sm">
                 {currentUsername && (
                   <>
                     <Link
                       to="/$username"
                       params={{ username: currentUsername }}
                       aria-current={isProfileActive ? 'page' : undefined}
-                      className={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
+                      className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent-ink)] ${
                         isProfileActive
                           ? 'bg-[var(--surface-accent-soft)] text-[var(--brand-accent-ink)]'
                           : 'text-[var(--color-01)] hover:bg-[var(--surface-media-placeholder)]'
@@ -804,7 +824,7 @@ const Header = React.memo(function Header() {
                           reduxUser.fullName || currentUsername || 'U'
                         }
                       />
-                      <span className="max-w-[116px] truncate xl:max-w-[140px]">
+                      <span className="max-w-[78px] truncate xl:max-w-[112px] 2xl:max-w-[140px]">
                         @{currentUsername}
                       </span>
                     </Link>
@@ -820,7 +840,7 @@ const Header = React.memo(function Header() {
                   onClick={onLogout}
                   aria-label={t('header.logout')}
                   title={t('header.logout')}
-                  className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium text-[var(--color-05)] transition-colors hover:bg-rose-500/10 hover:text-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                  className="cnc-logout-btn"
                 >
                   <svg
                     className="h-3.5 w-3.5 shrink-0"
@@ -836,7 +856,7 @@ const Header = React.memo(function Header() {
                     <polyline points="16 17 21 12 16 7" />
                     <line x1="21" x2="9" y1="12" y2="12" />
                   </svg>
-                  <span className="hidden xl:inline" suppressHydrationWarning>
+                  <span className="cnc-logout-label" suppressHydrationWarning>
                     {t('header.logout')}
                   </span>
                 </button>
