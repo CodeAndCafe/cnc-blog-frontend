@@ -1,7 +1,0 @@
-/* =============================================================================
-   Gunny II: Huyen Thoai Ga HD - Studio Battle Stylesheet
-   Modular partials imported in strict cascade order.
-   ============================================================================= */
-
-@import '../components/minigame/gunny/gunny-cockpit.css';
-@import '../components/minigame/gunny/gunny-modals.css';

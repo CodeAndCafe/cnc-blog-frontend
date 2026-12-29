@@ -52,7 +52,6 @@ export function extractCoreLocaleSlice(
 
   return {
     common: fullLocale.common,
-    nav: fullLocale.nav,
     header: fullLocale.header,
     footer: fullLocale.footer,
     errors: fullLocale.errors,
@@ -131,13 +130,6 @@ export function extractRouteLocaleSlice(
     return {
       ...base,
       mobileApp: fullLocale.mobileApp,
-    };
-  }
-
-  if (pathname === '/mini-game' || pathname.startsWith('/mini-game/')) {
-    return {
-      ...base,
-      minigame: fullLocale.minigame,
     };
   }
 

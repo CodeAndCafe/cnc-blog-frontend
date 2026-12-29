@@ -116,11 +116,6 @@ export const Route = createFileRoute('/sitemap.xml')({
             changeFrequency: 'weekly',
             priority: 0.85,
           },
-          {
-            url: `${siteUrl}/mini-game`,
-            changeFrequency: 'weekly',
-            priority: 0.85,
-          },
         ];
 
         for (const post of posts) {

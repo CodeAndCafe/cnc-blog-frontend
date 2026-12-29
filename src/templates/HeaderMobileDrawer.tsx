@@ -24,7 +24,6 @@ export type HeaderMobileNavPath =
   | '/'
   | '/about'
   | '/app'
-  | '/mini-game'
   | '/new-post'
   | '/cv-studio'
   | '/interviews'
@@ -120,25 +119,6 @@ export default function HeaderMobileDrawer({
                     : 'text-[var(--color-01)] hover:bg-[var(--surface-media-placeholder)]'
                 }`}
               >
-                {item.path === '/mini-game' && (
-                  <svg
-                    className="h-4 w-4 text-[var(--brand-accent-ink)]"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <rect x="3" y="3" width="18" height="18" rx="3" />
-                    <circle cx="8.5" cy="8.5" r="1" fill="currentColor" />
-                    <circle cx="15.5" cy="8.5" r="1" fill="currentColor" />
-                    <circle cx="12" cy="12" r="1" fill="currentColor" />
-                    <circle cx="8.5" cy="15.5" r="1" fill="currentColor" />
-                    <circle cx="15.5" cy="15.5" r="1" fill="currentColor" />
-                  </svg>
-                )}
                 {item.path === '/cv-studio' && (
                   <Sparkles
                     className="h-4 w-4 text-[var(--brand-accent-ink)]"

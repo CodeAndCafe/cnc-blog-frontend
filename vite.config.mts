@@ -146,7 +146,6 @@ function extractCoreLocaleSlice(
 
   return {
     common: fullLocale.common,
-    nav: fullLocale.nav,
     header: fullLocale.header,
     footer: fullLocale.footer,
     errors: fullLocale.errors,
@@ -518,7 +517,6 @@ export default defineConfig({
         '/assets/**': { headers: IMMUTABLE_ASSET_HEADERS },
         '/brand/**': { headers: IMMUTABLE_ASSET_HEADERS },
         '/icons/**': { headers: IMMUTABLE_ASSET_HEADERS },
-        '/minigames/**': { headers: IMMUTABLE_ASSET_HEADERS },
         '/s.svg': { headers: IMMUTABLE_ASSET_HEADERS },
         '/icon.png': { headers: STATIC_ROOT_CACHE_HEADERS },
         '/apple-icon.png': { headers: STATIC_ROOT_CACHE_HEADERS },

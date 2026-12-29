@@ -121,7 +121,6 @@ export function getSsrLocaleSeed(
     for (const [k, v] of Object.entries(slice)) {
       if (
         k === 'common' ||
-        k === 'nav' ||
         k === 'header' ||
         k === 'footer' ||
         k === 'errors' ||

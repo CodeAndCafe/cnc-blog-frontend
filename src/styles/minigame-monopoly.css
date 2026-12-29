@@ -1,8 +1,0 @@
-/* =============================================================================
-   Ai La Ty Phu? - Collector Edition Vietnamese Monopoly Stylesheet
-   Modular partials imported in strict cascade order.
-   ============================================================================= */
-
-@import '../components/minigame/monopoly/board/monopoly-theme.css';
-@import '../components/minigame/monopoly/board/monopoly-tiles.css';
-@import '../components/minigame/monopoly/board/monopoly-overlays.css';

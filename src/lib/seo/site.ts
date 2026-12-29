@@ -137,7 +137,6 @@ export const RESERVED_USERNAMES: ReadonlySet<string> = new Set([
   'opengraph-image',
   'twitter-image',
   'messenger',
-  'mini-game',
   'runtime-env.js',
   'brand',
   'icons',
