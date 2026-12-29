@@ -29,11 +29,160 @@ export function getRuleMode(rules: GameRulesConfig): RuleMode {
   if (
     !rules.freeParkingPot &&
     !rules.doubleGoSalary &&
-    rules.turnLimit === 0
+    rules.turnLimit === 0 &&
+    !rules.incomeTaxChoice &&
+    !rules.noRentInJail &&
+    !rules.skipAuctionOnDecline &&
+    !rules.vietnamQuickWin
   ) {
     return 'official';
   }
   return 'house';
+}
+
+export type VnRulePresetId = 'official' | 'vn_classic' | 'vn_zingplay';
+
+export interface VnRulePresetSpec {
+  id: VnRulePresetId;
+  labelVi: string;
+  labelEn: string;
+  labelJa: string;
+  badgeVi: string;
+  badgeEn: string;
+  badgeJa: string;
+  descVi: string;
+  descEn: string;
+  descJa: string;
+  rules: GameRulesConfig;
+}
+
+export const VN_RULE_PRESETS: readonly VnRulePresetSpec[] = [
+  {
+    id: 'official',
+    labelVi: 'Chuẩn Xếp Hạng (100% ELO)',
+    labelEn: 'Ranked Official (100% ELO)',
+    labelJa: '公式ランク戦 (ELO 100%)',
+    badgeVi: 'x1.00',
+    badgeEn: 'x1.00',
+    badgeJa: 'x1.00',
+    descVi: 'Thuần 15 điều luật chuẩn quốc tế, 0 luật nhà.',
+    descEn: 'Pure 15 official rules with zero house rules.',
+    descJa: '公式15ルールのみ。ハウスルールなし。',
+    rules: {
+      freeParkingPot: false,
+      doubleGoSalary: false,
+      turnLimit: 0,
+      incomeTaxChoice: false,
+      noRentInJail: false,
+      skipAuctionOnDecline: false,
+      vietnamQuickWin: false,
+    },
+  },
+  {
+    id: 'vn_classic',
+    labelVi: 'Cổ Điển Việt Nam',
+    labelEn: 'Classic Vietnam',
+    labelJa: 'クラシック・ベトナム',
+    badgeVi: 'Giao Hữu',
+    badgeEn: 'Casual',
+    badgeJa: 'カジュアル',
+    descVi: 'Quỹ Đỗ Xe + Bắt Đầu x2 + Thuế 2.000K/10% + Ở Tù không thu thuê.',
+    descEn: 'Free Parking pot, 2x GO, 2,000K/10% tax choice, no rent in Jail.',
+    descJa: 'フリーパーキング積立・GO2倍・所得税選択・収監中通行料免除。',
+    rules: {
+      freeParkingPot: true,
+      doubleGoSalary: true,
+      turnLimit: 0,
+      incomeTaxChoice: true,
+      noRentInJail: true,
+      skipAuctionOnDecline: false,
+      vietnamQuickWin: false,
+    },
+  },
+  {
+    id: 'vn_zingplay',
+    labelVi: 'Thắng Nhanh ZingPlay',
+    labelEn: 'ZingPlay Quick Win',
+    labelJa: 'ZingPlay 速攻勝利',
+    badgeVi: '35 Lượt',
+    badgeEn: '35 Turns',
+    badgeJa: '35ターン',
+    descVi: 'Thắng ngay 3 Bộ Màu / 4 Nhà Ga + Bắt Đầu x2 + Giới hạn 35 lượt.',
+    descEn: 'Instant win on 3 Monopolies or 4 Stations, 2x GO, 35-turn cap.',
+    descJa: '3独占または4駅で即勝利・GO2倍・35ターン上限。',
+    rules: {
+      freeParkingPot: false,
+      doubleGoSalary: true,
+      turnLimit: 35,
+      incomeTaxChoice: false,
+      noRentInJail: false,
+      skipAuctionOnDecline: false,
+      vietnamQuickWin: true,
+    },
+  },
+] as const;
+
+export type BooleanRuleKey =
+  | 'freeParkingPot'
+  | 'doubleGoSalary'
+  | 'incomeTaxChoice'
+  | 'noRentInJail'
+  | 'skipAuctionOnDecline'
+  | 'vietnamQuickWin';
+
+export interface RuleToggleSpec {
+  key: BooleanRuleKey;
+  titleVi: string;
+  descVi: string;
+}
+
+export const VN_RULE_TOGGLE_SPECS: readonly RuleToggleSpec[] = [
+  {
+    key: 'freeParkingPot',
+    titleVi: 'Quỹ Đỗ Xe Miễn Phí',
+    descVi: 'Tiền thuế & phạt dồn vào ô 20 cho người dừng trúng',
+  },
+  {
+    key: 'doubleGoSalary',
+    titleVi: 'Dừng Đúng Bắt Đầu x2 (4.000K)',
+    descVi: 'Thưởng gấp đôi lương khi dừng chính xác ô 00',
+  },
+  {
+    key: 'incomeTaxChoice',
+    titleVi: 'Thuế Thu Nhập 2.000K hoặc 10%',
+    descVi: 'Ô 04 cho phép chọn nộp 2.000K cố định hoặc 10% tổng tài sản',
+  },
+  {
+    key: 'noRentInJail',
+    titleVi: 'Ở Tù không thu tiền thuê đất',
+    descVi: 'Chủ đất đang ở trong Tù sẽ không thu tiền thuê khi đối thủ dừng vào',
+  },
+  {
+    key: 'skipAuctionOnDecline',
+    titleVi: 'Bỏ qua đấu giá khi không mua đất',
+    descVi: 'Từ chối mua ô đất vô chủ sẽ kết thúc pha mua, không mở đấu giá',
+  },
+  {
+    key: 'vietnamQuickWin',
+    titleVi: 'Thắng Nhanh 3 Bộ Màu / 4 Nhà Ga',
+    descVi: 'Thắng ngay khi đủ 3 nhóm màu độc quyền hoặc sở hữu cả 4 Nhà Ga',
+  },
+] as const;
+
+export function matchesRulePreset(
+  rules: GameRulesConfig,
+  preset: VnRulePresetSpec,
+): boolean {
+  const p = preset.rules;
+  return (
+    Boolean(rules.freeParkingPot) === Boolean(p.freeParkingPot) &&
+    Boolean(rules.doubleGoSalary) === Boolean(p.doubleGoSalary) &&
+    Boolean(rules.incomeTaxChoice) === Boolean(p.incomeTaxChoice) &&
+    Boolean(rules.noRentInJail) === Boolean(p.noRentInJail) &&
+    Boolean(rules.skipAuctionOnDecline) === Boolean(p.skipAuctionOnDecline) &&
+    Boolean(rules.vietnamQuickWin) === Boolean(p.vietnamQuickWin) &&
+    rules.turnLimit === p.turnLimit
+  );
 }
 
 export function getTileBuildingLevel(prop: PropertyState | undefined): number {
@@ -103,6 +252,19 @@ export function countPlayerMonopolies(
   let count = 0;
   for (const group of COLOR_GROUP_ORDER) {
     if (hasMonopoly(state, playerId, group)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export function countPlayerRailroads(
+  state: MonopolyGameState,
+  playerId: string,
+): number {
+  let count = 0;
+  for (const rrIdx of MONOPOLY_CONSTANTS.RAILROAD_TILES) {
+    if (state.properties[rrIdx]?.ownerId === playerId) {
       count += 1;
     }
   }
@@ -458,6 +620,9 @@ export function calculateRent(
 
   const owner = getPlayerById(state, prop.ownerId);
   if (!owner || owner.bankrupt) {
+    return 0;
+  }
+  if (state.rules.noRentInJail && owner.inJail) {
     return 0;
   }
 

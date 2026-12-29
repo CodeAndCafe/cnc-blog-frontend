@@ -1,3 +1,5 @@
+@import './monopoly-card-fx.css';
+
 /* 6. Upright 3D Pedestal Tokens, Unified VFX Canvas, TokenAvatar & Floating FX */
 .mg-token-layer {
   position: absolute;
@@ -231,7 +233,8 @@
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
   white-space: nowrap;
   will-change: transform, opacity;
-  animation: mg-fx-float 1.75s cubic-bezier(0.18, 0.9, 0.28, 1) forwards;
+  animation: mg-fx-float var(--mg-fx-pop-dur, 2.2s)
+    cubic-bezier(0.18, 0.9, 0.28, 1) forwards;
 }
 
 .mg-fx-pop-main {
@@ -329,12 +332,25 @@
   width: 100%;
   min-height: 440px;
   transform-style: preserve-3d;
-  transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform var(--mg-card-flip-dur, 580ms)
+    cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
 
 .mg-card-3d--flipped {
   transform: rotateY(180deg);
+}
+
+.mg-card-3d--flipped .mg-card-face--back {
+  pointer-events: none;
+}
+
+.mg-card-3d:not(.mg-card-3d--flipped) .mg-card-face--front {
+  pointer-events: none;
+}
+
+.mg-card-3d--flipped .mg-card-face--front {
+  pointer-events: auto;
 }
 
 .mg-card-face {
@@ -434,14 +450,16 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 .mg-card-deck-tag {
-  padding: 4px 12px;
+  padding: 4px 10px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 900;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  flex-shrink: 0;
   color: #fef3c7;
   background: linear-gradient(135deg, #b91c1c, #7f1d1d);
   border: 1px solid var(--mg-gold-bright);
@@ -452,8 +470,10 @@
 .mg-card-code-seal {
   font-size: 11px;
   font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
   color: #78350f;
-  padding: 3px 8px;
+  padding: 3px 7px;
   border-radius: 6px;
   background: rgba(212, 175, 55, 0.22);
 }

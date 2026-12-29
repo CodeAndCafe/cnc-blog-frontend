@@ -7,13 +7,17 @@ import React, {
 } from 'react';
 
 import { TOKEN_BY_ID } from '@/lib/minigame/monopoly/boardData';
-import type { PlayerState } from '@/lib/minigame/monopoly/types';
+import { playMonopolySfx } from '@/lib/minigame/monopoly/soundFx';
+import type { GameSpeed, PlayerState } from '@/lib/minigame/monopoly/types';
 
 import {
   BOARD_MEDIA,
   buildPerimeterPathTiles,
+  getGameSpeedMultiplier,
   getPlayerAccentColor,
   getTokenBoardCoord,
+  getTokenFinalLandingPauseMs,
+  getTokenHopStepMs,
 } from './boardGeometry';
 import { TokenVectorFallback } from './TokenAvatar';
 
@@ -21,6 +25,7 @@ export interface BoardTokenLayerProps {
   players: PlayerState[];
   activePlayerId?: string | null;
   localPlayerId?: string | null;
+  gameSpeed?: GameSpeed;
   reducedMotion?: boolean;
 }
 
@@ -31,6 +36,8 @@ interface HopStep {
   toY: number;
   durationMs: number;
   isJailArc: boolean;
+  stepIndex: number;
+  isFinal: boolean;
 }
 
 interface TokenMotionState {
@@ -48,7 +55,13 @@ const useIsomorphicLayoutEffect =
   typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 export const BoardTokenLayer: React.FC<BoardTokenLayerProps> = React.memo(
-  ({ players, activePlayerId, localPlayerId, reducedMotion = false }) => {
+  ({
+    players,
+    activePlayerId,
+    localPlayerId,
+    gameSpeed = 'normal',
+    reducedMotion = false,
+  }) => {
     const [failedImages, setFailedImages] = useState<Record<string, boolean>>(
       {},
     );
@@ -244,23 +257,25 @@ export const BoardTokenLayer: React.FC<BoardTokenLayerProps> = React.memo(
           let cursorX = existing.currentX;
           let cursorY = existing.currentY;
 
+          const speedMult = getGameSpeedMultiplier(gameSpeed);
           if (pathTiles.length === 0) {
             queue.push({
               fromX: cursorX,
               fromY: cursorY,
               toX: dest.x,
               toY: dest.y,
-              durationMs: 170,
+              durationMs: Math.round(190 * speedMult),
               isJailArc: false,
+              stepIndex: 0,
+              isFinal: true,
             });
           } else {
-            const stepDur = isJailJump
-              ? 340
-              : pathTiles.length > 10
-                ? 76
-                : pathTiles.length > 6
-                  ? 96
-                  : 118;
+            const stepDur = getTokenHopStepMs(
+              pathTiles.length,
+              isJailJump,
+              gameSpeed,
+            );
+            const finalLandingBonus = getTokenFinalLandingPauseMs(gameSpeed);
             pathTiles.forEach((tileIdx, stepIdx) => {
               const isFinal = stepIdx === pathTiles.length - 1;
               const waypoint = isFinal
@@ -271,8 +286,10 @@ export const BoardTokenLayer: React.FC<BoardTokenLayerProps> = React.memo(
                 fromY: cursorY,
                 toX: waypoint.x,
                 toY: waypoint.y,
-                durationMs: isFinal ? stepDur + 36 : stepDur,
+                durationMs: isFinal ? stepDur + finalLandingBonus : stepDur,
                 isJailArc: isJailJump,
+                stepIndex: stepIdx,
+                isFinal,
               });
               cursorX = waypoint.x;
               cursorY = waypoint.y;
@@ -292,8 +309,10 @@ export const BoardTokenLayer: React.FC<BoardTokenLayerProps> = React.memo(
               fromY: existing.currentY,
               toX: dest.x,
               toY: dest.y,
-              durationMs: 155,
+              durationMs: Math.round(170 * getGameSpeedMultiplier(gameSpeed)),
               isJailArc: false,
+              stepIndex: -1,
+              isFinal: true,
             },
           ];
           existing.stepElapsedMs = 0;
@@ -346,9 +365,9 @@ export const BoardTokenLayer: React.FC<BoardTokenLayerProps> = React.memo(
             const x = step.fromX + (step.toX - step.fromX) * easeT;
             const y = step.fromY + (step.toY - step.fromY) * easeT;
 
-            // Parabolic lift + tactile squash-and-stretch
+            // Generous parabolic lift + tactile squash-and-stretch
             const hopArc = Math.sin(rawT * Math.PI);
-            const maxLift = step.isJailArc ? 34 : 20;
+            const maxLift = step.isJailArc ? 38 : 26;
             const liftPx = hopArc * maxLift;
 
             let scaleX = 1;
@@ -389,17 +408,30 @@ export const BoardTokenLayer: React.FC<BoardTokenLayerProps> = React.memo(
             }
 
             if (rawT >= 1) {
+              if (step.stepIndex >= 0 && !step.isJailArc) {
+                playMonopolySfx('token_step', { stepIndex: step.stepIndex });
+              }
               st.queue.shift();
               st.stepElapsedMs = 0;
               if (st.queue.length === 0) {
-                st.settleUntil = now + 220;
-                st.sparkleUntil = now + 460;
+                const settleDur = Math.round(
+                  260 * getGameSpeedMultiplier(gameSpeed),
+                );
+                st.settleUntil = now + settleDur;
+                st.sparkleUntil =
+                  now + Math.round(520 * getGameSpeedMultiplier(gameSpeed));
               }
             }
           } else if (st.settleUntil > now) {
             // Elastic spring rebound after final tile touchdown
             anyActive = true;
-            const prog = 1 - (st.settleUntil - now) / 220;
+            const settleDur = Math.round(
+              260 * getGameSpeedMultiplier(gameSpeed),
+            );
+            const prog = Math.max(
+              0,
+              Math.min(1, 1 - (st.settleUntil - now) / settleDur),
+            );
             const decay = Math.exp(-5.5 * prog);
             const osc = Math.cos(prog * Math.PI * 2.2) * decay;
             const sx = 1 + 0.15 * osc;
@@ -478,7 +510,7 @@ export const BoardTokenLayer: React.FC<BoardTokenLayerProps> = React.memo(
           rafIdRef.current = null;
         }
       };
-    }, [livePlayers, targetCoords, reducedMotion]);
+    }, [gameSpeed, livePlayers, targetCoords, reducedMotion]);
 
     return (
       <div

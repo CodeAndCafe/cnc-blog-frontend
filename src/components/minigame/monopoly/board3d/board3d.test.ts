@@ -266,4 +266,180 @@ describe('Monopoly WebGL2 3D Engine', () => {
       );
     }
   });
+
+  it('scales 3D dice tumble settle time across fast, normal (~1200ms), and relaxed speeds', () => {
+    const measureSettleSec = (gameSpeed: 'fast' | 'normal' | 'relaxed') => {
+      const sim = new Board3DSimulation();
+      const vfx = new Board3DVfxController(false);
+      const baseSnap = makeSnapshot({ gameSpeed });
+      sim.syncState(baseSnap);
+
+      const rollSnap: Board3DSyncSnapshot = {
+        ...baseSnap,
+        diceOverride: [2, 5],
+        diceRollNonce: 1,
+        isRollingDice: true,
+        gameSpeed,
+      };
+      sim.syncState(rollSnap);
+
+      const dt = 1 / 60;
+      for (let f = 1; f <= 200; f += 1) {
+        sim.step(dt, rollSnap, vfx);
+        vfx.step(dt, false, false);
+        if (sim.dice[0].settled && sim.dice[1].settled) {
+          return f * dt;
+        }
+      }
+      return 200 * dt;
+    };
+
+    const fastSec = measureSettleSec('fast');
+    const normalSec = measureSettleSec('normal');
+    const relaxedSec = measureSettleSec('relaxed');
+
+    assert.ok(
+      normalSec >= 1.15 && normalSec <= 1.55,
+      `expected 3D normal settle ~1.20s, got ${normalSec.toFixed(2)}s`,
+    );
+    assert.ok(
+      fastSec < normalSec,
+      `expected fast (${fastSec.toFixed(2)}s) < normal (${normalSec.toFixed(2)}s)`,
+    );
+    assert.ok(
+      relaxedSec > normalSec,
+      `expected relaxed (${relaxedSec.toFixed(2)}s) > normal (${normalSec.toFixed(2)}s)`,
+    );
+  });
+
+  it('drives 3D card spotlight beacon, Follow-Cam cue, positive/negative mood bursts, rent_waived & VN quick win', () => {
+    const vfx = new Board3DVfxController(false);
+    const snap = makeSnapshot();
+    vfx.syncStateAndEvents(snap.gameState, snap.recentEvents, false, 'normal');
+
+    // Stage 1: Controlled spotlight defers premature card_drawn FX during card_reveal
+    const deferredVfx = new Board3DVfxController(false);
+    const cardRevealState = {
+      ...snap.gameState,
+      phase: 'card_reveal' as const,
+    };
+    deferredVfx.syncStateAndEvents(
+      cardRevealState,
+      snap.recentEvents,
+      false,
+      'normal',
+      true,
+    );
+    deferredVfx.syncStateAndEvents(
+      cardRevealState,
+      [
+        ...snap.recentEvents,
+        {
+          seq: snap.gameState.nextEventSeq + 1,
+          type: 'card_drawn',
+          actorId: 'p1',
+          tileIndex: 7,
+          cardId: 'CH01',
+          messageVi: 'Rút Cơ Hội',
+          messageEn: 'Drew Chance',
+          timestamp: new Date().toISOString(),
+        },
+      ],
+      false,
+      'normal',
+      true,
+    );
+    assert.equal(deferredVfx.flyingCard.active, false);
+    assert.equal(deferredVfx.activeParticleCount, 0);
+
+    // Stage 2: Glow spotlight over Chance tile 7 + physical Chance deck
+    vfx.syncCardSpotlight(
+      { deck: 'chance', tileIndex: 7, stage: 'glow' },
+      snap.gameState,
+      false,
+    );
+    assert.ok(
+      vfx.pendingCameraCue !== null,
+      'spotlight glow should cue smooth Follow-Cam glide',
+    );
+    vfx.step(0.05, false, false);
+    assert.ok(vfx.activeParticleCount > 15);
+    assert.ok(vfx.rings.some((r) => r.active));
+
+    // Stage 2: Reveal mood explosion (positive & negative)
+    vfx.syncCardSpotlight(
+      { deck: 'chance', tileIndex: 7, stage: 'reveal', sentiment: 'positive' },
+      snap.gameState,
+      false,
+    );
+    vfx.step(0.05, false, false);
+    assert.ok(vfx.activeParticleCount > 35);
+
+    vfx.syncCardSpotlight(
+      {
+        deck: 'community_chest',
+        tileIndex: 17,
+        stage: 'reveal',
+        sentiment: 'negative',
+      },
+      snap.gameState,
+      false,
+    );
+    vfx.step(0.05, false, false);
+    assert.ok(vfx.rings.some((r) => r.active && r.r > 0.9));
+
+    // Clear spotlight cleanly
+    vfx.syncCardSpotlight(null, snap.gameState, false);
+    assert.equal(vfx.activeSpotlight, null);
+
+    // VN rules: rent_waived emerald shield callout + vietnam_quick_win fireworks
+    const nextSeq = snap.gameState.nextEventSeq + 10;
+    vfx.syncStateAndEvents(
+      snap.gameState,
+      [
+        ...snap.recentEvents,
+        {
+          seq: nextSeq,
+          type: 'rent_waived',
+          actorId: 'p1',
+          tileIndex: 3,
+          messageVi: 'Miễn thuê',
+          messageEn: 'Rent waived',
+          timestamp: new Date().toISOString(),
+        },
+      ],
+      false,
+      'normal',
+    );
+    assert.equal(vfx.activeCallout?.variant, 'shield');
+    assert.equal(vfx.activeCallout?.subText, 'CHỦ ĐANG Ở TÙ · MIỄN THUÊ!');
+    assert.ok((vfx.activeCallout?.life ?? 0) >= 2.2);
+
+    vfx.syncStateAndEvents(
+      snap.gameState,
+      [
+        ...snap.recentEvents,
+        {
+          seq: nextSeq,
+          type: 'rent_waived',
+          actorId: 'p1',
+          tileIndex: 3,
+          messageVi: 'Miễn thuê',
+          messageEn: 'Rent waived',
+          timestamp: new Date().toISOString(),
+        },
+        {
+          seq: nextSeq + 1,
+          type: 'vietnam_quick_win',
+          actorId: 'p1',
+          messageVi: 'Thắng nhanh VN',
+          messageEn: 'Vietnam quick win',
+          timestamp: new Date().toISOString(),
+        },
+      ],
+      false,
+      'normal',
+    );
+    assert.equal(vfx.activeCallout?.text, 'THẮNG NHANH VN!');
+  });
 });

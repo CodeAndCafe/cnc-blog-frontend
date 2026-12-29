@@ -9,18 +9,27 @@ import {
   mat4Perspective,
   projectWorldToScreen,
 } from '@/lib/about/math3d';
-import type { PlayerState } from '@/lib/minigame/monopoly/types';
+import { playMonopolySfx } from '@/lib/minigame/monopoly/soundFx';
+import type { GameSpeed, PlayerState } from '@/lib/minigame/monopoly/types';
 
 import {
   type Board3DSyncSnapshot,
   type PickResult,
   boardPctToWorldXZ,
   buildHopTilePath3D,
+  CHANCE_DECK_POS,
+  CHEST_DECK_POS,
   computePlayerWorldCoords,
+  getTileWorldRect,
   pickBoardXZ,
 } from './board3dTypes';
 import type { Board3DVfxController } from './webglBoardParticles';
-import { getTokenBoardCoord } from '../board/boardGeometry';
+import {
+  getGameSpeedMultiplier,
+  getTokenBoardCoord,
+  getTokenFinalLandingPauseMs,
+  getTokenHopStepMs,
+} from '../board/boardGeometry';
 
 /* ============================================================================
  * Camera Constants & Orbit / Smart Auto Follow-Cam Controller
@@ -62,6 +71,8 @@ interface HopWaypoint {
   toX: number;
   toZ: number;
   durationSec: number;
+  isJailArc: boolean;
+  stepIndex: number;
 }
 
 export interface Token3DState {
@@ -179,6 +190,7 @@ export class Board3DSimulation {
   private lastRollNonce = -1;
   private lastDicePair: [number, number] = [3, 5];
   private diceRollTimer = 0;
+  private diceSpeedMult = 1.0;
   private diceLandingFired = true;
 
   // Corner-following hopping tokens
@@ -234,8 +246,15 @@ export class Board3DSimulation {
     this.cameraCueTimer = 0;
   }
 
-  private launchDiceRoll(d0: number, d1: number, reducedMotion: boolean): void {
+  private launchDiceRoll(
+    d0: number,
+    d1: number,
+    reducedMotion: boolean,
+    gameSpeed?: GameSpeed,
+  ): void {
     const vals: [number, number] = [clampDieValue(d0), clampDieValue(d1)];
+    const mult = getGameSpeedMultiplier(gameSpeed);
+    this.diceSpeedMult = mult;
     if (reducedMotion) {
       for (let i = 0; i < 2; i += 1) {
         const die = this.dice[i];
@@ -264,22 +283,23 @@ export class Board3DSimulation {
       const f = faceTargetAngles(vals[i]);
       const dir = i === 0 ? -1 : 1;
       die.value = vals[i];
-      die.x = dir * (0.92 + Math.random() * 0.28) * startSide;
-      die.y = 2.15 + i * 0.34;
-      die.z = (i === 0 ? 0.85 : -0.72) + (Math.random() - 0.5) * 0.3;
-      die.vx = -die.x * (1.25 + Math.random() * 0.35);
-      die.vy = 1.6 + Math.random() * 1.1;
-      die.vz = -die.z * (1.2 + Math.random() * 0.4);
-      die.vrx = (11 + Math.random() * 6) * (i === 0 ? 1 : -1);
-      die.vry = (9 + Math.random() * 7) * (i === 0 ? -1 : 1);
-      die.vrz = (10 + Math.random() * 5) * (i === 0 ? 1 : -1);
+      die.x = dir * (0.92 + Math.random() * 0.24) * startSide;
+      die.y = 2.05 + i * 0.24;
+      die.z = (i === 0 ? 0.82 : -0.7) + (Math.random() - 0.5) * 0.26;
+      die.vx = -die.x * (1.16 + Math.random() * 0.28);
+      die.vy = 1.35 + Math.random() * 0.52;
+      die.vz = -die.z * (1.12 + Math.random() * 0.3);
+      die.vrx = (10.5 + Math.random() * 5.0) * (i === 0 ? 1 : -1);
+      die.vry = (8.8 + Math.random() * 5.6) * (i === 0 ? -1 : 1);
+      die.vrz = (9.6 + Math.random() * 4.6) * (i === 0 ? 1 : -1);
       die.targetRx = f.rx;
       die.targetRy = (i === 0 ? 0.28 : -0.36) + (Math.random() - 0.5) * 0.55;
       die.targetRz = f.rz;
       die.bounces = 0;
       die.settled = false;
     }
-    this.diceRollTimer = 0.96;
+    // Weighty readable ~1,200ms settle at normal, scaled by gameSpeed multiplier
+    this.diceRollTimer = 1.16 * mult;
     this.diceLandingFired = false;
   }
 
@@ -289,8 +309,10 @@ export class Board3DSimulation {
       isRollingDice,
       diceOverride,
       diceRollNonce,
+      gameSpeed,
       reducedMotion,
     } = snapshot;
+    this.diceSpeedMult = getGameSpeedMultiplier(gameSpeed);
 
     // 1. Sync dice roll triggers (local button, bot roll, or SSE remote roll nonce)
     const rawDice: [number, number] = diceOverride ??
@@ -307,12 +329,12 @@ export class Board3DSimulation {
 
     if (this.lastRollNonce === -1) {
       // First sync: snap neatly without spurious tumble on mount
-      this.launchDiceRoll(d0, d1, true);
+      this.launchDiceRoll(d0, d1, true, gameSpeed);
     } else if (
       (nonceTriggered || rollingStarted || valueChanged) &&
-      this.diceRollTimer <= 0.42
+      this.diceRollTimer <= 0.42 * this.diceSpeedMult
     ) {
-      this.launchDiceRoll(d0, d1, reducedMotion);
+      this.launchDiceRoll(d0, d1, reducedMotion, gameSpeed);
     } else {
       // Smoothly update target faces mid-air when authoritative dice arrive
       this.dice[0].value = d0;
@@ -330,12 +352,13 @@ export class Board3DSimulation {
     this.lastDicePair = [d0, d1];
 
     // 2. Sync player tokens & build perimeter-following hop queues
-    this.syncTokens(gameState.players, reducedMotion);
+    this.syncTokens(gameState.players, reducedMotion, gameSpeed);
   }
 
   private syncTokens(
     players: readonly PlayerState[],
     reducedMotion: boolean,
+    gameSpeed?: GameSpeed,
   ): void {
     const live = players.filter((p) => !p.bankrupt);
     const liveIds = new Set(live.map((p) => p.id));
@@ -385,6 +408,7 @@ export class Board3DSimulation {
       }
 
       if (tileChanged || jailChanged) {
+        const isJailJump = player.inJail && player.position === 10;
         const path = buildHopTilePath3D(
           existing.lastTile,
           player.position,
@@ -393,6 +417,7 @@ export class Board3DSimulation {
         const queue: HopWaypoint[] = [];
         let cx = existing.x;
         let cz = existing.z;
+        const speedMult = getGameSpeedMultiplier(gameSpeed);
 
         if (path.length === 0) {
           queue.push({
@@ -400,10 +425,14 @@ export class Board3DSimulation {
             fromZ: cz,
             toX: dest[0],
             toZ: dest[1],
-            durationSec: 0.18,
+            durationSec: 0.19 * speedMult,
+            isJailArc: false,
+            stepIndex: 0,
           });
         } else {
-          const stepDur = path.length > 8 ? 0.095 : 0.125;
+          const stepDur =
+            getTokenHopStepMs(path.length, isJailJump, gameSpeed) / 1000;
+          const finalBonusSec = getTokenFinalLandingPauseMs(gameSpeed) / 1000;
           path.forEach((tileIdx, idx) => {
             const isFinal = idx === path.length - 1;
             const wp = isFinal
@@ -417,7 +446,9 @@ export class Board3DSimulation {
               fromZ: cz,
               toX: wp[0],
               toZ: wp[1],
-              durationSec: isFinal ? stepDur + 0.035 : stepDur,
+              durationSec: isFinal ? stepDur + finalBonusSec : stepDur,
+              isJailArc: isJailJump,
+              stepIndex: idx,
             });
             cx = wp[0];
             cz = wp[1];
@@ -435,7 +466,9 @@ export class Board3DSimulation {
             fromZ: existing.z,
             toX: dest[0],
             toZ: dest[1],
-            durationSec: 0.16,
+            durationSec: 0.17 * getGameSpeedMultiplier(gameSpeed),
+            isJailArc: false,
+            stepIndex: -1,
           },
         ];
         existing.stepElapsed = 0;
@@ -489,6 +522,20 @@ export class Board3DSimulation {
         this.targetFocusX = 0;
         this.targetFocusZ = DEFAULT_FOCUS_Z * 0.5;
         this.targetDistance = DEFAULT_CAM_DIST - 2.4;
+      } else if (
+        snapshot.cardSpotlight &&
+        (snapshot.cardSpotlight.stage === 'glow' ||
+          snapshot.cardSpotlight.stage === 'roulette')
+      ) {
+        const spotRect = getTileWorldRect(snapshot.cardSpotlight.tileIndex);
+        const deckPos =
+          snapshot.cardSpotlight.deck === 'chance'
+            ? CHANCE_DECK_POS
+            : CHEST_DECK_POS;
+        this.targetFocusX = (spotRect.centerX * 0.45 + deckPos[0] * 0.55) * 0.5;
+        this.targetFocusZ =
+          DEFAULT_FOCUS_Z + (spotRect.centerZ * 0.45 + deckPos[2] * 0.55) * 0.5;
+        this.targetDistance = DEFAULT_CAM_DIST - 2.0;
       } else if (this.cameraCueTimer > 0) {
         this.targetFocusX = this.cameraCueTarget[0] * 0.65;
         this.targetFocusZ = DEFAULT_FOCUS_Z + this.cameraCueTarget[1] * 0.65;
@@ -555,6 +602,8 @@ export class Board3DSimulation {
 
     const floorY = DIE_HALF_SIZE + 0.005;
     const maxR = 1.15;
+    const mult = this.diceSpeedMult;
+    const physDt = dt / mult;
     let active = false;
 
     if (this.diceRollTimer > 0) {
@@ -567,26 +616,26 @@ export class Board3DSimulation {
       if (d.settled) continue;
       active = true;
 
-      // Gravity & vertical floor rebound
-      d.vy -= 24.5 * dt;
-      d.x += d.vx * dt;
-      d.y += d.vy * dt;
-      d.z += d.vz * dt;
+      // Gravity & vertical floor rebound (scaled cleanly by gameSpeed)
+      d.vy -= 23.0 * physDt;
+      d.x += d.vx * physDt;
+      d.y += d.vy * physDt;
+      d.z += d.vz * physDt;
 
       if (d.y <= floorY) {
         d.y = floorY;
-        if (Math.abs(d.vy) > 1.25 && d.bounces < 3) {
-          d.vy = -d.vy * 0.45;
-          d.vx *= 0.68;
-          d.vz *= 0.68;
-          d.vrx *= 0.62;
-          d.vry *= 0.62;
-          d.vrz *= 0.62;
+        if (Math.abs(d.vy) > 1.2 && d.bounces < 3) {
+          d.vy = -d.vy * 0.44;
+          d.vx *= 0.66;
+          d.vz *= 0.66;
+          d.vrx *= 0.58;
+          d.vry *= 0.58;
+          d.vrz *= 0.58;
           d.bounces += 1;
         } else {
           d.vy = 0;
-          d.vx *= Math.exp(-9.5 * dt);
-          d.vz *= Math.exp(-9.5 * dt);
+          d.vx *= Math.exp(-10.5 * physDt);
+          d.vz *= Math.exp(-10.5 * physDt);
         }
       }
 
@@ -605,12 +654,12 @@ export class Board3DSimulation {
       }
 
       // Spin in mid-air or spring deterministically onto the exact rolled face
-      if (this.diceRollTimer > 0.34 || d.y > floorY + 0.06) {
-        d.rx += d.vrx * dt;
-        d.ry += d.vry * dt;
-        d.rz += d.vrz * dt;
+      if (this.diceRollTimer > 0.42 * mult || d.y > floorY + 0.08) {
+        d.rx += d.vrx * physDt;
+        d.ry += d.vry * physDt;
+        d.rz += d.vrz * physDt;
       } else {
-        const s = 1 - Math.exp(-15.0 * dt);
+        const s = 1 - Math.exp(-15.5 * physDt);
         const nrX = nearestAngle(d.rx, d.targetRx);
         const nrY = nearestAngle(d.ry, d.targetRy);
         const nrZ = nearestAngle(d.rz, d.targetRz);
@@ -620,9 +669,9 @@ export class Board3DSimulation {
 
         if (
           this.diceRollTimer <= 0 &&
-          Math.abs(nrX - d.rx) < 0.01 &&
-          Math.abs(nrZ - d.rz) < 0.01 &&
-          Math.hypot(d.vx, d.vz) < 0.08
+          Math.abs(nrX - d.rx) < 0.018 &&
+          Math.abs(nrZ - d.rz) < 0.018 &&
+          Math.hypot(d.vx, d.vz) < 0.12
         ) {
           d.rx = d.targetRx;
           d.ry = d.targetRy;
@@ -685,11 +734,14 @@ export class Board3DSimulation {
         tok.x = step.fromX + (step.toX - step.fromX) * easeT;
         tok.z = step.fromZ + (step.toZ - step.fromZ) * easeT;
         const arc = Math.sin(rawT * Math.PI);
-        tok.y = arc * 0.62;
-        tok.scaleXZ = 1 - arc * 0.08;
-        tok.scaleY = 1 + arc * 0.16;
+        tok.y = arc * (step.isJailArc ? 1.18 : 0.74);
+        tok.scaleXZ = 1 - arc * 0.09;
+        tok.scaleY = 1 + arc * 0.18;
 
         if (rawT >= 1) {
+          if (step.stepIndex >= 0 && !step.isJailArc) {
+            playMonopolySfx('token_step', { stepIndex: step.stepIndex });
+          }
           tok.queue.shift();
           tok.stepElapsed = 0;
           tok.y = 0;

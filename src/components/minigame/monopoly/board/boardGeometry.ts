@@ -1,12 +1,56 @@
 import { TOKEN_BY_ID } from '@/lib/minigame/monopoly/boardData';
 import type {
   BoardTileSpec,
+  CardDeckType,
+  CardSentiment,
+  GameSpeed,
   PlayerState,
   RegionKey,
   TokenId,
 } from '@/lib/minigame/monopoly/types';
 
 export type CameraMode = '3d' | '2.5d' | '2d';
+
+export interface BoardCardSpotlight {
+  deck: CardDeckType;
+  tileIndex: number;
+  stage: 'glow' | 'roulette' | 'reveal';
+  sentiment?: CardSentiment;
+}
+
+export const GAME_SPEED_MULTIPLIER: Record<GameSpeed, number> = {
+  relaxed: 1.35,
+  normal: 1.0,
+  fast: 0.62,
+};
+
+export function getGameSpeedMultiplier(speed?: GameSpeed): number {
+  if (!speed) return 1.0;
+  return GAME_SPEED_MULTIPLIER[speed] ?? 1.0;
+}
+
+export function getTokenHopStepMs(
+  totalSteps: number,
+  isJailJump: boolean,
+  gameSpeed?: GameSpeed,
+): number {
+  const mult = getGameSpeedMultiplier(gameSpeed);
+  if (isJailJump) {
+    return Math.round(420 * mult);
+  }
+  const baseMs = totalSteps > 10 ? 115 : totalSteps > 6 ? 140 : 160;
+  return Math.round(baseMs * mult);
+}
+
+export function getTokenFinalLandingPauseMs(gameSpeed?: GameSpeed): number {
+  return Math.round(55 * getGameSpeedMultiplier(gameSpeed));
+}
+
+/** Exact board-percentage centers of the physical 5-layer Chance & Chest decks. */
+export const DECK_BOARD_PCT: Record<CardDeckType, { x: number; y: number }> = {
+  chance: { x: 22.8, y: 33.8 },
+  community_chest: { x: 77.2, y: 78.4 },
+};
 
 export type TileEdge = 'bottom' | 'left' | 'top' | 'right' | 'corner';
 

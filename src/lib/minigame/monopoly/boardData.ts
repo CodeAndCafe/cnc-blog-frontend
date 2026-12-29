@@ -12,6 +12,7 @@ export {
   CARD_BY_ID,
   CHANCE_CARDS,
   COMMUNITY_CHEST_CARDS,
+  resolveCardSentiment,
 } from '@/lib/minigame/monopoly/cardsData';
 
 export const MONOPOLY_CONSTANTS = {
@@ -42,6 +43,10 @@ export const DEFAULT_GAME_RULES: GameRulesConfig = {
   freeParkingPot: false,
   doubleGoSalary: false,
   turnLimit: 0,
+  incomeTaxChoice: false,
+  noRentInJail: false,
+  skipAuctionOnDecline: false,
+  vietnamQuickWin: false,
 };
 
 export const BOARD_ARTWORK = {

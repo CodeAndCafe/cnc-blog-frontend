@@ -1,5 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 
+import type { GameSpeed } from '@/lib/minigame/monopoly/types';
+
+import { getGameSpeedMultiplier } from './boardGeometry';
 import {
   type CachedDiceGradients,
   type DiePhysics,
@@ -24,13 +27,14 @@ export interface Dice3DCanvasProps {
   diceRollNonce?: number;
   isDoubles?: boolean;
   size?: 'sm' | 'md' | 'lg';
+  gameSpeed?: GameSpeed;
   onRollClick?: () => void;
   disabled?: boolean;
   reducedMotion?: boolean;
 }
 
-const GRAVITY = -25.5;
-const RESTITUTION = 0.46;
+const GRAVITY = -20.5;
+const RESTITUTION = 0.48;
 
 export const Dice3DCanvas: React.FC<Dice3DCanvasProps> = React.memo(
   ({
@@ -39,6 +43,7 @@ export const Dice3DCanvas: React.FC<Dice3DCanvasProps> = React.memo(
     diceRollNonce,
     isDoubles = false,
     size = 'md',
+    gameSpeed = 'normal',
     onRollClick,
     disabled = false,
     reducedMotion = false,
@@ -159,30 +164,31 @@ export const Dice3DCanvas: React.FC<Dice3DCanvasProps> = React.memo(
       st.dicePhys[0].value = d0;
       st.dicePhys[1].value = d1;
 
+      const speedMult = getGameSpeedMultiplier(gameSpeed);
       const launchPhysicsToss = (holdSeconds: number) => {
         const p0 = st.dicePhys[0];
         const p1 = st.dicePhys[1];
-        p0.elevation = 0.2;
-        p0.vz = 5.5;
-        p0.offsetX = -0.3;
-        p0.offsetY = 0.08;
-        p0.vx = 1.45;
-        p0.vy = -0.36;
+        p0.elevation = 0.22;
+        p0.vz = 5.0;
+        p0.offsetX = -0.32;
+        p0.offsetY = 0.09;
+        p0.vx = 1.38;
+        p0.vy = -0.34;
         p0.bounces = 0;
-        p0.vrx = 12.8;
-        p0.vry = 15.6;
-        p0.vrz = 8.4;
+        p0.vrx = 11.4;
+        p0.vry = 14.2;
+        p0.vrz = 7.6;
 
-        p1.elevation = 0.26;
-        p1.vz = 6.1;
-        p1.offsetX = 0.32;
-        p1.offsetY = -0.08;
-        p1.vx = -1.52;
-        p1.vy = 0.38;
+        p1.elevation = 0.28;
+        p1.vz = 5.5;
+        p1.offsetX = 0.34;
+        p1.offsetY = -0.09;
+        p1.vx = -1.44;
+        p1.vy = 0.36;
         p1.bounces = 0;
-        p1.vrx = -13.9;
-        p1.vry = 14.2;
-        p1.vrz = -9.4;
+        p1.vrx = -12.6;
+        p1.vry = 12.8;
+        p1.vrz = -8.4;
 
         st.tumbleHold = holdSeconds;
       };
@@ -221,11 +227,11 @@ export const Dice3DCanvas: React.FC<Dice3DCanvasProps> = React.memo(
         st.tumbleHold = 0;
       } else if (rolling) {
         if (!wasRolling || nonceChanged) {
-          launchPhysicsToss(0.28);
+          launchPhysicsToss(0.5);
         }
       } else if (nonceChanged || valueChanged) {
         if (!wasRolling) {
-          launchPhysicsToss(0.18);
+          launchPhysicsToss(0.54);
         }
         lockTargets();
         if (isDoubles) spawnDoublesFlare();
@@ -256,10 +262,12 @@ export const Dice3DCanvas: React.FC<Dice3DCanvasProps> = React.memo(
           return;
         }
 
-        const dt = st.lastTime
+        const rawDt = st.lastTime
           ? Math.min(0.05, Math.max(0.004, (now - st.lastTime) / 1000))
           : 0.016;
         st.lastTime = now;
+        // Scale physics step cleanly by gameSpeed so normal settles ~1,050ms
+        const dt = rawDt / speedMult;
 
         let stillAnimating = false;
         const cubeScale = dims.w * DICE_CUBE_SCALE_W_RATIO;
@@ -344,7 +352,7 @@ export const Dice3DCanvas: React.FC<Dice3DCanvasProps> = React.memo(
               die.targetRy = nearestAngleTarget(die.ry, target.ry);
               die.targetRz = nearestAngleTarget(die.rz, target.rz);
             } else {
-              const lockRate = die.bounces >= 1 ? 12.5 : 5.5;
+              const lockRate = die.bounces >= 1 ? 8.8 : 4.6;
               const springRot = 1 - Math.exp(-lockRate * dt);
               const drx = die.targetRx - die.rx;
               const dry = die.targetRy - die.ry;
@@ -460,7 +468,16 @@ export const Dice3DCanvas: React.FC<Dice3DCanvasProps> = React.memo(
           st.rafId = null;
         }
       };
-    }, [dieA, dieB, rolling, diceRollNonce, isDoubles, dims, reducedMotion]);
+    }, [
+      dieA,
+      dieB,
+      rolling,
+      diceRollNonce,
+      isDoubles,
+      dims,
+      gameSpeed,
+      reducedMotion,
+    ]);
 
     const total = clampFaceValue(dice[0]) + clampFaceValue(dice[1]);
     const ariaLabel = rolling

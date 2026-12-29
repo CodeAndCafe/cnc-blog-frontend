@@ -8,6 +8,8 @@ import {
   OWNABLE_TILE_INDICES,
 } from '@/lib/minigame/monopoly/boardData';
 import {
+  countPlayerMonopolies,
+  countPlayerRailroads,
   getActivePlayers,
   getMortgagePrincipal,
   getMortgageTransferFee,
@@ -20,8 +22,8 @@ import type {
   AuctionReason,
   CardDeckType,
   GameEvent,
-  GameEventType,
   GoojfCardOrigin,
+  JailEntrySource,
   MonopolyGameState,
   PendingDebt,
   PendingMortgageTransfer,
@@ -153,21 +155,53 @@ export function sendPlayerToJail(
   player: PlayerState,
   reasonVi: string,
   reasonEn: string,
+  source: JailEntrySource = 'go_to_jail_tile',
+  cardId?: string,
 ): void {
-  player.position = MONOPOLY_CONSTANTS.JAIL_TILE;
-  player.inJail = true;
-  player.jailTurns = 0;
   player.doublesCount = 0;
   state.canRollAgain = false;
   state.hasRolledThisTurn = true;
   state.pendingBuyTileIndex = null;
+  state.pendingUtilityRoll = false;
+  state.pendingTaxChoice = null;
+
+  // NEVER auto-consume GOOJF: always prompt the player to choose!
+  if (player.goojfCards.length > 0) {
+    state.pendingJailEntry = {
+      playerId: player.id,
+      source,
+      reasonVi,
+      reasonEn,
+      cardId,
+      goojfCount: player.goojfCards.length,
+    };
+    state.phase = 'jail_entry_confirm';
+    emitEvent(state, {
+      type: 'jail_entry_prompt',
+      actorId: player.id,
+      tileIndex: player.position,
+      cardId,
+      messageVi: `${player.displayName} sắp vào Tù (${reasonVi}). Bạn có ${player.goojfCards.length} Thẻ Ra Tù Miễn Phí - dùng ngay hay giữ lại?`,
+      messageEn: `${player.displayName} is going to Jail (${reasonEn}). Use one of ${player.goojfCards.length} Get Out of Jail Free card(s) or keep it?`,
+      messageJa: `${player.displayName}は刑務所行き（${reasonEn}）。釈放カードを使いますか？`,
+    });
+    return;
+  }
+
+  player.position = MONOPOLY_CONSTANTS.JAIL_TILE;
+  player.inJail = true;
+  player.jailTurns = 0;
+  state.pendingJailEntry = null;
+  state.phase = 'turn_end';
 
   emitEvent(state, {
     type: 'sent_to_jail',
     actorId: player.id,
     tileIndex: MONOPOLY_CONSTANTS.JAIL_TILE,
+    cardId,
     messageVi: `${player.displayName} vào Tù (${reasonVi}).`,
     messageEn: `${player.displayName} went to Jail (${reasonEn}).`,
+    messageJa: `${player.displayName}は刑務所へ収監されました。`,
   });
 }
 
@@ -175,17 +209,23 @@ export function finishGame(
   state: MonopolyGameState,
   reasonVi: string,
   reasonEn: string,
+  forcedWinnerId?: string | null,
 ): void {
   state.phase = 'game_over';
   state.activeAuction = null;
   state.activeTrade = null;
   state.pendingDebt = null;
+  state.pendingDebtQueue = [];
   state.pendingMortgageTransfers = [];
   state.pendingBuyTileIndex = null;
+  state.pendingJailEntry = null;
+  state.pendingTaxChoice = null;
+  state.pendingUtilityRoll = false;
+  state.lastDrawnCard = null;
   state.canRollAgain = false;
   state.finishedAt = new Date().toISOString();
-  state.standings = computeFinalStandings(state);
-  state.winnerId = state.standings[0]?.playerId ?? null;
+  state.standings = computeFinalStandings(state, forcedWinnerId);
+  state.winnerId = forcedWinnerId ?? state.standings[0]?.playerId ?? null;
 
   const winnerName = state.standings[0]?.displayName ?? '';
   emitEvent(state, {
@@ -196,7 +236,43 @@ export function finishGame(
   });
 }
 
+export function checkVietnamQuickWin(state: MonopolyGameState): boolean {
+  if (!state.rules.vietnamQuickWin || state.phase === 'game_over') {
+    return false;
+  }
+  const count = state.players.length;
+  for (let offset = 0; offset < count; offset += 1) {
+    const p = state.players[(state.currentPlayerIndex + offset) % count];
+    if (!p || p.bankrupt) continue;
+    const monopolies = countPlayerMonopolies(state, p.id);
+    const railroads = countPlayerRailroads(state, p.id);
+    if (monopolies >= 3 || railroads >= 4) {
+      const byMonopolies = monopolies >= 3;
+      const reasonVi = byMonopolies
+        ? 'Thắng Nhanh Việt Nam: hoàn thành 3 bộ màu độc quyền'
+        : 'Thắng Nhanh Việt Nam: sở hữu trọn bộ 4 Nhà Ga';
+      const reasonEn = byMonopolies
+        ? 'Vietnam Quick Win: completed 3 color monopolies'
+        : 'Vietnam Quick Win: owns all 4 Railroads';
+      const reasonJa = byMonopolies
+        ? 'ベトナム速攻勝利: カラーグループ3独占達成'
+        : 'ベトナム速攻勝利: 全4駅を独占';
+      emitEvent(state, {
+        type: 'vietnam_quick_win',
+        actorId: p.id,
+        messageVi: `${p.displayName} kích hoạt ${reasonVi}!`,
+        messageEn: `${p.displayName} triggered ${reasonEn}!`,
+        messageJa: `${p.displayName}が${reasonJa}！`,
+      });
+      finishGame(state, reasonVi, reasonEn, p.id);
+      return true;
+    }
+  }
+  return false;
+}
+
 export function checkSingleSurvivorGameOver(state: MonopolyGameState): boolean {
+  if (state.phase === 'game_over') return true;
   const active = getActivePlayers(state);
   if (active.length <= 1) {
     finishGame(
@@ -206,6 +282,7 @@ export function checkSingleSurvivorGameOver(state: MonopolyGameState): boolean {
     );
     return true;
   }
+  if (checkVietnamQuickWin(state)) return true;
   return false;
 }
 
@@ -311,6 +388,9 @@ export function advanceToNextTurn(state: MonopolyGameState): void {
   state.canRollAgain = false;
   state.hasRolledThisTurn = false;
   state.pendingBuyTileIndex = null;
+  state.pendingJailEntry = null;
+  state.pendingTaxChoice = null;
+  state.pendingUtilityRoll = false;
   state.lastDrawnCard = null;
   state.phaseBeforeInterrupt = null;
 
@@ -369,7 +449,11 @@ export function resumeAfterPostAction(state: MonopolyGameState): void {
       saved === 'debt_resolution' ||
       saved === 'auction' ||
       saved === 'mortgage_transfer' ||
-      saved === 'trade_pending'
+      saved === 'trade_pending' ||
+      saved === 'card_reveal' ||
+      saved === 'utility_card_roll' ||
+      saved === 'jail_entry_confirm' ||
+      saved === 'tax_choice'
     ) {
       // Never restore subphases without their backing state object.
     } else if (saved === 'pre_roll' && currentPlayer.inJail) {

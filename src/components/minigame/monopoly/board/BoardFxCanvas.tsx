@@ -3,9 +3,15 @@ import React, { useEffect, useRef } from 'react';
 import type {
   ColorGroup,
   GameEvent,
+  GameSpeed,
   MonopolyGameState,
 } from '@/lib/minigame/monopoly/types';
 
+import {
+  emitCardMoodResolutionFx,
+  emitCardSpotlightAmbientSpark,
+  emitCardSpotlightFx,
+} from './boardCardFx';
 import {
   type FxEngineState,
   computeMonopolyKeys,
@@ -16,10 +22,13 @@ import {
   hasFxWork,
   stepAndDrawFxFrame,
 } from './boardFxEngine';
+import { type BoardCardSpotlight, getTileSlot } from './boardGeometry';
 
 export interface BoardFxCanvasProps {
   gameState: MonopolyGameState;
   recentEvents: GameEvent[];
+  gameSpeed?: GameSpeed;
+  cardSpotlight?: BoardCardSpotlight | null;
   reducedMotion?: boolean;
 }
 
@@ -33,13 +42,20 @@ function isReducedMotionActive(reducedMotion: boolean): boolean {
 }
 
 export const BoardFxCanvas: React.FC<BoardFxCanvasProps> = React.memo(
-  ({ gameState, recentEvents, reducedMotion = false }) => {
+  ({ gameState, recentEvents, cardSpotlight, reducedMotion = false }) => {
+    const isSpotlightControlled = cardSpotlight !== undefined;
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const seenSeqsRef = useRef<Set<number> | null>(null);
     const prevMonopoliesRef = useRef<Set<string> | null>(null);
     const prevPhaseRef = useRef<string>(gameState.phase);
+    const lastSpotlightSigRef = useRef<string>('');
+    const activeSpotlightRef = useRef<BoardCardSpotlight | null>(null);
+    const spotlightSparkCooldownRef = useRef<number>(0);
+    const reducedMotionRef = useRef<boolean>(reducedMotion);
     const engineRef = useRef<FxEngineState>(createFxEngineState());
     const kickLoopRef = useRef<() => void>(() => undefined);
+
+    reducedMotionRef.current = reducedMotion;
 
     // Canvas DPR-capped lifecycle + ResizeObserver + IntersectionObserver + visibility pause
     useEffect(() => {
@@ -77,6 +93,15 @@ export const BoardFxCanvas: React.FC<BoardFxCanvasProps> = React.memo(
         }
       };
 
+      const hasSpotlightAmbient = (): boolean => {
+        const spot = activeSpotlightRef.current;
+        return Boolean(
+          spot &&
+            (spot.stage === 'glow' || spot.stage === 'roulette') &&
+            !isReducedMotionActive(reducedMotionRef.current),
+        );
+      };
+
       const tick = (now: number) => {
         eng.rafId = null;
         if (
@@ -91,9 +116,22 @@ export const BoardFxCanvas: React.FC<BoardFxCanvasProps> = React.memo(
           : 0.016;
         eng.lastTime = now;
 
+        const spot = activeSpotlightRef.current;
+        if (
+          spot &&
+          (spot.stage === 'glow' || spot.stage === 'roulette') &&
+          !isReducedMotionActive(reducedMotionRef.current)
+        ) {
+          spotlightSparkCooldownRef.current -= dt;
+          if (spotlightSparkCooldownRef.current <= 0) {
+            emitCardSpotlightAmbientSpark(eng, spot.deck, spot.tileIndex);
+            spotlightSparkCooldownRef.current = 0.24;
+          }
+        }
+
         stepAndDrawFxFrame(ctx, eng, dt);
 
-        if (hasFxWork(eng)) {
+        if (hasFxWork(eng) || hasSpotlightAmbient()) {
           eng.rafId = window.requestAnimationFrame(tick);
         } else {
           // 0% CPU sleep when all particle queues are empty
@@ -103,7 +141,9 @@ export const BoardFxCanvas: React.FC<BoardFxCanvasProps> = React.memo(
 
       const startLoop = () => {
         syncCanvasSize();
-        if (!hasFxWork(eng) || eng.rafId !== null) return;
+        if ((!hasFxWork(eng) && !hasSpotlightAmbient()) || eng.rafId !== null) {
+          return;
+        }
         if (
           (typeof document !== 'undefined' && document.hidden) ||
           !eng.visible
@@ -133,7 +173,10 @@ export const BoardFxCanvas: React.FC<BoardFxCanvasProps> = React.memo(
             if (!eng.visible && eng.rafId !== null) {
               window.cancelAnimationFrame(eng.rafId);
               eng.rafId = null;
-            } else if (eng.visible && hasFxWork(eng)) {
+            } else if (
+              eng.visible &&
+              (hasFxWork(eng) || hasSpotlightAmbient())
+            ) {
               startLoop();
             }
           },
@@ -148,7 +191,7 @@ export const BoardFxCanvas: React.FC<BoardFxCanvasProps> = React.memo(
             window.cancelAnimationFrame(eng.rafId);
             eng.rafId = null;
           }
-        } else if (hasFxWork(eng)) {
+        } else if (hasFxWork(eng) || hasSpotlightAmbient()) {
           startLoop();
         }
       };
@@ -164,6 +207,54 @@ export const BoardFxCanvas: React.FC<BoardFxCanvasProps> = React.memo(
         }
       };
     }, []);
+
+    // Spotlight tile & deck glow + Positive/Negative card reveal explosions
+    useEffect(() => {
+      activeSpotlightRef.current = cardSpotlight ?? null;
+      if (!cardSpotlight) {
+        lastSpotlightSigRef.current = '';
+        return;
+      }
+
+      if (isReducedMotionActive(reducedMotion)) return;
+
+      const sig = `${cardSpotlight.deck}:${cardSpotlight.tileIndex}:${cardSpotlight.stage}:${cardSpotlight.sentiment ?? ''}`;
+      if (sig === lastSpotlightSigRef.current) return;
+      lastSpotlightSigRef.current = sig;
+
+      const canvas = canvasRef.current;
+      const eng = engineRef.current;
+      if (canvas && (eng.width <= 0 || eng.height <= 0)) {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          eng.width = Math.round(rect.width);
+          eng.height = Math.round(rect.height);
+        }
+      }
+
+      if (
+        cardSpotlight.stage === 'glow' ||
+        cardSpotlight.stage === 'roulette'
+      ) {
+        emitCardSpotlightFx(eng, cardSpotlight.deck, cardSpotlight.tileIndex);
+        spotlightSparkCooldownRef.current = 0.22;
+        kickLoopRef.current();
+      } else if (cardSpotlight.stage === 'reveal') {
+        const slot = getTileSlot(cardSpotlight.tileIndex);
+        const sentiment =
+          cardSpotlight.sentiment ??
+          gameState.lastDrawnCard?.sentiment ??
+          gameState.lastDrawnCard?.card.sentiment ??
+          'neutral';
+        emitCardMoodResolutionFx(eng, slot.centerX, slot.centerY, sentiment);
+        kickLoopRef.current();
+      }
+    }, [
+      cardSpotlight,
+      gameState.lastDrawnCard?.card.sentiment,
+      gameState.lastDrawnCard?.sentiment,
+      reducedMotion,
+    ]);
 
     // Trigger VFX automatically from newly arriving recentEvents
     useEffect(() => {
@@ -193,7 +284,11 @@ export const BoardFxCanvas: React.FC<BoardFxCanvasProps> = React.memo(
       for (const ev of recentEvents) {
         if (seenSeqsRef.current.has(ev.seq)) continue;
         seenSeqsRef.current.add(ev.seq);
-        if (emitFxForEvent(eng, gameState, ev)) {
+        if (
+          emitFxForEvent(eng, gameState, ev, {
+            deferCardFxToSpotlight: isSpotlightControlled,
+          })
+        ) {
           spawnedAny = true;
         }
       }
@@ -201,7 +296,7 @@ export const BoardFxCanvas: React.FC<BoardFxCanvasProps> = React.memo(
       if (spawnedAny) {
         kickLoopRef.current();
       }
-    }, [gameState, recentEvents, reducedMotion]);
+    }, [gameState, isSpotlightControlled, recentEvents, reducedMotion]);
 
     // Newly completed Color Monopolies -> golden shockwaves + sparkles
     useEffect(() => {

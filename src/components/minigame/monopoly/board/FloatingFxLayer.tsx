@@ -8,19 +8,27 @@ import {
 import type {
   ColorGroup,
   GameEvent,
+  GameSpeed,
   MonopolyGameState,
   PropertyState,
 } from '@/lib/minigame/monopoly/types';
 
-import { getTileSlot } from './boardGeometry';
+import { getGameSpeedMultiplier, getTileSlot } from './boardGeometry';
 
 export interface FloatingFxLayerProps {
   gameState: MonopolyGameState;
   recentEvents: GameEvent[];
+  gameSpeed?: GameSpeed;
   reducedMotion?: boolean;
 }
 
-type FxVariant = 'credit' | 'debit' | 'gold' | 'crimson' | 'monopoly';
+type FxVariant =
+  | 'credit'
+  | 'debit'
+  | 'gold'
+  | 'crimson'
+  | 'monopoly'
+  | 'shield';
 
 interface FxPopup {
   id: string;
@@ -29,10 +37,18 @@ interface FxPopup {
   variant: FxVariant;
   x: number;
   y: number;
+  durationMs: number;
   expiresAt: number;
 }
 
-const POPUP_LIFETIME_MS = 1800;
+const BASE_POPUP_LIFETIME_MS = 2200;
+
+function computePopupLifetimeMs(gameSpeed?: GameSpeed): number {
+  const mult = getGameSpeedMultiplier(gameSpeed);
+  // Keep fast mode still readable while letting relaxed mode linger gently
+  const clampedMult = Math.max(0.8, Math.min(1.22, mult));
+  return Math.round(BASE_POPUP_LIFETIME_MS * clampedMult);
+}
 
 function computeMonopolyKeys(
   properties: Record<number, PropertyState>,
@@ -56,8 +72,8 @@ function computeMonopolyKeys(
   return keys;
 }
 
-function eventToFxPopups(ev: GameEvent): FxPopup[] {
-  const expiresAt = Date.now() + POPUP_LIFETIME_MS;
+function eventToFxPopups(ev: GameEvent, durationMs: number): FxPopup[] {
+  const expiresAt = Date.now() + durationMs;
   const tileCoord =
     typeof ev.tileIndex === 'number'
       ? {
@@ -76,6 +92,7 @@ function eventToFxPopups(ev: GameEvent): FxPopup[] {
           variant: 'credit',
           x: getTileSlot(0).centerX,
           y: getTileSlot(0).centerY - 4,
+          durationMs,
           expiresAt,
         },
       ];
@@ -88,7 +105,21 @@ function eventToFxPopups(ev: GameEvent): FxPopup[] {
           variant: 'debit',
           x: tileCoord.x,
           y: tileCoord.y,
+          durationMs,
           expiresAt,
+        },
+      ];
+    case 'rent_waived':
+      return [
+        {
+          id: `fx-${ev.seq}-waived`,
+          text: 'MIỄN THUÊ!',
+          subText: 'CHỦ ĐANG Ở TÙ · MIỄN THUÊ!',
+          variant: 'shield',
+          x: tileCoord.x,
+          y: tileCoord.y,
+          durationMs: durationMs + 300,
+          expiresAt: expiresAt + 300,
         },
       ];
     case 'tax_paid':
@@ -100,6 +131,7 @@ function eventToFxPopups(ev: GameEvent): FxPopup[] {
           variant: 'debit',
           x: tileCoord.x,
           y: tileCoord.y,
+          durationMs,
           expiresAt,
         },
       ];
@@ -112,6 +144,7 @@ function eventToFxPopups(ev: GameEvent): FxPopup[] {
           variant: 'gold',
           x: getTileSlot(20).centerX,
           y: getTileSlot(20).centerY + 4,
+          durationMs,
           expiresAt,
         },
       ];
@@ -125,6 +158,7 @@ function eventToFxPopups(ev: GameEvent): FxPopup[] {
           variant: 'gold',
           x: tileCoord.x,
           y: tileCoord.y,
+          durationMs,
           expiresAt,
         },
       ];
@@ -137,6 +171,7 @@ function eventToFxPopups(ev: GameEvent): FxPopup[] {
           variant: 'credit',
           x: tileCoord.x,
           y: tileCoord.y,
+          durationMs,
           expiresAt,
         },
       ];
@@ -149,6 +184,7 @@ function eventToFxPopups(ev: GameEvent): FxPopup[] {
           variant: 'gold',
           x: tileCoord.x,
           y: tileCoord.y,
+          durationMs,
           expiresAt,
         },
       ];
@@ -162,6 +198,7 @@ function eventToFxPopups(ev: GameEvent): FxPopup[] {
             variant: 'gold',
             x: 50,
             y: 44,
+            durationMs,
             expiresAt,
           },
         ];
@@ -175,6 +212,7 @@ function eventToFxPopups(ev: GameEvent): FxPopup[] {
           variant: 'crimson',
           x: getTileSlot(10).centerX + 3,
           y: getTileSlot(10).centerY - 4,
+          durationMs,
           expiresAt,
         },
       ];
@@ -186,7 +224,21 @@ function eventToFxPopups(ev: GameEvent): FxPopup[] {
           variant: 'crimson',
           x: tileCoord.x,
           y: tileCoord.y,
+          durationMs,
           expiresAt,
+        },
+      ];
+    case 'vietnam_quick_win':
+      return [
+        {
+          id: `fx-${ev.seq}-vnwin`,
+          text: 'THẮNG NHANH VN!',
+          subText: 'ĐỘC QUYỀN ĐỈNH CAO',
+          variant: 'monopoly',
+          x: 50,
+          y: 42,
+          durationMs: durationMs + 500,
+          expiresAt: expiresAt + 500,
         },
       ];
     default:
@@ -195,10 +247,16 @@ function eventToFxPopups(ev: GameEvent): FxPopup[] {
 }
 
 export const FloatingFxLayer: React.FC<FloatingFxLayerProps> = React.memo(
-  ({ gameState, recentEvents, reducedMotion = false }) => {
+  ({
+    gameState,
+    recentEvents,
+    gameSpeed = 'normal',
+    reducedMotion = false,
+  }) => {
     const [popups, setPopups] = useState<FxPopup[]>([]);
     const seenSeqsRef = useRef<Set<number> | null>(null);
     const prevMonopoliesRef = useRef<Set<string> | null>(null);
+    const durationMs = computePopupLifetimeMs(gameSpeed);
 
     // Track new events without replaying historical events on initial mount
     useEffect(() => {
@@ -218,13 +276,13 @@ export const FloatingFxLayer: React.FC<FloatingFxLayerProps> = React.memo(
       for (const ev of recentEvents) {
         if (seenSeqsRef.current.has(ev.seq)) continue;
         seenSeqsRef.current.add(ev.seq);
-        fresh.push(...eventToFxPopups(ev));
+        fresh.push(...eventToFxPopups(ev, durationMs));
       }
 
       if (fresh.length > 0) {
         setPopups((prev) => [...prev, ...fresh].slice(-8));
       }
-    }, [recentEvents, reducedMotion]);
+    }, [durationMs, recentEvents, reducedMotion]);
 
     // Detect newly completed color-group monopolies for crown sparkle FX
     useEffect(() => {
@@ -237,7 +295,7 @@ export const FloatingFxLayer: React.FC<FloatingFxLayerProps> = React.memo(
       if (!reducedMotion) {
         const gained: FxPopup[] = [];
         const prevSet = prevMonopoliesRef.current;
-        const expiresAt = Date.now() + POPUP_LIFETIME_MS;
+        const expiresAt = Date.now() + durationMs;
         current.forEach((key) => {
           if (!prevSet.has(key)) {
             const group = key.split(':')[1] as ColorGroup;
@@ -252,6 +310,7 @@ export const FloatingFxLayer: React.FC<FloatingFxLayerProps> = React.memo(
               variant: 'monopoly',
               x: slot.centerX,
               y: slot.centerY,
+              durationMs,
               expiresAt,
             });
           }
@@ -262,7 +321,7 @@ export const FloatingFxLayer: React.FC<FloatingFxLayerProps> = React.memo(
       }
 
       prevMonopoliesRef.current = current;
-    }, [gameState.properties, reducedMotion]);
+    }, [durationMs, gameState.properties, reducedMotion]);
 
     // Exact single scheduled expiry timer (zero 500ms polling churn)
     useEffect(() => {
@@ -291,10 +350,20 @@ export const FloatingFxLayer: React.FC<FloatingFxLayerProps> = React.memo(
           <div
             key={fx.id}
             className={`mg-fx-pop mg-fx-pop--${fx.variant}`}
-            style={{ left: `${fx.x}%`, top: `${fx.y}%` }}
+            style={
+              {
+                left: `${fx.x}%`,
+                top: `${fx.y}%`,
+                '--mg-fx-pop-dur': `${fx.durationMs}ms`,
+              } as React.CSSProperties
+            }
           >
             <span className="mg-fx-pop-main">
-              {fx.variant === 'monopoly' ? '♛ ' : ''}
+              {fx.variant === 'monopoly'
+                ? '♛ '
+                : fx.variant === 'shield'
+                  ? '🛡 '
+                  : ''}
               {fx.text}
             </span>
             {fx.subText ? (

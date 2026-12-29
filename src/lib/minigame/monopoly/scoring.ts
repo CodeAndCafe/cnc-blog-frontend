@@ -125,6 +125,7 @@ export function calculateEloDelta(input: EloDeltaInput): number {
 
 export function computeFinalStandings(
   state: MonopolyGameState,
+  forcedWinnerId?: string | null,
 ): FinalStanding[] {
   const totalPlayers = state.players.length;
   const humanPlayerCount = state.players.filter(
@@ -132,6 +133,10 @@ export function computeFinalStandings(
   ).length;
 
   const ranked = [...state.players].sort((a, b) => {
+    if (forcedWinnerId) {
+      if (a.id === forcedWinnerId && b.id !== forcedWinnerId) return -1;
+      if (b.id === forcedWinnerId && a.id !== forcedWinnerId) return 1;
+    }
     if (a.bankrupt !== b.bankrupt) {
       return a.bankrupt ? 1 : -1;
     }

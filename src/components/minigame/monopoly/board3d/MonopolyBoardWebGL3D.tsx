@@ -33,6 +33,8 @@ const CALLOUT_VARIANT_CLASS: Record<CalloutBannerState['variant'], string> = {
   crimson: 'border-red-300/95 bg-red-950/95 text-red-100 shadow-red-950/60',
   monopoly:
     'border-yellow-300 bg-gradient-to-r from-amber-950 via-yellow-900 to-amber-950 text-yellow-100 shadow-yellow-950/60',
+  shield:
+    'border-emerald-300 bg-gradient-to-r from-teal-950 via-emerald-900 to-teal-950 text-emerald-100 shadow-emerald-950/60',
 };
 
 export const MonopolyBoardWebGL3D: React.FC<MonopolyBoardWebGL3DProps> =
@@ -49,6 +51,8 @@ export const MonopolyBoardWebGL3D: React.FC<MonopolyBoardWebGL3DProps> =
       diceRollNonce = 0,
       onQuickRoll,
       canRoll = false,
+      gameSpeed = 'normal',
+      cardSpotlight,
       reducedMotion = false,
       followCamera,
       onFollowCameraChange,
@@ -98,6 +102,8 @@ export const MonopolyBoardWebGL3D: React.FC<MonopolyBoardWebGL3DProps> =
         diceOverride,
         diceRollNonce,
         canRoll,
+        gameSpeed,
+        cardSpotlight,
         reducedMotion,
         followCamera: effectiveFollow,
         isDark: isDocumentDarkTheme(),
@@ -218,8 +224,13 @@ export const MonopolyBoardWebGL3D: React.FC<MonopolyBoardWebGL3DProps> =
         el.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) translate(-50%, -50%)`;
         el.style.opacity = callout.opacity.toFixed(3);
         if (calloutMainRef.current) {
-          calloutMainRef.current.textContent =
-            callout.variant === 'monopoly' ? `♛ ${callout.text}` : callout.text;
+          const prefix =
+            callout.variant === 'monopoly'
+              ? '♛ '
+              : callout.variant === 'shield'
+                ? '🛡 '
+                : '';
+          calloutMainRef.current.textContent = `${prefix}${callout.text}`;
         }
         if (calloutSubRef.current) {
           calloutSubRef.current.textContent = callout.subText;
@@ -443,6 +454,8 @@ export const MonopolyBoardWebGL3D: React.FC<MonopolyBoardWebGL3DProps> =
           diceOverride,
           diceRollNonce,
           canRoll,
+          gameSpeed,
+          cardSpotlight,
           reducedMotion,
           followCamera: effectiveFollow,
           isDark: isDocumentDarkTheme(),
@@ -455,9 +468,11 @@ export const MonopolyBoardWebGL3D: React.FC<MonopolyBoardWebGL3DProps> =
         }
       }, [
         canRoll,
+        cardSpotlight,
         diceOverride,
         diceRollNonce,
         effectiveFollow,
+        gameSpeed,
         gameState,
         isRollingDice,
         localPlayerId,

@@ -20,13 +20,16 @@ import type {
   CardDeckType,
   ColorGroup,
   GameEvent,
+  GameSpeed,
   MonopolyGameState,
 } from '@/lib/minigame/monopoly/types';
 
 import { BoardFxCanvas } from './BoardFxCanvas';
 import {
+  type BoardCardSpotlight,
   type CameraMode,
   BOARD_MEDIA,
+  getGameSpeedMultiplier,
   getPlayerAccentColor,
   TILE_GRID_SLOTS,
 } from './boardGeometry';
@@ -34,6 +37,11 @@ import { BoardTileCell } from './BoardTileCell';
 import { BoardTokenLayer } from './BoardTokenLayer';
 import { Dice3DCanvas } from './Dice3DCanvas';
 import { FloatingFxLayer } from './FloatingFxLayer';
+import {
+  Board3DErrorBoundary,
+  Board3DSkeleton,
+  StackedCardDeck,
+} from './MonopolyBoardChrome';
 
 const LazyMonopolyBoardWebGL3D = React.lazy(() => import('../board3d'));
 
@@ -51,6 +59,8 @@ export interface MonopolyBoard3DProps {
   onCameraModeChange?: (mode: CameraMode) => void;
   onQuickRoll?: () => void;
   canRoll?: boolean;
+  gameSpeed?: GameSpeed;
+  cardSpotlight?: BoardCardSpotlight | null;
   reducedMotion?: boolean;
 }
 
@@ -58,131 +68,7 @@ const MIN_ZOOM = 1;
 const MAX_ZOOM = 1.9;
 const ZOOM_STEP = 0.25;
 const DRAG_THRESHOLD_PX = 6;
-const DECK_DRAW_ANIM_MS = 1100;
-
-interface Board3DBoundaryProps {
-  onFallback25d?: () => void;
-  children: React.ReactNode;
-}
-
-interface Board3DBoundaryState {
-  hasError: boolean;
-}
-
-class Board3DErrorBoundary extends React.Component<
-  Board3DBoundaryProps,
-  Board3DBoundaryState
-> {
-  state: Board3DBoundaryState = { hasError: false };
-
-  static getDerivedStateFromError(): Board3DBoundaryState {
-    return { hasError: true };
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="mg-board3d-skeleton" role="status">
-          <div className="mg-board3d-skeleton-bezel">
-            <div className="mg-board3d-skeleton-arena">
-              <p className="mg-board3d-skeleton-title">
-                Không thể khởi tạo chế độ 3D WebGL
-              </p>
-              <p className="mg-board3d-skeleton-sub">
-                Chuyển sang góc nhìn 2.5D Studio để tiếp tục mượt mà.
-              </p>
-              {this.props.onFallback25d ? (
-                <button
-                  type="button"
-                  className="mg-btn-gold"
-                  onClick={() => {
-                    this.setState({ hasError: false });
-                    this.props.onFallback25d?.();
-                  }}
-                >
-                  Chuyển sang 2.5D Nghiêng
-                </button>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
-
-const Board3DSkeleton: React.FC = () => (
-  <div
-    className="mg-board3d-skeleton"
-    role="status"
-    aria-live="polite"
-    aria-label="Đang tải bàn cờ 3D Thực Tế"
-  >
-    <div className="mg-board3d-skeleton-bezel">
-      <span className="mg-bezel-clasp mg-bezel-clasp--tl" aria-hidden="true" />
-      <span className="mg-bezel-clasp mg-bezel-clasp--tr" aria-hidden="true" />
-      <span className="mg-bezel-clasp mg-bezel-clasp--bl" aria-hidden="true" />
-      <span className="mg-bezel-clasp mg-bezel-clasp--br" aria-hidden="true" />
-      <div className="mg-board3d-skeleton-arena">
-        <span className="mg-board3d-skeleton-ring" aria-hidden="true" />
-        <span className="mg-board3d-skeleton-title">AI LÀ TỶ PHÚ? 3D</span>
-        <span className="mg-board3d-skeleton-sub">
-          Đang dựng bàn cờ 3D Thực Tế...
-        </span>
-      </div>
-    </div>
-  </div>
-);
-
-const StackedCardDeck: React.FC<{
-  variant: 'chance' | 'chest';
-  count: number;
-  drawing: boolean;
-  imgSrc: string;
-  label: string;
-  badgeText: string;
-  fallbackGlyph: string;
-}> = React.memo(
-  ({ variant, count, drawing, imgSrc, label, badgeText, fallbackGlyph }) => {
-    const [failed, setFailed] = useState(false);
-    return (
-      <div
-        className={`mg-deck-stack mg-deck-stack--${variant} ${
-          drawing ? 'mg-deck-stack--drawing' : ''
-        }`}
-        aria-label={`${label}, còn ${count} lá`}
-      >
-        <span className="mg-deck-layer mg-deck-layer--4" aria-hidden="true" />
-        <span className="mg-deck-layer mg-deck-layer--3" aria-hidden="true" />
-        <span className="mg-deck-layer mg-deck-layer--2" aria-hidden="true" />
-        <span className="mg-deck-layer mg-deck-layer--1" aria-hidden="true" />
-        <div className="mg-deck-top-card">
-          {failed ? (
-            <span className="mg-deck-fallback">{fallbackGlyph}</span>
-          ) : (
-            <img
-              src={imgSrc}
-              alt={label}
-              width={120}
-              height={80}
-              loading="eager"
-              decoding="async"
-              draggable={false}
-              className="mg-deck-img"
-              onError={() => setFailed(true)}
-            />
-          )}
-          <span className="mg-deck-badge">
-            {badgeText} ({count})
-          </span>
-        </div>
-      </div>
-    );
-  },
-);
-
-StackedCardDeck.displayName = 'StackedCardDeck';
+const DECK_DRAW_ANIM_MS = 1650;
 
 function inferCardDeckFromEvent(
   ev: GameEvent,
@@ -210,12 +96,17 @@ export const MonopolyBoard3D: React.FC<MonopolyBoard3DProps> = React.memo(
     onCameraModeChange,
     onQuickRoll,
     canRoll = false,
+    gameSpeed = 'normal',
+    cardSpotlight,
     reducedMotion = false,
   }) => {
+    const isSpotlightControlled = cardSpotlight !== undefined;
     const [zoom, setZoom] = useState(1);
     const [hasPanOffset, setHasPanOffset] = useState(false);
     const [centerImgFailed, setCenterImgFailed] = useState(false);
     const [drawingDeck, setDrawingDeck] = useState<CardDeckType | null>(null);
+    const [autoSpotlight, setAutoSpotlight] =
+      useState<BoardCardSpotlight | null>(null);
 
     const viewportRef = useRef<HTMLDivElement | null>(null);
     const cameraRigRef = useRef<HTMLDivElement | null>(null);
@@ -276,6 +167,12 @@ export const MonopolyBoard3D: React.FC<MonopolyBoard3DProps> = React.memo(
 
       if (!newestCardEv) return;
 
+      // When parent controls `cardSpotlight` (even while `null` during dice/hop),
+      // obey it strictly so tile & deck NEVER glow prematurely before settle!
+      if (isSpotlightControlled) {
+        return;
+      }
+
       const deck = inferCardDeckFromEvent(
         newestCardEv,
         gameState.lastDrawnCard?.card.deck ?? null,
@@ -283,14 +180,51 @@ export const MonopolyBoard3D: React.FC<MonopolyBoard3DProps> = React.memo(
       if (!deck) return;
 
       setDrawingDeck(deck);
+      const fallbackTile =
+        typeof newestCardEv.tileIndex === 'number'
+          ? newestCardEv.tileIndex
+          : (gameState.lastDrawnCard?.tileIndex ??
+            gameState.players.find((p) => p.id === newestCardEv?.actorId)
+              ?.position ??
+            (deck === 'chance' ? 7 : 2));
+      setAutoSpotlight({
+        deck,
+        tileIndex: fallbackTile,
+        stage: 'glow',
+        sentiment:
+          newestCardEv.sentiment ??
+          gameState.lastDrawnCard?.sentiment ??
+          gameState.lastDrawnCard?.card.sentiment,
+      });
+
       if (deckTimerRef.current !== null) {
         window.clearTimeout(deckTimerRef.current);
       }
+      const holdMs = Math.round(
+        DECK_DRAW_ANIM_MS * getGameSpeedMultiplier(gameSpeed),
+      );
       deckTimerRef.current = window.setTimeout(() => {
         deckTimerRef.current = null;
         setDrawingDeck(null);
-      }, DECK_DRAW_ANIM_MS);
-    }, [recentEvents, gameState.lastDrawnCard?.card.deck]);
+        setAutoSpotlight(null);
+      }, holdMs);
+    }, [
+      gameSpeed,
+      gameState.lastDrawnCard?.card.deck,
+      gameState.lastDrawnCard?.card.sentiment,
+      gameState.lastDrawnCard?.sentiment,
+      gameState.lastDrawnCard?.tileIndex,
+      gameState.players,
+      isSpotlightControlled,
+      recentEvents,
+    ]);
+
+    const effectiveSpotlight = isSpotlightControlled
+      ? cardSpotlight
+      : autoSpotlight;
+    const forwardedSpotlight = isSpotlightControlled
+      ? cardSpotlight
+      : (autoSpotlight ?? undefined);
 
     useEffect(() => {
       return () => {
@@ -649,6 +583,8 @@ export const MonopolyBoard3D: React.FC<MonopolyBoard3DProps> = React.memo(
                   diceRollNonce={diceRollNonce}
                   onQuickRoll={onQuickRoll}
                   canRoll={canRoll}
+                  gameSpeed={gameSpeed}
+                  cardSpotlight={forwardedSpotlight}
                   reducedMotion={reducedMotion}
                 />
               </Suspense>
@@ -713,6 +649,10 @@ export const MonopolyBoard3D: React.FC<MonopolyBoard3DProps> = React.memo(
                         );
                         const isPendingBuy =
                           gameState.pendingBuyTileIndex === tile.index;
+                        const isSpotlightTile = Boolean(
+                          effectiveSpotlight &&
+                            effectiveSpotlight.tileIndex === tile.index,
+                        );
 
                         return (
                           <BoardTileCell
@@ -729,6 +669,21 @@ export const MonopolyBoard3D: React.FC<MonopolyBoard3DProps> = React.memo(
                             isSelected={selectedTileId === tile.index}
                             isActiveLanding={isActiveLanding}
                             isPendingBuy={isPendingBuy}
+                            cardSpotlightDeck={
+                              isSpotlightTile && effectiveSpotlight
+                                ? effectiveSpotlight.deck
+                                : null
+                            }
+                            cardSpotlightStage={
+                              isSpotlightTile && effectiveSpotlight
+                                ? effectiveSpotlight.stage
+                                : null
+                            }
+                            cardSpotlightSentiment={
+                              isSpotlightTile && effectiveSpotlight
+                                ? (effectiveSpotlight.sentiment ?? null)
+                                : null
+                            }
                             freeParkingPot={
                               tile.index === 20 ? gameState.freeParkingPot : 0
                             }
@@ -819,6 +774,16 @@ export const MonopolyBoard3D: React.FC<MonopolyBoard3DProps> = React.memo(
                           variant="chance"
                           count={chanceDeckCount}
                           drawing={drawingDeck === 'chance'}
+                          spotlightStage={
+                            effectiveSpotlight?.deck === 'chance'
+                              ? effectiveSpotlight.stage
+                              : null
+                          }
+                          spotlightSentiment={
+                            effectiveSpotlight?.deck === 'chance'
+                              ? (effectiveSpotlight.sentiment ?? null)
+                              : null
+                          }
                           imgSrc={BOARD_MEDIA.deckChance}
                           label="Chồng bài Cơ Hội"
                           badgeText="CƠ HỘI"
@@ -838,6 +803,7 @@ export const MonopolyBoard3D: React.FC<MonopolyBoard3DProps> = React.memo(
                               diceRollNonce={diceRollNonce}
                               isDoubles={isDoubles}
                               size="md"
+                              gameSpeed={gameSpeed}
                               onRollClick={canRoll ? onQuickRoll : undefined}
                               disabled={!canRoll || isRollingDice}
                               reducedMotion={reducedMotion}
@@ -871,6 +837,16 @@ export const MonopolyBoard3D: React.FC<MonopolyBoard3DProps> = React.memo(
                           variant="chest"
                           count={communityDeckCount}
                           drawing={drawingDeck === 'community_chest'}
+                          spotlightStage={
+                            effectiveSpotlight?.deck === 'community_chest'
+                              ? effectiveSpotlight.stage
+                              : null
+                          }
+                          spotlightSentiment={
+                            effectiveSpotlight?.deck === 'community_chest'
+                              ? (effectiveSpotlight.sentiment ?? null)
+                              : null
+                          }
                           imgSrc={BOARD_MEDIA.deckChest}
                           label="Chồng bài Khí Vận"
                           badgeText="KHÍ VẬN"
@@ -884,6 +860,7 @@ export const MonopolyBoard3D: React.FC<MonopolyBoard3DProps> = React.memo(
                       players={gameState.players}
                       activePlayerId={resolvedActivePlayerId}
                       localPlayerId={localPlayerId}
+                      gameSpeed={gameSpeed}
                       reducedMotion={reducedMotion}
                     />
 
@@ -891,6 +868,8 @@ export const MonopolyBoard3D: React.FC<MonopolyBoard3DProps> = React.memo(
                     <BoardFxCanvas
                       gameState={gameState}
                       recentEvents={recentEvents}
+                      gameSpeed={gameSpeed}
+                      cardSpotlight={forwardedSpotlight}
                       reducedMotion={reducedMotion}
                     />
 
@@ -898,6 +877,7 @@ export const MonopolyBoard3D: React.FC<MonopolyBoard3DProps> = React.memo(
                     <FloatingFxLayer
                       gameState={gameState}
                       recentEvents={recentEvents}
+                      gameSpeed={gameSpeed}
                       reducedMotion={reducedMotion}
                     />
                   </div>

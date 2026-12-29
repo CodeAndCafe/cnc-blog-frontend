@@ -24,15 +24,18 @@ import {
   getExpectedActorId,
   getMonopolyRoom,
   getMortgageTransferFee,
+  getRuleMode,
   getTotalBankInventoryCheck,
   getUnmortgageCost,
   initOrFetchGuestSession,
   MONOPOLY_CONSTANTS,
   normalizeBackendGameState,
   normalizeRoomSnapshot,
+  resolveCardSentiment,
   serializeActionForBackend,
   stepBotOnce,
   TOKEN_SPECS,
+  VN_RULE_PRESETS,
 } from '@/lib/minigame/monopoly';
 import { isReservedUsername } from '@/lib/seo/site';
 
@@ -237,33 +240,40 @@ describe('All 15 Official Monopoly Rules & 15 Edge Cases', () => {
     state.properties[28].mortgaged = true;
     assert.equal(calculateRent(state, 12, 8), 800);
 
-    // CH06 Nearest Railroad from tile 36 -> passes GO (+2000K) to Ga Ha Noi (tile 5) and pays 2x RR rent (2000K)!
+    // CH06 Nearest Railroad from tile 36 -> pauses in card_reveal first, then on acknowledge_card
+    // passes GO (+2000K) to Ga Ha Noi (tile 5) and pays 2x RR rent (2000K)!
     state.players[0].position = 34;
     state.chanceDeck = ['CH06'];
     const p1CashBefore = state.players[0].cash;
     const p2CashBefore = state.players[1].cash;
     state = applyMonopolyAction(state, 'p1', { type: 'roll_dice' }, createQueuedDiceRng([1, 1]));
+    assert.equal(state.phase, 'card_reveal');
+    assert.equal(state.players[0].position, 36, 'Deferred card_reveal must not move player before acknowledge_card');
+    assert.equal(state.lastDrawnCard?.card.id, 'CH06');
+    assert.equal(state.lastDrawnCard?.sentiment, 'negative');
+    state = applyMonopolyAction(state, 'p1', { type: 'acknowledge_card' });
     assert.equal(state.players[0].position, 5);
     assert.equal(state.players[0].cash, p1CashBefore + 2000 - 2000);
     assert.equal(state.players[1].cash, p2CashBefore + 2000);
 
-    // CH08 Nearest Utility from tile 36 -> passes GO (+2000K) to tile 12, rolls fresh dice [5,5]=10 -> pays 1000K,
+    // CH08 Nearest Utility from tile 36 -> pauses in card_reveal, then on acknowledge_card moves to tile 12 (+2000K),
+    // enters utility_card_roll, rolls fresh dice [5,5]=10 -> pays 1000K,
     // and fresh doubles [5,5] must NOT increment doublesCount or grant extra roll!
     state = createTwoPlayerTestGame();
     state.properties[12].ownerId = 'p2';
-    state.players[0].position = 34;
-    state.chanceDeck = ['CH08'];
-    // First 2 dice = [1, 1]? Wait: test non-doubles [1, 1] would give canRollAgain=true; use [1, 1] vs [1, 1] -> use [0]? Use pos 33 + [1,2]=36!
     state.players[0].position = 33;
+    state.chanceDeck = ['CH08'];
     const c1 = state.players[0].cash;
     const c2 = state.players[1].cash;
-    state = applyMonopolyAction(
-      state,
-      'p1',
-      { type: 'roll_dice' },
-      createQueuedDiceRng([1, 2, 5, 5]),
-    );
+    state = applyMonopolyAction(state, 'p1', { type: 'roll_dice' }, createQueuedDiceRng([1, 2]));
+    assert.equal(state.phase, 'card_reveal');
+    assert.equal(state.lastDrawnCard?.card.id, 'CH08');
+    state = applyMonopolyAction(state, 'p1', { type: 'acknowledge_card' });
     assert.equal(state.players[0].position, 12);
+    assert.equal(state.phase, 'utility_card_roll');
+    assert.equal(state.pendingUtilityRoll, true);
+    state = applyMonopolyAction(state, 'p1', { type: 'roll_utility_dice' }, createQueuedDiceRng([5, 5]));
+    assert.equal(state.pendingUtilityRoll, false);
     assert.equal(state.players[0].cash, c1 + 2000 - 1000);
     assert.equal(state.players[1].cash, c2 + 1000);
     assert.equal(state.canRollAgain, false, 'CH08 utility roll doubles must NOT grant extra turn');
@@ -458,16 +468,31 @@ describe('All 15 Official Monopoly Rules & 15 Edge Cases', () => {
     assert.equal(s4.players[0].cash, cashBefore - 500);
   });
 
-  it('9. executes CH11 tile 36 -> 33 Khi Van chain draw, locked CH13 repairs, and multi-creditor CH15 bankruptcy', () => {
-    // CH11 chain draw: tile 36 -> tile 33 (Khi Van) -> CC02 (+2000K)!
+  it('9. executes CH11 tile 36 -> 33 Khi Van double card_reveal pause, locked CH13 repairs, and multi-creditor CH15 bankruptcy', () => {
+    // CH11 chain draw: tile 36 -> pause #1 (CH11) -> acknowledge -> tile 33 (Khi Van) -> pause #2 (CC02) -> acknowledge -> +2000K!
     let s1 = createTwoPlayerTestGame();
     s1.players[0].position = 33;
     s1.chanceDeck = ['CH11'];
     s1.communityDeck = ['CC02'];
     const cashStart = s1.players[0].cash;
     s1 = applyMonopolyAction(s1, 'p1', { type: 'roll_dice' }, createQueuedDiceRng([1, 2]));
+    assert.equal(s1.phase, 'card_reveal');
+    assert.equal(s1.lastDrawnCard?.card.id, 'CH11');
+    assert.equal(s1.lastDrawnCard?.tileIndex, 36);
+    assert.equal(s1.players[0].position, 36);
+    // Block trade/end_turn during card_reveal
+    assert.throws(() => applyMonopolyAction(s1, 'p1', { type: 'end_turn' }));
+    // Acknowledge CH11 -> moves back 3 to tile 33 (Khi Van) and pauses a 2nd time!
+    s1 = applyMonopolyAction(s1, 'p1', { type: 'acknowledge_card' });
     assert.equal(s1.players[0].position, 33);
+    assert.equal(s1.phase, 'card_reveal');
+    assert.equal(s1.lastDrawnCard?.card.id, 'CC02');
+    assert.equal(s1.lastDrawnCard?.tileIndex, 33);
+    assert.equal(s1.lastDrawnCard?.sentiment, 'positive');
+    assert.equal(s1.players[0].cash, cashStart, 'CC02 cash must not apply until 2nd acknowledge_card');
+    s1 = applyMonopolyAction(s1, 'p1', { type: 'acknowledge_card' });
     assert.equal(s1.players[0].cash, cashStart + 2000);
+    assert.equal(s1.phase, 'turn_end');
 
     // CH13 repair fee locked at draw time (selling houses during debt_resolution cannot reduce debt!)
     let s2 = createTwoPlayerTestGame();
@@ -480,6 +505,8 @@ describe('All 15 Official Monopoly Rules & 15 Edge Cases', () => {
     s2.players[0].position = 4;
     s2.chanceDeck = ['CH13']; // 8 houses * 250K = 2000K locked!
     s2 = applyMonopolyAction(s2, 'p1', { type: 'roll_dice' }, createQueuedDiceRng([1, 2]));
+    assert.equal(s2.phase, 'card_reveal');
+    s2 = applyMonopolyAction(s2, 'p1', { type: 'acknowledge_card' });
     assert.equal(s2.phase, 'debt_resolution');
     assert.equal(s2.pendingDebt?.amount, 2000);
     assert.equal(s2.pendingDebt?.cardLocked, true);
@@ -496,6 +523,8 @@ describe('All 15 Official Monopoly Rules & 15 Edge Cases', () => {
     const p2Before = s3.players[1].cash;
     const p3Before = s3.players[2].cash;
     s3 = applyMonopolyAction(s3, 'p1', { type: 'roll_dice' }, createQueuedDiceRng([1, 2]));
+    assert.equal(s3.phase, 'card_reveal');
+    s3 = applyMonopolyAction(s3, 'p1', { type: 'acknowledge_card' });
     assert.equal(s3.phase, 'debt_resolution');
     assert.equal(s3.pendingDebt?.creditorSplit?.length, 2);
     s3 = applyMonopolyAction(s3, 'p1', { type: 'declare_bankruptcy' });
@@ -686,6 +715,8 @@ describe('All 15 Official Monopoly Rules & 15 Edge Cases', () => {
     cc09.players[2].cash = 30;
     cc09.communityDeck = ['CC09'];
     cc09 = applyMonopolyAction(cc09, 'p1', { type: 'roll_dice' }, createQueuedDiceRng([1, 2]));
+    assert.equal(cc09.phase, 'card_reveal');
+    cc09 = applyMonopolyAction(cc09, 'p1', { type: 'acknowledge_card' });
     assert.equal(cc09.phase, 'debt_resolution');
     assert.equal(cc09.pendingDebt?.debtorId, 'p2');
     assert.equal(cc09.pendingDebtQueue?.length, 1);
@@ -710,6 +741,8 @@ describe('All 15 Official Monopoly Rules & 15 Edge Cases', () => {
     const p2Start = ch15.players[1].cash;
     const p3Start = ch15.players[2].cash;
     ch15 = applyMonopolyAction(ch15, 'p1', { type: 'roll_dice' }, createQueuedDiceRng([1, 2]));
+    assert.equal(ch15.phase, 'card_reveal');
+    ch15 = applyMonopolyAction(ch15, 'p1', { type: 'acknowledge_card' });
     ch15 = applyMonopolyAction(ch15, 'p1', { type: 'declare_bankruptcy' });
     // 200K cash + 300K mortgage value = 500K split evenly = +250K each!
     assert.equal(ch15.players[1].cash, p2Start + 250);
@@ -807,10 +840,247 @@ describe('All 15 Official Monopoly Rules & 15 Edge Cases', () => {
       globalThis.fetch = origFetch;
     }
   });
+  it('14. enforces explicit jail_entry_confirm (NEVER auto-uses GOOJF) across all 3 triggers: Tile 30, CH12/CC06, and 3rd doubles', () => {
+    // Trigger 1: Tile 30 Go To Jail -> Use GOOJF -> Tile 10 Just Visiting, inJail=false, returns card to origin deck
+    let t1 = createTwoPlayerTestGame();
+    t1.chanceDeck = t1.chanceDeck.filter((id) => id !== 'CH10');
+    t1.players[0].goojfCards = ['chance'];
+    t1.players[0].position = 27;
+    t1 = applyMonopolyAction(t1, 'p1', { type: 'roll_dice' }, createQueuedDiceRng([1, 2]));
+    assert.equal(t1.phase, 'jail_entry_confirm');
+    assert.equal(t1.pendingJailEntry?.source, 'go_to_jail_tile');
+    assert.equal(t1.pendingJailEntry?.goojfCount, 1);
+    assert.equal(t1.players[0].goojfCards.length, 1, 'GOOJF must NOT be auto-consumed');
+    assert.equal(t1.events.some((e) => e.type === 'jail_entry_prompt'), true);
+    // Block trading away GOOJF during jail_entry_confirm!
+    assert.throws(() =>
+      applyMonopolyAction(t1, 'p1', {
+        type: 'propose_trade',
+        toPlayerId: 'p2',
+        offerCash: 0,
+        requestCash: 100,
+        offerTiles: [],
+        requestTiles: [],
+        offerGoojf: 1,
+        requestGoojf: 0,
+      }),
+    );
+    t1 = applyMonopolyAction(t1, 'p1', { type: 'confirm_jail_use_goojf' });
+    assert.equal(t1.phase, 'turn_end');
+    assert.equal(t1.players[0].inJail, false);
+    assert.equal(t1.players[0].position, MONOPOLY_CONSTANTS.JAIL_TILE);
+    assert.equal(t1.players[0].goojfCards.length, 0);
+    assert.equal(t1.chanceDeck.includes('CH10'), true);
+    assert.equal(t1.pendingJailEntry, null);
+
+    // Trigger 2: Card CC06 Go To Jail -> Keep GOOJF -> enters Jail with card preserved!
+    let t2 = createTwoPlayerTestGame();
+    t2.communityDeck = ['CC06'];
+    t2.players[0].goojfCards = ['community_chest'];
+    t2.players[0].position = 0;
+    t2 = applyMonopolyAction(t2, 'p1', { type: 'roll_dice' }, createQueuedDiceRng([1, 1]));
+    assert.equal(t2.phase, 'card_reveal');
+    t2 = applyMonopolyAction(t2, 'p1', { type: 'acknowledge_card' });
+    assert.equal(t2.phase, 'jail_entry_confirm');
+    assert.equal(t2.pendingJailEntry?.source, 'card');
+    assert.equal(t2.pendingJailEntry?.cardId, 'CC06');
+    t2 = applyMonopolyAction(t2, 'p1', { type: 'confirm_jail_enter' });
+    assert.equal(t2.phase, 'turn_end');
+    assert.equal(t2.players[0].inJail, true);
+    assert.equal(t2.players[0].position, MONOPOLY_CONSTANTS.JAIL_TILE);
+    assert.deepEqual(t2.players[0].goojfCards, ['community_chest']);
+    assert.equal(t2.events.some((e) => e.type === 'sent_to_jail'), true);
+
+    // Trigger 3: 3rd consecutive doubles -> prompts jail_entry_confirm!
+    let t3 = createTwoPlayerTestGame();
+    t3.players[0].goojfCards = ['chance'];
+    t3.players[0].doublesCount = 2;
+    t3.players[0].position = 38;
+    const cashBefore = t3.players[0].cash;
+    t3 = applyMonopolyAction(t3, 'p1', { type: 'roll_dice' }, createQueuedDiceRng([3, 3]));
+    assert.equal(t3.phase, 'jail_entry_confirm');
+    assert.equal(t3.pendingJailEntry?.source, 'three_doubles');
+    assert.equal(t3.players[0].cash, cashBefore, '3rd doubles must never grant GO salary');
+    t3 = applyMonopolyAction(t3, 'p1', { type: 'confirm_jail_use_goojf' });
+    assert.equal(t3.players[0].inJail, false);
+    assert.equal(t3.players[0].position, 10);
+    assert.equal(t3.canRollAgain, false);
+  });
+
+  it('15. implements all 4 Authentic Vietnamese Rules, dynamic card sentiments, getRuleMode purity, and Backend Adapter parity', () => {
+    // A. Rule mode purity across all 7 toggles
+    assert.equal(getRuleMode(VN_RULE_PRESETS[0].rules), 'official');
+    assert.equal(getRuleMode(VN_RULE_PRESETS[1].rules), 'house');
+    assert.equal(getRuleMode(VN_RULE_PRESETS[2].rules), 'house');
+    assert.equal(
+      getRuleMode({ freeParkingPot: false, doubleGoSalary: false, turnLimit: 0, incomeTaxChoice: true }),
+      'house',
+    );
+    assert.equal(
+      getRuleMode({ freeParkingPot: false, doubleGoSalary: false, turnLimit: 35 }),
+      'house',
+    );
+
+    // B. All 32 cards tagged + dynamic resolveCardSentiment
+    for (const card of [...CHANCE_CARDS, ...COMMUNITY_CHEST_CARDS]) {
+      assert.ok(
+        card.sentiment === 'positive' || card.sentiment === 'negative' || card.sentiment === 'neutral',
+        `Card ${card.id} missing valid sentiment`,
+      );
+    }
+    const sentState = createTwoPlayerTestGame();
+    sentState.players[0].position = 7;
+    assert.equal(resolveCardSentiment(sentState, CARD_BY_ID.CH04, 'p1'), 'positive', 'Unowned Landmark 81 is positive');
+    sentState.properties[39].ownerId = 'p2';
+    assert.equal(resolveCardSentiment(sentState, CARD_BY_ID.CH04, 'p1'), 'negative', 'Opponent unmortgaged Landmark 81 is negative');
+    sentState.properties[39].mortgaged = true;
+    assert.equal(resolveCardSentiment(sentState, CARD_BY_ID.CH04, 'p1'), 'neutral', 'Opponent mortgaged without passing GO is neutral');
+    assert.equal(resolveCardSentiment(sentState, CARD_BY_ID.CH11, 'p1'), 'negative', 'CH11 from tile 7 lands on tile 4 tax -> negative');
+    sentState.players[0].position = 36;
+    assert.equal(resolveCardSentiment(sentState, CARD_BY_ID.CH11, 'p1'), 'neutral', 'CH11 from tile 36 lands on tile 33 Khi Van -> neutral');
+
+    // C. incomeTaxChoice (Tile 04: 2,000K fixed vs 10% net worth)
+    let taxState = createMonopolyGame({
+      skipRollOff: true,
+      rules: { incomeTaxChoice: true },
+      players: [
+        { id: 'p1', playerType: 'user', displayName: 'An' },
+        { id: 'p2', playerType: 'guest', displayName: 'Bình' },
+      ],
+    });
+    taxState = applyMonopolyAction(taxState, 'p1', { type: 'roll_dice' }, createQueuedDiceRng([1, 3]));
+    assert.equal(taxState.phase, 'tax_choice');
+    assert.equal(taxState.pendingTaxChoice?.fixedAmount, 2_000);
+    assert.equal(taxState.pendingTaxChoice?.percentAmount, 1_500);
+    assert.throws(() => applyMonopolyAction(taxState, 'p1', { type: 'end_turn' }));
+    taxState = applyMonopolyAction(taxState, 'p1', { type: 'choose_income_tax', taxChoice: 'percent' });
+    assert.equal(taxState.players[0].cash, 15_000 - 1_500);
+    assert.equal(taxState.phase, 'turn_end');
+
+    // D. noRentInJail: owner in Jail waives rent and emits rent_waived
+    let jailRent = createMonopolyGame({
+      skipRollOff: true,
+      rules: { noRentInJail: true },
+      players: [
+        { id: 'p1', playerType: 'user', displayName: 'An' },
+        { id: 'p2', playerType: 'guest', displayName: 'Bình' },
+      ],
+    });
+    jailRent.properties[3].ownerId = 'p2';
+    jailRent.players[1].inJail = true;
+    jailRent.players[1].position = 10;
+    assert.equal(calculateRent(jailRent, 3, 3), 0);
+    const cashBeforeRent = jailRent.players[0].cash;
+    jailRent = applyMonopolyAction(jailRent, 'p1', { type: 'roll_dice' }, createQueuedDiceRng([1, 2]));
+    assert.equal(jailRent.players[0].cash, cashBeforeRent);
+    assert.equal(jailRent.events.some((e) => e.type === 'rent_waived'), true);
+    assert.equal(jailRent.phase, 'turn_end');
+
+    // E. skipAuctionOnDecline: declining unowned property skips auction directly to turn_end
+    let skipAuc = createMonopolyGame({
+      skipRollOff: true,
+      rules: { skipAuctionOnDecline: true },
+      players: [
+        { id: 'p1', playerType: 'user', displayName: 'An' },
+        { id: 'p2', playerType: 'guest', displayName: 'Bình' },
+      ],
+    });
+    skipAuc = applyMonopolyAction(skipAuc, 'p1', { type: 'roll_dice' }, createQueuedDiceRng([1, 2]));
+    assert.equal(skipAuc.phase, 'buy_decision');
+    skipAuc = applyMonopolyAction(skipAuc, 'p1', { type: 'decline_property' });
+    assert.equal(skipAuc.phase, 'turn_end');
+    assert.equal(skipAuc.activeAuction, null);
+
+    // F. vietnamQuickWin: instant win on 4 Railroads OR 3 Color Monopolies (even if opponent has higher net worth!)
+    let qwRR = createMonopolyGame({
+      skipRollOff: true,
+      rules: { vietnamQuickWin: true },
+      players: [
+        { id: 'p1', playerType: 'user', displayName: 'An' },
+        { id: 'p2', playerType: 'guest', displayName: 'Bình' },
+      ],
+    });
+    qwRR.properties[5].ownerId = 'p1';
+    qwRR.properties[15].ownerId = 'p1';
+    qwRR.properties[25].ownerId = 'p1';
+    qwRR.players[0].cash = 4_000; // Lower net worth than p2 (15,000K)
+    qwRR.players[0].position = 32;
+    qwRR = applyMonopolyAction(qwRR, 'p1', { type: 'roll_dice' }, createQueuedDiceRng([1, 2]));
+    assert.equal(qwRR.phase, 'buy_decision');
+    qwRR = applyMonopolyAction(qwRR, 'p1', { type: 'buy_property' });
+    assert.equal(qwRR.phase, 'game_over');
+    assert.equal(qwRR.winnerId, 'p1');
+    assert.equal(qwRR.standings[0]?.playerId, 'p1');
+    assert.equal(qwRR.events.some((e) => e.type === 'vietnam_quick_win'), true);
+
+    // 3 Color Monopolies quick win via trade
+    let qwMono = createMonopolyGame({
+      skipRollOff: true,
+      rules: { vietnamQuickWin: true },
+      players: [
+        { id: 'p1', playerType: 'user', displayName: 'An' },
+        { id: 'p2', playerType: 'guest', displayName: 'Bình' },
+      ],
+    });
+    for (const idx of [1, 3, 6, 8, 9, 37]) qwMono.properties[idx].ownerId = 'p1';
+    qwMono.properties[39].ownerId = 'p2';
+    qwMono = applyMonopolyAction(qwMono, 'p1', {
+      type: 'propose_trade',
+      toPlayerId: 'p2',
+      offerCash: 1000,
+      requestCash: 0,
+      offerTiles: [],
+      requestTiles: [39],
+      offerGoojf: 0,
+      requestGoojf: 0,
+    });
+    const qwTradeId = qwMono.activeTrade?.id ?? '';
+    assert.ok(qwTradeId);
+    qwMono = applyMonopolyAction(qwMono, 'p2', { type: 'accept_trade', tradeId: qwTradeId });
+    assert.equal(qwMono.phase, 'game_over');
+    assert.equal(qwMono.winnerId, 'p1');
+
+    // G. Backend Adapter parity for new phases, rules, sentiment, and actions
+    const adapted = normalizeBackendGameState({
+      id: 'g_vn',
+      phase: 'jail_entry_confirm',
+      rules: {
+        freeParkingPot: true,
+        doubleGoSalary: true,
+        turnLimit: 35,
+        incomeTaxChoice: true,
+        noRentInJail: true,
+        skipAuctionOnDecline: true,
+        vietnamQuickWin: true,
+      },
+      players: [{ id: 'p1', playerType: 'user', displayName: 'An', tokenId: 'nonla', cash: 10000, position: 30 }],
+      properties: {},
+      pendingJailEntry: { playerId: 'p1', source: 'go_to_jail_tile', reasonVi: 'Ô 30', goojfCount: 1 },
+      pendingTaxChoice: { playerId: 'p1', tileIndex: 4, fixedAmount: 2000, percentAmount: 1000 },
+      pendingUtilityRoll: false,
+      lastDrawnCard: { card: { id: 'CH04' }, playerId: 'p1', sentiment: 'negative', tileIndex: 7 },
+      events: [{ seq: 1, type: 'no_rent_owner_in_jail', message: 'Waived' }],
+    });
+    assert.ok(adapted);
+    assert.equal(adapted.phase, 'jail_entry_confirm');
+    assert.equal(adapted.rules.turnLimit, 35);
+    assert.equal(adapted.rules.vietnamQuickWin, true);
+    assert.equal(adapted.pendingJailEntry?.source, 'go_to_jail_tile');
+    assert.equal(adapted.pendingTaxChoice?.percentAmount, 1000);
+    assert.equal(adapted.lastDrawnCard?.sentiment, 'negative');
+    assert.equal(adapted.events[0]?.type, 'rent_waived');
+    assert.deepEqual(serializeActionForBackend({ type: 'confirm_jail_use_goojf' }), { type: 'confirm_jail_use_goojf' });
+    assert.deepEqual(serializeActionForBackend({ type: 'confirm_jail_enter' }), { type: 'confirm_jail_enter' });
+    assert.deepEqual(serializeActionForBackend({ type: 'choose_income_tax', taxChoice: 'percent' }), {
+      type: 'choose_income_tax',
+      taxChoice: 'percent',
+    });
+    assert.deepEqual(serializeActionForBackend({ type: 'roll_utility_dice' }), { type: 'roll_utility_dice' });
+  });
 });
 
 describe('Stress Simulation: 100 Full AI Monopoly Games with 0 Deadlocks & 0 Bank-Supply Violations', () => {
-  it('completes 100 simulated 2-4 player AI matches cleanly across easy/medium/hard difficulties', () => {
+  it('completes 100 simulated 2-4 player AI matches cleanly across official and VN rules presets', () => {
     const difficulties = ['easy', 'medium', 'hard'] as const;
     let totalActions = 0;
 
@@ -818,19 +1088,26 @@ describe('Stress Simulation: 100 Full AI Monopoly Games with 0 Deadlocks & 0 Ban
       const rng = createSeededRng(10_000 + gameIdx * 97);
       const playerCount = 2 + (gameIdx % 3); // 2, 3, or 4 players
       const diff = difficulties[gameIdx % difficulties.length];
-      // Use official rules (unlimited turns) for first 60 games (bounded safety cap via turnLimit 100 only on last 40,
-      // and even official games converge fast under aggressive bots, capped at 2,500 actions).
-      const turnLimit: 0 | 60 | 100 = gameIdx < 50 ? 100 : 60;
+      const rules =
+        gameIdx % 4 === 0
+          ? { ...VN_RULE_PRESETS[2].rules } // ZingPlay Quick Win (35 turns)
+          : gameIdx % 4 === 1
+            ? { ...VN_RULE_PRESETS[1].rules, turnLimit: 60 as const } // VN Classic
+            : {
+                freeParkingPot: gameIdx % 5 === 0,
+                doubleGoSalary: gameIdx % 7 === 0,
+                incomeTaxChoice: gameIdx % 3 === 0,
+                noRentInJail: gameIdx % 6 === 0,
+                skipAuctionOnDecline: gameIdx % 8 === 0,
+                vietnamQuickWin: gameIdx % 9 === 0,
+                turnLimit: (gameIdx < 50 ? 100 : 60) as 0 | 35 | 60 | 100,
+              };
 
       let state = createMonopolyGame({
         rng,
         mode: 'solo_ai',
         botDifficulty: diff,
-        rules: {
-          freeParkingPot: gameIdx % 5 === 0,
-          doubleGoSalary: gameIdx % 7 === 0,
-          turnLimit,
-        },
+        rules,
         players: Array.from({ length: playerCount }, (_, idx) => ({
           id: `bot_${idx + 1}`,
           playerType: 'bot' as const,
@@ -945,6 +1222,9 @@ describe('Route, Nav, SEO, Snowfall Suppression, i18n Parity & Hygiene Invariant
       'src/lib/minigame/monopoly/api.ts',
       'src/lib/minigame/monopoly/soundFx.ts',
       'src/lib/minigame/monopoly/index.ts',
+      'src/components/minigame/MiniGameHub.tsx',
+      'src/components/minigame/RulesEncyclopedia.tsx',
+      'src/components/minigame/MiniGamePage.tsx',
       'src/routes/mini-game.tsx',
       'src/lib/chat/snowfallLayer.ts',
       'src/components/winter-snowfall-throttle.ts',

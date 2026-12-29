@@ -3,9 +3,11 @@ import {
   formatVndK,
   getTileSpec,
   MONOPOLY_CONSTANTS,
+  resolveCardSentiment,
 } from '@/lib/minigame/monopoly/boardData';
 import {
   type MonopolyRng,
+  checkVietnamQuickWin,
   createPendingDebt,
   drawCardIdFromDeck,
   emitEvent,
@@ -17,6 +19,7 @@ import {
 import {
   type RentCalculationOverrides,
   calculateRent,
+  computePlayerNetWorth,
   countPlayerBuildings,
   findNearestTileForward,
   getActivePlayers,
@@ -24,6 +27,7 @@ import {
 } from '@/lib/minigame/monopoly/rulesHelpers';
 import type {
   CardDeckType,
+  MonopolyCardSpec,
   MonopolyGameState,
   PlayerState,
 } from '@/lib/minigame/monopoly/types';
@@ -128,13 +132,17 @@ export function chargePlayerToPlayer(
   return false;
 }
 
-export function resolveCardEffect(
+/**
+ * Draws a Chance or Community Chest card and pauses the engine in `card_reveal`
+ * WITHOUT applying the card effect yet, so clients can play the full tile/deck
+ * spotlight, random card roulette, flip animation, and positive/negative VFX.
+ */
+export function drawAndPauseForCardReveal(
   state: MonopolyGameState,
   player: PlayerState,
   deck: CardDeckType,
   diceTotal: number,
   rng: MonopolyRng,
-  chainDepth = 0,
 ): void {
   const cardId = drawCardIdFromDeck(state, deck, rng);
   const card = CARD_BY_ID[cardId];
@@ -143,30 +151,55 @@ export function resolveCardEffect(
     return;
   }
 
+  const sentiment = resolveCardSentiment(state, card, player.id);
   state.lastDrawnCard = {
     card,
     playerId: player.id,
+    sentiment,
+    tileIndex: player.position,
+    diceSum: diceTotal,
   };
+  state.phase = 'card_reveal';
 
   emitEvent(state, {
     type: 'card_drawn',
     actorId: player.id,
     cardId: card.id,
     tileIndex: player.position,
+    sentiment,
     messageVi: `${player.displayName} rút bài ${deck === 'chance' ? 'Cơ Hội' : 'Khí Vận'}: ${card.titleVi}.`,
     messageEn: `${player.displayName} drew ${deck === 'chance' ? 'Chance' : 'Community Chest'}: ${card.titleEn}.`,
+    messageJa: `${player.displayName}は${deck === 'chance' ? 'チャンス' : '共同基金'}カード「${card.titleJa}」を引いた。`,
   });
+}
 
+/**
+ * Executes the previously drawn card effect once `acknowledge_card` is dispatched.
+ */
+export function executeDeferredCardEffect(
+  state: MonopolyGameState,
+  player: PlayerState,
+  card: MonopolyCardSpec,
+  diceTotal: number,
+  rng: MonopolyRng,
+  chainDepth = 0,
+): void {
   switch (card.effect) {
     case 'get_out_of_jail_free': {
-      player.goojfCards.push(deck);
+      player.goojfCards.push(card.deck);
       resumeAfterPostAction(state);
       return;
     }
 
     case 'go_to_jail': {
-      sendPlayerToJail(state, player, card.titleVi, card.titleEn);
-      state.phase = 'turn_end';
+      sendPlayerToJail(
+        state,
+        player,
+        card.titleVi,
+        card.titleEn,
+        'card',
+        card.id,
+      );
       return;
     }
 
@@ -365,30 +398,52 @@ export function resolveCardEffect(
         prop.ownerId !== player.id &&
         !prop.mortgaged
       ) {
-        const freshDice = roll2d6(rng);
-        const freshSum = freshDice[0] + freshDice[1];
-        emitEvent(state, {
-          type: 'dice_rolled',
-          actorId: player.id,
-          dice: freshDice,
-          tileIndex: targetTile,
-          messageVi: `${player.displayName} tung xúc xắc tính phí tiện ích: ${freshDice[0]} + ${freshDice[1]} = ${freshSum}.`,
-          messageEn: `${player.displayName} rolled utility dice: ${freshDice[0]} + ${freshDice[1]} = ${freshSum}.`,
-        });
-        resolveTileLanding(
-          state,
-          player,
-          freshSum,
-          rng,
-          { utilityOverrideMultiplier: 100 },
-          chainDepth + 1,
-        );
-        return;
+        const owner = getPlayerById(state, prop.ownerId);
+        if (owner && !owner.bankrupt) {
+          if (state.rules.noRentInJail && owner.inJail) {
+            emitEvent(state, {
+              type: 'rent_waived',
+              actorId: player.id,
+              targetId: owner.id,
+              tileIndex: targetTile,
+              amount: 0,
+              messageVi: `${owner.displayName} đang ở Tù nên ${player.displayName} được miễn phí tiện ích tại ${getTileSpec(targetTile).nameVi}.`,
+              messageEn: `${owner.displayName} is in Jail so ${player.displayName} pays 0K utility fee at ${getTileSpec(targetTile).nameEn}.`,
+            });
+            resumeAfterPostAction(state);
+            return;
+          }
+          state.phase = 'utility_card_roll';
+          state.pendingUtilityRoll = true;
+          return;
+        }
       }
       resolveTileLanding(state, player, diceTotal, rng, undefined, chainDepth + 1);
       return;
     }
   }
+}
+
+export function resolveUtilityCardRoll(
+  state: MonopolyGameState,
+  player: PlayerState,
+  rng: MonopolyRng,
+): void {
+  state.pendingUtilityRoll = false;
+  const freshDice = roll2d6(rng);
+  const freshSum = freshDice[0] + freshDice[1];
+  state.lastDice = freshDice;
+  emitEvent(state, {
+    type: 'dice_rolled',
+    actorId: player.id,
+    dice: freshDice,
+    tileIndex: player.position,
+    messageVi: `${player.displayName} tung xúc xắc tính phí tiện ích: ${freshDice[0]} + ${freshDice[1]} = ${freshSum}.`,
+    messageEn: `${player.displayName} rolled utility dice: ${freshDice[0]} + ${freshDice[1]} = ${freshSum}.`,
+  });
+  resolveTileLanding(state, player, freshSum, rng, {
+    utilityOverrideMultiplier: 100,
+  });
 }
 
 export function resolveTileLanding(
@@ -432,12 +487,39 @@ export function resolveTileLanding(
     }
 
     case 'go_to_jail': {
-      sendPlayerToJail(state, player, 'dừng tại ô Vào Tù', 'landed on Go To Jail');
-      state.phase = 'turn_end';
+      sendPlayerToJail(
+        state,
+        player,
+        'dừng tại ô Vào Tù',
+        'landed on Go To Jail',
+        'go_to_jail_tile',
+      );
       return;
     }
 
     case 'tax': {
+      if (tile.index === 4 && state.rules.incomeTaxChoice) {
+        const fixedAmount = tile.taxAmount ?? 2_000;
+        const netWorth = computePlayerNetWorth(state, player.id);
+        const percentAmount = Math.max(0, Math.round(netWorth * 0.1));
+        state.pendingTaxChoice = {
+          playerId: player.id,
+          tileIndex: tile.index,
+          fixedAmount,
+          percentAmount,
+        };
+        state.phase = 'tax_choice';
+        emitEvent(state, {
+          type: 'tax_choice_prompt',
+          actorId: player.id,
+          tileIndex: tile.index,
+          amount: Math.min(fixedAmount, percentAmount),
+          messageVi: `${player.displayName} dừng tại Thuế Thu Nhập: chọn nộp ${formatVndK(fixedAmount)} cố định hoặc 10% tài sản (${formatVndK(percentAmount)}).`,
+          messageEn: `${player.displayName} landed on Income Tax: choose ${formatVndK(fixedAmount, { locale: 'en' })} fixed or 10% net worth (${formatVndK(percentAmount, { locale: 'en' })}).`,
+          messageJa: `${player.displayName}は所得税マスに停止: 定額${formatVndK(fixedAmount, { locale: 'ja' })}または総資産10%（${formatVndK(percentAmount, { locale: 'ja' })}）を選択。`,
+        });
+        return;
+      }
       const amount = tile.taxAmount ?? 0;
       const paid = chargeBankOrFreeParking(state, player, amount, tile.nameVi, {
         goesToFreeParking: true,
@@ -449,18 +531,17 @@ export function resolveTileLanding(
     }
 
     case 'chance': {
-      resolveCardEffect(state, player, 'chance', diceTotal, rng, chainDepth);
+      drawAndPauseForCardReveal(state, player, 'chance', diceTotal, rng);
       return;
     }
 
     case 'community_chest': {
-      resolveCardEffect(
+      drawAndPauseForCardReveal(
         state,
         player,
         'community_chest',
         diceTotal,
         rng,
-        chainDepth,
       );
       return;
     }
@@ -480,6 +561,20 @@ export function resolveTileLanding(
       }
       const owner = getPlayerById(state, prop.ownerId);
       if (!owner || owner.bankrupt) {
+        resumeAfterPostAction(state);
+        return;
+      }
+      if (state.rules.noRentInJail && owner.inJail) {
+        emitEvent(state, {
+          type: 'rent_waived',
+          actorId: player.id,
+          targetId: owner.id,
+          tileIndex: tile.index,
+          amount: 0,
+          messageVi: `${owner.displayName} đang ở Tù nên ${player.displayName} được miễn tiền thuê tại ${tile.nameVi}.`,
+          messageEn: `${owner.displayName} is in Jail so ${player.displayName} pays 0K rent on ${tile.nameEn}.`,
+          messageJa: `${owner.displayName}は収監中のため、${player.displayName}の${tile.nameJa}通行料は免除。`,
+        });
         resumeAfterPostAction(state);
         return;
       }
@@ -563,6 +658,10 @@ export function finalizeAuction(state: MonopolyGameState): void {
 
   const remaining = [...auc.queueRemainingTileIndices];
   state.activeAuction = null;
+
+  if (checkVietnamQuickWin(state)) {
+    return;
+  }
 
   if (remaining.length > 0) {
     const [nextTile, ...rest] = remaining;

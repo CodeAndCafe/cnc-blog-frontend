@@ -4,6 +4,12 @@ export type MonopolySfxName =
   | 'cash_register'
   | 'auction_gavel'
   | 'card_swoosh'
+  | 'card_tile_glow'
+  | 'card_roulette_tick'
+  | 'card_positive'
+  | 'card_negative'
+  | 'jail_confirm_prompt'
+  | 'vn_quick_win'
   | 'jail_clang'
   | 'build_thud'
   | 'victory_fanfare'
@@ -17,6 +23,10 @@ export type MonopolySfxName =
 export interface PlayMonopolySfxOptions {
   /** Optional 0-based hop index for pitch-ascending multi-step token moves. */
   stepIndex?: number;
+  /** Optional 0..1 progress for pitch-ramping cues such as card_roulette_tick. */
+  progress?: number;
+  /** Optional pitch multiplier (e.g. 0.8..1.6) for fine-tuned cue variation. */
+  pitchMultiplier?: number;
 }
 
 const SOUND_MUTE_STORAGE_KEY = 'cnc_mg_monopoly_muted_v1';
@@ -157,6 +167,24 @@ class MonopolySoundEngine {
           break;
         case 'card_swoosh':
           this.playCardSwoosh(ctx, out, now);
+          break;
+        case 'card_tile_glow':
+          this.playCardTileGlow(ctx, out, now);
+          break;
+        case 'card_roulette_tick':
+          this.playCardRouletteTick(ctx, out, now, options);
+          break;
+        case 'card_positive':
+          this.playCardPositive(ctx, out, now);
+          break;
+        case 'card_negative':
+          this.playCardNegative(ctx, out, now);
+          break;
+        case 'jail_confirm_prompt':
+          this.playJailConfirmPrompt(ctx, out, now);
+          break;
+        case 'vn_quick_win':
+          this.playVnQuickWin(ctx, out, now);
           break;
         case 'jail_clang':
           this.playJailClang(ctx, out, now);
@@ -781,6 +809,125 @@ class MonopolySoundEngine {
 
   private playSoftClick(ctx: AudioContext, out: AudioNode, now: number): void {
     this.playTone(ctx, out, now, 760, 460, 0.032, 0.055, 'sine', 0.002);
+  }
+
+  // Warm ascending crystalline shimmer when landing on Co Hoi / Khi Van
+  private playCardTileGlow(
+    ctx: AudioContext,
+    out: AudioNode,
+    now: number,
+  ): void {
+    const shimmer: ReadonlyArray<readonly [number, number, number]> = [
+      [0.0, 587.33, 0.24],
+      [0.075, 880.0, 0.26],
+      [0.15, 1174.66, 0.28],
+      [0.23, 1760.0, 0.34],
+    ];
+    for (const [offset, freq, dur] of shimmer) {
+      this.playTone(ctx, out, now + offset, freq, freq * 1.008, dur, 0.065, 'sine', 0.012);
+      this.playTone(ctx, out, now + offset, freq * 0.5, freq * 0.5, dur * 0.85, 0.03, 'triangle', 0.012);
+    }
+    this.playNoiseBurst(ctx, out, now + 0.04, 0.28, 0.035, 'bandpass', 2600, 3.2, 4600);
+  }
+
+  // Crisp mechanical roulette wheel tick with optional progress/pitch sweep
+  private playCardRouletteTick(
+    ctx: AudioContext,
+    out: AudioNode,
+    now: number,
+    options?: PlayMonopolySfxOptions,
+  ): void {
+    const progress =
+      typeof options?.progress === 'number'
+        ? Math.max(0, Math.min(1, options.progress))
+        : typeof options?.stepIndex === 'number'
+          ? Math.min(1, Math.max(0, options.stepIndex) / 14)
+          : 0.5;
+    const mult =
+      typeof options?.pitchMultiplier === 'number' && options.pitchMultiplier > 0
+        ? options.pitchMultiplier
+        : 0.88 + progress * 0.44;
+    const freq = 1120 * mult;
+    this.playTone(ctx, out, now, freq, freq * 0.62, 0.028, 0.085, 'triangle', 0.001);
+    this.playNoiseBurst(ctx, out, now, 0.016, 0.06, 'bandpass', 2800 * mult, 3.4);
+  }
+
+  // Joyous ascending harp + warm brass major-9th celebration arpeggio
+  private playCardPositive(
+    ctx: AudioContext,
+    out: AudioNode,
+    now: number,
+  ): void {
+    const arp: ReadonlyArray<readonly [number, number, number]> = [
+      [0.0, 523.25, 0.26],
+      [0.055, 659.25, 0.28],
+      [0.11, 783.99, 0.3],
+      [0.165, 987.77, 0.32],
+      [0.22, 1174.66, 0.4],
+      [0.28, 1567.98, 0.48],
+    ];
+    this.playFilteredTone(ctx, out, now, 261.63, 261.63, 0.65, 0.08, 'sawtooth', 1200, 520);
+    for (const [offset, freq, dur] of arp) {
+      this.playTone(ctx, out, now + offset, freq, freq, dur, 0.085, 'triangle', 0.004);
+      this.playTone(ctx, out, now + offset, freq * 2, freq * 2, dur * 0.6, 0.028, 'sine', 0.004);
+    }
+  }
+
+  // Dramatic descending minor trombone + low thunder rumble
+  private playCardNegative(
+    ctx: AudioContext,
+    out: AudioNode,
+    now: number,
+  ): void {
+    const brass: ReadonlyArray<readonly [number, number, number]> = [
+      [0.0, 349.23, 0.17],
+      [0.15, 311.13, 0.17],
+      [0.3, 277.18, 0.22],
+      [0.48, 220.0, 0.44],
+    ];
+    for (const [offset, freq, dur] of brass) {
+      this.playFilteredTone(ctx, out, now + offset, freq, freq * 0.96, dur, 0.105, 'sawtooth', 980, 320);
+      this.playTone(ctx, out, now + offset, freq * 0.5, freq * 0.48, dur, 0.065, 'triangle');
+    }
+    this.playNoiseBurst(ctx, out, now + 0.06, 0.52, 0.11, 'lowpass', 260, 1.1, 95);
+    this.playTone(ctx, out, now + 0.08, 92, 46, 0.48, 0.13, 'sine', 0.02);
+  }
+
+  // Tense brass alert chime when prompted to use or save GOOJF
+  private playJailConfirmPrompt(
+    ctx: AudioContext,
+    out: AudioNode,
+    now: number,
+  ): void {
+    this.playFilteredTone(ctx, out, now, 440.0, 440.0, 0.18, 0.085, 'sawtooth', 1400, 620);
+    this.playTone(ctx, out, now, 523.25, 523.25, 0.18, 0.055, 'triangle');
+    this.playFilteredTone(ctx, out, now + 0.19, 415.3, 415.3, 0.34, 0.095, 'sawtooth', 1350, 480);
+    this.playTone(ctx, out, now + 0.19, 622.25, 622.25, 0.34, 0.06, 'triangle');
+  }
+
+  // Grand celebratory fanfare for Vietnam Quick Win (3 Monopolies / 4 Stations)
+  private playVnQuickWin(
+    ctx: AudioContext,
+    out: AudioNode,
+    now: number,
+  ): void {
+    const brass: ReadonlyArray<readonly [number, number, number, number]> = [
+      [0.0, 523.25, 392.0, 0.12],
+      [0.11, 659.25, 523.25, 0.12],
+      [0.22, 783.99, 659.25, 0.14],
+      [0.35, 1046.5, 783.99, 0.2],
+      [0.52, 1174.66, 880.0, 0.16],
+      [0.66, 1318.51, 1046.5, 0.64],
+    ];
+    for (const [offset, lead, harm, dur] of brass) {
+      this.playFilteredTone(ctx, out, now + offset, lead, lead, dur, 0.11, 'sawtooth', 2900, 1200);
+      this.playTone(ctx, out, now + offset, harm, harm, dur, 0.07, 'triangle');
+      this.playTone(ctx, out, now + offset, lead * 0.5, lead * 0.5, dur, 0.05, 'sine');
+    }
+    const sparkles = [1046.5, 1318.51, 1567.98, 2093.0, 2637.02];
+    sparkles.forEach((hz, idx) => {
+      this.playTone(ctx, out, now + 0.68 + idx * 0.038, hz, hz, 0.5, 0.045, 'sine');
+    });
   }
 }
 

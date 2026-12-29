@@ -4,7 +4,11 @@ import {
   COLOR_GROUP_PALETTES,
   formatVndK,
 } from '@/lib/minigame/monopoly/boardData';
-import type { BoardTileSpec } from '@/lib/minigame/monopoly/types';
+import type {
+  BoardTileSpec,
+  CardDeckType,
+  CardSentiment,
+} from '@/lib/minigame/monopoly/types';
 
 import { BoardBuildingSprites } from './BoardBuildingSprites';
 import { type TileGridSlot, getTileArtworkSrc } from './boardGeometry';
@@ -22,6 +26,10 @@ export interface BoardTileCellProps {
   isSelected: boolean;
   isActiveLanding: boolean;
   isPendingBuy: boolean;
+  /** Non-null ONLY on the actively spotlighted Co Hoi / Khi Van tile to preserve memo isolation. */
+  cardSpotlightDeck?: CardDeckType | null;
+  cardSpotlightStage?: 'glow' | 'roulette' | 'reveal' | null;
+  cardSpotlightSentiment?: CardSentiment | null;
   /** Passed ONLY for Tile 20 (0 for all other 39 tiles) to preserve memo isolation. */
   freeParkingPot: number;
   showFreeParkingPot: boolean;
@@ -160,6 +168,9 @@ export const BoardTileCell: React.FC<BoardTileCellProps> = React.memo(
     isSelected,
     isActiveLanding,
     isPendingBuy,
+    cardSpotlightDeck = null,
+    cardSpotlightStage = null,
+    cardSpotlightSentiment = null,
     freeParkingPot,
     showFreeParkingPot,
     reducedMotion = false,
@@ -202,6 +213,23 @@ export const BoardTileCell: React.FC<BoardTileCellProps> = React.memo(
         : {}),
     } as React.CSSProperties;
 
+    const spotlightDeckClass =
+      cardSpotlightDeck === 'chance'
+        ? 'mg-tile--card-spotlight mg-tile--card-spotlight-chance'
+        : cardSpotlightDeck === 'community_chest'
+          ? 'mg-tile--card-spotlight mg-tile--card-spotlight-chest'
+          : '';
+    const spotlightStageClass =
+      cardSpotlightDeck && cardSpotlightStage
+        ? `mg-tile--card-stage-${cardSpotlightStage}`
+        : '';
+    const spotlightSentimentClass =
+      cardSpotlightDeck &&
+      cardSpotlightStage === 'reveal' &&
+      cardSpotlightSentiment
+        ? `mg-tile--card-sentiment-${cardSpotlightSentiment}`
+        : '';
+
     const classNames = [
       'mg-tile',
       `mg-tile--edge-${slot.edge}`,
@@ -213,6 +241,9 @@ export const BoardTileCell: React.FC<BoardTileCellProps> = React.memo(
       isSelected ? 'mg-tile--selected' : '',
       isActiveLanding ? 'mg-tile--active-landing' : '',
       isPendingBuy ? 'mg-tile--pending-buy' : '',
+      spotlightDeckClass,
+      spotlightStageClass,
+      spotlightSentimentClass,
     ]
       .filter(Boolean)
       .join(' ');
@@ -397,6 +428,17 @@ export const BoardTileCell: React.FC<BoardTileCellProps> = React.memo(
             style={{ backgroundColor: ownerColor }}
             aria-hidden="true"
           />
+        ) : null}
+
+        {/* Compositor-only Co Hoi / Khi Van Luminous Beacon Halo & Corner Sparkles */}
+        {cardSpotlightDeck ? (
+          <span className="mg-tile-spotlight-fx" aria-hidden="true">
+            <span className="mg-tile-spotlight-halo" />
+            <span className="mg-tile-spotlight-spark mg-tile-spotlight-spark--tl" />
+            <span className="mg-tile-spotlight-spark mg-tile-spotlight-spark--tr" />
+            <span className="mg-tile-spotlight-spark mg-tile-spotlight-spark--bl" />
+            <span className="mg-tile-spotlight-spark mg-tile-spotlight-spark--br" />
+          </span>
         ) : null}
 
         {/* Diagonal crimson Mortgage wax-seal overlay */}

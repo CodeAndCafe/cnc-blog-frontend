@@ -25,12 +25,19 @@ import {
   formatVndK,
   MONOPOLY_CONSTANTS,
 } from '@/lib/minigame/monopoly/boardData';
+import { VN_RULE_PRESETS } from '@/lib/minigame/monopoly/rulesHelpers';
+import type { MiniGameSlug } from '@/lib/minigame/registry';
 import { cn } from '@/lib/utils';
 
+import { GunnyRulesSection } from '@/components/minigame/gunny/GunnyRulesSection';
 import {
   getGroupAccentColor,
   getRegionLabelVi,
 } from '@/components/minigame/monopoly/monopolyUiHelpers';
+
+export interface RulesEncyclopediaProps {
+  game?: MiniGameSlug;
+}
 
 type RegionFilter =
   | 'all'
@@ -148,15 +155,15 @@ const OFFICIAL_RULES: readonly OfficialRuleItem[] = [
   },
   {
     number: '09',
-    title: '3 Cách Ra Tù & Quyền lợi khi đang ở Tù',
+    title: '3 Cách Ra Tù & Xác Nhận Thẻ Miễn Tù',
     tag: 'Nhà Tù',
     summary:
-      'Ở Tù tối đa 3 lượt nhưng bạn vẫn hoàn toàn chủ động kinh doanh trên bàn cờ.',
+      'Ở Tù tối đa 3 lượt, luôn hỏi xác nhận trước khi dùng Thẻ Ra Tù Miễn Phí (không bao giờ tự động tiêu thụ).',
     details: [
-      'Cách 1: Nộp tiền bảo lãnh 500K trước khi tung xúc xắc rồi tung di chuyển bình thường.',
-      'Cách 2: Sử dụng Thẻ Ra Tù Miễn Phí (trả thẻ về cuối bộ bài gốc).',
+      'Khi bị đưa vào Tù (ô 30, thẻ CH12/CC06 hoặc 3 lần đôi) mà đang giữ Thẻ Ra Tù Miễn Phí, hệ thống luôn mở hộp thoại để bạn chủ động chọn Dùng Ngay hoặc Giữ Lại.',
+      'Cách 1: Nộp bảo lãnh 500K trước khi tung xúc xắc. Cách 2: Dùng Thẻ Ra Tù Miễn Phí (trả thẻ về cuối bộ bài gốc).',
       'Cách 3: Tung xúc xắc tìm đôi. Nếu hết lượt thứ 3 vẫn không ra đôi, bắt buộc nộp 500K bảo lãnh rồi di chuyển theo số điểm vừa tung.',
-      'Khi ở Tù bạn vẫn được thu tiền thuê đất, xây/bán nhà, thế chấp/chuộc đất, tham gia đấu giá và giao dịch!',
+      'Khi ở Tù theo luật chuẩn, bạn vẫn được thu tiền thuê đất, xây/bán nhà, thế chấp/chuộc đất, tham gia đấu giá và giao dịch!',
     ],
   },
   {
@@ -229,7 +236,9 @@ const OFFICIAL_RULES: readonly OfficialRuleItem[] = [
   },
 ];
 
-export function RulesEncyclopedia() {
+export function RulesEncyclopedia({
+  game = 'monopoly',
+}: RulesEncyclopediaProps) {
   const [regionFilter, setRegionFilter] = useState<RegionFilter>('all');
   const [deckTab, setDeckTab] = useState<DeckTab>('chance');
 
@@ -257,6 +266,10 @@ export function RulesEncyclopedia() {
     });
   }, [regionFilter]);
 
+  if (game === 'gunny') {
+    return <GunnyRulesSection />;
+  }
+
   const activeCards =
     deckTab === 'chance' ? CHANCE_CARDS : COMMUNITY_CHEST_CARDS;
 
@@ -283,58 +296,55 @@ export function RulesEncyclopedia() {
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:w-[400px] lg:grid-cols-2">
-            <div className="rounded-xl border border-white/15 bg-white/10 p-3 backdrop-blur-sm">
-              <p className="text-[11px] font-medium text-emerald-200">
-                Vốn Khởi Đầu
-              </p>
-              <p className="mt-0.5 text-lg font-bold text-amber-300">
-                {formatVndK(MONOPOLY_CONSTANTS.STARTING_CASH)}
-              </p>
-            </div>
-            <div className="rounded-xl border border-white/15 bg-white/10 p-3 backdrop-blur-sm">
-              <p className="text-[11px] font-medium text-emerald-200">
-                Lương Qua Bắt Đầu
-              </p>
-              <p className="mt-0.5 text-lg font-bold text-amber-300">
-                {formatVndK(MONOPOLY_CONSTANTS.GO_SALARY)}
-              </p>
-            </div>
-            <div className="rounded-xl border border-white/15 bg-white/10 p-3 backdrop-blur-sm">
-              <p className="text-[11px] font-medium text-emerald-200">
-                Kho Ngân Hàng
-              </p>
-              <p className="mt-0.5 text-sm font-bold text-white">
-                {MONOPOLY_CONSTANTS.MAX_BANK_HOUSES} Nhà ·{' '}
-                {MONOPOLY_CONSTANTS.MAX_BANK_HOTELS} KS
-              </p>
-            </div>
-            <div className="rounded-xl border border-white/15 bg-white/10 p-3 backdrop-blur-sm">
-              <p className="text-[11px] font-medium text-emerald-200">
-                Tiền Bảo Lãnh Tù
-              </p>
-              <p className="mt-0.5 text-lg font-bold text-amber-300">
-                {formatVndK(MONOPOLY_CONSTANTS.JAIL_BAIL)}
-              </p>
-            </div>
+            {[
+              {
+                label: 'Vốn Khởi Đầu',
+                val: formatVndK(MONOPOLY_CONSTANTS.STARTING_CASH),
+                cls: 'text-lg text-amber-300',
+              },
+              {
+                label: 'Lương Qua Bắt Đầu',
+                val: formatVndK(MONOPOLY_CONSTANTS.GO_SALARY),
+                cls: 'text-lg text-amber-300',
+              },
+              {
+                label: 'Kho Ngân Hàng',
+                val: `${MONOPOLY_CONSTANTS.MAX_BANK_HOUSES} Nhà · ${MONOPOLY_CONSTANTS.MAX_BANK_HOTELS} KS`,
+                cls: 'text-sm text-white',
+              },
+              {
+                label: 'Tiền Bảo Lãnh Tù',
+                val: formatVndK(MONOPOLY_CONSTANTS.JAIL_BAIL),
+                cls: 'text-lg text-amber-300',
+              },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="rounded-xl border border-white/15 bg-white/10 p-3 backdrop-blur-sm"
+              >
+                <p className="text-[11px] font-medium text-emerald-200">
+                  {item.label}
+                </p>
+                <p className={cn('mt-0.5 font-bold', item.cls)}>{item.val}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
       {/* 15 Official Rules */}
       <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
-              <Scale className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-[var(--ink-primary)] sm:text-xl">
-                15 Điều Luật Chuẩn Xếp Hạng
-              </h3>
-              <p className="text-xs text-[var(--ink-secondary)]">
-                Được kiểm chứng đồng bộ 100% giữa máy chủ và động cơ chạy cục bộ
-              </p>
-            </div>
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+            <Scale className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div>
+            <h3 className="text-lg font-bold text-[var(--ink-primary)] sm:text-xl">
+              15 Điều Luật Chuẩn Xếp Hạng
+            </h3>
+            <p className="text-xs text-[var(--ink-secondary)]">
+              Được kiểm chứng đồng bộ 100% giữa máy chủ và động cơ chạy cục bộ
+            </p>
           </div>
         </div>
 
@@ -352,14 +362,12 @@ export function RulesEncyclopedia() {
                   {rule.tag}
                 </span>
               </div>
-
               <h4 className="mt-3 text-base font-bold text-[var(--ink-primary)]">
                 {rule.title}
               </h4>
               <p className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
                 {rule.summary}
               </p>
-
               <ul className="mt-3 space-y-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
                 {rule.details.map((item, idx) => (
                   <li key={idx} className="flex items-start gap-2">
@@ -372,6 +380,94 @@ export function RulesEncyclopedia() {
                 ))}
               </ul>
             </article>
+          ))}
+        </div>
+      </section>
+
+      {/* Authentic Vietnamese Extended Rules Section */}
+      <section className="space-y-4 rounded-2xl border border-amber-500/35 bg-[var(--surface-card)] p-5 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-700 dark:bg-amber-400/20 dark:text-amber-300">
+              <Sparkles className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold text-[var(--ink-primary)] sm:text-xl">
+                Luật Cờ Tỷ Phú Việt Nam Mở Rộng
+              </h3>
+              <p className="text-xs text-[var(--ink-secondary)]">
+                Các tùy chọn thân quen của Cờ Tỷ Phú Sato, Phương Nga & ZingPlay
+                (mặc định TẮT để bảo toàn 100% ELO Xếp Hạng)
+              </p>
+            </div>
+          </div>
+          <span className="rounded-full border border-amber-500/35 bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">
+            3 Bộ Luật Nhanh 1 Chạm
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          {VN_RULE_PRESETS.map((preset) => (
+            <div
+              key={preset.id}
+              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-sm font-extrabold text-[var(--ink-primary)]">
+                  {preset.labelVi}
+                </h4>
+                <span className="rounded-full bg-emerald-600/15 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700 dark:text-emerald-300">
+                  {preset.badgeVi}
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                {preset.descVi}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {(
+            [
+              {
+                title: 'Thuế Thu Nhập 2.000K hoặc 10% (Ô 04)',
+                tag: 'Cổ Điển Sato',
+                body: 'Khi dừng vào ô 04 Thuế Thu Nhập, hệ thống dừng lại để bạn chọn nộp cố định 2.000K hoặc 10% tổng tài sản ròng. Rất có lợi ở đầu ván khi tài sản còn thấp!',
+              },
+              {
+                title: 'Ở Tù Không Thu Tiền Thuê Đất',
+                tag: 'Luật Gia Đình VN',
+                body: 'Khi chủ sở hữu đang ngồi trong Nhà Tù (ô 10), đối thủ dừng trúng đất, nhà ga hoặc công ty tiện ích của người đó sẽ được miễn 0K tiền thuê.',
+              },
+              {
+                title: 'Bỏ Qua Đấu Giá Khi Không Mua Đất',
+                tag: 'Cờ Tỷ Phú Truyền Thống',
+                body: 'Từ chối mua ô đất vô chủ sẽ kết thúc pha mua ngay lập tức mà không mở phiên đấu giá bắt buộc, phù hợp các ván chơi nhẹ nhàng cùng gia đình.',
+              },
+              {
+                title: 'Thắng Nhanh 3 Bộ Màu hoặc Đủ 4 Nhà Ga',
+                tag: 'Chuẩn ZingPlay',
+                body: 'Hoàn thành 3 nhóm màu độc quyền HOẶC sở hữu trọn bộ 4 Nhà Ga (Hà Nội, Huế, Đà Nẵng, Sài Gòn) sẽ kích hoạt chiến thắng tức thì ngay trong lượt!',
+              },
+            ] as const
+          ).map((item) => (
+            <div
+              key={item.title}
+              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-sm font-bold text-[var(--ink-primary)]">
+                  {item.title}
+                </h4>
+                <span className="shrink-0 rounded-md bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                  {item.tag}
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                {item.body}
+              </p>
+            </div>
           ))}
         </div>
       </section>
@@ -623,38 +719,36 @@ export function RulesEncyclopedia() {
               Hệ Số Chế Độ & Biến Động ELO
             </h4>
             <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2.5">
-                <p className="font-bold text-[var(--ink-primary)]">
-                  Đấu Online Nhiều Người
-                </p>
-                <p className="text-emerald-600 dark:text-emerald-400">
-                  Hệ số điểm x1.25 · ELO K=32
-                </p>
-              </div>
-              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2.5">
-                <p className="font-bold text-[var(--ink-primary)]">
-                  Bot AI Khó / TB / Dễ
-                </p>
-                <p className="text-amber-700 dark:text-amber-300">
-                  x1.15 / x1.00 / x0.85 (ELO K x0.80)
-                </p>
-              </div>
-              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2.5">
-                <p className="font-bold text-[var(--ink-primary)]">
-                  Luật Chuẩn Xếp Hạng
-                </p>
-                <p className="text-emerald-600 dark:text-emerald-400">
-                  Hệ số điểm x1.00 · ELO chuẩn
-                </p>
-              </div>
-              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2.5">
-                <p className="font-bold text-[var(--ink-primary)]">
-                  Giao Hữu (Luật Nhà)
-                </p>
-                <p className="text-amber-700 dark:text-amber-300">
-                  Hệ số điểm x0.80 · ELO K x0.75
-                </p>
-              </div>
+              {[
+                {
+                  t: 'Đấu Online Nhiều Người',
+                  d: 'Hệ số điểm x1.25 · ELO K=32',
+                  c: 'text-emerald-600 dark:text-emerald-400',
+                },
+                {
+                  t: 'Bot AI Khó / TB / Dễ',
+                  d: 'x1.15 / x1.00 / x0.85 (ELO K x0.80)',
+                  c: 'text-amber-700 dark:text-amber-300',
+                },
+                {
+                  t: 'Luật Chuẩn Xếp Hạng',
+                  d: 'Hệ số điểm x1.00 · ELO chuẩn',
+                  c: 'text-emerald-600 dark:text-emerald-400',
+                },
+                {
+                  t: 'Giao Hữu (Luật Nhà)',
+                  d: 'Hệ số điểm x0.80 · ELO K x0.75',
+                  c: 'text-amber-700 dark:text-amber-300',
+                },
+              ].map((row) => (
+                <div
+                  key={row.t}
+                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2.5"
+                >
+                  <p className="font-bold text-[var(--ink-primary)]">{row.t}</p>
+                  <p className={row.c}>{row.d}</p>
+                </div>
+              ))}
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-[var(--ink-secondary)]">
               <span className="inline-flex items-center gap-1">

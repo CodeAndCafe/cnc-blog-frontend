@@ -9,6 +9,12 @@ import type {
   PropertyState,
 } from '@/lib/minigame/monopoly/types';
 
+import {
+  emitCardMoodResolutionFx,
+  emitCardSpotlightFx,
+  emitRentWaivedShieldFx,
+  emitVietnamQuickWinFireworks,
+} from './boardCardFx';
 import { getTileSlot } from './boardGeometry';
 
 export interface CoinParticle {
@@ -189,7 +195,7 @@ export function spawnCoinFountain(
       spinPhase: Math.random() * Math.PI * 2,
       spinSpeed: 10 + Math.random() * 8,
       age: 0,
-      maxAge: 0.95 + Math.random() * 0.45,
+      maxAge: 1.15 + Math.random() * 0.5,
     });
   }
 
@@ -209,7 +215,7 @@ export function spawnCoinFountain(
       rot: Math.random() * Math.PI,
       vrot: (Math.random() - 0.5) * 6,
       age: 0,
-      maxAge: 0.65 + Math.random() * 0.35,
+      maxAge: 0.8 + Math.random() * 0.4,
     });
   }
 }
@@ -269,7 +275,7 @@ export function spawnShockwave(
     y: pos.y,
     maxRadius: maxR,
     age: 0,
-    duration: 0.64,
+    duration: 0.78,
     delay: 0,
     color,
     lineWidth: 3.4,
@@ -280,8 +286,8 @@ export function spawnShockwave(
       y: pos.y,
       maxRadius: maxR * 1.24,
       age: 0,
-      duration: 0.72,
-      delay: 0.11,
+      duration: 0.88,
+      delay: 0.12,
       color,
       lineWidth: 2.2,
     });
@@ -384,10 +390,16 @@ function spawnLightningSparks(
   }
 }
 
+export interface EmitFxEventOptions {
+  /** When true, card_drawn defers glow/mood FX to controlled `cardSpotlight`. */
+  deferCardFxToSpotlight?: boolean;
+}
+
 export function emitFxForEvent(
   eng: FxEngineState,
   gameState: MonopolyGameState,
   ev: GameEvent,
+  options?: EmitFxEventOptions,
 ): boolean {
   const w = eng.width || 600;
   const h = eng.height || 600;
@@ -466,7 +478,41 @@ export function emitFxForEvent(
       }
       return false;
     }
+    case 'rent_waived': {
+      emitRentWaivedShieldFx(eng, tilePct.x, tilePct.y);
+      return true;
+    }
+    case 'vietnam_quick_win': {
+      emitVietnamQuickWinFireworks(eng);
+      return true;
+    }
     case 'card_drawn': {
+      // When parent controls `cardSpotlight` during deferred `card_reveal`,
+      // wait for `cardSpotlight.stage` ('glow' / 'reveal') so dice & token hop settle first.
+      if (gameState.phase === 'card_reveal') {
+        if (options?.deferCardFxToSpotlight) {
+          return false;
+        }
+        const deck =
+          gameState.lastDrawnCard?.card.deck ??
+          (ev.cardId?.startsWith('CC') ? 'community_chest' : 'chance');
+        const spotTile =
+          typeof ev.tileIndex === 'number'
+            ? ev.tileIndex
+            : (gameState.lastDrawnCard?.tileIndex ??
+              gameState.players.find((p) => p.id === ev.actorId)?.position ??
+              7);
+        emitCardSpotlightFx(eng, deck, spotTile);
+        return true;
+      }
+      const sentiment =
+        ev.sentiment ??
+        gameState.lastDrawnCard?.sentiment ??
+        gameState.lastDrawnCard?.card.sentiment;
+      if (sentiment) {
+        emitCardMoodResolutionFx(eng, tilePct.x, tilePct.y, sentiment);
+        return true;
+      }
       const drawn = gameState.lastDrawnCard?.card;
       if (
         drawn &&

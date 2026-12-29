@@ -128,6 +128,9 @@ function evaluateTileStrategicValue(
       if (state.properties[idx]?.ownerId === botId) ownedRR += 1;
     }
     multiplier += ownedRR * 0.12;
+    if (state.rules.vietnamQuickWin && ownedRR >= 2) {
+      multiplier += ownedRR === 3 ? 0.65 : 0.25;
+    }
   } else if (tile.type === 'utility') {
     multiplier -= difficulty === 'hard' ? 0.15 : 0.08;
   }
@@ -383,6 +386,36 @@ export function decideBotAction(
   switch (state.phase) {
     case 'card_reveal': {
       return { type: 'acknowledge_card' };
+    }
+
+    case 'utility_card_roll': {
+      return { type: 'roll_utility_dice' };
+    }
+
+    case 'tax_choice': {
+      const choice = state.pendingTaxChoice;
+      if (!choice || choice.playerId !== bot.id) {
+        return { type: 'choose_income_tax', taxChoice: 'fixed' };
+      }
+      return {
+        type: 'choose_income_tax',
+        taxChoice:
+          choice.percentAmount < choice.fixedAmount ? 'percent' : 'fixed',
+      };
+    }
+
+    case 'jail_entry_confirm': {
+      const unownedCount = OWNABLE_TILE_INDICES.filter(
+        (idx) => !state.properties[idx]?.ownerId,
+      ).length;
+      const dangerMonopolies = countOpponentsWithDevelopedMonopolies(
+        state,
+        bot.id,
+      );
+      if (difficulty !== 'easy' && dangerMonopolies >= 1 && unownedCount < 6) {
+        return { type: 'confirm_jail_enter' };
+      }
+      return { type: 'confirm_jail_use_goojf' };
     }
 
     case 'trade_pending': {

@@ -12,6 +12,7 @@ import {
   type MonopolyRng,
   advanceToNextTurn,
   checkSingleSurvivorGameOver,
+  checkVietnamQuickWin,
   cloneGameState,
   createDefaultRng,
   createPendingDebt,
@@ -24,8 +25,11 @@ import {
   startAuctionForTile,
 } from '@/lib/minigame/monopoly/engineHelpers';
 import {
+  chargeBankOrFreeParking,
+  executeDeferredCardEffect,
   executeForwardMove,
   finalizeAuction,
+  resolveUtilityCardRoll,
 } from '@/lib/minigame/monopoly/engineMovement';
 import { applyAssetOrTradeAction } from '@/lib/minigame/monopoly/engineTradeAndAssets';
 import {
@@ -215,6 +219,9 @@ export function createMonopolyGame(
     pendingDebt: null,
     pendingDebtQueue: [],
     pendingMortgageTransfers: [],
+    pendingJailEntry: null,
+    pendingTaxChoice: null,
+    pendingUtilityRoll: false,
     lastDrawnCard: null,
     chanceDeck: shuffleArray(
       CHANCE_CARDS.map((c) => c.id),
@@ -301,6 +308,9 @@ export function applyMonopolyAction(
       state.lastDiceWasDoubles = isDoubles;
       state.hasRolledThisTurn = true;
       state.lastDrawnCard = null;
+      state.pendingJailEntry = null;
+      state.pendingTaxChoice = null;
+      state.pendingUtilityRoll = false;
 
       emitEvent(state, {
         type: 'dice_rolled',
@@ -318,8 +328,8 @@ export function applyMonopolyAction(
             actor,
             'tung 3 lần đôi liên tiếp',
             'three consecutive doubles',
+            'three_doubles',
           );
-          state.phase = 'turn_end';
           break;
         }
         state.canRollAgain = true;
@@ -492,7 +502,9 @@ export function applyMonopolyAction(
         messageVi: `${actor.displayName} mua ${tile.nameVi} với giá ${formatVndK(tile.price)}.`,
         messageEn: `${actor.displayName} bought ${tile.nameEn} for ${formatVndK(tile.price, { locale: 'en' })}.`,
       });
-      resumeAfterPostAction(state);
+      if (!checkVietnamQuickWin(state)) {
+        resumeAfterPostAction(state);
+      }
       break;
     }
 
@@ -503,6 +515,19 @@ export function applyMonopolyAction(
         state.pendingBuyTileIndex === null
       ) {
         throw new Error('No property decision active');
+      }
+      if (state.rules.skipAuctionOnDecline) {
+        const skippedTile = getTileSpec(state.pendingBuyTileIndex);
+        state.pendingBuyTileIndex = null;
+        emitEvent(state, {
+          type: 'auction_unsold',
+          actorId,
+          tileIndex: skippedTile.index,
+          messageVi: `${actor.displayName} bỏ qua mua ${skippedTile.nameVi} (bỏ qua đấu giá).`,
+          messageEn: `${actor.displayName} declined ${skippedTile.nameEn} (auction skipped).`,
+        });
+        resumeAfterPostAction(state);
+        break;
       }
       startAuctionForTile(state, state.pendingBuyTileIndex, 'declined_purchase');
       break;
@@ -593,11 +618,130 @@ export function applyMonopolyAction(
       break;
     }
 
-    case 'acknowledge_card': {
-      state.lastDrawnCard = null;
-      if (state.phase === 'card_reveal') {
+    case 'confirm_jail_use_goojf': {
+      if (
+        state.phase !== 'jail_entry_confirm' ||
+        !state.pendingJailEntry ||
+        state.pendingJailEntry.playerId !== actorId
+      ) {
+        throw new Error('No jail entry confirmation active');
+      }
+      const origin = actor.goojfCards.shift();
+      if (!origin) {
+        throw new Error('Player has no Get Out of Jail Free card');
+      }
+      returnGoojfCardToOriginDeck(state, origin);
+      actor.position = MONOPOLY_CONSTANTS.JAIL_TILE;
+      actor.inJail = false;
+      actor.jailTurns = 0;
+      actor.doublesCount = 0;
+      state.canRollAgain = false;
+      state.hasRolledThisTurn = true;
+      state.pendingJailEntry = null;
+      state.phase = 'turn_end';
+
+      emitEvent(state, {
+        type: 'left_jail',
+        actorId,
+        tileIndex: MONOPOLY_CONSTANTS.JAIL_TILE,
+        messageVi: `${actor.displayName} dùng Thẻ Ra Tù Miễn Phí (${origin === 'chance' ? 'Cơ Hội' : 'Khí Vận'}) để tránh vào Tù và chỉ Thăm Tù!`,
+        messageEn: `${actor.displayName} used a Get Out of Jail Free card to avoid Jail (Just Visiting)!`,
+        messageJa: `${actor.displayName}は釈放カードを使い収監を回避しました！`,
+      });
+      break;
+    }
+
+    case 'confirm_jail_enter': {
+      if (
+        state.phase !== 'jail_entry_confirm' ||
+        !state.pendingJailEntry ||
+        state.pendingJailEntry.playerId !== actorId
+      ) {
+        throw new Error('No jail entry confirmation active');
+      }
+      const entry = state.pendingJailEntry;
+      actor.position = MONOPOLY_CONSTANTS.JAIL_TILE;
+      actor.inJail = true;
+      actor.jailTurns = 0;
+      actor.doublesCount = 0;
+      state.canRollAgain = false;
+      state.hasRolledThisTurn = true;
+      state.pendingJailEntry = null;
+      state.phase = 'turn_end';
+
+      emitEvent(state, {
+        type: 'sent_to_jail',
+        actorId,
+        tileIndex: MONOPOLY_CONSTANTS.JAIL_TILE,
+        cardId: entry.cardId,
+        messageVi: `${actor.displayName} giữ lại Thẻ Ra Tù và chấp nhận vào Tù (${entry.reasonVi}).`,
+        messageEn: `${actor.displayName} kept their Get Out of Jail Free card and entered Jail (${entry.reasonEn ?? entry.reasonVi}).`,
+        messageJa: `${actor.displayName}は釈放カードを温存し刑務所に入りました。`,
+      });
+      break;
+    }
+
+    case 'choose_income_tax': {
+      if (
+        state.phase !== 'tax_choice' ||
+        !state.pendingTaxChoice ||
+        state.pendingTaxChoice.playerId !== actorId
+      ) {
+        throw new Error('No income tax choice active');
+      }
+      const pending = state.pendingTaxChoice;
+      const choice = action.taxChoice === 'percent' ? 'percent' : 'fixed';
+      const amount =
+        choice === 'percent' ? pending.percentAmount : pending.fixedAmount;
+      state.pendingTaxChoice = null;
+      const reason =
+        choice === 'percent'
+          ? 'Thuế Thu Nhập (10% tài sản)'
+          : 'Thuế Thu Nhập (2.000K cố định)';
+      const paid = chargeBankOrFreeParking(state, actor, amount, reason, {
+        goesToFreeParking: true,
+        resumePhase: 'turn_end',
+        tileIndex: pending.tileIndex,
+      });
+      if (paid) {
         resumeAfterPostAction(state);
       }
+      break;
+    }
+
+    case 'roll_utility_dice': {
+      if (state.phase !== 'utility_card_roll' || currentPlayer.id !== actorId) {
+        throw new Error('No utility card roll active');
+      }
+      resolveUtilityCardRoll(state, actor, rng);
+      break;
+    }
+
+    case 'acknowledge_card': {
+      if (state.phase === 'utility_card_roll') {
+        if (currentPlayer.id !== actorId) {
+          throw new Error('Not your utility card roll');
+        }
+        resolveUtilityCardRoll(state, actor, rng);
+        break;
+      }
+      if (state.phase === 'card_reveal') {
+        const drawn = state.lastDrawnCard;
+        if (!drawn) {
+          resumeAfterPostAction(state);
+          break;
+        }
+        if (drawn.playerId !== actorId) {
+          throw new Error('Only the player who drew the card can acknowledge it');
+        }
+        state.lastDrawnCard = null;
+        const diceSum =
+          drawn.diceSum ??
+          (state.lastDice ? state.lastDice[0] + state.lastDice[1] : 7);
+        executeDeferredCardEffect(state, actor, drawn.card, diceSum, rng);
+        break;
+      }
+      state.lastDrawnCard = null;
       break;
     }
 
@@ -605,7 +749,13 @@ export function applyMonopolyAction(
       if (state.phase !== 'turn_end' || currentPlayer.id !== actorId) {
         throw new Error('Cannot end turn right now');
       }
-      if (state.pendingDebt || state.pendingMortgageTransfers.length > 0) {
+      if (
+        state.pendingDebt ||
+        state.pendingMortgageTransfers.length > 0 ||
+        state.pendingJailEntry ||
+        state.pendingTaxChoice ||
+        state.pendingUtilityRoll
+      ) {
         throw new Error('Resolve pending obligations before ending turn');
       }
       advanceToNextTurn(state);
@@ -624,6 +774,15 @@ export function applyMonopolyAction(
 
 export function getExpectedActorId(state: MonopolyGameState): string | null {
   if (state.phase === 'game_over' || state.phase === 'lobby') return null;
+  if (state.phase === 'card_reveal' && state.lastDrawnCard) {
+    return state.lastDrawnCard.playerId;
+  }
+  if (state.phase === 'jail_entry_confirm' && state.pendingJailEntry) {
+    return state.pendingJailEntry.playerId;
+  }
+  if (state.phase === 'tax_choice' && state.pendingTaxChoice) {
+    return state.pendingTaxChoice.playerId;
+  }
   if (state.phase === 'debt_resolution' && state.pendingDebt) {
     return state.pendingDebt.debtorId;
   }

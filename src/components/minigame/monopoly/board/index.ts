@@ -4,16 +4,22 @@ export {
 } from './BoardBuildingSprites';
 export { type BoardFxCanvasProps, BoardFxCanvas } from './BoardFxCanvas';
 export {
+  type BoardCardSpotlight,
   type CameraMode,
   type TileEdge,
   type TileGridSlot,
   BOARD_MEDIA,
   buildPerimeterPathTiles,
+  DECK_BOARD_PCT,
+  GAME_SPEED_MULTIPLIER,
+  getGameSpeedMultiplier,
   getPlayerAccentColor,
   getRegionMonumentSrc,
   getTileArtworkSrc,
   getTileSlot,
   getTokenBoardCoord,
+  getTokenFinalLandingPauseMs,
+  getTokenHopStepMs,
   PLAYER_SEAT_PALETTE,
   TILE_GRID_SLOTS,
 } from './boardGeometry';

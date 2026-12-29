@@ -6,10 +6,22 @@ import {
 import type {
   ColorGroup,
   GameEvent,
+  GameSpeed,
   MonopolyGameState,
   PropertyState,
 } from '@/lib/minigame/monopoly/types';
 
+import {
+  createInitialFlyingCard,
+  createInitialJailBars,
+  createParticlePool,
+  createRingPool,
+  emit3DCardMoodResolution,
+  emit3DCardSpotlightAmbientSparks,
+  emit3DCardSpotlightBurst,
+  emit3DRentWaivedFx,
+  emit3DVietnamQuickWinFx,
+} from './board3dCardFx';
 import {
   CHANCE_DECK_POS,
   CHANCE_DECK_ROT_Y,
@@ -18,6 +30,10 @@ import {
   computeMonopolyMap,
   getTileWorldRect,
 } from './board3dTypes';
+import {
+  type BoardCardSpotlight,
+  getGameSpeedMultiplier,
+} from '../board/boardGeometry';
 
 /* ============================================================================
  * GPU-Instanced Particle Pool & Dramatic 3D VFX Types
@@ -25,7 +41,7 @@ import {
 
 export type ParticleKind = 'coin' | 'bezier' | 'spark' | 'confetti';
 
-interface ParticleSlot {
+export interface ParticleSlot {
   active: boolean;
   kind: ParticleKind;
   age: number;
@@ -86,7 +102,7 @@ export interface JailBarsFx {
 export interface ActiveCalloutFx {
   text: string;
   subText: string;
-  variant: 'credit' | 'debit' | 'gold' | 'crimson' | 'monopoly';
+  variant: 'credit' | 'debit' | 'gold' | 'crimson' | 'monopoly' | 'shield';
   worldPos: Vec3;
   age: number;
   life: number;
@@ -127,12 +143,16 @@ export class Board3DVfxController {
   activeParticleCount = 0;
   activeCallout: ActiveCalloutFx | null = null;
   pendingCameraCue: CameraEventCue | null = null;
+  activeSpotlight: BoardCardSpotlight | null = null;
 
   private readonly particles: ParticleSlot[] = [];
   private cursor = 0;
   private seenEventSeqs: Set<number> | null = null;
   private prevMonopolies: Set<string> | null = null;
   private prevBuildingCounts: Record<number, number> | null = null;
+  private lastSpotlightSig = '';
+  private spotlightSparkCooldown = 0;
+  private calloutSpeedMult = 1.0;
   private fireworkCooldown = 0;
   private readonly tmpBezier: Vec3 = [0, 0, 0];
 
@@ -141,67 +161,10 @@ export class Board3DVfxController {
     this.instanceData = new Float32Array(
       this.maxParticles * PARTICLE_INSTANCE_STRIDE,
     );
-
-    for (let i = 0; i < this.maxParticles; i += 1) {
-      this.particles.push({
-        active: false,
-        kind: 'coin',
-        age: 0,
-        life: 1,
-        x: 0,
-        y: 0,
-        z: 0,
-        vx: 0,
-        vy: 0,
-        vz: 0,
-        p0: [0, 0, 0],
-        p1: [0, 0, 0],
-        p2: [0, 0, 0],
-        p3: [0, 0, 0],
-        scale: 0.1,
-        spin: 0,
-        spinVel: 4,
-        r: 1,
-        g: 0.84,
-        b: 0.25,
-      });
-    }
-
-    for (let i = 0; i < 16; i += 1) {
-      this.rings.push({
-        active: false,
-        x: 0,
-        z: 0,
-        age: 0,
-        life: 0.85,
-        maxRadius: 1.5,
-        r: 1,
-        g: 0.84,
-        b: 0.28,
-      });
-    }
-
-    this.flyingCard = {
-      active: false,
-      deck: 'chance',
-      age: 0,
-      life: 1.25,
-      x: 0,
-      y: 0,
-      z: 0,
-      rotX: 0,
-      rotY: 0,
-      rotZ: 0,
-      opacity: 0,
-    };
-
-    this.jailBars = {
-      dropY: 0,
-      velY: 0,
-      slamming: false,
-      hasJailedPlayers: false,
-      visibility: 0,
-    };
+    this.particles = createParticlePool(this.maxParticles);
+    this.rings = createRingPool(16);
+    this.flyingCard = createInitialFlyingCard();
+    this.jailBars = createInitialJailBars();
   }
 
   private allocParticle(): ParticleSlot {
@@ -442,23 +405,61 @@ export class Board3DVfxController {
     subText: string,
     variant: ActiveCalloutFx['variant'],
     worldPos: Vec3,
-    life = 1.65,
+    life = 2.2,
   ): void {
+    const scaledLife =
+      life * Math.max(0.8, Math.min(1.22, this.calloutSpeedMult));
     this.activeCallout = {
       text,
       subText,
       variant,
       worldPos,
       age: 0,
-      life,
+      life: scaledLife,
     };
+  }
+
+  syncCardSpotlight(
+    spotlight: BoardCardSpotlight | null | undefined,
+    gameState: MonopolyGameState,
+    reducedMotion: boolean,
+  ): void {
+    this.activeSpotlight = spotlight ?? null;
+    if (!spotlight) {
+      this.lastSpotlightSig = '';
+      return;
+    }
+    if (reducedMotion) return;
+
+    const sig = `${spotlight.deck}:${spotlight.tileIndex}:${spotlight.stage}:${spotlight.sentiment ?? ''}`;
+    if (sig === this.lastSpotlightSig) return;
+    this.lastSpotlightSig = sig;
+
+    if (spotlight.stage === 'glow') {
+      emit3DCardSpotlightBurst(this, spotlight);
+      this.spotlightSparkCooldown = 0.2;
+    } else if (spotlight.stage === 'roulette') {
+      this.triggerCardDraw(spotlight.deck);
+      emit3DCardSpotlightAmbientSparks(this, spotlight);
+      this.spotlightSparkCooldown = 0.2;
+    } else if (spotlight.stage === 'reveal') {
+      const sentiment =
+        spotlight.sentiment ??
+        gameState.lastDrawnCard?.sentiment ??
+        gameState.lastDrawnCard?.card.sentiment ??
+        'neutral';
+      emit3DCardMoodResolution(this, spotlight.tileIndex, sentiment);
+    }
   }
 
   syncStateAndEvents(
     gameState: MonopolyGameState,
     recentEvents: readonly GameEvent[],
     reducedMotion: boolean,
+    gameSpeed?: GameSpeed,
+    deferCardFxToSpotlight = false,
   ): void {
+    this.calloutSpeedMult = getGameSpeedMultiplier(gameSpeed);
     // Track jailed player presence so Tile 10 cage stays framed around inmates
     this.jailBars.hasJailedPlayers = gameState.players.some(
       (p) => !p.bankrupt && p.inJail,
@@ -545,7 +546,7 @@ export class Board3DVfxController {
       if (this.seenEventSeqs.has(ev.seq)) continue;
       this.seenEventSeqs.add(ev.seq);
       if (reducedMotion) continue;
-      this.handleEvent(ev, gameState);
+      this.handleEvent(ev, gameState, deferCardFxToSpotlight);
     }
   }
 
@@ -560,7 +561,11 @@ export class Board3DVfxController {
     return [r.centerX, r.centerZ];
   }
 
-  private handleEvent(ev: GameEvent, gameState: MonopolyGameState): void {
+  private handleEvent(
+    ev: GameEvent,
+    gameState: MonopolyGameState,
+    deferCardFxToSpotlight = false,
+  ): void {
     const tileRect =
       typeof ev.tileIndex === 'number' ? getTileWorldRect(ev.tileIndex) : null;
     const tx = tileRect?.centerX ?? 0;
@@ -650,11 +655,43 @@ export class Board3DVfxController {
         };
         break;
       }
+      case 'rent_waived': {
+        const waivedTile =
+          typeof ev.tileIndex === 'number'
+            ? ev.tileIndex
+            : (gameState.players.find((p) => p.id === ev.actorId)?.position ??
+              0);
+        emit3DRentWaivedFx(this, waivedTile);
+        break;
+      }
+      case 'vietnam_quick_win': {
+        emit3DVietnamQuickWinFx(this);
+        break;
+      }
       case 'card_drawn': {
+        if (deferCardFxToSpotlight && gameState.phase === 'card_reveal') {
+          break;
+        }
         const deck =
           gameState.lastDrawnCard?.card.deck ??
           (ev.cardId?.startsWith('CC') ? 'community_chest' : 'chance');
         this.triggerCardDraw(deck);
+        if (gameState.phase !== 'card_reveal') {
+          const mood =
+            ev.sentiment ??
+            gameState.lastDrawnCard?.sentiment ??
+            gameState.lastDrawnCard?.card.sentiment;
+          if (mood) {
+            const cardTile =
+              typeof ev.tileIndex === 'number'
+                ? ev.tileIndex
+                : (gameState.lastDrawnCard?.tileIndex ??
+                  gameState.players.find((p) => p.id === ev.actorId)
+                    ?.position ??
+                  (deck === 'chance' ? 7 : 2));
+            emit3DCardMoodResolution(this, cardTile, mood);
+          }
+        }
         break;
       }
       case 'sent_to_jail': {
@@ -685,6 +722,21 @@ export class Board3DVfxController {
    */
   step(dt: number, isGameOver: boolean, reducedMotion: boolean): boolean {
     let anyActive = false;
+
+    // Periodic rising magic sparks while card spotlight stays active
+    if (
+      this.activeSpotlight &&
+      (this.activeSpotlight.stage === 'glow' ||
+        this.activeSpotlight.stage === 'roulette') &&
+      !reducedMotion
+    ) {
+      anyActive = true;
+      this.spotlightSparkCooldown -= dt;
+      if (this.spotlightSparkCooldown <= 0) {
+        emit3DCardSpotlightAmbientSparks(this, this.activeSpotlight);
+        this.spotlightSparkCooldown = 0.22;
+      }
+    }
 
     // Continuous celebratory fireworks during game_over
     if (isGameOver && !reducedMotion) {

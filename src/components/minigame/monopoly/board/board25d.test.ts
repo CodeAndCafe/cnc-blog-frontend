@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { createMonopolyGame } from '@/lib/minigame/monopoly';
+import {
+  CHANCE_CARDS,
+  COMMUNITY_CHEST_CARDS,
+  createMonopolyGame,
+} from '@/lib/minigame/monopoly';
 import type { GameEvent } from '@/lib/minigame/monopoly/types';
 
+import {
+  emitCardMoodResolutionFx,
+  emitCardSpotlightAmbientSpark,
+  emitCardSpotlightFx,
+} from './boardCardFx';
 import {
   createFxEngineState,
   emitFxForEvent,
@@ -13,11 +22,16 @@ import {
   stepAndDrawFxFrame,
 } from './boardFxEngine';
 import {
+  type BoardCardSpotlight,
   type CameraMode,
   buildPerimeterPathTiles,
+  getGameSpeedMultiplier,
   getTokenBoardCoord,
+  getTokenFinalLandingPauseMs,
+  getTokenHopStepMs,
   TILE_GRID_SLOTS,
 } from './boardGeometry';
+import { buildCardRoulettePlan } from './cardRoulette';
 import {
   clampFaceValue,
   DICE_CUBE_SCALE_W_RATIO,
@@ -151,6 +165,141 @@ describe('Monopoly 2.5D Studio Board, Perimeter Pathing & Unified VFX', () => {
     // Simulate 5 seconds at 20Hz -> every queue MUST drain cleanly to 0% idle
     const ctx = createNoopCtx();
     for (let f = 0; f < 100; f += 1) {
+      stepAndDrawFxFrame(ctx, eng, 0.05);
+    }
+    assert.equal(hasFxWork(eng), false);
+  });
+
+  it('applies relaxed pacing multipliers and per-tile token hop timings across gameSpeed presets', () => {
+    assert.equal(getGameSpeedMultiplier('relaxed'), 1.35);
+    assert.equal(getGameSpeedMultiplier('normal'), 1.0);
+    assert.equal(getGameSpeedMultiplier('fast'), 0.62);
+
+    assert.equal(getTokenHopStepMs(4, false, 'normal'), 160);
+    assert.equal(getTokenHopStepMs(8, false, 'normal'), 140);
+    assert.equal(getTokenHopStepMs(12, false, 'normal'), 115);
+    assert.equal(getTokenFinalLandingPauseMs('normal'), 55);
+
+    assert.ok(
+      getTokenHopStepMs(5, false, 'relaxed') >
+        getTokenHopStepMs(5, false, 'normal'),
+    );
+    assert.ok(
+      getTokenHopStepMs(5, false, 'normal') >
+        getTokenHopStepMs(5, false, 'fast'),
+    );
+  });
+
+  it('builds a decelerating real-card roulette sequence locking onto the exact drawn card', () => {
+    const chanceTarget = CHANCE_CARDS[0];
+    const chestTarget = COMMUNITY_CHEST_CARDS[2];
+
+    const normalPlan = buildCardRoulettePlan(chanceTarget, 'normal', () => 0.4);
+    const relaxedPlan = buildCardRoulettePlan(
+      chanceTarget,
+      'relaxed',
+      () => 0.4,
+    );
+    const fastPlan = buildCardRoulettePlan(chestTarget, 'fast', () => 0.4);
+
+    assert.equal(normalPlan.steps.length, 14);
+    assert.equal(
+      normalPlan.steps[normalPlan.steps.length - 1].card.id,
+      chanceTarget.id,
+    );
+    assert.equal(
+      fastPlan.steps[fastPlan.steps.length - 1].card.id,
+      chestTarget.id,
+    );
+
+    // Every decoy belongs to the matching deck and is not the target card
+    for (let i = 0; i < normalPlan.steps.length - 1; i += 1) {
+      assert.equal(normalPlan.steps[i].card.deck, 'chance');
+      assert.notEqual(normalPlan.steps[i].card.id, chanceTarget.id);
+      if (i > 0) {
+        assert.ok(
+          normalPlan.steps[i].delayMs >= normalPlan.steps[i - 1].delayMs,
+          'roulette intervals must decelerate monotonically',
+        );
+      }
+    }
+
+    assert.ok(
+      normalPlan.totalSpinMs >= 1200 && normalPlan.totalSpinMs <= 1450,
+      `expected normal spin ~1300ms, got ${normalPlan.totalSpinMs}ms`,
+    );
+    assert.ok(relaxedPlan.totalSpinMs > normalPlan.totalSpinMs);
+    assert.ok(normalPlan.totalSpinMs > fastPlan.totalSpinMs);
+  });
+
+  it('emits 2.5D card spotlight, positive/negative mood FX, rent_waived shield, and VN quick win fireworks', () => {
+    const state = createMonopolyGame({
+      players: [
+        { id: 'p1', displayName: 'An', playerType: 'user', tokenId: 'nonla' },
+        { id: 'p2', displayName: 'Binh', playerType: 'bot', tokenId: 'dragon' },
+      ],
+    });
+    const eng = createFxEngineState();
+    eng.width = 600;
+    eng.height = 600;
+
+    const spot: BoardCardSpotlight = {
+      deck: 'chance',
+      tileIndex: 7,
+      stage: 'glow',
+    };
+    emitCardSpotlightFx(eng, spot.deck, spot.tileIndex);
+    emitCardSpotlightAmbientSpark(eng, spot.deck, spot.tileIndex);
+    assert.ok(eng.rings.length >= 4);
+    assert.ok(eng.bezierOrbs.length >= 7);
+    assert.ok(eng.sparks.length >= 30);
+
+    // Positive mood erupts emerald-gold coin fountain
+    emitCardMoodResolutionFx(eng, 40, 80, 'positive');
+    assert.ok(eng.coins.length >= 20);
+
+    // Negative mood erupts crimson lightning bolts & dark embers
+    const sparksBeforeNeg = eng.sparks.length;
+    emitCardMoodResolutionFx(eng, 40, 80, 'negative');
+    assert.ok(eng.sparks.length >= sparksBeforeNeg + 30);
+    assert.ok(eng.sparks.some((s) => s.shape === 'bolt'));
+
+    // VN rules: rent_waived + vietnam_quick_win
+    const makeEv = (partial: Partial<GameEvent>): GameEvent => ({
+      seq: 20,
+      type: 'rent_waived',
+      messageVi: '',
+      messageEn: '',
+      timestamp: new Date().toISOString(),
+      ...partial,
+    });
+    assert.equal(
+      emitFxForEvent(eng, state, makeEv({ type: 'rent_waived', tileIndex: 3 })),
+      true,
+    );
+    assert.equal(
+      emitFxForEvent(eng, state, makeEv({ type: 'vietnam_quick_win' })),
+      true,
+    );
+
+    // Controlled cardSpotlight defers card_drawn glow/mood FX until spotlight activates
+    const deferredEng = createFxEngineState();
+    deferredEng.width = 600;
+    deferredEng.height = 600;
+    const cardRevealState = { ...state, phase: 'card_reveal' as const };
+    assert.equal(
+      emitFxForEvent(
+        deferredEng,
+        cardRevealState,
+        makeEv({ type: 'card_drawn', cardId: 'CH01', tileIndex: 7 }),
+        { deferCardFxToSpotlight: true },
+      ),
+      false,
+    );
+    assert.equal(hasFxWork(deferredEng), false);
+
+    const ctx = createNoopCtx();
+    for (let f = 0; f < 140; f += 1) {
       stepAndDrawFxFrame(ctx, eng, 0.05);
     }
     assert.equal(hasFxWork(eng), false);

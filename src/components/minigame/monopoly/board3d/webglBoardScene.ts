@@ -7,6 +7,7 @@ import {
 import { readThemeBgRgb } from '@/lib/about/webgl2/shaders-gpu';
 import type { TokenId } from '@/lib/minigame/monopoly/types';
 
+import { getSpotlightColors, getSpotlightDeckPos } from './board3dCardFx';
 import { Board3DSimulation, DIE_HALF_SIZE } from './board3dSimulation';
 import {
   type Board3DEngineCallbacks,
@@ -371,18 +372,28 @@ export function createWebGL2BoardEngine(
       );
     }
 
-    // Card deck top face textures
-    if (chanceDeckTex) {
-      gl.bindTexture(gl.TEXTURE_2D, chanceDeckTex);
+    // Card deck top face textures (lifted with luminous highlight during spotlight)
+    const spotDeck = snap.cardSpotlight?.deck ?? null;
+    const deckLift = snap.reducedMotion
+      ? 0.04
+      : 0.055 + 0.024 * Math.sin(sim.elapsed * 6.0);
+    const drawDeckTopFace = (
+      tex: WebGLTexture | null,
+      pos: Vec3,
+      rotY: number,
+      glow: boolean,
+    ) => {
+      if (!tex) return;
+      gl.bindTexture(gl.TEXTURE_2D, tex);
       mat4ComposeTRS(
         modelMat,
-        [CHANCE_DECK_POS[0], CHANCE_DECK_POS[1] + 0.194, CHANCE_DECK_POS[2]],
-        [0, CHANCE_DECK_ROT_Y, 0],
-        [1, 1, 1],
+        [pos[0], pos[1] + 0.194 + (glow ? deckLift : 0), pos[2]],
+        [0, rotY, 0],
+        glow ? [1.06, 1.06, 1.06] : [1, 1, 1],
       );
       gl.uniformMatrix4fv(uTex.model, false, modelMat);
-      gl.uniform1f(uTex.gloss, 0.35);
-      gl.uniform1f(uTex.ambientBoost, 0.85);
+      gl.uniform1f(uTex.gloss, glow ? 0.58 : 0.35);
+      gl.uniform1f(uTex.ambientBoost, glow ? 1.18 : 0.85);
       gl.uniform1f(uTex.opacity, 1.0);
       gl.bindVertexArray(cardFaceMesh.vao);
       gl.drawElements(
@@ -391,28 +402,19 @@ export function createWebGL2BoardEngine(
         gl.UNSIGNED_SHORT,
         0,
       );
-    }
-
-    if (chestDeckTex) {
-      gl.bindTexture(gl.TEXTURE_2D, chestDeckTex);
-      mat4ComposeTRS(
-        modelMat,
-        [CHEST_DECK_POS[0], CHEST_DECK_POS[1] + 0.194, CHEST_DECK_POS[2]],
-        [0, CHEST_DECK_ROT_Y, 0],
-        [1, 1, 1],
-      );
-      gl.uniformMatrix4fv(uTex.model, false, modelMat);
-      gl.uniform1f(uTex.gloss, 0.35);
-      gl.uniform1f(uTex.ambientBoost, 0.85);
-      gl.uniform1f(uTex.opacity, 1.0);
-      gl.bindVertexArray(cardFaceMesh.vao);
-      gl.drawElements(
-        gl.TRIANGLES,
-        cardFaceMesh.indexCount,
-        gl.UNSIGNED_SHORT,
-        0,
-      );
-    }
+    };
+    drawDeckTopFace(
+      chanceDeckTex,
+      CHANCE_DECK_POS,
+      CHANCE_DECK_ROT_Y,
+      spotDeck === 'chance',
+    );
+    drawDeckTopFace(
+      chestDeckTex,
+      CHEST_DECK_POS,
+      CHEST_DECK_ROT_Y,
+      spotDeck === 'community_chest',
+    );
 
     // Dual 3D Physical Tumbling Dice
     if (diceTex) {
@@ -565,49 +567,76 @@ export function createWebGL2BoardEngine(
     }
 
     // Hovered, selected, or pending-buy tile golden spotlight borders
-    if (snap.selectedTileId !== null) {
-      const r = getTileWorldRect(snap.selectedTileId);
+    const drawTileBorder = (
+      tileIdx: number,
+      y: number,
+      color: Vec3,
+      op: number,
+      scale = 0.99,
+    ) => {
+      const r = getTileWorldRect(tileIdx);
       drawEffectQuad(
         r.centerX,
-        0.016,
+        y,
         r.centerZ,
-        r.width * 0.99,
-        r.depth * 0.99,
-        [0.98, 0.84, 0.34],
-        0.92,
+        r.width * scale,
+        r.depth * scale,
+        color,
+        op,
         2,
       );
+    };
+    if (snap.selectedTileId !== null) {
+      drawTileBorder(snap.selectedTileId, 0.016, [0.98, 0.84, 0.34], 0.92);
     }
     if (
       snap.gameState.pendingBuyTileIndex !== null &&
       snap.gameState.pendingBuyTileIndex !== snap.selectedTileId
     ) {
-      const r = getTileWorldRect(snap.gameState.pendingBuyTileIndex);
-      drawEffectQuad(
-        r.centerX,
+      drawTileBorder(
+        snap.gameState.pendingBuyTileIndex,
         0.016,
-        r.centerZ,
-        r.width * 0.99,
-        r.depth * 0.99,
         [0.16, 0.88, 0.56],
         0.88,
-        2,
       );
     }
     if (
       hoveredPick?.kind === 'tile' &&
       hoveredPick.tileId !== snap.selectedTileId
     ) {
-      const r = getTileWorldRect(hoveredPick.tileId);
+      drawTileBorder(hoveredPick.tileId, 0.017, [1.0, 0.92, 0.58], 0.78);
+    }
+
+    // Co Hoi / Khi Van Card Spotlight Beacon over landed tile + pulsing 3D deck halo
+    if (snap.cardSpotlight) {
+      const spot = snap.cardSpotlight;
+      const r = getTileWorldRect(spot.tileIndex);
+      const deckPos = getSpotlightDeckPos(spot.deck);
+      const { tileRgb, deckRgb } = getSpotlightColors(spot);
+      const pulse = snap.reducedMotion
+        ? 0.9
+        : 0.72 + 0.28 * Math.sin(sim.elapsed * 5.8);
+      const ringSize = Math.max(r.width, r.depth) * 1.48;
+      drawTileBorder(spot.tileIndex, 0.019, tileRgb, 0.96 * pulse, 1.04);
       drawEffectQuad(
         r.centerX,
-        0.017,
+        0.021,
         r.centerZ,
-        r.width * 0.99,
-        r.depth * 0.99,
-        [1.0, 0.92, 0.58],
-        0.78,
-        2,
+        ringSize,
+        ringSize,
+        tileRgb,
+        0.92 * pulse,
+        3,
+      );
+      drawEffectQuad(
+        deckPos[0],
+        0.022,
+        deckPos[2],
+        2.28,
+        2.28,
+        deckRgb,
+        0.95 * pulse,
+        3,
       );
     }
 
@@ -806,6 +835,13 @@ export function createWebGL2BoardEngine(
         nextSnap.gameState,
         nextSnap.recentEvents,
         nextSnap.reducedMotion,
+        nextSnap.gameSpeed,
+        nextSnap.cardSpotlight !== undefined,
+      );
+      vfx.syncCardSpotlight(
+        nextSnap.cardSpotlight,
+        nextSnap.gameState,
+        nextSnap.reducedMotion,
       );
       dirty = true;
     },
@@ -825,7 +861,10 @@ export function createWebGL2BoardEngine(
         snapshot.gameState.phase === 'game_over',
         snapshot.reducedMotion,
       );
-      const activelyMoving = simActive || vfxActive;
+      const spotlightActive = Boolean(
+        snapshot.cardSpotlight && !snapshot.reducedMotion,
+      );
+      const activelyMoving = simActive || vfxActive || spotlightActive;
 
       // Update projected 3D event callout via zero-setState callback
       if (callbacks.onCalloutChange) {

@@ -10,6 +10,7 @@ import type {
   AuctionState,
   BotDifficulty,
   CardDeckType,
+  CardSentiment,
   FinalStanding,
   GameEvent,
   GameEventType,
@@ -18,6 +19,7 @@ import type {
   GameRulesConfig,
   GoojfCardOrigin,
   GuestProfile,
+  JailEntrySource,
   LeaderboardEntry,
   LeaderboardFilter,
   LeaderboardResponse,
@@ -26,7 +28,9 @@ import type {
   MatchHistoryItem,
   MonopolyGameState,
   PendingDebt,
+  PendingJailEntry,
   PendingMortgageTransfer,
+  PendingTaxChoice,
   PlayerState,
   PropertyState,
   RoomPlayerSummary,
@@ -74,13 +78,26 @@ function normalizeRules(raw: unknown): GameRulesConfig {
   const rec = asRec(raw);
   if (!rec) return { ...DEFAULT_GAME_RULES };
   const rawLimit = asNum(rec.turnLimit, 0);
-  const turnLimit: 0 | 60 | 100 =
-    rawLimit === 60 ? 60 : rawLimit === 100 ? 100 : 0;
+  const turnLimit: 0 | 35 | 60 | 100 =
+    rawLimit === 35 ? 35 : rawLimit === 60 ? 60 : rawLimit === 100 ? 100 : 0;
   return {
     freeParkingPot: asBool(rec.freeParkingPot, false),
     doubleGoSalary: asBool(rec.doubleGoSalary, false),
     turnLimit,
+    incomeTaxChoice: asBool(rec.incomeTaxChoice, false),
+    noRentInJail: asBool(rec.noRentInJail, false),
+    skipAuctionOnDecline: asBool(rec.skipAuctionOnDecline, false),
+    vietnamQuickWin: asBool(rec.vietnamQuickWin, false),
   };
+}
+
+function normalizeSentiment(
+  raw: unknown,
+  fallback: CardSentiment = 'neutral',
+): CardSentiment {
+  return raw === 'positive' || raw === 'negative' || raw === 'neutral'
+    ? raw
+    : fallback;
 }
 
 function normalizeGameMode(val: unknown): GameMode {
@@ -101,8 +118,14 @@ function normalizePhase(
   currentPlayer: PlayerState | undefined,
   hasActiveTrade: boolean,
 ): GamePhase {
-  if (hasActiveTrade) return 'trade_pending';
   const s = asStr(rawPhase, 'pre_roll');
+  if (s === 'card_reveal') return 'card_reveal';
+  if (s === 'utility_card_roll') return 'utility_card_roll';
+  if (s === 'jail_entry_confirm' || s === 'jail_entry_goojf') {
+    return 'jail_entry_confirm';
+  }
+  if (s === 'tax_choice') return 'tax_choice';
+  if (hasActiveTrade) return 'trade_pending';
   switch (s) {
     case 'buy_or_auction':
     case 'buy_decision':
@@ -110,9 +133,6 @@ function normalizePhase(
     case 'post_roll':
     case 'turn_end':
       return 'turn_end';
-    case 'utility_card_roll':
-    case 'card_reveal':
-      return 'card_reveal';
     case 'pre_roll':
       return currentPlayer?.inJail ? 'jail_decision' : 'pre_roll';
     case 'lobby':
@@ -361,6 +381,40 @@ function normalizeMortgageTransfers(raw: unknown): PendingMortgageTransfer[] {
     .filter((x): x is PendingMortgageTransfer => Boolean(x));
 }
 
+function normalizePendingJailEntry(raw: unknown): PendingJailEntry | null {
+  const r = asRec(raw);
+  if (!r) return null;
+  const playerId = asStr(r.playerId);
+  if (!playerId) return null;
+  const srcRaw = asStr(r.source, 'go_to_jail_tile');
+  const source: JailEntrySource =
+    srcRaw === 'card' || srcRaw === 'three_doubles'
+      ? srcRaw
+      : 'go_to_jail_tile';
+  return {
+    playerId,
+    source,
+    reasonVi: asStr(r.reasonVi ?? r.reason, 'Vào Nhà Tù'),
+    reasonEn: typeof r.reasonEn === 'string' ? r.reasonEn : undefined,
+    reasonJa: typeof r.reasonJa === 'string' ? r.reasonJa : undefined,
+    cardId: typeof r.cardId === 'string' && r.cardId ? r.cardId : undefined,
+    goojfCount: Math.max(1, asNum(r.goojfCount, 1)),
+  };
+}
+
+function normalizePendingTaxChoice(raw: unknown): PendingTaxChoice | null {
+  const r = asRec(raw);
+  if (!r) return null;
+  const playerId = asStr(r.playerId);
+  if (!playerId) return null;
+  return {
+    playerId,
+    tileIndex: asNum(r.tileIndex ?? r.tileId, 4),
+    fixedAmount: asNum(r.fixedAmount, 2_000),
+    percentAmount: asNum(r.percentAmount, 0),
+  };
+}
+
 function normalizeBackendEventType(raw: unknown): GameEventType {
   const s = asStr(raw, 'dice_rolled');
   switch (s) {
@@ -369,8 +423,17 @@ function normalizeBackendEventType(raw: unknown): GameEventType {
     case 'rent_charged':
     case 'utility_card_rent':
       return 'rent_paid';
+    case 'no_rent_owner_in_jail':
+    case 'rent_waived':
+      return 'rent_waived';
     case 'tax_due':
       return 'tax_paid';
+    case 'tax_choice_prompt':
+      return 'tax_choice_prompt';
+    case 'jail_entry_prompt':
+      return 'jail_entry_prompt';
+    case 'vietnam_quick_win':
+      return 'vietnam_quick_win';
     case 'free_parking_pot':
       return 'free_parking_won';
     case 'build_house':
@@ -430,6 +493,12 @@ function normalizeEvents(raw: unknown): GameEvent[] {
       amount: typeof r.amount === 'number' ? r.amount : undefined,
       dice: diceArr,
       cardId: typeof r.cardId === 'string' ? r.cardId : undefined,
+      sentiment:
+        r.sentiment === 'positive' ||
+        r.sentiment === 'negative' ||
+        r.sentiment === 'neutral'
+          ? r.sentiment
+          : undefined,
       messageVi: msg,
       messageEn: msgEn,
       timestamp: asStr(r.timestamp, new Date().toISOString()),
@@ -491,15 +560,27 @@ export function normalizeBackendGameState(raw: unknown): MonopolyGameState | nul
       : null;
 
   let lastDrawnCard: MonopolyGameState['lastDrawnCard'] = null;
-  const rawDrawn = asRec(r.lastDrawnCard);
+  const rawDrawn = asRec(r.lastDrawnCard) ?? asRec(r.pendingCard);
   const rawCard = asRec(r.lastCard);
   if (rawDrawn && asRec(rawDrawn.card)) {
-    const cardId = asStr(asRec(rawDrawn.card)?.id);
+    const rawCardRec = asRec(rawDrawn.card);
+    const cardId = asStr(rawCardRec?.id);
     const known = CARD_BY_ID[cardId];
     if (known) {
+      const tileRaw = rawDrawn.tileIndex ?? rawDrawn.tileId;
       lastDrawnCard = {
         card: known,
         playerId: asStr(rawDrawn.playerId, currentPlayer?.id ?? ''),
+        sentiment: normalizeSentiment(
+          rawDrawn.sentiment ?? rawCardRec?.sentiment,
+          known.sentiment,
+        ),
+        tileIndex:
+          typeof tileRaw === 'number' && Number.isFinite(tileRaw)
+            ? tileRaw
+            : undefined,
+        diceSum:
+          typeof rawDrawn.diceSum === 'number' ? rawDrawn.diceSum : undefined,
       };
     }
   } else if (rawCard) {
@@ -509,9 +590,16 @@ export function normalizeBackendGameState(raw: unknown): MonopolyGameState | nul
       lastDrawnCard = {
         card: known,
         playerId: currentPlayer?.id ?? '',
+        sentiment: normalizeSentiment(rawCard.sentiment, known.sentiment),
       };
     }
   }
+  const pendingJailEntry = normalizePendingJailEntry(r.pendingJailEntry);
+  const pendingTaxChoice = normalizePendingTaxChoice(r.pendingTaxChoice);
+  const pendingUtilityRoll = asBool(
+    r.pendingUtilityRoll,
+    phase === 'utility_card_roll',
+  );
 
   const events = normalizeEvents(r.events);
   const canRollAgain = asBool(r.canRollAgain ?? r.hasExtraRoll, false);
@@ -558,6 +646,9 @@ export function normalizeBackendGameState(raw: unknown): MonopolyGameState | nul
     pendingMortgageTransfers: normalizeMortgageTransfers(
       r.pendingMortgageTransfers,
     ),
+    pendingJailEntry,
+    pendingTaxChoice,
+    pendingUtilityRoll,
     lastDrawnCard,
     chanceDeck: Array.isArray(r.chanceDeck)
       ? r.chanceDeck.map((s) => String(s))
@@ -693,6 +784,17 @@ export function serializeActionForBackend(
         offerGoojf: action.offerGoojf,
         requestGoojf: action.requestGoojf,
       };
+    case 'confirm_jail_use_goojf':
+      return { type: 'confirm_jail_use_goojf' };
+    case 'confirm_jail_enter':
+      return { type: 'confirm_jail_enter' };
+    case 'choose_income_tax':
+      return {
+        type: 'choose_income_tax',
+        taxChoice: action.taxChoice === 'percent' ? 'percent' : 'fixed',
+      };
+    case 'roll_utility_dice':
+      return { type: 'roll_utility_dice' };
     case 'acknowledge_card':
       return { type: 'acknowledge_card' };
     default:

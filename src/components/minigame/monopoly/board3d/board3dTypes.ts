@@ -6,12 +6,14 @@ import {
 import type {
   ColorGroup,
   GameEvent,
+  GameSpeed,
   MonopolyGameState,
   PlayerState,
   PropertyState,
 } from '@/lib/minigame/monopoly/types';
 
 import {
+  type BoardCardSpotlight,
   type TileEdge,
   getTokenBoardCoord,
   TILE_GRID_SLOTS,
@@ -33,6 +35,8 @@ export interface MonopolyBoardWebGL3DProps {
   diceRollNonce?: number;
   onQuickRoll?: () => void;
   canRoll?: boolean;
+  gameSpeed?: GameSpeed;
+  cardSpotlight?: BoardCardSpotlight | null;
   reducedMotion?: boolean;
   followCamera?: boolean;
   onFollowCameraChange?: (follow: boolean) => void;
@@ -101,7 +105,7 @@ export interface CalloutBannerState {
   visible: boolean;
   text: string;
   subText: string;
-  variant: 'credit' | 'debit' | 'gold' | 'crimson' | 'monopoly';
+  variant: 'credit' | 'debit' | 'gold' | 'crimson' | 'monopoly' | 'shield';
   screenX: number;
   screenY: number;
   opacity: number;
@@ -117,6 +121,8 @@ export interface Board3DSyncSnapshot {
   diceOverride: [number, number] | null;
   diceRollNonce: number;
   canRoll: boolean;
+  gameSpeed?: GameSpeed;
+  cardSpotlight?: BoardCardSpotlight | null;
   reducedMotion: boolean;
   followCamera: boolean;
   isDark: boolean;

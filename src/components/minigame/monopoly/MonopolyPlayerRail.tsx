@@ -1,6 +1,6 @@
 'use client';
 
-import { Home, Hotel, Sparkles, Ticket } from 'lucide-react';
+import { Home, Hotel, Sparkles, Ticket, TrainFront } from 'lucide-react';
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -39,6 +39,7 @@ interface PlayerPortfolioMetrics {
   netWorth: number;
   houses: number;
   hotels: number;
+  railroads: number;
   monopolyGroups: ColorGroup[];
 }
 
@@ -128,6 +129,8 @@ interface PlayerPortfolioCardProps {
   properties: Record<number, PropertyState>;
   isTurn: boolean;
   isLocal: boolean;
+  noRentInJail: boolean;
+  vietnamQuickWin: boolean;
   onSelectTile: (tileId: number) => void;
 }
 
@@ -137,6 +140,8 @@ const PlayerPortfolioCard = memo(function PlayerPortfolioCard({
   properties,
   isTurn,
   isLocal,
+  noRentInJail,
+  vietnamQuickWin,
   onSelectTile,
 }: PlayerPortfolioCardProps) {
   const color = getPlayerColor(player.seatIndex);
@@ -216,6 +221,14 @@ const PlayerPortfolioCard = memo(function PlayerPortfolioCard({
     [metrics.monopolyGroups],
   );
 
+  const showQuickWinRailroads = vietnamQuickWin && metrics.railroads > 0;
+  const showMetaStrip =
+    metrics.houses > 0 ||
+    metrics.hotels > 0 ||
+    metrics.monopolyGroups.length > 0 ||
+    showQuickWinRailroads ||
+    player.goojfCards.length > 0;
+
   return (
     <article
       className={cn(
@@ -260,10 +273,17 @@ const PlayerPortfolioCard = memo(function PlayerPortfolioCard({
                   </span>
                 ) : null}
               </div>
-              <p className="text-[10px] text-[var(--ink-secondary)]">
-                {getTileSpec(player.position).shortNameVi}
-                {player.inJail ? ' · Đang ở Tù' : ''}
-              </p>
+              <div className="flex flex-wrap items-center gap-1 text-[10px] text-[var(--ink-secondary)]">
+                <span className="truncate">
+                  {getTileSpec(player.position).shortNameVi}
+                  {player.inJail ? ' · Đang ở Tù' : ''}
+                </span>
+                {player.inJail && noRentInJail ? (
+                  <span className="shrink-0 rounded bg-amber-500/20 px-1 py-px text-[9px] font-bold text-amber-800 dark:text-amber-200">
+                    Miễn thu thuê
+                  </span>
+                ) : null}
+              </div>
             </div>
           </div>
 
@@ -369,15 +389,20 @@ const PlayerPortfolioCard = memo(function PlayerPortfolioCard({
           ) : null}
         </div>
 
-        {metrics.houses > 0 ||
-        metrics.hotels > 0 ||
-        metrics.monopolyGroups.length > 0 ||
-        player.goojfCards.length > 0 ? (
+        {showMetaStrip ? (
           <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold text-[var(--ink-secondary)]">
             {metrics.monopolyGroups.length > 0 ? (
               <span className="inline-flex items-center gap-0.5 text-amber-700 dark:text-amber-300">
                 <Sparkles className="h-3 w-3" aria-hidden="true" />
-                {metrics.monopolyGroups.length} Bộ màu
+                {vietnamQuickWin
+                  ? `${metrics.monopolyGroups.length}/3 Bộ màu`
+                  : `${metrics.monopolyGroups.length} Bộ màu`}
+              </span>
+            ) : null}
+            {showQuickWinRailroads ? (
+              <span className="inline-flex items-center gap-0.5 text-violet-700 dark:text-violet-300">
+                <TrainFront className="h-3 w-3" aria-hidden="true" />
+                {metrics.railroads}/4 Ga
               </span>
             ) : null}
             {metrics.houses > 0 ? <span>{metrics.houses} Nhà</span> : null}
@@ -385,7 +410,7 @@ const PlayerPortfolioCard = memo(function PlayerPortfolioCard({
               <span>{metrics.hotels} Khách sạn</span>
             ) : null}
             {player.goojfCards.length > 0 ? (
-              <span className="inline-flex items-center gap-0.5 text-emerald-700 dark:text-emerald-300">
+              <span className="inline-flex items-center gap-0.5 rounded-md border border-emerald-500/35 bg-emerald-500/15 px-1.5 py-0.5 font-bold text-emerald-700 dark:text-emerald-300">
                 <Ticket className="h-3 w-3" aria-hidden="true" />
                 {player.goojfCards.length} Thẻ Ra Tù
               </span>
@@ -412,6 +437,7 @@ export const MonopolyPlayerRail = memo(function MonopolyPlayerRail({
         netWorth: player.bankrupt ? 0 : player.cash,
         houses: 0,
         hotels: 0,
+        railroads: 0,
         monopolyGroups: [],
       });
     }
@@ -430,6 +456,10 @@ export const MonopolyPlayerRail = memo(function MonopolyPlayerRail({
       }
 
       const tile = BOARD_TILES[idx];
+      if (tile.type === 'railroad') {
+        entry.railroads += 1;
+      }
+
       let assetAdd = 0;
       if (prop.mortgaged) {
         assetAdd += getMortgagePrincipal(idx);
@@ -473,6 +503,9 @@ export const MonopolyPlayerRail = memo(function MonopolyPlayerRail({
     return map;
   }, [gameState.players, gameState.properties]);
 
+  const noRentInJail = Boolean(gameState.rules.noRentInJail);
+  const vietnamQuickWin = Boolean(gameState.rules.vietnamQuickWin);
+
   return (
     <aside
       aria-label="Danh sách người chơi và tài sản"
@@ -501,6 +534,7 @@ export const MonopolyPlayerRail = memo(function MonopolyPlayerRail({
             netWorth: 0,
             houses: 0,
             hotels: 0,
+            railroads: 0,
             monopolyGroups: [],
           };
           const isTurn = currentPlayerId === player.id && !player.bankrupt;
@@ -514,6 +548,8 @@ export const MonopolyPlayerRail = memo(function MonopolyPlayerRail({
               properties={gameState.properties}
               isTurn={isTurn}
               isLocal={isLocal}
+              noRentInJail={noRentInJail}
+              vietnamQuickWin={vietnamQuickWin}
               onSelectTile={onSelectTile}
             />
           );

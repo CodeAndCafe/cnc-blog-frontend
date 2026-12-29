@@ -1,6 +1,5 @@
 'use client';
 
-import { Link } from '@tanstack/react-router';
 import {
   Award,
   BookOpen,
@@ -9,29 +8,27 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
-  Edit3,
   Gamepad2,
   Globe,
   KeyRound,
   Lock,
-  LogIn,
   Play,
   Plus,
   RefreshCw,
-  ShieldCheck,
   Sparkles,
-  User,
+  Trophy,
   Users,
-  X,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 
 import { listMonopolyRooms } from '@/lib/minigame/monopoly/api';
+import { DEFAULT_GAME_RULES } from '@/lib/minigame/monopoly/boardData';
 import {
-  DEFAULT_GAME_RULES,
-  TOKEN_SPECS,
-} from '@/lib/minigame/monopoly/boardData';
-import { getRuleMode } from '@/lib/minigame/monopoly/rulesHelpers';
+  getRuleMode,
+  matchesRulePreset,
+  VN_RULE_PRESETS,
+  VN_RULE_TOGGLE_SPECS,
+} from '@/lib/minigame/monopoly/rulesHelpers';
 import type {
   BotDifficulty,
   GameMode,
@@ -42,8 +39,8 @@ import type {
 } from '@/lib/minigame/monopoly/types';
 import { cn } from '@/lib/utils';
 
+import { MonopolyTokenSelector } from '@/components/minigame/ArcadeHeaderBar';
 import { LeaderboardPanel } from '@/components/minigame/LeaderboardPanel';
-import { TokenAvatar } from '@/components/minigame/monopoly/board/TokenAvatar';
 import {
   getDifficultyLabelVi,
   getModeLabelVi,
@@ -76,18 +73,42 @@ export interface MiniGameHubProps {
   authToken?: string;
   username?: string;
   guestProfile: GuestProfile | null;
-  hasClaimableGuest: boolean;
-  claimingGuest: boolean;
-  claimNotice: string | null;
   busyAction: string | null;
-  errorMessage: string | null;
   leaderboardRefreshKey: number;
-  onClaimGuest: () => void;
-  onRenameGuest: (newName: string) => Promise<void>;
   onStartSoloBot: (config: SoloBotLaunchConfig) => void;
   onCreateOnlineRoom: (config: OnlineRoomCreateConfig) => void;
   onJoinOnlineRoom: (code: string, tokenId: TokenId) => void;
 }
+
+const MATCH_HIGHLIGHT_ITEMS = [
+  {
+    label: 'Vốn Khởi Đầu',
+    value: '15.000K · Lương +2.000K',
+    valueClass:
+      'font-mono font-extrabold text-emerald-700 dark:text-emerald-300',
+  },
+  {
+    label: 'Kho Ngân Hàng',
+    value: '32 Nhà · 12 Khách Sạn',
+    valueClass: 'font-extrabold text-[var(--ink-primary)]',
+  },
+  {
+    label: 'Cơ Chế Chuẩn',
+    value: 'Đấu Giá · Xây Đều · 10% Thế Chấp',
+    valueClass: 'font-bold text-[var(--ink-primary)]',
+  },
+  {
+    label: 'Xếp Hạng & AI',
+    value: 'Đồng bộ ELO & Chơi ngoại tuyến',
+    valueClass: 'font-bold text-amber-700 dark:text-amber-300',
+  },
+] as const;
+
+const DIFFICULTY_OPTIONS = [
+  { id: 'easy', label: 'Dễ', mult: 'Điểm x0.85' },
+  { id: 'medium', label: 'Trung Bình', mult: 'Điểm x1.00' },
+  { id: 'hard', label: 'Khó', mult: 'Điểm x1.15' },
+] as const;
 
 export function MiniGameHub({
   activeTab,
@@ -96,14 +117,8 @@ export function MiniGameHub({
   authToken,
   username,
   guestProfile,
-  hasClaimableGuest,
-  claimingGuest,
-  claimNotice,
   busyAction,
-  errorMessage,
   leaderboardRefreshKey,
-  onClaimGuest,
-  onRenameGuest,
   onStartSoloBot,
   onCreateOnlineRoom,
   onJoinOnlineRoom,
@@ -130,13 +145,15 @@ export function MiniGameHub({
   const [roomsOffline, setRoomsOffline] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
-  // Guest rename inline editor
-  const [editingGuestName, setEditingGuestName] = useState(false);
-  const [guestNameDraft, setGuestNameDraft] = useState('');
-  const [savingGuestName, setSavingGuestName] = useState(false);
-
   const ruleMode = getRuleMode(rules);
   const isOfficialRule = ruleMode === 'official';
+  const activePreset = VN_RULE_PRESETS.find((preset) =>
+    matchesRulePreset(rules, preset),
+  );
+
+  const applyRulePreset = (presetRules: GameRulesConfig) => {
+    setRules({ ...DEFAULT_GAME_RULES, ...presetRules });
+  };
 
   const fetchOpenRooms = useCallback(async () => {
     setLoadingRooms(true);
@@ -156,21 +173,6 @@ export function MiniGameHub({
     }, 15_000);
     return () => clearInterval(timer);
   }, [activeTab, fetchOpenRooms]);
-
-  const beginEditGuestName = () => {
-    setGuestNameDraft(guestProfile?.displayName ?? '');
-    setEditingGuestName(true);
-  };
-
-  const handleSaveGuestName = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = guestNameDraft.trim();
-    if (!trimmed) return;
-    setSavingGuestName(true);
-    await onRenameGuest(trimmed);
-    setSavingGuestName(false);
-    setEditingGuestName(false);
-  };
 
   const handleCopyRoomCode = async (code: string) => {
     try {
@@ -204,7 +206,7 @@ export function MiniGameHub({
           <div className="from-[#06241b]/88 via-[#06241b]/42 to-[#06241b]/18 absolute inset-0 bg-gradient-to-r" />
         </div>
 
-        <div className="relative z-10 flex flex-col gap-6 p-5 sm:p-8 lg:flex-row lg:items-end lg:justify-between">
+        <div className="relative z-10 flex flex-col gap-5 p-5 sm:p-8 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-400/15 px-3 py-1 text-xs font-extrabold tracking-wide text-amber-200">
@@ -230,131 +232,50 @@ export function MiniGameHub({
             </p>
           </div>
 
-          {/* Live Player Profile Pill */}
-          <div className="w-full max-w-md rounded-2xl border border-amber-400/40 bg-slate-950/75 p-4 backdrop-blur-md lg:w-[360px]">
-            {isAuthenticated ? (
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-200">
-                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                    Thành viên đã xác thực
-                  </span>
-                  <span className="text-[11px] text-emerald-200/80">
-                    Lưu ELO vĩnh viễn
-                  </span>
-                </div>
-                <p className="truncate text-lg font-extrabold text-white">
-                  {username || 'Thành viên Code & Cafe'}
-                </p>
-                {hasClaimableGuest ? (
-                  <button
-                    type="button"
-                    disabled={claimingGuest}
-                    onClick={onClaimGuest}
-                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-3.5 text-xs font-extrabold text-slate-950 shadow-sm transition hover:bg-amber-300 disabled:opacity-50"
-                  >
-                    <Award className="h-4 w-4" aria-hidden="true" />
-                    {claimingGuest
-                      ? 'Đang gộp thành tích Khách...'
-                      : 'Gộp thành tích Khách vào tài khoản'}
-                  </button>
-                ) : null}
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/45 bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-200">
-                    <User className="h-3.5 w-3.5" aria-hidden="true" />
-                    Khách chơi ngay
-                  </span>
-                  <Link
-                    to="/login"
-                    search={{ redirect: '/mini-game' }}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-amber-300 underline-offset-2 hover:underline"
-                  >
-                    <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                    Đăng nhập
-                  </Link>
-                </div>
-
-                {editingGuestName ? (
-                  <form
-                    onSubmit={(e) => void handleSaveGuestName(e)}
-                    className="flex items-center gap-1.5"
-                  >
-                    <input
-                      type="text"
-                      maxLength={32}
-                      value={guestNameDraft}
-                      onChange={(e) => setGuestNameDraft(e.target.value)}
-                      placeholder="Nhập tên hiển thị..."
-                      aria-label="Tên hiển thị Khách"
-                      className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-amber-400/50 bg-slate-900 px-3 text-sm font-semibold text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400"
-                    />
-                    <button
-                      type="submit"
-                      disabled={savingGuestName}
-                      aria-label="Lưu tên Khách"
-                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white transition hover:bg-emerald-400"
-                    >
-                      <Check className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingGuestName(false)}
-                      aria-label="Hủy đổi tên"
-                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white"
-                    >
-                      <X className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </form>
-                ) : (
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-lg font-extrabold text-white">
-                        {guestProfile?.displayName ?? 'Khách Tỷ Phú'}
-                      </p>
-                      <p className="text-[11px] text-emerald-200/80">
-                        ELO {guestProfile?.stats?.elo ?? 1200} · Đấu ngay & lên
-                        Bảng Xếp Hạng
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={beginEditGuestName}
-                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/20"
-                    >
-                      <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
-                      Đổi tên
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
+          {/* Quick Action & Stats Card */}
+          <div className="flex w-full max-w-md flex-col gap-3 rounded-2xl border border-amber-400/40 bg-slate-950/70 p-4 backdrop-blur-md lg:w-[340px]">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-extrabold text-amber-300">
+                <Trophy className="h-4 w-4" aria-hidden="true" />
+                Cờ Tỷ Phú 3D / 2.5D
+              </span>
+              <span className="font-mono rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-bold text-emerald-200">
+                ELO {guestProfile?.stats?.elo ?? 1200}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={busyAction !== null}
+                onClick={() =>
+                  onStartSoloBot({
+                    botCount,
+                    botDifficulty,
+                    tokenId: selectedToken,
+                    rules,
+                  })
+                }
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3 text-xs font-extrabold text-slate-950 shadow-sm transition hover:bg-amber-300 disabled:opacity-50"
+              >
+                <Play className="h-4 w-4" aria-hidden="true" />
+                Chơi Ngay AI
+              </button>
+              <button
+                type="button"
+                onClick={() => onTabChange('leaderboard')}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/20"
+              >
+                <Award className="h-4 w-4" aria-hidden="true" />
+                Bảng Vàng
+              </button>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Claim notice or Error banner */}
-      {claimNotice ? (
-        <div className="flex items-center gap-2 rounded-2xl border border-emerald-500/45 bg-emerald-500/15 px-4 py-3 text-sm font-semibold text-emerald-800 dark:text-emerald-200">
-          <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{claimNotice}</span>
-        </div>
-      ) : null}
-
-      {errorMessage ? (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-2xl border border-rose-500/45 bg-rose-500/15 px-4 py-3 text-sm font-semibold text-rose-800 dark:text-rose-200"
-        >
-          <span>{errorMessage}</span>
-        </div>
-      ) : null}
-
       {/* Navigation Sub-Tabs */}
       <nav
-        aria-label="Khu vực Mini Game"
+        aria-label="Khu vực Cờ Tỷ Phú"
         className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-1.5 shadow-sm sm:flex sm:flex-wrap sm:items-center sm:gap-2"
       >
         {(
@@ -388,52 +309,10 @@ export function MiniGameHub({
       {/* Active Tab Content */}
       {activeTab === 'lobby' ? (
         <div className="space-y-6">
-          {/* Shared Collectible Token Selector Bar */}
-          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 shadow-sm sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                  Chọn Linh Vật Sưu Tầm Của Bạn
-                </h2>
-                <p className="text-xs text-[var(--ink-secondary)]">
-                  Áp dụng ngay cho cả chế độ Bot AI và Phòng Online
-                </p>
-              </div>
-              <span className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                Đang chọn:{' '}
-                {TOKEN_SPECS.find((t) => t.id === selectedToken)?.nameVi}
-              </span>
-            </div>
-
-            <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-              {TOKEN_SPECS.map((token) => {
-                const active = selectedToken === token.id;
-                return (
-                  <button
-                    key={token.id}
-                    type="button"
-                    onClick={() => setSelectedToken(token.id)}
-                    className={cn(
-                      'flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border p-2.5 text-center transition',
-                      active
-                        ? 'border-amber-500 bg-amber-500/15 ring-2 ring-amber-500/35'
-                        : 'border-[var(--border-subtle)] bg-[var(--surface-elevated)] hover:border-emerald-500/45',
-                    )}
-                  >
-                    <TokenAvatar
-                      tokenId={token.id}
-                      playerColor={token.accentColor}
-                      size={40}
-                      label={token.nameVi}
-                    />
-                    <span className="text-xs font-extrabold text-[var(--ink-primary)]">
-                      {token.nameVi}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+          <MonopolyTokenSelector
+            selectedToken={selectedToken}
+            onSelectToken={setSelectedToken}
+          />
 
           {/* Two Crisp Play Modes Grid */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -487,17 +366,7 @@ export function MiniGameHub({
                     Độ Khó Bot AI
                   </p>
                   <div className="grid grid-cols-3 gap-2">
-                    {(
-                      [
-                        { id: 'easy', label: 'Dễ', mult: 'Điểm x0.85' },
-                        {
-                          id: 'medium',
-                          label: 'Trung Bình',
-                          mult: 'Điểm x1.00',
-                        },
-                        { id: 'hard', label: 'Khó', mult: 'Điểm x1.15' },
-                      ] as const
-                    ).map((diff) => (
+                    {DIFFICULTY_OPTIONS.map((diff) => (
                       <button
                         key={diff.id}
                         type="button"
@@ -520,7 +389,7 @@ export function MiniGameHub({
                   </div>
                 </div>
 
-                {/* Expandable House Rules Accordion */}
+                {/* Expandable House Rules & VN Quick Presets Accordion */}
                 <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3.5">
                   <button
                     type="button"
@@ -530,7 +399,7 @@ export function MiniGameHub({
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-extrabold text-[var(--ink-primary)]">
-                        Tùy chọn Luật Nhà
+                        Bộ Luật Nhanh & Tùy Chọn Việt Nam
                       </span>
                       <span
                         className={cn(
@@ -540,9 +409,9 @@ export function MiniGameHub({
                             : 'bg-amber-500/20 text-amber-800 dark:text-amber-200',
                         )}
                       >
-                        {isOfficialRule
-                          ? 'Chuẩn Xếp Hạng 100%'
-                          : 'Giao Hữu (Điểm x0.80)'}
+                        {activePreset
+                          ? activePreset.labelVi
+                          : 'Tùy Chỉnh (Điểm x0.80)'}
                       </span>
                     </div>
                     {showHouseRules ? (
@@ -558,58 +427,76 @@ export function MiniGameHub({
                     )}
                   </button>
 
+                  {/* Always-visible 1-click VN Rule Presets */}
+                  <div className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+                    {VN_RULE_PRESETS.map((preset) => {
+                      const active = activePreset?.id === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => applyRulePreset(preset.rules)}
+                          className={cn(
+                            'flex min-h-[48px] flex-col items-start justify-center rounded-xl border px-2.5 py-1.5 text-left transition',
+                            active
+                              ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
+                              : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--ink-primary)] hover:border-amber-500/50',
+                          )}
+                        >
+                          <span className="text-[11px] font-extrabold leading-tight">
+                            {preset.labelVi}
+                          </span>
+                          <span
+                            className={cn(
+                              'mt-0.5 text-[10px] font-semibold',
+                              active
+                                ? 'text-emerald-100'
+                                : 'text-amber-700 dark:text-amber-300',
+                            )}
+                          >
+                            {preset.badgeVi}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
                   {showHouseRules ? (
-                    <div className="mt-3 space-y-3 border-t border-[var(--border-subtle)] pt-3 text-xs">
-                      <label className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-xl bg-[var(--surface-card)] px-3 py-2">
-                        <div>
-                          <p className="font-bold text-[var(--ink-primary)]">
-                            Quỹ Đỗ Xe Miễn Phí
-                          </p>
-                          <p className="text-[11px] text-[var(--ink-secondary)]">
-                            Tiền thuế & phạt dồn vào ô 20 cho người dừng trúng
-                          </p>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={rules.freeParkingPot}
-                          onChange={(e) =>
-                            setRules((prev) => ({
-                              ...prev,
-                              freeParkingPot: e.target.checked,
-                            }))
-                          }
-                          className="h-5 w-5 accent-emerald-600"
-                        />
-                      </label>
+                    <div className="mt-3 space-y-2 border-t border-[var(--border-subtle)] pt-3 text-xs">
+                      {VN_RULE_TOGGLE_SPECS.map((spec) => (
+                        <label
+                          key={spec.key}
+                          className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-xl bg-[var(--surface-card)] px-3 py-2"
+                        >
+                          <div>
+                            <p className="font-bold text-[var(--ink-primary)]">
+                              {spec.titleVi}
+                            </p>
+                            <p className="text-[11px] text-[var(--ink-secondary)]">
+                              {spec.descVi}
+                            </p>
+                          </div>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(rules[spec.key])}
+                            onChange={(e) =>
+                              setRules((prev) => ({
+                                ...prev,
+                                [spec.key]: e.target.checked,
+                              }))
+                            }
+                            className="h-5 w-5 shrink-0 accent-emerald-600"
+                          />
+                        </label>
+                      ))}
 
-                      <label className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-xl bg-[var(--surface-card)] px-3 py-2">
-                        <div>
-                          <p className="font-bold text-[var(--ink-primary)]">
-                            Dừng Đúng Bắt Đầu x2 (4.000K)
-                          </p>
-                          <p className="text-[11px] text-[var(--ink-secondary)]">
-                            Thưởng gấp đôi lương khi dừng chính xác ô 00
-                          </p>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={rules.doubleGoSalary}
-                          onChange={(e) =>
-                            setRules((prev) => ({
-                              ...prev,
-                              doubleGoSalary: e.target.checked,
-                            }))
-                          }
-                          className="h-5 w-5 accent-emerald-600"
-                        />
-                      </label>
-
-                      <div className="space-y-1.5">
+                      <div className="space-y-1.5 pt-1">
                         <p className="font-bold text-[var(--ink-primary)]">
                           Giới hạn lượt đấu
                         </p>
-                        <div className="grid grid-cols-3 gap-1.5">
-                          {([0, 60, 100] as const).map((limit) => (
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {([0, 35, 60, 100] as const).map((limit) => (
                             <button
                               key={limit}
                               type="button"
@@ -620,13 +507,13 @@ export function MiniGameHub({
                                 }))
                               }
                               className={cn(
-                                'min-h-[40px] rounded-lg border text-xs font-bold transition',
+                                'min-h-[44px] rounded-lg border text-xs font-bold transition',
                                 rules.turnLimit === limit
                                   ? 'border-emerald-600 bg-emerald-600 text-white'
                                   : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--ink-secondary)]',
                               )}
                             >
-                              {limit === 0 ? 'Không giới hạn' : `${limit} lượt`}
+                              {limit === 0 ? 'Vô hạn' : `${limit} lượt`}
                             </button>
                           ))}
                         </div>
@@ -637,38 +524,17 @@ export function MiniGameHub({
 
                 {/* Compact Match Rules Highlights Strip */}
                 <div className="grid grid-cols-2 gap-2 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-xs">
-                  <div className="rounded-xl bg-[var(--surface-card)] px-3 py-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
-                      Vốn Khởi Đầu
-                    </p>
-                    <p className="font-mono font-extrabold text-emerald-700 dark:text-emerald-300">
-                      15.000K · Lương +2.000K
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-[var(--surface-card)] px-3 py-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
-                      Kho Ngân Hàng
-                    </p>
-                    <p className="font-extrabold text-[var(--ink-primary)]">
-                      32 Nhà · 12 Khách Sạn
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-[var(--surface-card)] px-3 py-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
-                      Cơ Chế Chuẩn
-                    </p>
-                    <p className="font-bold text-[var(--ink-primary)]">
-                      Đấu Giá · Xây Đều · 10% Thế Chấp
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-[var(--surface-card)] px-3 py-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
-                      Xếp Hạng & AI
-                    </p>
-                    <p className="font-bold text-amber-700 dark:text-amber-300">
-                      Đồng bộ ELO & Chơi ngoại tuyến
-                    </p>
-                  </div>
+                  {MATCH_HIGHLIGHT_ITEMS.map((item) => (
+                    <div
+                      key={item.label}
+                      className="rounded-xl bg-[var(--surface-card)] px-3 py-2"
+                    >
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+                        {item.label}
+                      </p>
+                      <p className={item.valueClass}>{item.value}</p>
+                    </div>
+                  ))}
                 </div>
               </div>
 
@@ -823,6 +689,45 @@ export function MiniGameHub({
                       <option value={3}>Tối đa 3 người</option>
                       <option value={4}>Tối đa 4 người</option>
                     </select>
+                  </div>
+
+                  {/* Online Room Rule Preset Quick-Bar (synced with shared rules) */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-bold text-[var(--ink-secondary)]">
+                        Bộ luật phòng:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowHouseRules((prev) => !prev)}
+                        className="font-bold text-emerald-700 underline-offset-2 hover:underline dark:text-emerald-300"
+                      >
+                        {showHouseRules
+                          ? 'Ẩn 7 tùy chọn'
+                          : 'Tùy chỉnh chi tiết'}
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {VN_RULE_PRESETS.map((preset) => {
+                        const active = activePreset?.id === preset.id;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => applyRulePreset(preset.rules)}
+                            className={cn(
+                              'min-h-[44px] rounded-xl border px-2 py-1 text-center text-[11px] font-extrabold leading-tight transition',
+                              active
+                                ? 'border-amber-500 bg-amber-500/20 text-[var(--ink-primary)] ring-1 ring-amber-500/40'
+                                : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:border-amber-500/40',
+                            )}
+                          >
+                            {preset.labelVi}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   <button

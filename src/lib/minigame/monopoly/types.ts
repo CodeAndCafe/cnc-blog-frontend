@@ -46,6 +46,10 @@ export interface BoardTileSpec {
 
 export type CardDeckType = 'chance' | 'community_chest';
 
+export type CardSentiment = 'positive' | 'negative' | 'neutral';
+
+export type GameSpeed = 'relaxed' | 'normal' | 'fast';
+
 export type CardEffectType =
   | 'move_to'
   | 'move_nearest_railroad'
@@ -68,6 +72,7 @@ export interface MonopolyCardSpec {
   textVi: string;
   textEn: string;
   textJa: string;
+  sentiment: CardSentiment;
   effect: CardEffectType;
   amount?: number;
   targetTile?: number;
@@ -114,7 +119,11 @@ export interface ColorGroupPalette {
 export interface GameRulesConfig {
   freeParkingPot: boolean;
   doubleGoSalary: boolean;
-  turnLimit: 0 | 60 | 100;
+  turnLimit: 0 | 35 | 60 | 100;
+  incomeTaxChoice?: boolean;
+  noRentInJail?: boolean;
+  skipAuctionOnDecline?: boolean;
+  vietnamQuickWin?: boolean;
 }
 
 export type RuleMode = 'official' | 'house';
@@ -227,14 +236,36 @@ export interface PendingMortgageTransfer {
   source: 'trade' | 'bankruptcy';
 }
 
+export type JailEntrySource = 'go_to_jail_tile' | 'card' | 'three_doubles';
+
+export interface PendingJailEntry {
+  playerId: string;
+  source: JailEntrySource;
+  reasonVi: string;
+  reasonEn?: string;
+  reasonJa?: string;
+  cardId?: string;
+  goojfCount: number;
+}
+
+export interface PendingTaxChoice {
+  playerId: string;
+  tileIndex: number;
+  fixedAmount: number;
+  percentAmount: number;
+}
+
 export type GamePhase =
   | 'lobby'
   | 'roll_off'
   | 'pre_roll'
   | 'jail_decision'
+  | 'jail_entry_confirm'
   | 'buy_decision'
   | 'auction'
   | 'card_reveal'
+  | 'utility_card_roll'
+  | 'tax_choice'
   | 'debt_resolution'
   | 'mortgage_transfer'
   | 'trade_pending'
@@ -254,9 +285,12 @@ export type GameEventType =
   | 'auction_won'
   | 'auction_unsold'
   | 'rent_paid'
+  | 'rent_waived'
   | 'tax_paid'
+  | 'tax_choice_prompt'
   | 'free_parking_won'
   | 'card_drawn'
+  | 'jail_entry_prompt'
   | 'sent_to_jail'
   | 'left_jail'
   | 'house_built'
@@ -271,6 +305,7 @@ export type GameEventType =
   | 'debt_created'
   | 'debt_paid'
   | 'player_bankrupt'
+  | 'vietnam_quick_win'
   | 'turn_ended'
   | 'game_over';
 
@@ -283,6 +318,7 @@ export interface GameEvent {
   amount?: number;
   dice?: [number, number];
   cardId?: string;
+  sentiment?: CardSentiment;
   messageVi: string;
   messageEn: string;
   messageJa?: string;
@@ -292,6 +328,9 @@ export interface GameEvent {
 export interface DrawnCardDisplay {
   card: MonopolyCardSpec;
   playerId: string;
+  sentiment: CardSentiment;
+  tileIndex?: number;
+  diceSum?: number;
   resolvedNoteVi?: string;
   resolvedNoteEn?: string;
   resolvedNoteJa?: string;
@@ -340,6 +379,9 @@ export interface MonopolyGameState {
   pendingDebt: PendingDebt | null;
   pendingDebtQueue?: PendingDebt[];
   pendingMortgageTransfers: PendingMortgageTransfer[];
+  pendingJailEntry?: PendingJailEntry | null;
+  pendingTaxChoice?: PendingTaxChoice | null;
+  pendingUtilityRoll?: boolean;
   lastDrawnCard: DrawnCardDisplay | null;
   chanceDeck: string[];
   chanceDiscard: string[];
@@ -399,6 +441,10 @@ export type ActionPayload =
   | { type: 'pay_jail_bail' }
   | { type: 'use_jail_card' }
   | { type: 'roll_jail_doubles' }
+  | { type: 'confirm_jail_use_goojf' }
+  | { type: 'confirm_jail_enter' }
+  | { type: 'choose_income_tax'; taxChoice?: 'fixed' | 'percent' }
+  | { type: 'roll_utility_dice' }
   | { type: 'build_house'; tileIndex: number }
   | { type: 'sell_house'; tileIndex: number; targetLevel?: number }
   | { type: 'mortgage_property'; tileIndex: number }

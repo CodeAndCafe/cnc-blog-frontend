@@ -5,6 +5,7 @@ import {
   TOKEN_BY_ID,
 } from '@/lib/minigame/monopoly/boardData';
 
+import { getSpotlightColors, getSpotlightDeckPos } from './board3dCardFx';
 import { Board3DSimulation, DIE_HALF_SIZE } from './board3dSimulation';
 import {
   type Board3DEngineCallbacks,
@@ -341,33 +342,101 @@ export function createCanvas3DFallbackEngine(
       }
     }
 
-    // 4. Stacked 3D Co Hoi & Khi Van Card Decks
+    // 4. Stacked 3D Co Hoi & Khi Van Card Decks (with spotlight glow lift)
+    const spotDeck = snap.cardSpotlight?.deck ?? null;
+    const deckPulse = snap.reducedMotion
+      ? 0.9
+      : 0.72 + 0.28 * Math.sin(sim.elapsed * 5.8);
     drawProjectedBox(
       ctx,
       CHANCE_DECK_POS[0],
-      0.01,
+      0.01 + (spotDeck === 'chance' ? 0.06 : 0),
       CHANCE_DECK_POS[2],
       1.35,
       0.18,
       0.92,
-      '#9A3412',
+      spotDeck === 'chance' ? '#EA580C' : '#9A3412',
       '#E5D7B8',
       '#C9B68C',
-      '#F5DF94',
+      spotDeck === 'chance' ? '#FEF08A' : '#F5DF94',
     );
     drawProjectedBox(
       ctx,
       CHEST_DECK_POS[0],
-      0.01,
+      0.01 + (spotDeck === 'community_chest' ? 0.06 : 0),
       CHEST_DECK_POS[2],
       1.35,
       0.18,
       0.92,
-      '#075985',
+      spotDeck === 'community_chest' ? '#0284C7' : '#075985',
       '#E5D7B8',
       '#C9B68C',
-      '#F5DF94',
+      spotDeck === 'community_chest' ? '#7DD3FC' : '#F5DF94',
     );
+
+    // 4b. Co Hoi / Khi Van Spotlight Beacon Ring over landed tile + pulsing deck halo
+    if (snap.cardSpotlight) {
+      const spot = snap.cardSpotlight;
+      const r = getTileWorldRect(spot.tileIndex);
+      const deckPos = getSpotlightDeckPos(spot.deck);
+      const { tileRgb, deckRgb } = getSpotlightColors(spot);
+      const tileCss = `rgb(${Math.round(tileRgb[0] * 255)}, ${Math.round(tileRgb[1] * 255)}, ${Math.round(tileRgb[2] * 255)})`;
+      const deckCss = `rgb(${Math.round(deckRgb[0] * 255)}, ${Math.round(deckRgb[1] * 255)}, ${Math.round(deckRgb[2] * 255)})`;
+      const pitchRatio = Math.max(0.38, Math.sin(sim.pitch));
+
+      const tilePts = [
+        proj(r.minX, 0.018, r.maxZ),
+        proj(r.maxX, 0.018, r.maxZ),
+        proj(r.maxX, 0.018, r.minZ),
+        proj(r.minX, 0.018, r.minZ),
+      ];
+      ctx.save();
+      ctx.globalAlpha = 0.34 * deckPulse;
+      drawProjectedPoly(ctx, tilePts, tileCss);
+      ctx.globalAlpha = 0.95 * deckPulse;
+      drawProjectedPoly(ctx, tilePts, undefined, tileCss, 3.2);
+
+      const tileCenter = proj(r.centerX, 0.02, r.centerZ);
+      const tileEdge = proj(r.centerX + 0.95, 0.02, r.centerZ);
+      const tileRad = Math.max(
+        14,
+        Math.hypot(tileEdge.x - tileCenter.x, tileEdge.y - tileCenter.y),
+      );
+      ctx.strokeStyle = tileCss;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(
+        tileCenter.x,
+        tileCenter.y,
+        tileRad,
+        tileRad * pitchRatio,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.stroke();
+
+      const deckCenter = proj(deckPos[0], 0.02, deckPos[2]);
+      const deckEdge = proj(deckPos[0] + 1.15, 0.02, deckPos[2]);
+      const deckRad = Math.max(
+        18,
+        Math.hypot(deckEdge.x - deckCenter.x, deckEdge.y - deckCenter.y),
+      );
+      ctx.strokeStyle = deckCss;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.ellipse(
+        deckCenter.x,
+        deckCenter.y,
+        deckRad,
+        deckRad * pitchRatio,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // 5. Expanding Ground Shockwave Rings
     for (const ring of vfx.rings) {
@@ -643,6 +712,13 @@ export function createCanvas3DFallbackEngine(
         nextSnap.gameState,
         nextSnap.recentEvents,
         nextSnap.reducedMotion,
+        nextSnap.gameSpeed,
+        nextSnap.cardSpotlight !== undefined,
+      );
+      vfx.syncCardSpotlight(
+        nextSnap.cardSpotlight,
+        nextSnap.gameState,
+        nextSnap.reducedMotion,
       );
       dirty = true;
     },
@@ -661,7 +737,10 @@ export function createCanvas3DFallbackEngine(
         snapshot.gameState.phase === 'game_over',
         snapshot.reducedMotion,
       );
-      const activelyMoving = simActive || vfxActive;
+      const spotlightActive = Boolean(
+        snapshot.cardSpotlight && !snapshot.reducedMotion,
+      );
+      const activelyMoving = simActive || vfxActive || spotlightActive;
 
       if (callbacks.onCalloutChange) {
         const call = vfx.activeCallout;

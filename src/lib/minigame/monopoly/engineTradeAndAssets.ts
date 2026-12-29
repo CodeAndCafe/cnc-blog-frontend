@@ -5,6 +5,7 @@ import {
 } from '@/lib/minigame/monopoly/boardData';
 import {
   type MonopolyRng,
+  checkVietnamQuickWin,
   createPendingDebt,
   emitEvent,
   enqueueMortgageTransfer,
@@ -407,7 +408,9 @@ export function applyAssetOrTradeAction(
         messageVi: `${to.displayName} đồng ý giao dịch với ${from.displayName}!`,
         messageEn: `${to.displayName} accepted the trade with ${from.displayName}!`,
       });
-      resumeAfterPostAction(state);
+      if (!checkVietnamQuickWin(state)) {
+        resumeAfterPostAction(state);
+      }
       return true;
     }
 

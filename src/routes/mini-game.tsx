@@ -1,6 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router';
 import React, { lazy, Suspense } from 'react';
 
+import {
+  type MiniGameHubTab,
+  type MiniGameSlug,
+  isValidMiniGameHubTab,
+  isValidMiniGameSlug,
+} from '@/lib/minigame/registry';
 import { preloadRouteStylesheets } from '@/lib/preload-css';
 import { buildSeoHead } from '@/lib/seo/head';
 import { DEFAULT_SITE_URL, getSiteUrl, SITE_NAME } from '@/lib/seo/site';
@@ -13,39 +19,48 @@ const LazyMiniGamePage = lazy(
 );
 
 type MiniGameSearch = {
+  game?: MiniGameSlug;
   room?: string;
-  tab?: string;
+  tab?: MiniGameHubTab;
 };
 
 function MiniGameSkeleton() {
   return (
     <section
-      aria-label="Đang tải Mini Game Ai là tỷ phú?"
+      aria-label="Đang tải Trung tâm Mini Game"
       className="mx-auto flex min-h-[calc(100dvh-140px)] w-full max-w-[1440px] flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8"
     >
-      <div className="h-52 w-full animate-pulse rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)] sm:h-64" />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="h-80 animate-pulse rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)] lg:col-span-7" />
-        <div className="h-80 animate-pulse rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)] lg:col-span-5" />
+      <div className="h-16 w-full animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)]" />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="h-44 animate-pulse rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)]" />
+        <div className="h-44 animate-pulse rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)]" />
       </div>
+      <div className="h-52 w-full animate-pulse rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)] sm:h-64" />
     </section>
   );
 }
 
 export const Route = createFileRoute('/mini-game')({
-  validateSearch: (search: Record<string, unknown>): MiniGameSearch => ({
-    room:
-      typeof search.room === 'string' && search.room.trim()
-        ? search.room.trim().toUpperCase()
-        : undefined,
-    tab:
-      typeof search.tab === 'string' && search.tab.trim()
-        ? search.tab.trim().toLowerCase()
-        : undefined,
-  }),
-  loader: async () => {
+  validateSearch: (search: Record<string, unknown>): MiniGameSearch => {
+    const rawGame =
+      typeof search.game === 'string' ? search.game.trim().toLowerCase() : '';
+    const rawRoom = typeof search.room === 'string' ? search.room.trim() : '';
+    const rawTab =
+      typeof search.tab === 'string' ? search.tab.trim().toLowerCase() : '';
+    return {
+      game: isValidMiniGameSlug(rawGame) ? rawGame : undefined,
+      room: rawRoom ? rawRoom.toUpperCase() : undefined,
+      tab: isValidMiniGameHubTab(rawTab) ? rawTab : undefined,
+    };
+  },
+  loaderDeps: ({ search }) => ({ game: search.game }),
+  loader: async ({ deps }) => {
     if (typeof window !== 'undefined') {
-      await preloadRouteStylesheets([routesExtraCss, minigameMonopolyCss]);
+      const sheets =
+        deps.game === 'gunny'
+          ? [routesExtraCss]
+          : [routesExtraCss, minigameMonopolyCss];
+      await preloadRouteStylesheets(sheets);
     }
     return {
       siteUrl: getSiteUrl(),
@@ -60,9 +75,9 @@ export const Route = createFileRoute('/mini-game')({
       '',
     );
     const canonicalUrl = `${siteUrl}/mini-game`;
-    const title = `Mini Game - Ai là tỷ phú? | ${SITE_NAME}`;
+    const title = `Mini Game Arcade - Ai Là Tỷ Phú? & Gunny II | ${SITE_NAME}`;
     const description =
-      'Chơi Cờ Tỷ Phú Việt Nam 40 ô trực tuyến ngay trên trình duyệt với Bot AI thông minh hoặc phòng bạn bè, đầy đủ 15 luật chuẩn quốc tế và Bảng Xếp Hạng Tỷ Phú cho cả Thành viên lẫn Khách.';
+      'Trung tâm Mini Game trực tuyến Code & Cafe: chơi Ai Là Tỷ Phú? (Cờ Tỷ Phú Việt Nam 40 ô 3D/2.5D) và Gunny II: Huyền Thoại Gà (Bắn tọa độ phá địa hình HD, 3 Phó Bản Boss & PvP Online) cùng Bảng Xếp Hạng ELO cho cả Thành viên lẫn Khách.';
 
     return buildSeoHead({
       title,
@@ -71,9 +86,10 @@ export const Route = createFileRoute('/mini-game')({
         'Mini Game',
         'Ai là tỷ phú',
         'Cờ Tỷ Phú Việt Nam',
+        'Gunny II Huyền Thoại Gà',
+        'Bắn tọa độ online',
         'Monopoly Vietnam',
         'Code & Cafe',
-        'board game online',
       ],
       canonical: canonicalUrl,
       robots:
@@ -98,9 +114,14 @@ export const Route = createFileRoute('/mini-game')({
 });
 
 function MiniGameRoutePage() {
+  const search = Route.useSearch();
   return (
     <Suspense fallback={<MiniGameSkeleton />}>
-      <LazyMiniGamePage />
+      <LazyMiniGamePage
+        initialGame={search.game}
+        initialTab={search.tab}
+        initialRoom={search.room}
+      />
     </Suspense>
   );
 }
