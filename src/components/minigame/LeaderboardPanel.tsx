@@ -13,7 +13,8 @@ import {
 } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 
-import { fetchMonopolyLeaderboard, formatVndK } from '@/lib/minigame/monopoly';
+import { fetchMonopolyLeaderboard } from '@/lib/minigame/monopoly/api';
+import { formatVndK } from '@/lib/minigame/monopoly/boardData';
 import type {
   GuestProfile,
   LeaderboardEntry,

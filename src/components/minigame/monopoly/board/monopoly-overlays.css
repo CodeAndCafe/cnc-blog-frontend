@@ -1,44 +1,114 @@
-/* 6. Board Tokens, TokenAvatar & Floating FX */
+/* 6. Upright 3D Pedestal Tokens, Unified VFX Canvas, TokenAvatar & Floating FX */
 .mg-token-layer {
   position: absolute;
-  inset: 0;
+  inset: 2px;
   pointer-events: none;
   z-index: 16;
+  transform-style: preserve-3d;
 }
+
+/* Positioned strictly via GPU compositor transform: translate3d(Xpx, Ypx, 0) */
 .mg-board-token {
   position: absolute;
-  width: clamp(22px, 5.2cqi, 44px);
-  height: clamp(22px, 5.2cqi, 44px);
-  transform: translate(-50%, -50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  will-change: left, top;
+  top: 0;
+  left: 0;
+  width: 5.5%;
+  height: 5.5%;
+  min-width: 24px;
+  min-height: 24px;
+  max-width: 46px;
+  max-height: 46px;
+  will-change: transform;
+  transform-style: preserve-3d;
 }
+
 .mg-board-token--active {
   z-index: 20;
 }
+
+.mg-board-token-anchor {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform: translate3d(-50%, -50%, 0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-style: preserve-3d;
+}
+
+/* Active-turn rotating golden halo ring (100% compositor transform + opacity) */
+.mg-board-token-halo {
+  position: absolute;
+  inset: -26%;
+  border-radius: 999px;
+  background: conic-gradient(
+    from 0deg,
+    rgba(254, 240, 138, 0.95) 0deg 65deg,
+    rgba(212, 175, 55, 0.14) 65deg 120deg,
+    rgba(254, 240, 138, 0.92) 120deg 185deg,
+    rgba(212, 175, 55, 0.14) 185deg 240deg,
+    rgba(254, 240, 138, 0.95) 240deg 305deg,
+    rgba(212, 175, 55, 0.14) 305deg 360deg
+  );
+  -webkit-mask-image: radial-gradient(
+    circle,
+    transparent 56%,
+    #000000 58%,
+    #000000 76%,
+    transparent 78%
+  );
+  mask-image: radial-gradient(
+    circle,
+    transparent 56%,
+    #000000 58%,
+    #000000 76%,
+    transparent 78%
+  );
+  will-change: transform, opacity;
+  animation: mg-halo-spin 3.4s linear infinite;
+}
+
+/* Directional contact shadow stays grounded on the tabletop plane */
 .mg-board-token-shadow {
   position: absolute;
-  bottom: 2%;
-  width: 72%;
-  height: 24%;
+  bottom: -2%;
+  width: 82%;
+  height: 30%;
   border-radius: 999px;
   background: radial-gradient(
-    ellipse at center,
-    rgba(0, 0, 0, 0.58) 0%,
-    rgba(0, 0, 0, 0) 74%
+    ellipse at 46% 50%,
+    rgba(12, 6, 2, 0.68) 0%,
+    rgba(12, 6, 2, 0.28) 48%,
+    rgba(12, 6, 2, 0) 76%
   );
-  opacity: 0.45;
+  opacity: 0.5;
+  will-change: transform, opacity;
 }
+
 .mg-board-token-sparkle {
   position: absolute;
-  inset: -18%;
+  inset: -20%;
   border-radius: 999px;
   border: 2px solid var(--mg-gold-bright);
-  box-shadow: 0 0 12px rgba(245, 223, 148, 0.9);
   opacity: 0;
+  will-change: transform, opacity;
 }
+
+/* Counter-tilted upright 3D pedestal wrapper in 2.5D mode */
+.mg-board-token-upright {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: 50% 84%;
+  transform: translate3d(0, var(--mg-board-lift-y, 0px), 2px)
+    rotateX(calc(-1 * var(--mg-board-tilt, 0deg)));
+  transform-style: preserve-3d;
+}
+
 .mg-board-token-body {
   position: relative;
   width: 100%;
@@ -46,51 +116,51 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  transform-origin: 50% 88%;
   will-change: transform;
 }
 
+/* Elevated gleaming brass & player-accent pedestal */
 .mg-board-token-pedestal {
   position: absolute;
-  inset: 8%;
+  inset: 7%;
   border-radius: 999px;
   background: radial-gradient(
-    circle at 32% 28%,
-    rgba(255, 255, 255, 0.6) 0%,
-    var(--mg-token-accent, #c81e3a) 68%,
-    rgba(0, 0, 0, 0.55) 100%
+    circle at 30% 26%,
+    rgba(255, 250, 224, 0.72) 0%,
+    var(--mg-token-accent, #c81e3a) 62%,
+    rgba(16, 8, 4, 0.65) 100%
   );
   border: 2px solid #f5df94;
   box-shadow:
-    0 3px 8px rgba(0, 0, 0, 0.45),
-    0 0 0 2px rgba(0, 0, 0, 0.22);
+    0 4px 0 #8a6016,
+    0 6px 10px rgba(0, 0, 0, 0.42),
+    inset 0 1px 2px rgba(255, 255, 255, 0.58);
 }
 
-.mg-board-token--active .mg-board-token-pedestal {
-  animation: mg-token-halo 1.6s ease-in-out infinite;
-}
 .mg-board-token-img {
   position: relative;
   z-index: 2;
   width: 92%;
   height: 92%;
   object-fit: contain;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.52));
+  transform: translate3d(0, -4%, 0);
 }
 
 .mg-board-token-tag {
   position: absolute;
-  top: -46%;
+  top: -50%;
   left: 50%;
-  transform: translateX(-50%);
-  padding: 1px 5px;
+  transform: translate3d(-50%, 0, 0);
+  padding: 1px 6px;
   border-radius: 999px;
   background: var(--mg-token-accent, #c81e3a);
   color: #ffffff;
   border: 1px solid #f5df94;
-  font-size: clamp(6px, 0.92cqi, 9.5px);
+  font-size: clamp(7px, 1.05vw, 9.5px);
   font-weight: 800;
   white-space: nowrap;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.42);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.44);
 }
 
 .mg-token-avatar {
@@ -121,18 +191,29 @@
   pointer-events: none;
   z-index: 2;
 }
+
 .mg-token-avatar-img {
   width: 86%;
   height: 86%;
   object-fit: contain;
   position: relative;
   z-index: 1;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+}
+
+/* Unified High-FPS Canvas2D VFX Engine Layer */
+.mg-fx-canvas {
+  position: absolute;
+  inset: 2px;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  pointer-events: none;
+  z-index: 22;
+  display: block;
 }
 
 .mg-fx-layer {
   position: absolute;
-  inset: 0;
+  inset: 2px;
   pointer-events: none;
   z-index: 24;
   overflow: hidden;
@@ -140,7 +221,7 @@
 
 .mg-fx-pop {
   position: absolute;
-  transform: translate(-50%, -50%);
+  transform: translate3d(-50%, -50%, 0);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -149,16 +230,17 @@
   border: 1.5px solid var(--mg-gold-bright);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
   white-space: nowrap;
+  will-change: transform, opacity;
   animation: mg-fx-float 1.75s cubic-bezier(0.18, 0.9, 0.28, 1) forwards;
 }
 
 .mg-fx-pop-main {
-  font-size: clamp(10px, 1.85cqi, 16px);
+  font-size: clamp(10px, 1.55vw, 15px);
   font-weight: 900;
   line-height: 1.1;
 }
 .mg-fx-pop-sub {
-  font-size: clamp(7px, 1.05cqi, 10px);
+  font-size: clamp(7.5px, 1vw, 10px);
   font-weight: 800;
   letter-spacing: 0.06em;
   opacity: 0.92;
@@ -178,7 +260,7 @@
   color: #fef08a;
 }
 
-/* 7. 3D CSS Perspective Card Flip Overlay */
+/* 7. Dramatic Deck-Arc 3D Card Flip Overlay + Golden Metallic Sheen */
 .mg-card-overlay {
   position: fixed;
   inset: 0;
@@ -188,26 +270,69 @@
   justify-content: center;
   padding: 20px;
 }
+
 .mg-card-overlay-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(8, 16, 14, 0.72);
-  backdrop-filter: blur(8px);
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(11, 36, 28, 0.68) 0%,
+    rgba(5, 12, 10, 0.86) 100%
+  );
+  opacity: 0;
+  transition: opacity 220ms ease;
 }
+
+.mg-card-overlay--entered .mg-card-overlay-backdrop {
+  opacity: 1;
+}
+
+.mg-card-overlay--closing .mg-card-overlay-backdrop {
+  opacity: 0;
+  transition-duration: 180ms;
+}
+
 .mg-card-stage {
   position: relative;
   z-index: 2;
   width: min(350px, 92vw);
   min-height: 440px;
   perspective: 1400px;
+  opacity: 0;
+  will-change: transform, opacity;
+  transition:
+    transform 420ms cubic-bezier(0.2, 1.08, 0.32, 1),
+    opacity 240ms ease;
 }
+
+.mg-card-stage--from-left {
+  transform: translate3d(-115px, -46px, 0) rotateZ(-14deg) scale(0.72);
+}
+
+.mg-card-stage--from-right {
+  transform: translate3d(115px, 52px, 0) rotateZ(14deg) scale(0.72);
+}
+
+.mg-card-stage--entered {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) rotateZ(0deg) scale(1);
+}
+
+.mg-card-stage--closing {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0) scale(0.91);
+  transition-duration: 185ms;
+}
+
 .mg-card-3d {
   position: relative;
   width: 100%;
   min-height: 440px;
   transform-style: preserve-3d;
-  transition: transform 0.74s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
+
 .mg-card-3d--flipped {
   transform: rotateY(180deg);
 }
@@ -264,7 +389,32 @@
   display: flex;
 }
 
+/* Golden metallic sheen sweep across front card face right after flip */
+.mg-card-face--front::after {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(
+    112deg,
+    transparent 34%,
+    rgba(255, 248, 214, 0.68) 48%,
+    rgba(212, 175, 55, 0.28) 54%,
+    transparent 68%
+  );
+  transform: translate3d(-120%, 0, 0);
+  pointer-events: none;
+  z-index: 5;
+  will-change: transform;
+}
+
+.mg-card-face--sheen::after {
+  animation: mg-card-sheen-sweep 880ms cubic-bezier(0.22, 1, 0.36, 1) 360ms 1
+    both;
+}
+
 .mg-card-ornate-border {
+  position: relative;
+  z-index: 2;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -515,61 +665,96 @@
   transform: translateY(-1px);
 }
 
-/* 9. Keyframes, Responsive Breakpoints & Reduced Motion */
-@keyframes mg-pending-pulse {
+/* 9. Strictly Compositor-Only Keyframes (transform / opacity ONLY) */
+@keyframes mg-pending-ring-pulse {
   0%,
   100% {
-    box-shadow:
-      inset 0 0 0 2px var(--mg-gold-bright),
-      0 0 10px rgba(212, 175, 55, 0.45);
+    opacity: 0.45;
+    transform: scale(0.98);
   }
   50% {
-    box-shadow:
-      inset 0 0 0 3px #fef08a,
-      0 0 22px rgba(245, 223, 148, 0.92);
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
-@keyframes mg-token-halo {
-  0%,
-  100% {
-    box-shadow:
-      0 3px 8px rgba(0, 0, 0, 0.45),
-      0 0 0 2px rgba(245, 223, 148, 0.72);
+@keyframes mg-halo-spin {
+  0% {
+    transform: rotate(0deg) scale(0.97);
+    opacity: 0.78;
   }
   50% {
-    box-shadow:
-      0 4px 12px rgba(0, 0, 0, 0.5),
-      0 0 0 5px rgba(245, 223, 148, 0.95);
+    transform: rotate(180deg) scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(360deg) scale(0.97);
+    opacity: 0.78;
+  }
+}
+
+@keyframes mg-building-drop-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.42);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(0, 1.5px, 0) scale(1.16, 0.88);
+  }
+  78% {
+    transform: translate3d(0, -2px, 0) scale(0.95, 1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+}
+
+@keyframes mg-card-sheen-sweep {
+  0% {
+    transform: translate3d(-120%, 0, 0);
+  }
+  100% {
+    transform: translate3d(135%, 0, 0);
+  }
+}
+
+@keyframes mg-spin-ring {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
   }
 }
 
 @keyframes mg-fx-float {
   0% {
     opacity: 0;
-    transform: translate(-50%, -20%) scale(0.76);
+    transform: translate3d(-50%, -20%, 0) scale(0.76);
   }
   16% {
     opacity: 1;
-    transform: translate(-50%, -70%) scale(1.06);
+    transform: translate3d(-50%, -70%, 0) scale(1.06);
   }
   74% {
     opacity: 1;
-    transform: translate(-50%, -155%) scale(1);
+    transform: translate3d(-50%, -155%, 0) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -210%) scale(0.92);
+    transform: translate3d(-50%, -210%, 0) scale(0.92);
   }
 }
 
 @keyframes mg-confetti-fall {
   0% {
-    transform: translateY(-20px) rotate(0deg);
+    transform: translate3d(0, -20px, 0) rotate(0deg);
     opacity: 1;
   }
   100% {
-    transform: translateY(340px) rotate(540deg);
+    transform: translate3d(0, 340px, 0) rotate(540deg);
     opacity: 0;
   }
 }
@@ -593,8 +778,12 @@
   .mg-board-shell {
     max-width: 700px;
   }
+  .mg-board-shell--25d {
+    --mg-board-tilt: 12deg;
+    --mg-board-lift-y: -3px;
+  }
   .mg-board-shell--25d .mg-board-perspective-plane {
-    transform: perspective(1500px) rotateX(12deg) scale(0.97);
+    transform: perspective(1500px) rotateX(var(--mg-board-tilt)) scale(0.968);
   }
 }
 
@@ -602,11 +791,19 @@
   .mg-board-controls {
     justify-content: center;
   }
+  .mg-ctrl-btn {
+    padding: 0 9px;
+    font-size: 12px;
+  }
   .mg-board-perspective-plane {
-    padding: 2px;
+    padding: 2px 2px 10px;
+  }
+  .mg-board-shell--25d {
+    --mg-board-tilt: 8deg;
+    --mg-board-lift-y: -2px;
   }
   .mg-board-shell--25d .mg-board-perspective-plane {
-    transform: perspective(1400px) rotateX(8deg) scale(0.985);
+    transform: perspective(1400px) rotateX(var(--mg-board-tilt)) scale(0.985);
   }
   .mg-podium-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -618,17 +815,27 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .mg-board-shell--25d {
+    --mg-board-tilt: 0deg;
+    --mg-board-lift-y: 0px;
+  }
   .mg-board-perspective-plane,
   .mg-board-camera-rig,
   .mg-deck-stack,
+  .mg-deck-top-card,
+  .mg-card-stage,
   .mg-card-3d {
     transition: none !important;
   }
   .mg-board-shell--25d .mg-board-perspective-plane {
     transform: none !important;
   }
-  .mg-tile--pending-buy,
-  .mg-board-token--active .mg-board-token-pedestal,
+  .mg-tile--pending-buy::after,
+  .mg-board-token-halo,
+  .mg-house-svg[data-fresh='true'],
+  .mg-hotel-svg[data-fresh='true'],
+  .mg-card-face--sheen::after,
+  .mg-board3d-skeleton-ring,
   .mg-fx-pop,
   .mg-confetti-piece {
     animation: none !important;

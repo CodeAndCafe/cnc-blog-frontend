@@ -29,8 +29,10 @@ interface FxPopup {
   variant: FxVariant;
   x: number;
   y: number;
-  createdAt: number;
+  expiresAt: number;
 }
+
+const POPUP_LIFETIME_MS = 1800;
 
 function computeMonopolyKeys(
   properties: Record<number, PropertyState>,
@@ -55,7 +57,7 @@ function computeMonopolyKeys(
 }
 
 function eventToFxPopups(ev: GameEvent): FxPopup[] {
-  const now = Date.now();
+  const expiresAt = Date.now() + POPUP_LIFETIME_MS;
   const tileCoord =
     typeof ev.tileIndex === 'number'
       ? {
@@ -74,7 +76,7 @@ function eventToFxPopups(ev: GameEvent): FxPopup[] {
           variant: 'credit',
           x: getTileSlot(0).centerX,
           y: getTileSlot(0).centerY - 4,
-          createdAt: now,
+          expiresAt,
         },
       ];
     case 'rent_paid':
@@ -86,7 +88,7 @@ function eventToFxPopups(ev: GameEvent): FxPopup[] {
           variant: 'debit',
           x: tileCoord.x,
           y: tileCoord.y,
-          createdAt: now,
+          expiresAt,
         },
       ];
     case 'tax_paid':
@@ -98,7 +100,7 @@ function eventToFxPopups(ev: GameEvent): FxPopup[] {
           variant: 'debit',
           x: tileCoord.x,
           y: tileCoord.y,
-          createdAt: now,
+          expiresAt,
         },
       ];
     case 'free_parking_won':
@@ -110,7 +112,7 @@ function eventToFxPopups(ev: GameEvent): FxPopup[] {
           variant: 'gold',
           x: getTileSlot(20).centerX,
           y: getTileSlot(20).centerY + 4,
-          createdAt: now,
+          expiresAt,
         },
       ];
     case 'property_bought':
@@ -123,7 +125,7 @@ function eventToFxPopups(ev: GameEvent): FxPopup[] {
           variant: 'gold',
           x: tileCoord.x,
           y: tileCoord.y,
-          createdAt: now,
+          expiresAt,
         },
       ];
     case 'house_built':
@@ -135,7 +137,19 @@ function eventToFxPopups(ev: GameEvent): FxPopup[] {
           variant: 'credit',
           x: tileCoord.x,
           y: tileCoord.y,
-          createdAt: now,
+          expiresAt,
+        },
+      ];
+    case 'house_sold':
+      return [
+        {
+          id: `fx-${ev.seq}-sell`,
+          text: ev.amount ? `+${formatVndK(ev.amount)}` : 'BÁN NHÀ',
+          subText: 'THU HỒI VỐN',
+          variant: 'gold',
+          x: tileCoord.x,
+          y: tileCoord.y,
+          expiresAt,
         },
       ];
     case 'dice_rolled':
@@ -148,7 +162,7 @@ function eventToFxPopups(ev: GameEvent): FxPopup[] {
             variant: 'gold',
             x: 50,
             y: 44,
-            createdAt: now,
+            expiresAt,
           },
         ];
       }
@@ -161,7 +175,18 @@ function eventToFxPopups(ev: GameEvent): FxPopup[] {
           variant: 'crimson',
           x: getTileSlot(10).centerX + 3,
           y: getTileSlot(10).centerY - 4,
-          createdAt: now,
+          expiresAt,
+        },
+      ];
+    case 'player_bankrupt':
+      return [
+        {
+          id: `fx-${ev.seq}-bk`,
+          text: 'PHÁ SẢN!',
+          variant: 'crimson',
+          x: tileCoord.x,
+          y: tileCoord.y,
+          expiresAt,
         },
       ];
     default:
@@ -169,108 +194,117 @@ function eventToFxPopups(ev: GameEvent): FxPopup[] {
   }
 }
 
-export const FloatingFxLayer: React.FC<FloatingFxLayerProps> = ({
-  gameState,
-  recentEvents,
-  reducedMotion = false,
-}) => {
-  const [popups, setPopups] = useState<FxPopup[]>([]);
-  const seenSeqsRef = useRef<Set<number> | null>(null);
-  const prevMonopoliesRef = useRef<Set<string> | null>(null);
+export const FloatingFxLayer: React.FC<FloatingFxLayerProps> = React.memo(
+  ({ gameState, recentEvents, reducedMotion = false }) => {
+    const [popups, setPopups] = useState<FxPopup[]>([]);
+    const seenSeqsRef = useRef<Set<number> | null>(null);
+    const prevMonopoliesRef = useRef<Set<string> | null>(null);
 
-  // Track new events without replaying historical events on initial mount
-  useEffect(() => {
-    if (seenSeqsRef.current === null) {
-      seenSeqsRef.current = new Set(recentEvents.map((e) => e.seq));
-      return;
-    }
-
-    if (reducedMotion) {
-      for (const ev of recentEvents) {
-        seenSeqsRef.current.add(ev.seq);
+    // Track new events without replaying historical events on initial mount
+    useEffect(() => {
+      if (seenSeqsRef.current === null) {
+        seenSeqsRef.current = new Set(recentEvents.map((e) => e.seq));
+        return;
       }
-      return;
-    }
 
-    const fresh: FxPopup[] = [];
-    for (const ev of recentEvents) {
-      if (seenSeqsRef.current.has(ev.seq)) continue;
-      seenSeqsRef.current.add(ev.seq);
-      fresh.push(...eventToFxPopups(ev));
-    }
-
-    if (fresh.length > 0) {
-      setPopups((prev) => [...prev, ...fresh].slice(-8));
-    }
-  }, [recentEvents, reducedMotion]);
-
-  // Detect newly completed color-group monopolies for crown sparkle FX
-  useEffect(() => {
-    const current = computeMonopolyKeys(gameState.properties);
-    if (prevMonopoliesRef.current === null) {
-      prevMonopoliesRef.current = current;
-      return;
-    }
-
-    if (!reducedMotion) {
-      const gained: FxPopup[] = [];
-      const prevSet = prevMonopoliesRef.current;
-      current.forEach((key) => {
-        if (!prevSet.has(key)) {
-          const group = key.split(':')[1] as ColorGroup;
-          const indices = getGroupTileIndices(group);
-          const midTile = indices[Math.floor(indices.length / 2)] ?? indices[0];
-          const slot = getTileSlot(midTile);
-          gained.push({
-            id: `fx-mono-${key}-${Date.now()}`,
-            text: 'ĐỘC QUYỀN!',
-            subText: 'X2 TIỀN THUÊ',
-            variant: 'monopoly',
-            x: slot.centerX,
-            y: slot.centerY,
-            createdAt: Date.now(),
-          });
+      if (reducedMotion) {
+        for (const ev of recentEvents) {
+          seenSeqsRef.current.add(ev.seq);
         }
-      });
-      if (gained.length > 0) {
-        setPopups((prev) => [...prev, ...gained].slice(-8));
+        return;
       }
+
+      const fresh: FxPopup[] = [];
+      for (const ev of recentEvents) {
+        if (seenSeqsRef.current.has(ev.seq)) continue;
+        seenSeqsRef.current.add(ev.seq);
+        fresh.push(...eventToFxPopups(ev));
+      }
+
+      if (fresh.length > 0) {
+        setPopups((prev) => [...prev, ...fresh].slice(-8));
+      }
+    }, [recentEvents, reducedMotion]);
+
+    // Detect newly completed color-group monopolies for crown sparkle FX
+    useEffect(() => {
+      const current = computeMonopolyKeys(gameState.properties);
+      if (prevMonopoliesRef.current === null) {
+        prevMonopoliesRef.current = current;
+        return;
+      }
+
+      if (!reducedMotion) {
+        const gained: FxPopup[] = [];
+        const prevSet = prevMonopoliesRef.current;
+        const expiresAt = Date.now() + POPUP_LIFETIME_MS;
+        current.forEach((key) => {
+          if (!prevSet.has(key)) {
+            const group = key.split(':')[1] as ColorGroup;
+            const indices = getGroupTileIndices(group);
+            const midTile =
+              indices[Math.floor(indices.length / 2)] ?? indices[0];
+            const slot = getTileSlot(midTile);
+            gained.push({
+              id: `fx-mono-${key}-${expiresAt}`,
+              text: 'ĐỘC QUYỀN!',
+              subText: 'X2 TIỀN THUÊ',
+              variant: 'monopoly',
+              x: slot.centerX,
+              y: slot.centerY,
+              expiresAt,
+            });
+          }
+        });
+        if (gained.length > 0) {
+          setPopups((prev) => [...prev, ...gained].slice(-8));
+        }
+      }
+
+      prevMonopoliesRef.current = current;
+    }, [gameState.properties, reducedMotion]);
+
+    // Exact single scheduled expiry timer (zero 500ms polling churn)
+    useEffect(() => {
+      if (popups.length === 0) return;
+      let earliest = popups[0].expiresAt;
+      for (let i = 1; i < popups.length; i += 1) {
+        if (popups[i].expiresAt < earliest) {
+          earliest = popups[i].expiresAt;
+        }
+      }
+      const delayMs = Math.max(16, earliest - Date.now() + 20);
+      const timer = window.setTimeout(() => {
+        const now = Date.now();
+        setPopups((prev) => prev.filter((item) => item.expiresAt > now));
+      }, delayMs);
+      return () => window.clearTimeout(timer);
+    }, [popups]);
+
+    if (popups.length === 0) {
+      return null;
     }
 
-    prevMonopoliesRef.current = current;
-  }, [gameState.properties, reducedMotion]);
+    return (
+      <div className="mg-fx-layer" aria-hidden="true">
+        {popups.map((fx) => (
+          <div
+            key={fx.id}
+            className={`mg-fx-pop mg-fx-pop--${fx.variant}`}
+            style={{ left: `${fx.x}%`, top: `${fx.y}%` }}
+          >
+            <span className="mg-fx-pop-main">
+              {fx.variant === 'monopoly' ? '♛ ' : ''}
+              {fx.text}
+            </span>
+            {fx.subText ? (
+              <span className="mg-fx-pop-sub">{fx.subText}</span>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    );
+  },
+);
 
-  // Auto-prune expired FX popups
-  useEffect(() => {
-    if (popups.length === 0) return;
-    const timer = window.setTimeout(() => {
-      const cutoff = Date.now() - 1850;
-      setPopups((prev) => prev.filter((item) => item.createdAt > cutoff));
-    }, 500);
-    return () => window.clearTimeout(timer);
-  }, [popups]);
-
-  if (popups.length === 0) {
-    return null;
-  }
-
-  return (
-    <div className="mg-fx-layer" aria-hidden="true">
-      {popups.map((fx) => (
-        <div
-          key={fx.id}
-          className={`mg-fx-pop mg-fx-pop--${fx.variant}`}
-          style={{ left: `${fx.x}%`, top: `${fx.y}%` }}
-        >
-          <span className="mg-fx-pop-main">
-            {fx.variant === 'monopoly' ? '♛ ' : ''}
-            {fx.text}
-          </span>
-          {fx.subText ? (
-            <span className="mg-fx-pop-sub">{fx.subText}</span>
-          ) : null}
-        </div>
-      ))}
-    </div>
-  );
-};
+FloatingFxLayer.displayName = 'FloatingFxLayer';

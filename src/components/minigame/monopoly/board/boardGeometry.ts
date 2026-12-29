@@ -6,6 +6,8 @@ import type {
   TokenId,
 } from '@/lib/minigame/monopoly/types';
 
+export type CameraMode = '3d' | '2.5d' | '2d';
+
 export type TileEdge = 'bottom' | 'left' | 'top' | 'right' | 'corner';
 
 export interface TileGridSlot {
@@ -190,6 +192,63 @@ export const TILE_GRID_SLOTS: readonly TileGridSlot[] = buildTileSlots();
 export function getTileSlot(tileIndex: number): TileGridSlot {
   const normalized = ((tileIndex % 40) + 40) % 40;
   return TILE_GRID_SLOTS[normalized];
+}
+
+/**
+ * Builds a perimeter-following hop tile list from `fromTile` to `toTile`.
+ * Always visits every crossed corner tile (0, 10, 20, 30) so even long
+ * Chance/Community Chest jumps hug the board perimeter instead of cutting
+ * chords across the center arena.
+ */
+export function buildPerimeterPathTiles(
+  fromTile: number,
+  toTile: number,
+  toInJail: boolean,
+): number[] {
+  const start = ((fromTile % 40) + 40) % 40;
+  const end = ((toTile % 40) + 40) % 40;
+  if (start === end) return [];
+
+  // Sent directly to Jail (do not pass GO): single dramatic arc into Tile 10
+  if (toInJail && end === 10) {
+    return [10];
+  }
+
+  const forwardDist = (end - start + 40) % 40;
+  const backwardDist = (start - end + 40) % 40;
+
+  // Handle "Go Back 3 Spaces" card cleanly backwards along the perimeter
+  if (backwardDist <= 4 && backwardDist < forwardDist) {
+    const steps: number[] = [];
+    for (let s = 1; s <= backwardDist; s += 1) {
+      steps.push((start - s + 40) % 40);
+    }
+    return steps;
+  }
+
+  // Normal roll or short/medium advance: step every single tile
+  if (forwardDist <= 14) {
+    const steps: number[] = [];
+    for (let s = 1; s <= forwardDist; s += 1) {
+      steps.push((start + s) % 40);
+    }
+    return steps;
+  }
+
+  // Long perimeter jump: brisk express hops that ALWAYS hit every corner tile
+  const stride = forwardDist > 26 ? 3 : 2;
+  const steps: number[] = [];
+  for (let s = 1; s <= forwardDist; s += 1) {
+    const tile = (start + s) % 40;
+    const isCorner = tile % 10 === 0;
+    const isFinal = s === forwardDist;
+    if (isCorner || isFinal || s % stride === 0) {
+      if (steps[steps.length - 1] !== tile) {
+        steps.push(tile);
+      }
+    }
+  }
+  return steps;
 }
 
 /**

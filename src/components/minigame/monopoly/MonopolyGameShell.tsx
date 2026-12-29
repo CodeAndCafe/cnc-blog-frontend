@@ -9,6 +9,8 @@ import {
   WifiOff,
 } from 'lucide-react';
 import React, {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -21,6 +23,7 @@ import {
   getExpectedActorId,
   getPlayerOwnedTiles,
   getTileSpec,
+  hasMonopoly,
   isMonopolySfxMuted,
   leaveMonopolyRoom,
   playMonopolySfx,
@@ -39,13 +42,12 @@ import type {
 } from '@/lib/minigame/monopoly/types';
 import { cn } from '@/lib/utils';
 
-import { AuctionModal } from '@/components/minigame/monopoly/AuctionModal';
 import {
+  type CameraMode,
   CardFlipOverlay,
   MonopolyBoard3D,
 } from '@/components/minigame/monopoly/board';
 import { JailModal } from '@/components/minigame/monopoly/JailModal';
-import { LiquidationModal } from '@/components/minigame/monopoly/LiquidationModal';
 import { MonopolyPlayerRail } from '@/components/minigame/monopoly/MonopolyPlayerRail';
 import {
   MonopolyPrimaryCta,
@@ -54,8 +56,33 @@ import {
 import { getModeLabelVi } from '@/components/minigame/monopoly/monopolyUiHelpers';
 import { MonopolyWaitingLobby } from '@/components/minigame/monopoly/MonopolyWaitingLobby';
 import { TitleDeedModal } from '@/components/minigame/monopoly/TitleDeedModal';
-import { TradeModal } from '@/components/minigame/monopoly/TradeModal';
-import { VictorySummaryModal } from '@/components/minigame/monopoly/VictorySummaryModal';
+
+const LazyAuctionModal = lazy(() =>
+  import('@/components/minigame/monopoly/AuctionModal').then((m) => ({
+    default: m.AuctionModal,
+  })),
+);
+const LazyTradeModal = lazy(() =>
+  import('@/components/minigame/monopoly/TradeModal').then((m) => ({
+    default: m.TradeModal,
+  })),
+);
+const LazyLiquidationModal = lazy(() =>
+  import('@/components/minigame/monopoly/LiquidationModal').then((m) => ({
+    default: m.LiquidationModal,
+  })),
+);
+const LazyVictorySummaryModal = lazy(
+  () => import('@/components/minigame/monopoly/VictorySummaryModal'),
+);
+
+export type MonopolyCameraMode = CameraMode;
+
+const CAMERA_MODE_STORAGE_KEY = 'cnc_monopoly_camera_mode';
+
+function isValidCameraMode(value: string | null): value is MonopolyCameraMode {
+  return value === '3d' || value === '2.5d' || value === '2d';
+}
 
 export interface MonopolyGameShellProps {
   initialRoom: RoomSnapshot | null;
@@ -64,6 +91,8 @@ export interface MonopolyGameShellProps {
   localPlayerFallbackId?: string | null;
   authToken?: string;
   isGuestViewer: boolean;
+  initialCameraMode?: MonopolyCameraMode;
+  onCameraModePersist?: (mode: MonopolyCameraMode) => void;
   onLeaveToHub: (targetTab?: 'lobby' | 'leaderboard') => void;
   onPlayAgain: () => void;
 }
@@ -75,6 +104,8 @@ export function MonopolyGameShell({
   localPlayerFallbackId,
   authToken,
   isGuestViewer,
+  initialCameraMode,
+  onCameraModePersist,
   onLeaveToHub,
   onPlayAgain,
 }: MonopolyGameShellProps) {
@@ -89,11 +120,14 @@ export function MonopolyGameShell({
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  // Board presentation state
-  const [cameraMode, setCameraMode] = useState<'2.5d' | '2d'>('2.5d');
+  // Board presentation state (default '2.5d' for 0ms SSR/CLS parity, restored on mount)
+  const [cameraMode, setCameraMode] = useState<MonopolyCameraMode>(
+    initialCameraMode ?? '2.5d',
+  );
   const [muted, setMuted] = useState<boolean>(() => isMonopolySfxMuted());
   const [reducedMotion, setReducedMotion] = useState(false);
   const [isRollingDice, setIsRollingDice] = useState(false);
+  const [diceRollNonce, setDiceRollNonce] = useState(0);
 
   // Modals state
   const [selectedTileId, setSelectedTileId] = useState<number | null>(null);
@@ -108,8 +142,27 @@ export function MonopolyGameShell({
 
   const lastSoundSeqRef = useRef<number>(0);
   const lastCardSeqRef = useRef<number>(0);
+  const lastLocalRollAtRef = useRef<number>(0);
   const rollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const doublesSfxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const aiBusyRef = useRef<boolean>(false);
+
+  // Restore persisted camera preference cleanly on client mount
+  useEffect(() => {
+    if (initialCameraMode) {
+      setCameraMode(initialCameraMode);
+      return;
+    }
+    if (typeof window === 'undefined') return;
+    try {
+      const saved = window.localStorage.getItem(CAMERA_MODE_STORAGE_KEY);
+      if (isValidCameraMode(saved)) {
+        setCameraMode(saved);
+      }
+    } catch {
+      // Ignore storage access errors in private browsing
+    }
+  }, [initialCameraMode]);
 
   useEffect(() => {
     setRoom(initialRoom);
@@ -122,6 +175,7 @@ export function MonopolyGameShell({
     setActiveCardOverlay(null);
     lastSoundSeqRef.current = 0;
     lastCardSeqRef.current = 0;
+    lastLocalRollAtRef.current = 0;
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     }
@@ -139,6 +193,7 @@ export function MonopolyGameShell({
   useEffect(() => {
     return () => {
       if (rollTimerRef.current) clearTimeout(rollTimerRef.current);
+      if (doublesSfxTimerRef.current) clearTimeout(doublesSfxTimerRef.current);
     };
   }, []);
 
@@ -199,7 +254,8 @@ export function MonopolyGameShell({
     return () => unsubscribe();
   }, [activeRoomId, authToken, isOfflineMode]);
 
-  const pulseDiceAnimation = useCallback(() => {
+  const triggerDiceRoll = useCallback(() => {
+    setDiceRollNonce((n) => n + 1);
     setIsRollingDice(true);
     if (rollTimerRef.current) clearTimeout(rollTimerRef.current);
     rollTimerRef.current = setTimeout(() => {
@@ -207,7 +263,7 @@ export function MonopolyGameShell({
     }, 680);
   }, []);
 
-  // Process newly arrived game events for Web Audio SFX & Card Flip Reveal
+  // Process newly arrived game events (local, Bot AI, and remote PvP over SSE)
   useEffect(() => {
     if (!gameState) return;
     const events = gameState.events;
@@ -225,14 +281,43 @@ export function MonopolyGameShell({
 
     for (const ev of freshEvents) {
       switch (ev.type) {
-        case 'dice_rolled':
-          pulseDiceAnimation();
-          playMonopolySfx('dice_roll');
+        case 'dice_rolled': {
+          const isRecentLocalEcho =
+            Boolean(localPlayerId) &&
+            ev.actorId === localPlayerId &&
+            Date.now() - lastLocalRollAtRef.current < 1500;
+          if (!isRecentLocalEcho) {
+            triggerDiceRoll();
+            playMonopolySfx('dice_roll');
+          }
+          if (ev.dice && ev.dice[0] === ev.dice[1]) {
+            if (doublesSfxTimerRef.current) {
+              clearTimeout(doublesSfxTimerRef.current);
+            }
+            doublesSfxTimerRef.current = setTimeout(() => {
+              playMonopolySfx('doubles_spark');
+            }, 420);
+          }
           break;
-        case 'property_bought':
-        case 'rent_paid':
+        }
         case 'passed_go':
         case 'free_parking_won':
+          playMonopolySfx('go_jackpot');
+          break;
+        case 'property_bought': {
+          const tile =
+            typeof ev.tileIndex === 'number' ? getTileSpec(ev.tileIndex) : null;
+          const completedMonopoly = Boolean(
+            ev.actorId &&
+              tile?.colorGroup &&
+              hasMonopoly(gameState, ev.actorId, tile.colorGroup),
+          );
+          playMonopolySfx(
+            completedMonopoly ? 'monopoly_fanfare' : 'cash_register',
+          );
+          break;
+        }
+        case 'rent_paid':
         case 'debt_paid':
           playMonopolySfx('cash_register');
           break;
@@ -250,7 +335,13 @@ export function MonopolyGameShell({
         case 'sent_to_jail':
           playMonopolySfx('jail_clang');
           break;
-        case 'house_built':
+        case 'house_built': {
+          const builtHotel =
+            typeof ev.tileIndex === 'number' &&
+            Boolean(gameState.properties[ev.tileIndex]?.hotel);
+          playMonopolySfx(builtHotel ? 'hotel_upgrade' : 'build_thud');
+          break;
+        }
         case 'house_sold':
           playMonopolySfx('build_thud');
           break;
@@ -264,19 +355,19 @@ export function MonopolyGameShell({
           break;
       }
     }
-  }, [gameState, pulseDiceAnimation]);
+  }, [gameState, localPlayerId, triggerDiceRoll]);
 
-  // Auto-dismiss Bot/opponent CardFlipOverlay so it never traps the human player
+  // Auto-dismiss Bot/opponent CardFlipOverlay (never depend on gameState.phase,
+  // or 820ms bot phase transitions starve and reset the 1400ms dismiss timer!)
   useEffect(() => {
     if (!activeCardOverlay) return;
     if (activeCardOverlay.playerId === localPlayerId) return;
 
-    const delayMs = gameState?.phase === 'card_reveal' ? 1600 : 1200;
     const timer = setTimeout(() => {
       setActiveCardOverlay(null);
-    }, delayMs);
+    }, 1400);
     return () => clearTimeout(timer);
-  }, [activeCardOverlay, gameState?.phase, localPlayerId]);
+  }, [activeCardOverlay, localPlayerId]);
 
   // Dual-Mode Action Dispatcher (Online REST -> seamless Offline Engine fallback)
   const dispatchAction = useCallback(
@@ -286,7 +377,8 @@ export function MonopolyGameShell({
       setSubmitting(true);
 
       if (action.type === 'roll_dice' || action.type === 'roll_jail_doubles') {
-        pulseDiceAnimation();
+        lastLocalRollAtRef.current = Date.now();
+        triggerDiceRoll();
         playMonopolySfx('dice_roll');
       } else {
         playMonopolySfx('ui_click');
@@ -334,9 +426,9 @@ export function MonopolyGameShell({
       gameState,
       isOfflineMode,
       localPlayerId,
-      pulseDiceAnimation,
       room,
       submitting,
+      triggerDiceRoll,
     ],
   );
 
@@ -404,30 +496,157 @@ export function MonopolyGameShell({
     return () => clearTimeout(timer);
   }, [authToken, gameState, isOfflineMode, isOnlineHost, room, submitting]);
 
-  const handleStartWaitingRoom = async () => {
-    if (!room || startingRoom) return;
-    setStartingRoom(true);
-    setActionError(null);
-    const res = await startMonopolyRoom(room.id, { authToken });
-    if (res.room) {
-      setRoom(res.room);
-    } else if (res.error) {
-      setActionError(res.error);
-    }
-    setStartingRoom(false);
-  };
+  // Derived memoized arena state (all hooks before early returns)
+  const gameEvents = gameState?.events;
+  const recentEvents = useMemo(
+    () => (gameEvents ? gameEvents.slice(-12) : []),
+    [gameEvents],
+  );
 
-  const handleLeave = async () => {
-    if (room && !isOfflineMode) {
-      void leaveMonopolyRoom(room.id, { authToken });
+  const {
+    currentPlayer,
+    expectedActorId,
+    expectedActor,
+    localPlayer,
+    buyTile,
+  } = useMemo(() => {
+    if (!gameState) {
+      return {
+        currentPlayer: undefined,
+        expectedActorId: null as string | null,
+        expectedActor: undefined,
+        localPlayer: undefined,
+        buyTile: null,
+      };
     }
-    onLeaveToHub('lobby');
-  };
+    const actorId = getExpectedActorId(gameState);
+    return {
+      currentPlayer: gameState.players[gameState.currentPlayerIndex],
+      expectedActorId: actorId,
+      expectedActor: actorId
+        ? gameState.players.find((p) => p.id === actorId)
+        : undefined,
+      localPlayer: localPlayerId
+        ? gameState.players.find((p) => p.id === localPlayerId)
+        : undefined,
+      buyTile:
+        gameState.phase === 'buy_decision' &&
+        gameState.pendingBuyTileIndex !== null
+          ? getTileSpec(gameState.pendingBuyTileIndex)
+          : null,
+    };
+  }, [gameState, localPlayerId]);
+
+  const isMyTurn = Boolean(
+    localPlayerId && currentPlayer?.id === localPlayerId,
+  );
+  const isMyExpectedAction = Boolean(
+    localPlayerId && expectedActorId === localPlayerId,
+  );
+  const canRollNow = Boolean(
+    gameState &&
+      isMyExpectedAction &&
+      gameState.phase === 'pre_roll' &&
+      !submitting,
+  );
+
+  // Stabilized callbacks to prevent child re-render storms
+  const handleCameraModeChange = useCallback(
+    (nextMode: MonopolyCameraMode) => {
+      setCameraMode(nextMode);
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(CAMERA_MODE_STORAGE_KEY, nextMode);
+        } catch {
+          // Ignore storage write errors
+        }
+      }
+      onCameraModePersist?.(nextMode);
+    },
+    [onCameraModePersist],
+  );
+
+  const handleAction = useCallback(
+    (action: ActionPayload) => {
+      void dispatchAction(action);
+    },
+    [dispatchAction],
+  );
+
+  const handleQuickRoll = useCallback(() => {
+    if (canRollNow) void dispatchAction({ type: 'roll_dice' });
+  }, [canRollNow, dispatchAction]);
 
   const handleSelectTile = useCallback((tileId: number) => {
     setSelectedTileId(tileId);
     setDeedModalOpen(true);
   }, []);
+
+  const openMyFirstDeed = useCallback(() => {
+    if (gameState && localPlayerId) {
+      const owned = getPlayerOwnedTiles(gameState, localPlayerId);
+      if (owned.length > 0) {
+        setSelectedTileId(owned[0]);
+        setDeedModalOpen(true);
+        return;
+      }
+    }
+    setSelectedTileId(localPlayer?.position ?? 1);
+    setDeedModalOpen(true);
+  }, [gameState, localPlayer?.position, localPlayerId]);
+
+  const handleStartWaitingRoom = useCallback(async () => {
+    if (!room || startingRoom) return;
+    setStartingRoom(true);
+    setActionError(null);
+    const res = await startMonopolyRoom(room.id, { authToken });
+    if (res.room) setRoom(res.room);
+    else if (res.error) setActionError(res.error);
+    setStartingRoom(false);
+  }, [authToken, room, startingRoom]);
+
+  const handleLeave = useCallback(async () => {
+    if (room && !isOfflineMode) {
+      void leaveMonopolyRoom(room.id, { authToken });
+    }
+    onLeaveToHub('lobby');
+  }, [authToken, isOfflineMode, onLeaveToHub, room]);
+
+  const handleToggleMute = useCallback(
+    () => setMuted(toggleMonopolySfxMuted()),
+    [],
+  );
+  const handleOpenJail = useCallback(() => setJailModalDismissedKey(null), []);
+  const handleOpenLiquidation = useCallback(() => setTradeModalOpen(false), []);
+  const handleOpenVictory = useCallback(() => setVictoryDismissed(false), []);
+  const handleCloseVictory = useCallback(() => setVictoryDismissed(true), []);
+  const handleDismissCardOverlay = useCallback(
+    () => setActiveCardOverlay(null),
+    [],
+  );
+  const handleOpenTrade = useCallback(() => setTradeModalOpen(true), []);
+  const handleCloseTrade = useCallback(() => setTradeModalOpen(false), []);
+  const handleCloseDeed = useCallback(() => setDeedModalOpen(false), []);
+  const handleGoLeaderboard = useCallback(
+    () => onLeaveToHub('leaderboard'),
+    [onLeaveToHub],
+  );
+  const handleDismissBoardCardOverlay = useCallback(() => {
+    setActiveCardOverlay(null);
+    if (gameState?.phase === 'card_reveal' && isMyExpectedAction) {
+      void dispatchAction({ type: 'acknowledge_card' });
+    }
+  }, [dispatchAction, gameState?.phase, isMyExpectedAction]);
+
+  const jailTurnKey =
+    gameState && localPlayer
+      ? `${gameState.turnNumber}-${localPlayer.jailTurns}`
+      : null;
+
+  const handleCloseJail = useCallback(
+    () => setJailModalDismissedKey(jailTurnKey),
+    [jailTurnKey],
+  );
 
   // Online Waiting Lobby State
   if (
@@ -459,17 +678,6 @@ export function MonopolyGameShell({
     return null;
   }
 
-  const currentPlayer = gameState.players[gameState.currentPlayerIndex];
-  const expectedActorId = getExpectedActorId(gameState);
-  const expectedActor = gameState.players.find((p) => p.id === expectedActorId);
-  const localPlayer = gameState.players.find((p) => p.id === localPlayerId);
-  const isMyTurn = Boolean(
-    localPlayerId && currentPlayer?.id === localPlayerId,
-  );
-  const isMyExpectedAction = Boolean(
-    localPlayerId && expectedActorId === localPlayerId,
-  );
-
   const canManageAssets = Boolean(
     localPlayer &&
       !localPlayer.bankrupt &&
@@ -479,14 +687,6 @@ export function MonopolyGameShell({
         (gameState.phase === 'debt_resolution' &&
           gameState.pendingDebt?.debtorId === localPlayer.id)),
   );
-
-  const canRollNow =
-    isMyExpectedAction && gameState.phase === 'pre_roll' && !submitting;
-
-  const buyTile =
-    gameState.phase === 'buy_decision' && gameState.pendingBuyTileIndex !== null
-      ? getTileSpec(gameState.pendingBuyTileIndex)
-      : null;
 
   const hasLocalDebt = Boolean(
     localPlayerId &&
@@ -506,9 +706,6 @@ export function MonopolyGameShell({
       gameState.activeTrade.toPlayerId === localPlayerId,
   );
 
-  const jailTurnKey = localPlayer
-    ? `${gameState.turnNumber}-${localPlayer.jailTurns}`
-    : null;
   const showJailModal =
     gameState.phase === 'jail_decision' &&
     isMyExpectedAction &&
@@ -520,20 +717,6 @@ export function MonopolyGameShell({
     !tradeModalOpen && (hasLocalDebt || hasLocalMortgageTransfer);
   const showTradeModal = tradeModalOpen || hasIncomingTrade;
   const showVictoryModal = gameState.phase === 'game_over' && !victoryDismissed;
-  const recentEvents = gameState.events.slice(-12);
-
-  const openMyFirstDeed = () => {
-    if (localPlayerId) {
-      const owned = getPlayerOwnedTiles(gameState, localPlayerId);
-      if (owned.length > 0) {
-        setSelectedTileId(owned[0]);
-        setDeedModalOpen(true);
-        return;
-      }
-    }
-    setSelectedTileId(localPlayer?.position ?? 1);
-    setDeedModalOpen(true);
-  };
 
   return (
     <div className="space-y-4 pb-24 lg:pb-6">
@@ -567,7 +750,7 @@ export function MonopolyGameShell({
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setMuted(toggleMonopolySfxMuted())}
+            onClick={handleToggleMute}
             aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
             className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--ink-primary)] transition hover:border-amber-500/50"
           >
@@ -610,7 +793,7 @@ export function MonopolyGameShell({
           onSelectTile={handleSelectTile}
         />
 
-        {/* Center Stage: Collector 3D Tabletop Board */}
+        {/* Center Stage: Collector 3D / 2.5D / 2D Tabletop Board */}
         <section
           aria-label="Bàn cờ Ai Là Tỷ Phú?"
           className="order-1 lg:order-2 lg:col-span-6"
@@ -624,13 +807,10 @@ export function MonopolyGameShell({
               onSelectTile={handleSelectTile}
               recentEvents={recentEvents}
               isRollingDice={isRollingDice}
+              diceRollNonce={diceRollNonce}
               cameraMode={cameraMode}
-              onCameraModeChange={setCameraMode}
-              onQuickRoll={() => {
-                if (canRollNow) {
-                  void dispatchAction({ type: 'roll_dice' });
-                }
-              }}
+              onCameraModeChange={handleCameraModeChange}
+              onQuickRoll={handleQuickRoll}
               canRoll={canRollNow}
               reducedMotion={reducedMotion}
             />
@@ -647,13 +827,13 @@ export function MonopolyGameShell({
           hasLocalDebt={hasLocalDebt}
           hasLocalMortgageTransfer={hasLocalMortgageTransfer}
           submitting={submitting}
-          onAction={(action) => void dispatchAction(action)}
-          onOpenJail={() => setJailModalDismissedKey(null)}
-          onOpenLiquidation={() => setTradeModalOpen(false)}
-          onOpenVictory={() => setVictoryDismissed(false)}
-          onDismissCardOverlay={() => setActiveCardOverlay(null)}
+          onAction={handleAction}
+          onOpenJail={handleOpenJail}
+          onOpenLiquidation={handleOpenLiquidation}
+          onOpenVictory={handleOpenVictory}
+          onDismissCardOverlay={handleDismissCardOverlay}
           onSelectTile={handleSelectTile}
-          onOpenTrade={() => setTradeModalOpen(true)}
+          onOpenTrade={handleOpenTrade}
           onOpenMyDeeds={openMyFirstDeed}
         />
       </div>
@@ -673,17 +853,17 @@ export function MonopolyGameShell({
               hasLocalMortgageTransfer={hasLocalMortgageTransfer}
               submitting={submitting}
               compact
-              onAction={(action) => void dispatchAction(action)}
-              onOpenJail={() => setJailModalDismissedKey(null)}
-              onOpenLiquidation={() => setTradeModalOpen(false)}
-              onOpenVictory={() => setVictoryDismissed(false)}
-              onDismissCardOverlay={() => setActiveCardOverlay(null)}
+              onAction={handleAction}
+              onOpenJail={handleOpenJail}
+              onOpenLiquidation={handleOpenLiquidation}
+              onOpenVictory={handleOpenVictory}
+              onDismissCardOverlay={handleDismissCardOverlay}
             />
           </div>
           <button
             type="button"
             disabled={!localPlayer || localPlayer.bankrupt}
-            onClick={() => setTradeModalOpen(true)}
+            onClick={handleOpenTrade}
             aria-label="Mở Giao Dịch"
             className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-sky-600"
           >
@@ -703,71 +883,88 @@ export function MonopolyGameShell({
       {/* 3D Card Flip Overlay */}
       <CardFlipOverlay
         card={activeCardOverlay}
-        onDismiss={() => {
-          setActiveCardOverlay(null);
-          if (gameState.phase === 'card_reveal' && isMyExpectedAction) {
-            void dispatchAction({ type: 'acknowledge_card' });
-          }
-        }}
+        onDismiss={handleDismissBoardCardOverlay}
       />
 
-      {/* Collector Modals */}
-      <TitleDeedModal
-        open={deedModalOpen}
-        tileIndex={selectedTileId}
-        gameState={gameState}
-        localPlayerId={localPlayerId}
-        canManageAssets={canManageAssets}
-        submitting={submitting}
-        onSelectTile={(idx) => setSelectedTileId(idx)}
-        onAction={(action) => void dispatchAction(action)}
-        onClose={() => setDeedModalOpen(false)}
-      />
+      {/* Conditionally Mounted Collector Modals (0 hooks & 0 DOM nodes when closed) */}
+      {deedModalOpen ? (
+        <TitleDeedModal
+          open={deedModalOpen}
+          tileIndex={selectedTileId}
+          gameState={gameState}
+          localPlayerId={localPlayerId}
+          canManageAssets={canManageAssets}
+          submitting={submitting}
+          onSelectTile={setSelectedTileId}
+          onAction={handleAction}
+          onClose={handleCloseDeed}
+        />
+      ) : null}
 
-      <AuctionModal
-        open={showAuctionModal}
-        gameState={gameState}
-        localPlayerId={localPlayerId}
-        submitting={submitting}
-        onAction={(action) => void dispatchAction(action)}
-      />
+      {showJailModal ? (
+        <JailModal
+          open={showJailModal}
+          gameState={gameState}
+          localPlayerId={localPlayerId}
+          submitting={submitting}
+          onAction={handleAction}
+          onClose={handleCloseJail}
+        />
+      ) : null}
 
-      <JailModal
-        open={showJailModal}
-        gameState={gameState}
-        localPlayerId={localPlayerId}
-        submitting={submitting}
-        onAction={(action) => void dispatchAction(action)}
-        onClose={() => setJailModalDismissedKey(jailTurnKey)}
-      />
+      {showAuctionModal ? (
+        <Suspense fallback={null}>
+          <LazyAuctionModal
+            open={showAuctionModal}
+            gameState={gameState}
+            localPlayerId={localPlayerId}
+            submitting={submitting}
+            onAction={handleAction}
+          />
+        </Suspense>
+      ) : null}
 
-      <TradeModal
-        open={showTradeModal}
-        gameState={gameState}
-        localPlayerId={localPlayerId}
-        submitting={submitting}
-        onAction={(action) => void dispatchAction(action)}
-        onClose={() => setTradeModalOpen(false)}
-      />
+      {showTradeModal ? (
+        <Suspense fallback={null}>
+          <LazyTradeModal
+            open={showTradeModal}
+            gameState={gameState}
+            localPlayerId={localPlayerId}
+            submitting={submitting}
+            onAction={handleAction}
+            onClose={handleCloseTrade}
+          />
+        </Suspense>
+      ) : null}
 
-      <LiquidationModal
-        open={showLiquidationModal}
-        gameState={gameState}
-        localPlayerId={localPlayerId}
-        submitting={submitting}
-        onAction={(action) => void dispatchAction(action)}
-        onOpenTrade={() => setTradeModalOpen(true)}
-      />
+      {showLiquidationModal ? (
+        <Suspense fallback={null}>
+          <LazyLiquidationModal
+            open={showLiquidationModal}
+            gameState={gameState}
+            localPlayerId={localPlayerId}
+            submitting={submitting}
+            onAction={handleAction}
+            onOpenTrade={handleOpenTrade}
+          />
+        </Suspense>
+      ) : null}
 
-      <VictorySummaryModal
-        open={showVictoryModal}
-        gameState={gameState}
-        localPlayerId={localPlayerId}
-        isGuestViewer={isGuestViewer}
-        onPlayAgain={onPlayAgain}
-        onGoLeaderboard={() => onLeaveToHub('leaderboard')}
-        onClose={() => setVictoryDismissed(true)}
-      />
+      {showVictoryModal ? (
+        <Suspense fallback={null}>
+          <LazyVictorySummaryModal
+            open={showVictoryModal}
+            gameState={gameState}
+            localPlayerId={localPlayerId}
+            isGuestViewer={isGuestViewer}
+            onPlayAgain={onPlayAgain}
+            onGoLeaderboard={handleGoLeaderboard}
+            onClose={handleCloseVictory}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }
+
+export default MonopolyGameShell;

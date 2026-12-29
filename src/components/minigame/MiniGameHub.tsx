@@ -26,12 +26,12 @@ import {
 } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 
+import { listMonopolyRooms } from '@/lib/minigame/monopoly/api';
 import {
   DEFAULT_GAME_RULES,
-  getRuleMode,
-  listMonopolyRooms,
   TOKEN_SPECS,
-} from '@/lib/minigame/monopoly';
+} from '@/lib/minigame/monopoly/boardData';
+import { getRuleMode } from '@/lib/minigame/monopoly/rulesHelpers';
 import type {
   BotDifficulty,
   GameMode,
@@ -43,7 +43,7 @@ import type {
 import { cn } from '@/lib/utils';
 
 import { LeaderboardPanel } from '@/components/minigame/LeaderboardPanel';
-import { TokenAvatar } from '@/components/minigame/monopoly/board';
+import { TokenAvatar } from '@/components/minigame/monopoly/board/TokenAvatar';
 import {
   getDifficultyLabelVi,
   getModeLabelVi,

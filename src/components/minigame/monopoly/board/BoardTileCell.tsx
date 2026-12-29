@@ -4,10 +4,7 @@ import {
   COLOR_GROUP_PALETTES,
   formatVndK,
 } from '@/lib/minigame/monopoly/boardData';
-import type {
-  BoardTileSpec,
-  PropertyState,
-} from '@/lib/minigame/monopoly/types';
+import type { BoardTileSpec } from '@/lib/minigame/monopoly/types';
 
 import { BoardBuildingSprites } from './BoardBuildingSprites';
 import { type TileGridSlot, getTileArtworkSrc } from './boardGeometry';
@@ -15,140 +12,157 @@ import { type TileGridSlot, getTileArtworkSrc } from './boardGeometry';
 export interface BoardTileCellProps {
   tile: BoardTileSpec;
   slot: TileGridSlot;
-  property?: PropertyState;
-  ownerColor?: string | null;
-  ownerName?: string | null;
+  ownerId: string | null;
+  ownerColor: string | null;
+  ownerName: string | null;
+  houses: number;
+  hasHotel: boolean;
+  mortgaged: boolean;
   hasMonopoly?: boolean;
   isSelected: boolean;
   isActiveLanding: boolean;
   isPendingBuy: boolean;
+  /** Passed ONLY for Tile 20 (0 for all other 39 tiles) to preserve memo isolation. */
   freeParkingPot: number;
   showFreeParkingPot: boolean;
+  reducedMotion?: boolean;
   onSelect: (tileIndex: number) => void;
 }
 
-const TileFallbackGlyph: React.FC<{ tile: BoardTileSpec }> = ({ tile }) => {
-  switch (tile.type) {
-    case 'go':
-      return (
-        <svg
-          viewBox="0 0 32 32"
-          className="mg-tile-fallback-svg"
-          aria-hidden="true"
-        >
-          <path
-            d="M5 24L25 8M25 8H15M25 8V18"
-            stroke="#B91C1C"
-            strokeWidth="3.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
-        </svg>
-      );
-    case 'railroad':
-      return (
-        <svg
-          viewBox="0 0 32 32"
-          className="mg-tile-fallback-svg"
-          aria-hidden="true"
-        >
-          <rect
-            x="6"
-            y="10"
-            width="20"
-            height="11"
-            rx="2.5"
-            fill="#14532D"
-            stroke="#D4AF37"
-            strokeWidth="1.4"
-          />
-          <circle cx="11" cy="23.5" r="2.5" fill="#1C1917" />
-          <circle cx="21" cy="23.5" r="2.5" fill="#1C1917" />
-          <rect x="9" y="13" width="5" height="4" rx="1" fill="#FEF08A" />
-          <rect x="17" y="13" width="6" height="4" rx="1" fill="#FEF08A" />
-        </svg>
-      );
-    case 'utility':
-      return tile.index === 12 ? (
-        <svg
-          viewBox="0 0 32 32"
-          className="mg-tile-fallback-svg"
-          aria-hidden="true"
-        >
-          <path
-            d="M17.5 4L8.5 17H16L14.5 28L23.5 15H16L17.5 4Z"
-            fill="#F59E0B"
-            stroke="#92400E"
-            strokeWidth="1.4"
-            strokeLinejoin="round"
-          />
-        </svg>
-      ) : (
-        <svg
-          viewBox="0 0 32 32"
-          className="mg-tile-fallback-svg"
-          aria-hidden="true"
-        >
-          <path
-            d="M16 5C16 5 8 14.5 8 20C8 24.4 11.6 28 16 28C20.4 28 24 24.4 24 20C24 14.5 16 5 16 5Z"
-            fill="#0284C7"
-            stroke="#0C4A6E"
-            strokeWidth="1.4"
-          />
-        </svg>
-      );
-    case 'tax':
-      return (
-        <svg
-          viewBox="0 0 32 32"
-          className="mg-tile-fallback-svg"
-          aria-hidden="true"
-        >
-          <path
-            d="M16 6V26M9 26H23M8 12H24M10 12L7 19H13L10 12ZM22 12L19 19H25L22 12Z"
-            stroke="#B45309"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
-        </svg>
-      );
-    case 'chance':
-      return (
-        <span className="mg-tile-glyph-char mg-tile-glyph-char--chance">?</span>
-      );
-    case 'community_chest':
-      return (
-        <span className="mg-tile-glyph-char mg-tile-glyph-char--chest">★</span>
-      );
-    case 'free_parking':
-      return (
-        <span className="mg-tile-glyph-char mg-tile-glyph-char--park">P</span>
-      );
-    case 'go_to_jail':
-      return (
-        <span className="mg-tile-glyph-char mg-tile-glyph-char--jail">!</span>
-      );
-    default:
-      return null;
-  }
-};
+const TileFallbackGlyph: React.FC<{ tile: BoardTileSpec }> = React.memo(
+  ({ tile }) => {
+    switch (tile.type) {
+      case 'go':
+        return (
+          <svg
+            viewBox="0 0 32 32"
+            className="mg-tile-fallback-svg"
+            aria-hidden="true"
+          >
+            <path
+              d="M5 24L25 8M25 8H15M25 8V18"
+              stroke="#B91C1C"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
+          </svg>
+        );
+      case 'railroad':
+        return (
+          <svg
+            viewBox="0 0 32 32"
+            className="mg-tile-fallback-svg"
+            aria-hidden="true"
+          >
+            <rect
+              x="6"
+              y="10"
+              width="20"
+              height="11"
+              rx="2.5"
+              fill="#14532D"
+              stroke="#D4AF37"
+              strokeWidth="1.4"
+            />
+            <circle cx="11" cy="23.5" r="2.5" fill="#1C1917" />
+            <circle cx="21" cy="23.5" r="2.5" fill="#1C1917" />
+            <rect x="9" y="13" width="5" height="4" rx="1" fill="#FEF08A" />
+            <rect x="17" y="13" width="6" height="4" rx="1" fill="#FEF08A" />
+          </svg>
+        );
+      case 'utility':
+        return tile.index === 12 ? (
+          <svg
+            viewBox="0 0 32 32"
+            className="mg-tile-fallback-svg"
+            aria-hidden="true"
+          >
+            <path
+              d="M17.5 4L8.5 17H16L14.5 28L23.5 15H16L17.5 4Z"
+              fill="#F59E0B"
+              stroke="#92400E"
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+            />
+          </svg>
+        ) : (
+          <svg
+            viewBox="0 0 32 32"
+            className="mg-tile-fallback-svg"
+            aria-hidden="true"
+          >
+            <path
+              d="M16 5C16 5 8 14.5 8 20C8 24.4 11.6 28 16 28C20.4 28 24 24.4 24 20C24 14.5 16 5 16 5Z"
+              fill="#0284C7"
+              stroke="#0C4A6E"
+              strokeWidth="1.4"
+            />
+          </svg>
+        );
+      case 'tax':
+        return (
+          <svg
+            viewBox="0 0 32 32"
+            className="mg-tile-fallback-svg"
+            aria-hidden="true"
+          >
+            <path
+              d="M16 6V26M9 26H23M8 12H24M10 12L7 19H13L10 12ZM22 12L19 19H25L22 12Z"
+              stroke="#B45309"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
+          </svg>
+        );
+      case 'chance':
+        return (
+          <span className="mg-tile-glyph-char mg-tile-glyph-char--chance">
+            ?
+          </span>
+        );
+      case 'community_chest':
+        return (
+          <span className="mg-tile-glyph-char mg-tile-glyph-char--chest">
+            ★
+          </span>
+        );
+      case 'free_parking':
+        return (
+          <span className="mg-tile-glyph-char mg-tile-glyph-char--park">P</span>
+        );
+      case 'go_to_jail':
+        return (
+          <span className="mg-tile-glyph-char mg-tile-glyph-char--jail">!</span>
+        );
+      default:
+        return null;
+    }
+  },
+);
+
+TileFallbackGlyph.displayName = 'TileFallbackGlyph';
 
 export const BoardTileCell: React.FC<BoardTileCellProps> = React.memo(
   ({
     tile,
     slot,
-    property,
+    ownerId,
     ownerColor,
     ownerName,
+    houses,
+    hasHotel,
+    mortgaged,
     hasMonopoly = false,
     isSelected,
     isActiveLanding,
     isPendingBuy,
     freeParkingPot,
     showFreeParkingPot,
+    reducedMotion = false,
     onSelect,
   }) => {
     const [imgFailed, setImgFailed] = useState(false);
@@ -157,10 +171,7 @@ export const BoardTileCell: React.FC<BoardTileCellProps> = React.memo(
       ? COLOR_GROUP_PALETTES[tile.colorGroup]
       : null;
     const artSrc = getTileArtworkSrc(tile);
-    const isOwned = Boolean(property?.ownerId);
-    const isMortgaged = Boolean(property?.mortgaged);
-    const houses = property?.houses ?? 0;
-    const hotel = Boolean(property?.hotel);
+    const isOwned = Boolean(ownerId);
     const isDeckTile =
       tile.type === 'chance' || tile.type === 'community_chest';
 
@@ -174,9 +185,9 @@ export const BoardTileCell: React.FC<BoardTileCellProps> = React.memo(
     const ariaParts = [tile.nameVi];
     if (priceLabel) ariaParts.push(priceLabel);
     if (ownerName) ariaParts.push(`Chủ sở hữu: ${ownerName}`);
-    if (hotel) ariaParts.push('1 Khách sạn');
+    if (hasHotel) ariaParts.push('1 Khách sạn');
     else if (houses > 0) ariaParts.push(`${houses} Nhà`);
-    if (isMortgaged) ariaParts.push('Đang thế chấp');
+    if (mortgaged) ariaParts.push('Đang thế chấp');
 
     const tileStyle: React.CSSProperties = {
       gridColumn: slot.gridColumn,
@@ -197,7 +208,7 @@ export const BoardTileCell: React.FC<BoardTileCellProps> = React.memo(
       `mg-tile--type-${tile.type}`,
       slot.isCorner ? 'mg-tile--corner' : 'mg-tile--side',
       isOwned ? 'mg-tile--owned' : '',
-      isMortgaged ? 'mg-tile--mortgaged' : '',
+      mortgaged ? 'mg-tile--mortgaged' : '',
       hasMonopoly ? 'mg-tile--monopoly' : '',
       isSelected ? 'mg-tile--selected' : '',
       isActiveLanding ? 'mg-tile--active-landing' : '',
@@ -231,7 +242,7 @@ export const BoardTileCell: React.FC<BoardTileCellProps> = React.memo(
                 alt=""
                 width={84}
                 height={84}
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 draggable={false}
                 className="mg-jail-cell-art"
@@ -272,10 +283,10 @@ export const BoardTileCell: React.FC<BoardTileCellProps> = React.memo(
                   alt=""
                   width={92}
                   height={92}
-                  loading="lazy"
+                  loading="eager"
                   decoding="async"
                   draggable={false}
-                  className="mg-corner-art mg-art-multiply"
+                  className="mg-corner-art"
                   onError={() => setImgFailed(true)}
                 />
               ) : (
@@ -322,10 +333,11 @@ export const BoardTileCell: React.FC<BoardTileCellProps> = React.memo(
           <span className="mg-tile-band">
             <BoardBuildingSprites
               houses={houses}
-              hotel={hotel}
+              hotel={hasHotel}
               orientation={buildingOrientation}
+              reducedMotion={reducedMotion}
             />
-            {hasMonopoly && !hotel && houses === 0 ? (
+            {hasMonopoly && !hasHotel && houses === 0 ? (
               <span
                 className="mg-monopoly-crown-dot"
                 title="Bộ Độc Quyền"
@@ -355,11 +367,11 @@ export const BoardTileCell: React.FC<BoardTileCellProps> = React.memo(
                   alt=""
                   width={48}
                   height={48}
-                  loading="lazy"
+                  loading="eager"
                   decoding="async"
                   draggable={false}
                   className={`mg-tile-art ${
-                    isDeckTile ? 'mg-tile-art--card' : 'mg-art-multiply'
+                    isDeckTile ? 'mg-tile-art--card' : ''
                   }`}
                   onError={() => setImgFailed(true)}
                 />
@@ -388,7 +400,7 @@ export const BoardTileCell: React.FC<BoardTileCellProps> = React.memo(
         ) : null}
 
         {/* Diagonal crimson Mortgage wax-seal overlay */}
-        {isMortgaged ? (
+        {mortgaged ? (
           <span className="mg-tile-mortgage-seal" aria-hidden="true">
             <span className="mg-tile-mortgage-stamp">THẾ CHẤP</span>
           </span>

@@ -16,7 +16,7 @@ export interface TokenAvatarProps {
 export const TokenVectorFallback: React.FC<{
   tokenId: TokenId;
   size: number;
-}> = ({ tokenId, size }) => {
+}> = React.memo(({ tokenId, size }) => {
   const iconSize = Math.round(size * 0.68);
   switch (tokenId) {
     case 'nonla':
@@ -210,50 +210,50 @@ export const TokenVectorFallback: React.FC<{
         </svg>
       );
   }
-};
+});
 
-export const TokenAvatar: React.FC<TokenAvatarProps> = ({
-  tokenId,
-  playerColor,
-  size = 40,
-  className = '',
-  label,
-}) => {
-  const [imgFailed, setImgFailed] = useState(false);
-  const spec = TOKEN_BY_ID[tokenId] ?? TOKEN_BY_ID.nonla;
-  const accent = playerColor ?? spec.accentColor;
-  const imgSrc = BOARD_MEDIA.tokens[tokenId] ?? spec.imagePath;
-  const altText = label ?? spec.nameVi;
+TokenVectorFallback.displayName = 'TokenVectorFallback';
 
-  return (
-    <span
-      className={`mg-token-avatar ${className}`.trim()}
-      style={
-        {
-          width: `${size}px`,
-          height: `${size}px`,
-          '--mg-token-accent': accent,
-        } as React.CSSProperties
-      }
-      title={altText}
-      aria-label={altText}
-    >
-      <span className="mg-token-avatar-ring" aria-hidden="true" />
-      {imgFailed ? (
-        <TokenVectorFallback tokenId={tokenId} size={size} />
-      ) : (
-        <img
-          src={imgSrc}
-          alt={altText}
-          width={size}
-          height={size}
-          loading="lazy"
-          decoding="async"
-          draggable={false}
-          className="mg-token-avatar-img"
-          onError={() => setImgFailed(true)}
-        />
-      )}
-    </span>
-  );
-};
+export const TokenAvatar: React.FC<TokenAvatarProps> = React.memo(
+  ({ tokenId, playerColor, size = 40, className = '', label }) => {
+    const [imgFailed, setImgFailed] = useState(false);
+    const spec = TOKEN_BY_ID[tokenId] ?? TOKEN_BY_ID.nonla;
+    const accent = playerColor ?? spec.accentColor;
+    const imgSrc = BOARD_MEDIA.tokens[tokenId] ?? spec.imagePath;
+    const altText = label ?? spec.nameVi;
+
+    return (
+      <span
+        className={`mg-token-avatar ${className}`.trim()}
+        style={
+          {
+            width: `${size}px`,
+            height: `${size}px`,
+            '--mg-token-accent': accent,
+          } as React.CSSProperties
+        }
+        title={altText}
+        aria-label={altText}
+      >
+        <span className="mg-token-avatar-ring" aria-hidden="true" />
+        {imgFailed ? (
+          <TokenVectorFallback tokenId={tokenId} size={size} />
+        ) : (
+          <img
+            src={imgSrc}
+            alt={altText}
+            width={size}
+            height={size}
+            loading="eager"
+            decoding="async"
+            draggable={false}
+            className="mg-token-avatar-img"
+            onError={() => setImgFailed(true)}
+          />
+        )}
+      </span>
+    );
+  },
+);
+
+TokenAvatar.displayName = 'TokenAvatar';
