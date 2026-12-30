@@ -136,7 +136,7 @@ function disableTransitionsTemporarily(): () => void {
   const style = document.createElement('style');
   style.appendChild(
     document.createTextNode(
-      '*,*::before,*::after{-webkit-transition:none!important;-moz-transition:none!important;-o-transition:none!important;-ms-transition:none!important;transition:none!important}',
+      '*:not(.cnc-eclipse-toggle):not(.cnc-eclipse-toggle *),*:not(.cnc-eclipse-toggle):not(.cnc-eclipse-toggle *)::before,*:not(.cnc-eclipse-toggle):not(.cnc-eclipse-toggle *)::after{-webkit-transition:none!important;-moz-transition:none!important;-o-transition:none!important;-ms-transition:none!important;transition:none!important}',
     ),
   );
   document.head.appendChild(style);

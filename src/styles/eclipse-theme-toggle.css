@@ -1,0 +1,605 @@
+/* =============================================================================
+   Solar Eclipse Dark/Light Mode Toggle
+   Recessed neumorphic light groove <-> Deep obsidian cosmic totality pill
+   Drives instant zero-FOUC SSR state via .dark class + optional controlled mode
+   ============================================================================= */
+
+.cnc-eclipse-toggle {
+  --eclipse-w: 76px;
+  --eclipse-h: 40px;
+  --eclipse-pad: 5px;
+  --eclipse-orb: 30px;
+  --eclipse-travel: calc(
+    var(--eclipse-w) - (var(--eclipse-pad) * 2) - var(--eclipse-orb)
+  );
+  --eclipse-nudge: 7px;
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--eclipse-w);
+  height: var(--eclipse-h);
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+  isolation: isolate;
+  vertical-align: middle;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  outline: none;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Generous invisible tap target without altering compact visual pill footprint */
+.cnc-eclipse-toggle::after {
+  content: '';
+  position: absolute;
+  inset: -4px -2px;
+  border-radius: 9999px;
+}
+
+.cnc-eclipse-toggle--sm {
+  --eclipse-w: 60px;
+  --eclipse-h: 32px;
+  --eclipse-pad: 4px;
+  --eclipse-orb: 24px;
+  --eclipse-nudge: 5.5px;
+}
+
+.cnc-eclipse-toggle--md {
+  --eclipse-w: 76px;
+  --eclipse-h: 40px;
+  --eclipse-pad: 5px;
+  --eclipse-orb: 30px;
+  --eclipse-nudge: 7px;
+}
+
+.cnc-eclipse-toggle:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--surface-card, #ffffff),
+    0 0 0 4px var(--brand-accent-ink, #0066cc);
+}
+
+/* ---------------------------------------------------------------------------
+   Recessed Pill Track (Light ivory neumorphic groove -> Dark obsidian cosmos)
+   --------------------------------------------------------------------------- */
+.cnc-eclipse-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(180deg, #ece8df 0%, #f5f2ec 52%, #faf8f3 100%);
+  box-shadow:
+    inset 0 2px 5px rgba(32, 26, 20, 0.16),
+    inset 0 1px 2px rgba(32, 26, 20, 0.1),
+    inset 0 -1.5px 2.5px rgba(255, 255, 255, 0.94),
+    0 0 0 1px rgba(120, 110, 96, 0.16),
+    0 1px 2px rgba(255, 255, 255, 0.72);
+  transition:
+    background 480ms ease,
+    box-shadow 480ms ease;
+}
+
+/* Warm sunlight ambient spill cast onto the right half of the light groove */
+.cnc-eclipse-sun-spill {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 76% 50%,
+    rgba(253, 224, 71, 0.42) 0%,
+    rgba(254, 240, 138, 0.24) 36%,
+    rgba(254, 249, 195, 0) 72%
+  );
+  opacity: 1;
+  transition: opacity 420ms ease;
+}
+
+/* Calm twinkling deep-space micro-stars in the empty left track (Dark mode) */
+.cnc-eclipse-stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 500ms ease 120ms;
+}
+
+.cnc-eclipse-star {
+  position: absolute;
+  border-radius: 9999px;
+  background: #f8fafc;
+  box-shadow: 0 0 3px rgba(196, 181, 253, 0.85);
+  animation: cnc-eclipse-twinkle 3.6s ease-in-out infinite;
+}
+
+.cnc-eclipse-star--1 {
+  top: 26%;
+  left: 16%;
+  width: 2px;
+  height: 2px;
+  animation-delay: 0s;
+}
+
+.cnc-eclipse-star--2 {
+  top: 64%;
+  left: 22%;
+  width: 1.5px;
+  height: 1.5px;
+  background: #bfdbfe;
+  animation-delay: 0.9s;
+}
+
+.cnc-eclipse-star--3 {
+  top: 34%;
+  left: 34%;
+  width: 1.5px;
+  height: 1.5px;
+  background: #ddd6fe;
+  animation-delay: 1.7s;
+}
+
+.cnc-eclipse-star--4 {
+  top: 72%;
+  left: 39%;
+  width: 2px;
+  height: 2px;
+  animation-delay: 2.3s;
+}
+
+.cnc-eclipse-star--5 {
+  top: 48%;
+  left: 12%;
+  width: 1.25px;
+  height: 1.25px;
+  background: #e0e7ff;
+  animation-delay: 1.2s;
+}
+
+.cnc-eclipse-star--6 {
+  top: 20%;
+  left: 44%;
+  width: 1.25px;
+  height: 1.25px;
+  background: #fef9c3;
+  animation-delay: 2.8s;
+}
+
+/* ---------------------------------------------------------------------------
+   Corona & Diamond-Ring Glow Layer (Fixed around the right orb)
+   --------------------------------------------------------------------------- */
+.cnc-eclipse-corona {
+  position: absolute;
+  top: var(--eclipse-pad);
+  right: var(--eclipse-pad);
+  width: var(--eclipse-orb);
+  height: var(--eclipse-orb);
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  transform: scale(0.84);
+  box-shadow:
+    0 0 0 1px rgba(255, 250, 236, 0.92),
+    0 0 6px 1.5px rgba(255, 245, 218, 0.62),
+    0 0 14px 3px rgba(219, 228, 248, 0.26);
+  transition:
+    opacity 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 460ms ease;
+}
+
+/* ---------------------------------------------------------------------------
+   Right Orb: Fixed Radiant Sun (Light) / Hidden Fiery Sunrise Limb (Dark)
+   --------------------------------------------------------------------------- */
+.cnc-eclipse-sun {
+  position: absolute;
+  top: var(--eclipse-pad);
+  right: var(--eclipse-pad);
+  width: var(--eclipse-orb);
+  height: var(--eclipse-orb);
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 2;
+  background: radial-gradient(
+    circle at 46% 46%,
+    #ffffff 0%,
+    #fffde4 38%,
+    #fff2a6 72%,
+    #fde047 92%,
+    #facc15 100%
+  );
+  box-shadow:
+    inset 0 0 3px rgba(255, 255, 255, 0.95),
+    0 0 7px 1px rgba(253, 224, 71, 0.68),
+    0 0 15px 3px rgba(251, 191, 36, 0.34);
+  transform: scale(1);
+  transition:
+    transform 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 460ms ease,
+    box-shadow 460ms ease;
+}
+
+/* Fiery orange-amber sunrise crescent layer inside the fixed Sun orb */
+.cnc-eclipse-sun-crescent {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle at 28% 50%,
+    #7c2d12 0%,
+    #c2410c 46%,
+    #fb923c 80%,
+    #fde047 100%
+  );
+  box-shadow:
+    inset -2px 0 4px rgba(254, 240, 138, 0.7),
+    0 0 8px rgba(251, 146, 60, 0.55);
+  transition: opacity 380ms ease;
+}
+
+/* ---------------------------------------------------------------------------
+   Sliding Orb: 3D Cratered Lunar Sphere
+   --------------------------------------------------------------------------- */
+.cnc-eclipse-moon {
+  position: absolute;
+  top: var(--eclipse-pad);
+  left: var(--eclipse-pad);
+  width: var(--eclipse-orb);
+  height: var(--eclipse-orb);
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 3;
+  transform: translate3d(0, 0, 0);
+  box-shadow:
+    0 2px 5px rgba(26, 28, 38, 0.28),
+    0 1px 2px rgba(26, 28, 38, 0.16),
+    inset -1.5px 0 2.5px rgba(255, 250, 224, 0.92);
+  transition:
+    transform 560ms cubic-bezier(0.32, 0.78, 0.2, 1),
+    box-shadow 480ms ease;
+  will-change: transform;
+}
+
+.cnc-eclipse-moon-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.cnc-eclipse-moon-sunlit {
+  opacity: 1;
+  transition: opacity 420ms ease;
+}
+
+.cnc-eclipse-moon-umbra {
+  opacity: 0;
+  transition: opacity 460ms ease;
+}
+
+.cnc-eclipse-moon-corona-rim {
+  opacity: 0;
+  transition: opacity 480ms ease 60ms;
+}
+
+/* Light mode hover / keyboard-focus anticipation nudge (~20% toward center).
+   Gated to true hover-capable fine pointers and suppressed immediately after a
+   click or during an active eclipse transition so totality always locks 100%
+   concentrically on both touch and desktop devices. */
+@media (hover: hover) and (pointer: fine) {
+  .cnc-eclipse-toggle:not([data-eclipse-settled-click='1']):not(
+      [data-eclipse-phase]
+    ):hover
+    .cnc-eclipse-moon {
+    transform: translate3d(var(--eclipse-nudge), 0, 0);
+    transition-duration: 320ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+.cnc-eclipse-toggle:not([data-eclipse-settled-click='1']):not(
+    [data-eclipse-phase]
+  ):focus-visible
+  .cnc-eclipse-moon {
+  transform: translate3d(var(--eclipse-nudge), 0, 0);
+  transition-duration: 320ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cnc-eclipse-toggle:not([data-eclipse-settled-click='1']):not(
+    [data-eclipse-phase]
+  ):active
+  .cnc-eclipse-moon {
+  transform: translate3d(calc(var(--eclipse-nudge) * 1.28), 0, 0) scale(0.97);
+  transition-duration: 180ms;
+}
+
+/* ---------------------------------------------------------------------------
+   Dark Mode State (Totality)
+   Matches controlled [data-eclipse-mode='dark'] OR .dark ancestor (SSR parity)
+   --------------------------------------------------------------------------- */
+.cnc-eclipse-toggle[data-eclipse-mode='dark'] .cnc-eclipse-track,
+.dark .cnc-eclipse-toggle:not([data-eclipse-mode='light']) .cnc-eclipse-track {
+  background: linear-gradient(180deg, #070912 0%, #0b0e19 56%, #101424 100%);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.78),
+    inset 0 1px 2px rgba(0, 0, 0, 0.62),
+    inset 0 -1px 1.5px rgba(255, 255, 255, 0.08),
+    0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 1px 3px rgba(0, 0, 0, 0.48);
+}
+
+.cnc-eclipse-toggle[data-eclipse-mode='dark'] .cnc-eclipse-sun-spill,
+.dark
+  .cnc-eclipse-toggle:not([data-eclipse-mode='light'])
+  .cnc-eclipse-sun-spill {
+  opacity: 0;
+}
+
+.cnc-eclipse-toggle[data-eclipse-mode='dark'] .cnc-eclipse-stars,
+.dark .cnc-eclipse-toggle:not([data-eclipse-mode='light']) .cnc-eclipse-stars {
+  opacity: 1;
+}
+
+.cnc-eclipse-toggle[data-eclipse-mode='dark'] .cnc-eclipse-corona,
+.dark .cnc-eclipse-toggle:not([data-eclipse-mode='light']) .cnc-eclipse-corona {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.cnc-eclipse-toggle[data-eclipse-mode='dark'] .cnc-eclipse-sun,
+.dark .cnc-eclipse-toggle:not([data-eclipse-mode='light']) .cnc-eclipse-sun {
+  /* Slight inset prevents subpixel edge bleed under the eclipsed moon at rest */
+  transform: scale(0.95);
+  box-shadow: 0 0 6px rgba(251, 146, 60, 0.2);
+}
+
+.cnc-eclipse-toggle[data-eclipse-mode='dark'] .cnc-eclipse-sun-crescent,
+.dark
+  .cnc-eclipse-toggle:not([data-eclipse-mode='light'])
+  .cnc-eclipse-sun-crescent {
+  opacity: 1;
+}
+
+.cnc-eclipse-toggle[data-eclipse-mode='dark'] .cnc-eclipse-moon,
+.dark .cnc-eclipse-toggle:not([data-eclipse-mode='light']) .cnc-eclipse-moon {
+  transform: translate3d(var(--eclipse-travel), 0, 0);
+  box-shadow:
+    0 0 0 1px rgba(255, 250, 236, 0.88),
+    0 0 7px rgba(255, 246, 224, 0.48),
+    inset 0 0 4px rgba(0, 0, 0, 0.88);
+}
+
+.cnc-eclipse-toggle[data-eclipse-mode='dark'] .cnc-eclipse-moon-sunlit,
+.dark
+  .cnc-eclipse-toggle:not([data-eclipse-mode='light'])
+  .cnc-eclipse-moon-sunlit {
+  opacity: 0;
+}
+
+.cnc-eclipse-toggle[data-eclipse-mode='dark'] .cnc-eclipse-moon-umbra,
+.dark
+  .cnc-eclipse-toggle:not([data-eclipse-mode='light'])
+  .cnc-eclipse-moon-umbra {
+  opacity: 0.86;
+}
+
+.cnc-eclipse-toggle[data-eclipse-mode='dark'] .cnc-eclipse-moon-corona-rim,
+.dark
+  .cnc-eclipse-toggle:not([data-eclipse-mode='light'])
+  .cnc-eclipse-moon-corona-rim {
+  opacity: 1;
+}
+
+/* Dark mode hover / focus peel: Moon nudges ~20% left revealing fiery amber crescent.
+   Only active on fresh hover (fine pointer) or keyboard focus, never after click/tap. */
+@media (hover: hover) and (pointer: fine) {
+  .cnc-eclipse-toggle[data-eclipse-mode='dark']:not(
+      [data-eclipse-settled-click='1']
+    ):not([data-eclipse-phase]):hover
+    .cnc-eclipse-moon,
+  .dark
+    .cnc-eclipse-toggle:not([data-eclipse-mode='light']):not(
+      [data-eclipse-settled-click='1']
+    ):not([data-eclipse-phase]):hover
+    .cnc-eclipse-moon {
+    transform: translate3d(
+      calc(var(--eclipse-travel) - var(--eclipse-nudge)),
+      0,
+      0
+    );
+    box-shadow:
+      0 0 0 1px rgba(255, 246, 224, 0.56),
+      0 0 4px rgba(251, 146, 60, 0.24),
+      inset 0 0 4px rgba(0, 0, 0, 0.9);
+    transition-duration: 320ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .cnc-eclipse-toggle[data-eclipse-mode='dark']:not(
+      [data-eclipse-settled-click='1']
+    ):not([data-eclipse-phase]):hover
+    .cnc-eclipse-sun,
+  .dark
+    .cnc-eclipse-toggle:not([data-eclipse-mode='light']):not(
+      [data-eclipse-settled-click='1']
+    ):not([data-eclipse-phase]):hover
+    .cnc-eclipse-sun {
+    transform: scale(1);
+    box-shadow:
+      0 0 8px rgba(251, 146, 60, 0.62),
+      0 0 14px rgba(234, 88, 12, 0.35);
+  }
+}
+
+.cnc-eclipse-toggle[data-eclipse-mode='dark']:not(
+    [data-eclipse-settled-click='1']
+  ):not([data-eclipse-phase]):focus-visible
+  .cnc-eclipse-moon,
+.dark
+  .cnc-eclipse-toggle:not([data-eclipse-mode='light']):not(
+    [data-eclipse-settled-click='1']
+  ):not([data-eclipse-phase]):focus-visible
+  .cnc-eclipse-moon {
+  transform: translate3d(
+    calc(var(--eclipse-travel) - var(--eclipse-nudge)),
+    0,
+    0
+  );
+  box-shadow:
+    0 0 0 1px rgba(255, 246, 224, 0.56),
+    0 0 4px rgba(251, 146, 60, 0.24),
+    inset 0 0 4px rgba(0, 0, 0, 0.9);
+  transition-duration: 320ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cnc-eclipse-toggle[data-eclipse-mode='dark']:not(
+    [data-eclipse-settled-click='1']
+  ):not([data-eclipse-phase]):focus-visible
+  .cnc-eclipse-sun,
+.dark
+  .cnc-eclipse-toggle:not([data-eclipse-mode='light']):not(
+    [data-eclipse-settled-click='1']
+  ):not([data-eclipse-phase]):focus-visible
+  .cnc-eclipse-sun {
+  transform: scale(1);
+  box-shadow:
+    0 0 8px rgba(251, 146, 60, 0.62),
+    0 0 14px rgba(234, 88, 12, 0.35);
+}
+
+.cnc-eclipse-toggle[data-eclipse-mode='dark']:not(
+    [data-eclipse-settled-click='1']
+  ):not([data-eclipse-phase]):active
+  .cnc-eclipse-moon,
+.dark
+  .cnc-eclipse-toggle:not([data-eclipse-mode='light']):not(
+    [data-eclipse-settled-click='1']
+  ):not([data-eclipse-phase]):active
+  .cnc-eclipse-moon {
+  transform: translate3d(
+      calc(var(--eclipse-travel) - (var(--eclipse-nudge) * 1.28)),
+      0,
+      0
+    )
+    scale(0.97);
+  transition-duration: 180ms;
+}
+
+/* ---------------------------------------------------------------------------
+   Active Click Choreography Phases (Diamond-Ring Flare & Sunrise Crescent)
+   --------------------------------------------------------------------------- */
+.cnc-eclipse-toggle[data-eclipse-phase='to-dark'] .cnc-eclipse-corona {
+  animation: cnc-eclipse-diamond-ring 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cnc-eclipse-toggle[data-eclipse-phase='to-light'] .cnc-eclipse-sun-crescent {
+  animation: cnc-eclipse-sunrise-crescent 620ms ease-out both;
+}
+
+@keyframes cnc-eclipse-twinkle {
+  0%,
+  100% {
+    opacity: 0.32;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.96;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes cnc-eclipse-diamond-ring {
+  0% {
+    opacity: 0.2;
+    transform: scale(0.9);
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.95),
+      0 0 10px 3px rgba(253, 224, 71, 0.9),
+      0 0 22px 6px rgba(251, 146, 60, 0.62);
+  }
+  32% {
+    opacity: 1;
+    transform: scale(1.08);
+    box-shadow:
+      0 0 0 1.5px rgba(255, 255, 255, 1),
+      0 0 14px 4px rgba(254, 240, 138, 0.92),
+      0 0 28px 8px rgba(244, 114, 182, 0.45);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow:
+      0 0 0 1px rgba(255, 250, 236, 0.92),
+      0 0 6px 1.5px rgba(255, 245, 218, 0.62),
+      0 0 14px 3px rgba(219, 228, 248, 0.26);
+  }
+}
+
+@keyframes cnc-eclipse-sunrise-crescent {
+  0% {
+    opacity: 1;
+  }
+  42% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Reduced Motion Accessibility: Instant, calm state switch with zero motion
+   --------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .cnc-eclipse-toggle,
+  .cnc-eclipse-track,
+  .cnc-eclipse-sun-spill,
+  .cnc-eclipse-stars,
+  .cnc-eclipse-corona,
+  .cnc-eclipse-sun,
+  .cnc-eclipse-sun-crescent,
+  .cnc-eclipse-moon,
+  .cnc-eclipse-moon-sunlit,
+  .cnc-eclipse-moon-umbra,
+  .cnc-eclipse-moon-corona-rim {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .cnc-eclipse-star {
+    animation: none !important;
+    opacity: 0.72;
+  }
+
+  .cnc-eclipse-toggle:hover .cnc-eclipse-moon,
+  .cnc-eclipse-toggle:focus-visible .cnc-eclipse-moon,
+  .cnc-eclipse-toggle:active .cnc-eclipse-moon {
+    transform: translate3d(0, 0, 0);
+  }
+
+  .cnc-eclipse-toggle[data-eclipse-mode='dark']:hover .cnc-eclipse-moon,
+  .cnc-eclipse-toggle[data-eclipse-mode='dark']:focus-visible .cnc-eclipse-moon,
+  .cnc-eclipse-toggle[data-eclipse-mode='dark']:active .cnc-eclipse-moon,
+  .dark
+    .cnc-eclipse-toggle:not([data-eclipse-mode='light']):hover
+    .cnc-eclipse-moon,
+  .dark
+    .cnc-eclipse-toggle:not([data-eclipse-mode='light']):focus-visible
+    .cnc-eclipse-moon,
+  .dark
+    .cnc-eclipse-toggle:not([data-eclipse-mode='light']):active
+    .cnc-eclipse-moon {
+    transform: translate3d(var(--eclipse-travel), 0, 0);
+  }
+}

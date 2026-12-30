@@ -16,9 +16,12 @@ import { useAccessibleDialog } from '@/hooks/useAccessibleDialog';
 
 import BrandLogo from '@/components/brand/BrandLogo';
 import { ChatUserAvatar } from '@/components/chat/ChatAvatar';
+import EclipseThemeToggle from '@/components/eclipse/EclipseThemeToggle';
 import { LanguagePickerInline } from '@/components/language-switcher';
 import { ThemePresetPickerInline } from '@/components/theme-switcher';
 import { Button } from '@/components/ui/button';
+
+import { useTheme } from '@/providers/theme-provider';
 
 export type HeaderMobileNavPath =
   | '/'
@@ -60,6 +63,8 @@ export default function HeaderMobileDrawer({
   onLogout,
 }: HeaderMobileDrawerProps) {
   const { t } = useTranslation();
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
   useAccessibleDialog({
@@ -190,6 +195,27 @@ export default function HeaderMobileDrawer({
             </Link>
           </Button>
         )}
+
+        <div className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3.5 py-2.5 shadow-sm">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-05)]">
+              {t('theme.appearance')}
+            </p>
+            <p
+              className="truncate text-xs font-semibold text-[var(--color-01)]"
+              suppressHydrationWarning
+            >
+              {isDark ? t('header.darkMode') : t('header.lightMode')}
+            </p>
+          </div>
+          <EclipseThemeToggle
+            size="md"
+            ariaLabel={
+              isDark ? t('header.switchToLight') : t('header.switchToDark')
+            }
+            title={isDark ? t('header.lightMode') : t('header.darkMode')}
+          />
+        </div>
 
         <LanguagePickerInline />
         <ThemePresetPickerInline />

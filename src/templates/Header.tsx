@@ -22,6 +22,7 @@ import {
 import { LOCALE_OPTIONS, useLocale } from '@/hooks/useLocale';
 
 import BrandLogo from '@/components/brand/BrandLogo';
+import EclipseThemeToggle from '@/components/eclipse/EclipseThemeToggle';
 
 import {
   login,
@@ -390,7 +391,7 @@ const Header = React.memo(function Header() {
   const pathName = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
   const chatUnreadCount = useChatTotalUnread();
-  const { setTheme, resolvedTheme } = useTheme();
+  const { resolvedTheme } = useTheme();
   const [cookies, setCookie, removeCookie] = useCookies([
     'userId',
     'userRole',
@@ -441,10 +442,6 @@ const Header = React.memo(function Header() {
       : itemPath === '/messenger'
         ? isMessengerActive
         : pathName === itemPath;
-
-  const onToggleThemeMode = () => {
-    setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
-  };
 
   const onLogout = async () => {
     try {
@@ -723,29 +720,14 @@ const Header = React.memo(function Header() {
               <DeferredLanguageSwitcher />
               <span aria-hidden="true" className="cnc-sep" />
 
-              <button
-                type="button"
-                aria-label={
+              <EclipseThemeToggle
+                size="sm"
+                className="mx-0.5"
+                ariaLabel={
                   isDark ? t('header.switchToLight') : t('header.switchToDark')
                 }
                 title={isDark ? t('header.lightMode') : t('header.darkMode')}
-                onClick={onToggleThemeMode}
-                suppressHydrationWarning
-                className="cnc-icon-btn"
-              >
-                <svg
-                  className="hidden h-4 w-4 text-[var(--brand-amp)] dark:block"
-                  aria-hidden="true"
-                >
-                  <use href="/s.svg#sun" />
-                </svg>
-                <svg
-                  className="block h-4 w-4 text-[var(--brand-accent-ink)] dark:hidden"
-                  aria-hidden="true"
-                >
-                  <use href="/s.svg#mn" />
-                </svg>
-              </button>
+              />
 
               <DeferredThemeSwitcher />
             </div>
@@ -850,6 +832,22 @@ const Header = React.memo(function Header() {
                 <DeferredNotificationBell />
               </>
             )}
+
+            <div
+              className={
+                isAuthenticated
+                  ? 'hidden items-center min-[430px]:inline-flex'
+                  : 'inline-flex items-center'
+              }
+            >
+              <EclipseThemeToggle
+                size="sm"
+                ariaLabel={
+                  isDark ? t('header.switchToLight') : t('header.switchToDark')
+                }
+                title={isDark ? t('header.lightMode') : t('header.darkMode')}
+              />
+            </div>
 
             <button
               type="button"
