@@ -192,7 +192,7 @@ export const ABOUT_COPY_JA: IAboutCopy = {
         lynxAndroid: {
           label: 'Android ReactLynx',
           summary:
-            'Android APK v1.2.15（ReactLynx + Kotlin）が Web と共通の Go 1.26 API と SeaweedFS S3 へ接続します。',
+            'Android APK v1.2.16（ReactLynx + Kotlin）が Web と共通の Go 1.26 API と SeaweedFS S3 へ接続します。',
           hops: [
             'Android APK',
             'ReactLynx + Kotlin',
@@ -227,7 +227,7 @@ export const ABOUT_COPY_JA: IAboutCopy = {
     kicker: '共通プロダクト',
     title: 'Code & Cafe の5層アーキテクチャ',
     subtitle:
-      '技術ブログ、SSEメッセンジャーとLiveKit通話、面接体験記、CV Studio、Android APK v1.2.15 を共通の5層構成で運用しています。',
+      '技術ブログ、SSEメッセンジャーとLiveKit通話、面接体験記、CV Studio、Android APK v1.2.16 を共通の5層構成で運用しています。',
     explodeLabel: '層の展開度',
     interactionHint: 'ドラッグで回転、各プレートをクリックして詳細を表示',
     presets: {
@@ -251,7 +251,7 @@ export const ABOUT_COPY_JA: IAboutCopy = {
         code: 'L1',
         title: 'Web・Android クライアント',
         subtitle:
-          'TanStack Start SSR と Android APK v1.2.15（ReactLynx + Kotlin）が14テーマ・3言語で動作します。',
+          'TanStack Start SSR と Android APK v1.2.16（ReactLynx + Kotlin）が14テーマ・3言語で動作します。',
         protocol: 'HTTPS · SSR · ReactLynx',
         stackTags: [
           'TanStack Start',

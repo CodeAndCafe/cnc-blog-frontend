@@ -36,6 +36,7 @@ import {
   CRITICAL_THEME_BG_CSS,
 } from '@/lib/theme-boot';
 
+import NewYearCelebrationOverlay from '@/components/new-year/NewYearCelebrationOverlay';
 import { JsonLd, serializeJsonLd } from '@/components/seo/JsonLd';
 import { Button } from '@/components/ui/button';
 
@@ -304,6 +305,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
           initialLang={initialLang}
           initialAuth={loaderData?.initialAuth}
         >
+          <NewYearCelebrationOverlay />
           <MainLayout>{children}</MainLayout>
         </AppProviders>
         <Scripts />

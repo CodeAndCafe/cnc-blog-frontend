@@ -32,7 +32,16 @@
     "anonymous": "Anonymous member",
     "live": "Live",
     "connecting": "Connecting...",
-    "offline": "Offline"
+    "offline": "Offline",
+    "newYearCelebration": {
+      "ariaLabel": "Happy New Year {{newYear}}",
+      "farewell": "Farewell {{oldYear}}",
+      "welcomeBadge": "Welcome {{newYear}}",
+      "greeting": "Happy New Year {{newYear}}!",
+      "subtitle": "Wishing you a brilliant year with Code & Cafe",
+      "skip": "Skip",
+      "skipAria": "Skip New Year intro animation"
+    }
   },
   "header": {
     "home": "Home",

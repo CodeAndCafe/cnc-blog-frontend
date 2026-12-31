@@ -32,7 +32,16 @@
     "anonymous": "匿名メンバー",
     "live": "ライブ",
     "connecting": "接続中...",
-    "offline": "オフライン"
+    "offline": "オフライン",
+    "newYearCelebration": {
+      "ariaLabel": "あけましておめでとう {{newYear}}",
+      "farewell": "さようなら {{oldYear}}",
+      "welcomeBadge": "ようこそ {{newYear}}",
+      "greeting": "あけましておめでとう {{newYear}}！",
+      "subtitle": "Code & Cafe と輝く一年の幕開けを",
+      "skip": "スキップ",
+      "skipAria": "新年のイントロアニメーションをスキップ"
+    }
   },
   "header": {
     "home": "ホーム",
