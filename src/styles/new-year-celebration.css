@@ -55,7 +55,7 @@
 
 /* Dark theme: obsidian, platinum and candle light */
 .dark .cnc-ny-overlay {
-  --ny-art: url('/images/new-year/eclipse-dark.webp');
+  --ny-art: url('/images/new-year/eclipse-night.webp');
   --ny-bg: #08080a;
   --ny-ink: #f4f1ea;
   --ny-muted: #a9a299;
