@@ -57,10 +57,17 @@ interface MockCanvasNode {
   setAttribute: (name: string, value: string) => void;
   getAttribute: (name: string) => string | null;
   getContext: (type: string) => MockCanvasContext2D | null;
+  getBoundingClientRect: () => {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  };
 }
 
 interface MockCanvasContext2D {
   calls: string[];
+  arcCenters: Array<{ x: number; y: number; r: number }>;
   globalCompositeOperation: string;
   fillStyle: unknown;
   strokeStyle: unknown;
@@ -74,7 +81,7 @@ interface MockCanvasContext2D {
   moveTo: (x: number, y: number) => void;
   lineTo: (x: number, y: number) => void;
   quadraticCurveTo: (cpx: number, cpy: number, x: number, y: number) => void;
-  arc: (...args: number[]) => void;
+  arc: (x: number, y: number, r: number, ...rest: number[]) => void;
   fill: () => void;
   stroke: () => void;
   createRadialGradient: (...args: number[]) => {
@@ -90,8 +97,10 @@ interface MockBody {
 
 function createMockCanvasContext(): MockCanvasContext2D {
   const calls: string[] = [];
+  const arcCenters: Array<{ x: number; y: number; r: number }> = [];
   return {
     calls,
+    arcCenters,
     globalCompositeOperation: 'source-over',
     fillStyle: '',
     strokeStyle: '',
@@ -117,8 +126,9 @@ function createMockCanvasContext(): MockCanvasContext2D {
     quadraticCurveTo: () => {
       calls.push('quadraticCurveTo');
     },
-    arc: () => {
+    arc: (x: number, y: number, r: number) => {
       calls.push('arc');
+      arcCenters.push({ x, y, r });
     },
     fill: () => {
       calls.push('fill');
@@ -137,6 +147,7 @@ function installMockDom(options: {
   dpr?: number;
   width?: number;
   height?: number;
+  canvasRect?: { left: number; top: number; width: number; height: number };
   nullContext?: boolean;
 }) {
   const prevWindow = (globalThis as Record<string, unknown>).window;
@@ -191,6 +202,16 @@ function installMockDom(options: {
         },
         getContext(type: string) {
           return type === '2d' ? ctx : null;
+        },
+        getBoundingClientRect() {
+          return (
+            options.canvasRect ?? {
+              left: 0,
+              top: 0,
+              width: options.width ?? 1280,
+              height: options.height ?? 800,
+            }
+          );
         },
       };
     },
@@ -364,6 +385,8 @@ describe('eclipse-vortex-engine palette, particle budgets, and canvas lifecycle'
       assert.equal(canvas.getAttribute(VORTEX_CANVAS_ATTR), 'to-dark');
       assert.equal(canvas.getAttribute('aria-hidden'), 'true');
       assert.equal(canvas.style.position, 'fixed');
+      assert.equal(canvas.style.width, '100%');
+      assert.equal(canvas.style.height, '100%');
       assert.equal(canvas.style.pointerEvents, 'none');
       assert.equal(canvas.style.zIndex, '9999');
       // DPR capped at 2 even when devicePixelRatio is 3
@@ -480,6 +503,75 @@ describe('eclipse-vortex-engine palette, particle budgets, and canvas lifecycle'
       assert.equal(env.body.children.length, 0);
       assert.equal(env.rafQueue.size, 0);
       cleanup();
+    } finally {
+      env.restore();
+    }
+  });
+
+  it('aligns canvas bitmap 1:1 to rendered canvas rect (no 100vh stretch) and tracks live anchorEl across mobile scroll', () => {
+    // Simulate Android Chrome dynamic viewport mismatch:
+    // window.innerHeight=680 while fixed canvas rendered rect is 390x840 with top offset 0
+    let anchorTop = 492;
+    const mockAnchor = {
+      isConnected: true,
+      getBoundingClientRect() {
+        return { left: 305, top: anchorTop, width: 30, height: 30 };
+      },
+    } as unknown as Element;
+
+    const env = installMockDom({
+      dpr: 2.75,
+      width: 390,
+      height: 680,
+      canvasRect: { left: 0, top: 0, width: 390, height: 840 },
+    });
+    try {
+      triggerEclipseVortex({
+        direction: 'to-dark',
+        originX: 320,
+        originY: 507,
+        orbRadius: 15,
+        anchorEl: mockAnchor,
+      });
+
+      const canvas = env.body.children[0];
+      assert.equal(canvas.style.width, '100%');
+      assert.equal(canvas.style.height, '100%');
+      // Bitmap matches rendered canvas CSS rect (840), NOT stretched from innerHeight (680)
+      assert.equal(canvas.width, 390 * 2);
+      assert.equal(canvas.height, 840 * 2);
+
+      // Step into mid-eclipse and verify corona ring draws dead-center on anchor (320, 507)
+      const ctx = env.createdContexts[0];
+      env.stepRaf(1000);
+      ctx.arcCenters.length = 0;
+      env.stepRaf(1250);
+      assert.ok(
+        ctx.arcCenters.some(
+          (a) =>
+            Math.abs(a.x - 320) < 0.5 &&
+            Math.abs(a.y - 507) < 0.5 &&
+            Math.abs(a.r - 15 * 1.03) < 0.5,
+        ),
+        'Corona ring must center strictly on anchorEl (320, 507)',
+      );
+
+      // Simulate scrolling the mobile drawer up by 40px mid-animation
+      anchorTop = 452;
+      ctx.arcCenters.length = 0;
+      env.stepRaf(1400);
+      assert.ok(
+        ctx.arcCenters.some(
+          (a) =>
+            Math.abs(a.x - 320) < 0.5 &&
+            Math.abs(a.y - 467) < 0.5 &&
+            Math.abs(a.r - 15 * 1.03) < 0.5,
+        ),
+        'Corona ring must live-track anchorEl after mobile drawer scroll (320, 467)',
+      );
+
+      env.stepRaf(1000 + VORTEX_DURATION_MS + 40);
+      assert.equal(env.body.children.length, 0);
     } finally {
       env.restore();
     }

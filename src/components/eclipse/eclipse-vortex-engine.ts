@@ -5,6 +5,8 @@ export interface EclipseVortexOptions {
   originX: number;
   originY: number;
   orbRadius?: number;
+  /** Optional live DOM element (the Sun/eclipse orb) tracked relative to canvas rect each frame. */
+  anchorEl?: Element | null;
 }
 
 export interface RgbColor {
@@ -681,13 +683,14 @@ export function triggerEclipseVortex(opts: EclipseVortexOptions): () => void {
   }
 
   const direction: EclipseVortexDirection = opts.direction;
-  const originX = Number.isFinite(opts.originX)
+  const anchorEl = opts.anchorEl ?? null;
+  let currentOriginX = Number.isFinite(opts.originX)
     ? opts.originX
     : window.innerWidth / 2;
-  const originY = Number.isFinite(opts.originY)
+  let currentOriginY = Number.isFinite(opts.originY)
     ? opts.originY
     : window.innerHeight / 2;
-  const orbRadius =
+  let currentOrbRadius =
     typeof opts.orbRadius === 'number' &&
     Number.isFinite(opts.orbRadius) &&
     opts.orbRadius > 0
@@ -698,12 +701,15 @@ export function triggerEclipseVortex(opts: EclipseVortexOptions): () => void {
   canvas.setAttribute(VORTEX_CANVAS_ATTR, direction);
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.position = 'fixed';
-  canvas.style.inset = '0';
-  canvas.style.width = '100vw';
-  canvas.style.height = '100vh';
+  canvas.style.top = '0';
+  canvas.style.left = '0';
+  canvas.style.right = '0';
+  canvas.style.bottom = '0';
+  canvas.style.width = '100%';
+  canvas.style.height = '100%';
   canvas.style.pointerEvents = 'none';
   canvas.style.zIndex = '9999';
-  canvas.style.contain = 'strict';
+  canvas.style.contain = 'layout style paint';
 
   document.body.appendChild(canvas);
 
@@ -717,25 +723,77 @@ export function triggerEclipseVortex(opts: EclipseVortexOptions): () => void {
 
   let vw = window.innerWidth || 1280;
   let vh = window.innerHeight || 800;
+  let canvasLeft = 0;
+  let canvasTop = 0;
+
+  const readCanvasRect = () =>
+    typeof canvas.getBoundingClientRect === 'function'
+      ? canvas.getBoundingClientRect()
+      : null;
 
   const syncCanvasSize = () => {
-    vw = Math.max(1, window.innerWidth || 1280);
-    vh = Math.max(1, window.innerHeight || 800);
+    const rect = readCanvasRect();
+    const measuredW =
+      rect && rect.width > 0 ? rect.width : window.innerWidth || 1280;
+    const measuredH =
+      rect && rect.height > 0 ? rect.height : window.innerHeight || 800;
+    canvasLeft = rect && Number.isFinite(rect.left) ? rect.left : 0;
+    canvasTop = rect && Number.isFinite(rect.top) ? rect.top : 0;
+    vw = Math.max(1, measuredW);
+    vh = Math.max(1, measuredH);
     const dpr = Math.min(window.devicePixelRatio || 1, VORTEX_MAX_DPR);
-    canvas.width = Math.round(vw * dpr);
-    canvas.height = Math.round(vh * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const targetW = Math.max(1, Math.round(vw * dpr));
+    const targetH = Math.max(1, Math.round(vh * dpr));
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    ctx.setTransform(targetW / vw, 0, 0, targetH / vh, 0, 0);
+  };
+
+  const syncOrigin = () => {
+    const rect = readCanvasRect();
+    if (rect && rect.width > 0 && rect.height > 0) {
+      if (Math.abs(rect.width - vw) > 0.5 || Math.abs(rect.height - vh) > 0.5) {
+        syncCanvasSize();
+      } else {
+        canvasLeft = Number.isFinite(rect.left) ? rect.left : 0;
+        canvasTop = Number.isFinite(rect.top) ? rect.top : 0;
+      }
+    }
+
+    if (
+      anchorEl &&
+      anchorEl.isConnected !== false &&
+      typeof anchorEl.getBoundingClientRect === 'function'
+    ) {
+      const anchorRect = anchorEl.getBoundingClientRect();
+      if (anchorRect.width > 0 && anchorRect.height > 0) {
+        currentOriginX = anchorRect.left + anchorRect.width / 2 - canvasLeft;
+        currentOriginY = anchorRect.top + anchorRect.height / 2 - canvasTop;
+        currentOrbRadius = Math.max(
+          8,
+          Math.min(anchorRect.width, anchorRect.height) / 2,
+        );
+      }
+    } else if (canvasLeft !== 0 || canvasTop !== 0) {
+      currentOriginX =
+        (Number.isFinite(opts.originX) ? opts.originX : vw / 2) - canvasLeft;
+      currentOriginY =
+        (Number.isFinite(opts.originY) ? opts.originY : vh / 2) - canvasTop;
+    }
   };
 
   syncCanvasSize();
+  syncOrigin();
 
   const particleCount = computeParticleCount(vw);
   const particles = createParticles(
     particleCount,
     direction,
-    originX,
-    originY,
-    orbRadius,
+    currentOriginX,
+    currentOriginY,
+    currentOrbRadius,
     vw,
     vh,
   );
@@ -746,6 +804,9 @@ export function triggerEclipseVortex(opts: EclipseVortexOptions): () => void {
   let safetyTimer: ReturnType<typeof setTimeout> | null = null;
   let startTime: number | null = null;
   let lastTime: number | null = null;
+
+  const visualViewport =
+    typeof window.visualViewport !== 'undefined' ? window.visualViewport : null;
 
   const cleanup = () => {
     if (disposed) return;
@@ -759,6 +820,10 @@ export function triggerEclipseVortex(opts: EclipseVortexOptions): () => void {
       safetyTimer = null;
     }
     window.removeEventListener('resize', syncCanvasSize);
+    if (visualViewport) {
+      visualViewport.removeEventListener('resize', syncCanvasSize);
+      visualViewport.removeEventListener('scroll', syncOrigin);
+    }
     if (canvas.parentNode) {
       canvas.parentNode.removeChild(canvas);
     }
@@ -769,6 +834,12 @@ export function triggerEclipseVortex(opts: EclipseVortexOptions): () => void {
 
   activeCleanup = cleanup;
   window.addEventListener('resize', syncCanvasSize, { passive: true });
+  if (visualViewport) {
+    visualViewport.addEventListener('resize', syncCanvasSize, {
+      passive: true,
+    });
+    visualViewport.addEventListener('scroll', syncOrigin, { passive: true });
+  }
   safetyTimer = setTimeout(
     cleanup,
     VORTEX_DURATION_MS + SAFETY_CLEANUP_BUFFER_MS,
@@ -787,12 +858,27 @@ export function triggerEclipseVortex(opts: EclipseVortexOptions): () => void {
 
     const p = clamp(elapsed / VORTEX_DURATION_MS, 0, 1);
 
+    syncOrigin();
     ctx.clearRect(0, 0, vw, vh);
 
     if (direction === 'to-dark') {
-      drawToDarkOrbEffects(ctx, originX, originY, orbRadius, p, flareRays);
+      drawToDarkOrbEffects(
+        ctx,
+        currentOriginX,
+        currentOriginY,
+        currentOrbRadius,
+        p,
+        flareRays,
+      );
     } else {
-      drawToLightOrbEffects(ctx, originX, originY, orbRadius, p, flareRays);
+      drawToLightOrbEffects(
+        ctx,
+        currentOriginX,
+        currentOriginY,
+        currentOrbRadius,
+        p,
+        flareRays,
+      );
     }
 
     // Swirl velocity & streak envelopes: vivid curved swirl throughout 250-850ms
@@ -840,10 +926,10 @@ export function triggerEclipseVortex(opts: EclipseVortexOptions): () => void {
       pt.radius = pt.startRadius + (pt.endRadius - pt.startRadius) * radialEase;
 
       const r = pt.radius;
-      if (r < orbRadius * 0.94) continue;
+      if (r < currentOrbRadius * 0.94) continue;
 
-      const headX = originX + Math.cos(pt.angle) * r;
-      const headY = originY + Math.sin(pt.angle) * r;
+      const headX = currentOriginX + Math.cos(pt.angle) * r;
+      const headY = currentOriginY + Math.sin(pt.angle) * r;
 
       // Skip particles well outside the viewport (allow margin for long curved tails)
       if (
@@ -871,7 +957,7 @@ export function triggerEclipseVortex(opts: EclipseVortexOptions): () => void {
 
       const inwardFade =
         direction === 'to-light'
-          ? smoothstep(orbRadius * 1.0, orbRadius * 2.1, r)
+          ? smoothstep(currentOrbRadius * 1.0, currentOrbRadius * 2.1, r)
           : 1;
 
       const alpha = globalAlpha * pt.alphaScale * twinkle * inwardFade;
@@ -898,19 +984,19 @@ export function triggerEclipseVortex(opts: EclipseVortexOptions): () => void {
         const a50 = pt.angle - signedArc * 0.5;
         const a25 = pt.angle - signedArc * 0.25;
 
-        const r100 = Math.max(orbRadius * 0.92, r + radialDrag);
-        const r75 = Math.max(orbRadius * 0.92, r + radialDrag * 0.75);
-        const r50 = Math.max(orbRadius * 0.92, r + radialDrag * 0.5);
-        const r25 = Math.max(orbRadius * 0.92, r + radialDrag * 0.25);
+        const r100 = Math.max(currentOrbRadius * 0.92, r + radialDrag);
+        const r75 = Math.max(currentOrbRadius * 0.92, r + radialDrag * 0.75);
+        const r50 = Math.max(currentOrbRadius * 0.92, r + radialDrag * 0.5);
+        const r25 = Math.max(currentOrbRadius * 0.92, r + radialDrag * 0.25);
 
-        const x100 = originX + Math.cos(a100) * r100;
-        const y100 = originY + Math.sin(a100) * r100;
-        const x75 = originX + Math.cos(a75) * r75;
-        const y75 = originY + Math.sin(a75) * r75;
-        const x50 = originX + Math.cos(a50) * r50;
-        const y50 = originY + Math.sin(a50) * r50;
-        const x25 = originX + Math.cos(a25) * r25;
-        const y25 = originY + Math.sin(a25) * r25;
+        const x100 = currentOriginX + Math.cos(a100) * r100;
+        const y100 = currentOriginY + Math.sin(a100) * r100;
+        const x75 = currentOriginX + Math.cos(a75) * r75;
+        const y75 = currentOriginY + Math.sin(a75) * r75;
+        const x50 = currentOriginX + Math.cos(a50) * r50;
+        const y50 = currentOriginY + Math.sin(a50) * r50;
+        const x25 = currentOriginX + Math.cos(a25) * r25;
+        const y25 = currentOriginY + Math.sin(a25) * r25;
 
         // Trailing half of curved spiral arc (soft taper)
         ctx.strokeStyle = rgba(color, alpha * 0.46);

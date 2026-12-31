@@ -181,6 +181,7 @@ export const EclipseThemeToggle = React.memo(function EclipseThemeToggle({
         originX,
         originY,
         orbRadius,
+        anchorEl: orbEl,
       };
 
       setPhase(direction);
