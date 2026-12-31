@@ -6,7 +6,6 @@ import { afterEach, describe, it } from 'node:test';
 import { extractCoreLocaleSlice } from '@/lib/i18n/core-extract';
 import { createI18nInstance } from '@/lib/i18n/engine';
 import {
-  buildReelSequence,
   computeYearTransition,
   getNewYearFallbackCopy,
   getNewYearStorageKey,
@@ -112,19 +111,15 @@ describe('new-year-celebration pure date and transition logic', () => {
     );
   });
 
-  it('builds mechanical odometer reel sequences starting at oldDigit and landing on newDigit', () => {
-    const seq67 = buildReelSequence('6', '7', 1);
-    assert.equal(seq67[0], '6');
-    assert.equal(seq67[seq67.length - 1], '7');
-    assert.equal(seq67.length, 12);
-
-    const seq90 = buildReelSequence('9', '0', 1);
-    assert.equal(seq90[0], '9');
-    assert.equal(seq90[seq90.length - 1], '0');
-    assert.equal(seq90.length, 12);
-
-    assert.deepEqual(buildReelSequence('2', '2', 1), ['2']);
-    assert.equal(NEW_YEAR_PARTICLES.length, 28);
+  it('keeps the gold dust deterministic and clear of the year and greeting', () => {
+    assert.equal(NEW_YEAR_PARTICLES.length, 16);
+    NEW_YEAR_PARTICLES.forEach((mote, index) => {
+      assert.equal(mote.id, index);
+      // Never inside the central block, never outside the screen
+      const reach = Math.hypot(mote.x - 50, mote.y - 50);
+      assert.ok(reach >= 39 && reach <= 48, `mote ${index} at ${reach}`);
+      assert.ok(mote.size > 0 && mote.size <= 3);
+    });
   });
 });
 
@@ -300,7 +295,7 @@ describe('new-year-celebration trilingual i18n parity across vi, en, ja', () => 
     );
     assert.equal(
       i18n.t('common.newYearCelebration.greeting', { newYear: 2027 }),
-      'Chúc Mừng Năm Mới 2027!',
+      'Chúc Mừng Năm Mới 2027',
     );
     assert.equal(i18n.t('common.newYearCelebration.skip'), 'Bỏ qua');
 
@@ -311,7 +306,7 @@ describe('new-year-celebration trilingual i18n parity across vi, en, ja', () => 
     );
     assert.equal(
       i18n.t('common.newYearCelebration.greeting', { newYear: 2027 }),
-      'Happy New Year 2027!',
+      'Happy New Year 2027',
     );
     assert.equal(i18n.t('common.newYearCelebration.skip'), 'Skip');
 
@@ -322,7 +317,7 @@ describe('new-year-celebration trilingual i18n parity across vi, en, ja', () => 
     );
     assert.equal(
       i18n.t('common.newYearCelebration.greeting', { newYear: 2027 }),
-      'あけましておめでとう 2027！',
+      'あけましておめでとう 2027',
     );
     assert.equal(i18n.t('common.newYearCelebration.skip'), 'スキップ');
 
@@ -332,8 +327,8 @@ describe('new-year-celebration trilingual i18n parity across vi, en, ja', () => 
     assert.equal(normalizeNewYearLocale('fr-FR'), 'vi');
 
     const transition = computeYearTransition(2027);
-    assert.equal(getNewYearFallbackCopy('vi', transition).greeting, 'Chúc Mừng Năm Mới 2027!');
-    assert.equal(getNewYearFallbackCopy('en', transition).greeting, 'Happy New Year 2027!');
-    assert.equal(getNewYearFallbackCopy('ja', transition).greeting, 'あけましておめでとう 2027！');
+    assert.equal(getNewYearFallbackCopy('vi', transition).greeting, 'Chúc Mừng Năm Mới 2027');
+    assert.equal(getNewYearFallbackCopy('en', transition).greeting, 'Happy New Year 2027');
+    assert.equal(getNewYearFallbackCopy('ja', transition).greeting, 'あけましておめでとう 2027');
   });
 });

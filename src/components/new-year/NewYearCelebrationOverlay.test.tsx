@@ -9,6 +9,7 @@ import {
   type NewYearCelebrationSession,
   type NewYearStage,
   type NewYearTimerHost,
+  type NewYearVisualStage,
   computeYearTransition,
   getNewYearFallbackCopy,
   NEW_YEAR_REDUCED_TIMELINE_MS,
@@ -322,7 +323,7 @@ describe('NewYearCelebrationOverlay lifecycle choreography, dismiss, persistence
     assert.equal(fake.timers.size, 0);
   });
 
-  it('honors prefers-reduced-motion with a concise ~2.2s crossfade lifecycle and auto-unmounts', () => {
+  it('honors prefers-reduced-motion with a single calm change and auto-unmounts', () => {
     const fake = createFakeHost({ reducedMotion: true });
     const stages: Array<NewYearStage | null> = [];
     const latestBox: { current: NewYearCelebrationSession | null } = {
@@ -360,6 +361,182 @@ describe('NewYearCelebrationOverlay lifecycle choreography, dismiss, persistence
   });
 });
 
+describe('NewYearCelebrationOverlay never stacks old and new text', () => {
+  const STAGES: NewYearStage[] = ['enter', 'sweep', 'roll', 'celebrate', 'exit'];
+
+  function renderView(props: {
+    year: number;
+    locale: 'vi' | 'en' | 'ja';
+    stage: NewYearStage;
+    reducedMotion: boolean;
+    visualStage?: NewYearVisualStage;
+  }) {
+    const transition = computeYearTransition(props.year);
+    return renderToStaticMarkup(
+      React.createElement(NewYearCelebrationView, {
+        transition,
+        stage: props.stage,
+        visualStage: props.visualStage,
+        reducedMotion: props.reducedMotion,
+        copy: getNewYearFallbackCopy(props.locale, transition),
+        onDismiss: () => {},
+      }),
+    );
+  }
+
+  const count = (html: string, re: RegExp) => (html.match(re) ?? []).length;
+
+  it('keeps at most one status line and exactly one digit per slot in the DOM', () => {
+    for (const year of [2027, 2030, 2100, 3000]) {
+      for (const locale of ['vi', 'en', 'ja'] as const) {
+        for (const reducedMotion of [false, true]) {
+          for (const stage of STAGES) {
+            const html = renderView({ year, locale, stage, reducedMotion });
+            const label = `${year} ${locale} ${stage} reduced=${reducedMotion}`;
+            const farewell = count(html, /cnc-ny-line--farewell/g);
+            const welcome = count(html, /cnc-ny-line--welcome/g);
+            const turned = stage !== 'enter' && stage !== 'sweep';
+
+            assert.equal(farewell, turned ? 0 : 1, `farewell: ${label}`);
+            assert.equal(
+              welcome,
+              stage === 'celebrate' || stage === 'exit' ? 1 : 0,
+              `welcome: ${label}`,
+            );
+            assert.equal(
+              count(html, /class="cnc-ny-digit[ "]/g),
+              count(html, /data-ny-digit-index=/g),
+              `one digit per slot: ${label}`,
+            );
+            const digits = Array.from(
+              html.matchAll(/class="cnc-ny-digit[^>]*>(\d)</g),
+              (m) => m[1],
+            ).join('');
+            const shown = String(turned ? year : year - 1);
+            // An unchanged zero is drawn as the eclipse, not as a character
+            const eclipse = count(html, /cnc-ny-slot--eclipse/g);
+            assert.equal(eclipse, year < 2100 ? 1 : 0, `eclipse: ${label}`);
+            assert.equal(
+              digits,
+              eclipse ? shown.slice(0, 1) + shown.slice(2) : shown,
+              `digits: ${label}`,
+            );
+          }
+        }
+      }
+    }
+  });
+
+  it('freezes the current picture when skipped early instead of popping in the greeting', () => {
+    const html = renderView({
+      year: 2027,
+      locale: 'vi',
+      stage: 'exit',
+      visualStage: 'enter',
+      reducedMotion: false,
+    });
+    assert.match(html, /Tạm biệt 2026/);
+    assert.doesNotMatch(html, /Chào 2027/);
+    assert.match(html, /data-ny-stage="exit"/);
+    assert.match(html, /data-ny-celebrated="0"/);
+
+    const fake = createFakeHost();
+    const seen: Array<NewYearVisualStage | undefined> = [];
+    const controller = startNewYearCelebrationLifecycle({
+      now: new Date(2027, 0, 1, 9, 0, 0),
+      host: fake.host,
+      onStateChange: (s) => seen.push(s?.visualStage),
+    });
+    fake.advanceBy(NEW_YEAR_TIMELINE_MS.sweepStart);
+    controller.dismiss();
+    assert.deepEqual(seen, ['enter', 'sweep', 'sweep']);
+  });
+
+  it('starts the stage timers only after the first painted frame', () => {
+    const fake = createFakeHost();
+    const frames = new Map<number, (ts: number) => void>();
+    let nextFrame = 1;
+    const host: NewYearTimerHost = {
+      ...fake.host,
+      requestAnimationFrame(cb) {
+        frames.set(nextFrame, cb);
+        nextFrame += 1;
+        return nextFrame - 1;
+      },
+      cancelAnimationFrame(id) {
+        frames.delete(id);
+      },
+    };
+    const flushFrame = () => {
+      const due = Array.from(frames.values());
+      frames.clear();
+      due.forEach((cb) => cb(0));
+    };
+    const start = () =>
+      startNewYearCelebrationLifecycle({
+        forcePreviewYear: 2027,
+        host,
+        onStateChange: () => {},
+      });
+
+    const controller = start();
+    assert.equal(fake.timers.size, 0);
+    flushFrame();
+    assert.equal(fake.timers.size, 0);
+    flushFrame();
+    assert.equal(fake.timers.size, 5);
+    controller.cleanup();
+    assert.equal(fake.timers.size, 0);
+
+    // Unmounting before the first frame leaves nothing behind
+    start().cleanup();
+    assert.equal(frames.size, 0);
+
+    // React StrictMode mounts, cleans up, and mounts again on a real Jan 1.
+    // The discarded run must not use up the only showing of the year.
+    const startReal = () =>
+      startNewYearCelebrationLifecycle({
+        now: new Date(2027, 0, 1, 9, 0, 0),
+        host,
+        onStateChange: () => {},
+      });
+    startReal().cleanup();
+    assert.equal(fake.storageMap.size, 0);
+    const second = startReal();
+    assert.equal(second.isActive, true);
+    flushFrame();
+    flushFrame();
+    assert.equal(
+      fake.storageMap.get('cnc_new_year_celebration_seen_2027'),
+      '1',
+    );
+    assert.equal(fake.timers.size, 5);
+    second.cleanup();
+    assert.equal(startReal().isActive, false);
+  });
+
+  it('never keeps a final entrance frame that could override exit styles', () => {
+    const css = fs.readFileSync(
+      path.join(FRONTEND_ROOT, 'src', 'styles', 'new-year-celebration.css'),
+      'utf8',
+    );
+    const rules = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const animations = Array.from(
+      rules.matchAll(/animation:\s*(cnc-ny-[a-z-]+)([^;]*);/g),
+    );
+    assert.ok(animations.length > 10);
+    for (const [, name, rest] of animations) {
+      if (/\b(both|forwards)\b/.test(rest)) {
+        assert.match(
+          name,
+          /^cnc-ny-(wheel-out|fade-out)$/,
+          `${name} must not keep its final frame`,
+        );
+      }
+    }
+  });
+});
+
 describe('NewYearCelebrationOverlay SSR safety, DOM rendering, multi-digit rollover, and CSS contracts', () => {
   it('renders empty markup on SSR even on Jan 1 or with forcePreviewYear for zero hydration mismatch', () => {
     const jan1Html = renderToStaticMarkup(
@@ -394,15 +571,12 @@ describe('NewYearCelebrationOverlay SSR safety, DOM rendering, multi-digit rollo
     assert.match(viRollHtml, /data-ny-swept="1"/);
     assert.match(viRollHtml, /data-ny-rolled="1"/);
     assert.match(viRollHtml, /data-ny-celebrated="0"/);
-    assert.match(viRollHtml, /Tạm biệt 2026/);
-    assert.match(viRollHtml, /Chúc Mừng Năm Mới 2027!/);
+    assert.doesNotMatch(viRollHtml, /Tạm biệt 2026/);
+    assert.match(viRollHtml, /Chúc Mừng Năm Mới 2027</);
     assert.match(viRollHtml, /Bỏ qua/);
-    assert.match(viRollHtml, /cnc-ny-sweep-blade/);
-    assert.match(viRollHtml, /cnc-ny-reel-track/);
-    assert.match(viRollHtml, /cnc-ny-shockwave--primary/);
-    assert.match(viRollHtml, /cnc-ny-particle--gold/);
-    assert.match(viRollHtml, /cnc-ny-particle--crimson/);
-    assert.match(viRollHtml, /cnc-ny-particle--emerald/);
+    assert.match(viRollHtml, /cnc-ny-slot--eclipse/);
+    assert.match(viRollHtml, /cnc-ny-digit--new/);
+    assert.match(viRollHtml, /cnc-ny-mote/);
 
     // Multi-digit rollover: 2029 -> 2030 must mark indices 2 and 3 changed
     const t2030 = computeYearTransition(2030);
@@ -415,15 +589,14 @@ describe('NewYearCelebrationOverlay SSR safety, DOM rendering, multi-digit rollo
         onDismiss: () => {},
       }),
     );
-    assert.match(enRolloverHtml, /Farewell 2029/);
-    assert.match(enRolloverHtml, /Happy New Year 2030!/);
+    assert.match(enRolloverHtml, /Welcome 2030/);
+    assert.match(enRolloverHtml, /Happy New Year 2030</);
     assert.match(enRolloverHtml, />Skip</);
     assert.match(enRolloverHtml, /data-ny-digit-index="0" data-ny-changed="false"/);
-    assert.match(enRolloverHtml, /data-ny-digit-index="1" data-ny-changed="false"/);
     assert.match(enRolloverHtml, /data-ny-digit-index="2" data-ny-changed="true"/);
     assert.match(enRolloverHtml, /data-ny-digit-index="3" data-ny-changed="true"/);
 
-    // Japanese copy + reduced motion face
+    // Japanese copy + reduced motion
     const jaReducedHtml = renderToStaticMarkup(
       React.createElement(NewYearCelebrationView, {
         transition: t2027,
@@ -434,9 +607,9 @@ describe('NewYearCelebrationOverlay SSR safety, DOM rendering, multi-digit rollo
       }),
     );
     assert.match(jaReducedHtml, /data-ny-reduced-motion="1"/);
-    assert.match(jaReducedHtml, /cnc-ny-reduced-new-face/);
-    assert.match(jaReducedHtml, /さようなら 2026/);
-    assert.match(jaReducedHtml, /あけましておめでとう 2027！/);
+    assert.match(jaReducedHtml, /data-ny-rolled="0"/);
+    assert.match(jaReducedHtml, /ようこそ 2027/);
+    assert.match(jaReducedHtml, /あけましておめでとう 2027</);
     assert.match(jaReducedHtml, /スキップ/);
   });
 
@@ -475,16 +648,32 @@ describe('NewYearCelebrationOverlay SSR safety, DOM rendering, multi-digit rollo
       '__root.tsx must mount NewYearCelebrationOverlay exactly once',
     );
 
+    // The baked light must ship with the page, one drawing per theme
+    const art = Array.from(
+      cssSrc.matchAll(/--ny-art:\s*url\('(\/images\/[^']+)'\)/g),
+      (match) => match[1],
+    );
+    assert.equal(new Set(art).size, 2);
+    for (const file of art) {
+      assert.ok(
+        fs.existsSync(path.join(FRONTEND_ROOT, 'public', file)),
+        `${file} is missing from public/`,
+      );
+    }
+
     assert.match(cssSrc, /z-index:\s*9999/);
     assert.match(cssSrc, /safe-area-inset-top/);
     assert.match(cssSrc, /clamp\(/);
     assert.match(cssSrc, /font-variant-numeric:\s*tabular-nums/);
     assert.match(cssSrc, /pointer-events:\s*none/);
     assert.match(cssSrc, /\.dark\s+\.cnc-ny-overlay/);
-    assert.match(cssSrc, /:root:not\(\.dark\)\s+\.cnc-ny-overlay/);
+    assert.equal(
+      (cssSrc.match(/--ny-bg:/g) ?? []).length,
+      2,
+      'light and dark themes each define their own backdrop',
+    );
     assert.match(cssSrc, /prefers-reduced-motion:\s*reduce/);
-    assert.match(cssSrc, /perspective:\s*720px/);
-    assert.match(cssSrc, /rotateX\(/);
+    assert.doesNotMatch(cssSrc, /backdrop-filter|filter:\s*blur/);
 
     for (const [label, content] of [
       ['new-year-celebration.ts', libSrc],

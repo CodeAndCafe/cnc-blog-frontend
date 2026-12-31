@@ -37,7 +37,7 @@
       "ariaLabel": "Happy New Year {{newYear}}",
       "farewell": "Farewell {{oldYear}}",
       "welcomeBadge": "Welcome {{newYear}}",
-      "greeting": "Happy New Year {{newYear}}!",
+      "greeting": "Happy New Year {{newYear}}",
       "subtitle": "Wishing you a brilliant year with Code & Cafe",
       "skip": "Skip",
       "skipAria": "Skip New Year intro animation"

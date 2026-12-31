@@ -37,7 +37,7 @@
       "ariaLabel": "あけましておめでとう {{newYear}}",
       "farewell": "さようなら {{oldYear}}",
       "welcomeBadge": "ようこそ {{newYear}}",
-      "greeting": "あけましておめでとう {{newYear}}！",
+      "greeting": "あけましておめでとう {{newYear}}",
       "subtitle": "Code & Cafe と輝く一年の幕開けを",
       "skip": "スキップ",
       "skipAria": "新年のイントロアニメーションをスキップ"

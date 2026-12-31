@@ -1,6 +1,7 @@
 export type NewYearLocale = 'vi' | 'en' | 'ja';
 
 export type NewYearStage = 'enter' | 'sweep' | 'roll' | 'celebrate' | 'exit';
+export type NewYearVisualStage = Exclude<NewYearStage, 'exit'>;
 
 export interface YearDigitTransition {
   index: number;
@@ -41,6 +42,11 @@ export interface NewYearTriggerDecision {
 export interface NewYearCelebrationSession {
   transition: YearTransition;
   stage: NewYearStage;
+  /**
+   * Last stage on screen before `exit`. Skipping early freezes the picture at
+   * this stage, so later content never pops in while the overlay fades out.
+   */
+  visualStage: NewYearVisualStage;
   isPreview: boolean;
   reducedMotion: boolean;
   manualExit: boolean;
@@ -48,14 +54,15 @@ export interface NewYearCelebrationSession {
 
 export interface NewYearParticleSpec {
   id: number;
-  kind: 'ribbon' | 'spark';
-  tone: 'gold' | 'amber' | 'crimson' | 'emerald';
-  tx: number;
-  ty: number;
-  rot: number;
+  /** Resting place in percent of the screen, always near the outer frame. */
+  x: number;
+  y: number;
+  /** Slow drift in px. */
+  driftX: number;
+  driftY: number;
+  size: number;
   delayMs: number;
   durationMs: number;
-  scale: number;
 }
 
 export interface NewYearTimerHost {
@@ -97,19 +104,26 @@ export const NEW_YEAR_PREVIEW_QUERY_PARAM = 'previewNewYear';
 export const NEW_YEAR_MIN_PREVIEW_YEAR = 2000;
 export const NEW_YEAR_MAX_PREVIEW_YEAR = 2999;
 
+/**
+ * enter:     old year and farewell line settle, light runs around the eclipse
+ * sweep:     farewell fades, the old digit slides out of its window
+ * roll:      the new digit slides in while the diamond flare bursts
+ * celebrate: welcome line, greeting and subtitle
+ * CSS animation delays in new-year-celebration.css are tuned to these gaps.
+ */
 export const NEW_YEAR_TIMELINE_MS = {
-  sweepStart: 850,
-  rollStart: 1500,
-  celebrateStart: 2950,
-  exitStart: 4550,
-  unmountAt: 5200,
+  sweepStart: 1700,
+  rollStart: 2350,
+  celebrateStart: 3000,
+  exitStart: 5800,
+  unmountAt: 6350,
   manualExitDuration: 260,
 } as const;
 
 export const NEW_YEAR_REDUCED_TIMELINE_MS = {
-  celebrateStart: 650,
-  exitStart: 1850,
-  unmountAt: 2200,
+  celebrateStart: 1000,
+  exitStart: 3200,
+  unmountAt: 3550,
   manualExitDuration: 120,
 } as const;
 
@@ -154,34 +168,6 @@ export function computeYearTransition(newYear: number): YearTransition {
     newYear: safeNewYear,
     digits,
   };
-}
-
-/**
- * Build a mechanical odometer digit reel starting at `oldDigit`, spinning
- * through `extraRevolutions` full 0..9 cycles, and landing cleanly on `newDigit`.
- */
-export function buildReelSequence(
-  oldDigit: string,
-  newDigit: string,
-  extraRevolutions = 1,
-): string[] {
-  const start = Number.parseInt(oldDigit, 10);
-  const target = Number.parseInt(newDigit, 10);
-  if (Number.isNaN(start) || Number.isNaN(target)) {
-    return [oldDigit, newDigit];
-  }
-  if (oldDigit === newDigit) {
-    return [newDigit];
-  }
-
-  const spins = Math.max(0, Math.trunc(extraRevolutions));
-  const forwardDelta = (target - start + 10) % 10 || 10;
-  const totalSteps = spins * 10 + forwardDelta;
-  const sequence: string[] = [];
-  for (let step = 0; step <= totalSteps; step += 1) {
-    sequence.push(String((start + step) % 10));
-  }
-  return sequence;
 }
 
 export function getNewYearStorageKey(newYear: number): string {
@@ -374,7 +360,7 @@ export function getNewYearFallbackCopy(
       ariaLabel: `Happy New Year ${newYear}`,
       farewell: `Farewell ${oldYear}`,
       welcomeBadge: `Welcome ${newYear}`,
-      greeting: `Happy New Year ${newYear}!`,
+      greeting: `Happy New Year ${newYear}`,
       subtitle: 'Wishing you a brilliant year with Code & Cafe',
       skip: 'Skip',
       skipAria: 'Skip New Year intro animation',
@@ -385,7 +371,7 @@ export function getNewYearFallbackCopy(
       ariaLabel: `あけましておめでとう ${newYear}`,
       farewell: `さようなら ${oldYear}`,
       welcomeBadge: `ようこそ ${newYear}`,
-      greeting: `あけましておめでとう ${newYear}！`,
+      greeting: `あけましておめでとう ${newYear}`,
       subtitle: 'Code & Cafe と輝く一年の幕開けを',
       skip: 'スキップ',
       skipAria: '新年のイントロアニメーションをスキップ',
@@ -395,7 +381,7 @@ export function getNewYearFallbackCopy(
     ariaLabel: `Chúc Mừng Năm Mới ${newYear}`,
     farewell: `Tạm biệt ${oldYear}`,
     welcomeBadge: `Chào ${newYear}`,
-    greeting: `Chúc Mừng Năm Mới ${newYear}!`,
+    greeting: `Chúc Mừng Năm Mới ${newYear}`,
     subtitle: 'Khởi đầu rực rỡ cùng Code & Cafe',
     skip: 'Bỏ qua',
     skipAria: 'Bỏ qua hiệu ứng chào năm mới',
@@ -417,49 +403,30 @@ export function detectReducedMotionPreference(
   }
 }
 
-const PARTICLE_TONES: ReadonlyArray<NewYearParticleSpec['tone']> = [
-  'gold',
-  'amber',
-  'crimson',
-  'gold',
-  'emerald',
-  'gold',
-  'amber',
-];
-
 /**
- * Deterministic GPU-friendly radial burst specs (zero Math.random during render).
+ * Gold dust, deterministic (zero Math.random during render). The motes sit on
+ * an outer ellipse, so they never cross the year or the greeting.
  */
 export const NEW_YEAR_PARTICLES: ReadonlyArray<NewYearParticleSpec> =
-  Array.from({ length: 28 }, (_, index) => {
-    const angle = (index / 28) * Math.PI * 2 + (index % 3) * 0.08;
-    const ringRadius = 118 + (index % 4) * 46;
-    const tx = Math.round(Math.cos(angle) * ringRadius * 1.32);
-    const ty = Math.round(Math.sin(angle) * ringRadius * 0.92 - 16);
-    const rot = Math.round(((index * 67) % 360) - 180);
-    const kind: NewYearParticleSpec['kind'] =
-      index % 3 === 0 ? 'spark' : 'ribbon';
-    const tone = PARTICLE_TONES[index % PARTICLE_TONES.length];
-    const delayMs = (index % 7) * 32;
-    const durationMs = 1280 + (index % 5) * 140;
-    const scale = Number((0.76 + (index % 4) * 0.16).toFixed(2));
+  Array.from({ length: 16 }, (_, index) => {
+    const angle = (index / 16) * Math.PI * 2 + (index % 3) * 0.13;
+    const reach = 40 + (index % 4) * 2.4;
 
     return {
       id: index,
-      kind,
-      tone,
-      tx,
-      ty,
-      rot,
-      delayMs,
-      durationMs,
-      scale,
+      x: Number((50 + Math.cos(angle) * reach).toFixed(1)),
+      y: Number((50 + Math.sin(angle) * reach).toFixed(1)),
+      driftX: ((index * 37) % 25) - 12,
+      driftY: -18 - ((index * 13) % 22),
+      size: 1.5 + (index % 3) * 0.5,
+      delayMs: (index % 8) * 140,
+      durationMs: 2600 + (index % 5) * 260,
     };
   });
 
 /**
  * Framework-agnostic lifecycle controller for NewYearCelebrationOverlay.
- * Evaluates trigger conditions, marks seen immediately for real Jan 1 runs,
+ * Evaluates trigger conditions, marks seen on first paint for real Jan 1 runs,
  * coordinates staged transitions, handles Escape/Skip dismissal, and guarantees
  * complete cleanup of all timers, RAFs, and listeners.
  */
@@ -518,26 +485,20 @@ export function startNewYearCelebrationLifecycle(
       ? options.reducedMotion
       : detectReducedMotionPreference(host);
 
-  if (!isPreview) {
-    markNewYearCelebrationSeen(transition.newYear, effectiveStorage);
-  }
-
   const timerIds = new Set<number>();
   const rafIds = new Set<number>();
   let disposed = false;
   let exiting = false;
+  let visualStage: NewYearVisualStage = 'enter';
 
   const clearScheduled = () => {
     timerIds.forEach((id) => {
       host.clearTimeout(id);
     });
     timerIds.clear();
-    if (typeof host.cancelAnimationFrame === 'function') {
-      const cancelRaf = host.cancelAnimationFrame;
-      rafIds.forEach((id) => {
-        cancelRaf(id);
-      });
-    }
+    rafIds.forEach((id) => {
+      host.cancelAnimationFrame?.(id);
+    });
     rafIds.clear();
   };
 
@@ -553,9 +514,13 @@ export function startNewYearCelebrationLifecycle(
 
   const emitStage = (stage: NewYearStage, manualExit = false) => {
     if (disposed) return;
+    if (stage !== 'exit') {
+      visualStage = stage;
+    }
     options.onStateChange({
       transition,
       stage,
+      visualStage,
       isPreview,
       reducedMotion,
       manualExit,
@@ -596,28 +561,47 @@ export function startNewYearCelebrationLifecycle(
     }
   }
 
+  const startTimeline = () => {
+    // Marked once it is really on screen. Marking at trigger time broke React
+    // StrictMode: the discarded first effect run used up the only showing.
+    if (!isPreview) {
+      markNewYearCelebrationSeen(transition.newYear, effectiveStorage);
+    }
+    const timeline = reducedMotion
+      ? NEW_YEAR_REDUCED_TIMELINE_MS
+      : NEW_YEAR_TIMELINE_MS;
+    if (!reducedMotion) {
+      schedule(() => emitStage('sweep'), NEW_YEAR_TIMELINE_MS.sweepStart);
+      schedule(() => emitStage('roll'), NEW_YEAR_TIMELINE_MS.rollStart);
+    }
+    schedule(() => emitStage('celebrate'), timeline.celebrateStart);
+    schedule(() => {
+      exiting = true;
+      detachKeyListener();
+      emitStage('exit');
+    }, timeline.exitStart);
+    schedule(finishAndUnmount, timeline.unmountAt);
+  };
+
+  const onNextFrame = (fn: () => void) => {
+    if (typeof host.requestAnimationFrame !== 'function') {
+      fn();
+      return;
+    }
+    const id = host.requestAnimationFrame(() => {
+      rafIds.delete(id);
+      if (!disposed) {
+        fn();
+      }
+    });
+    rafIds.add(id);
+  };
+
   host.addEventListener?.('keydown', onKeyDown);
   emitStage('enter');
-
-  if (reducedMotion) {
-    schedule(() => emitStage('celebrate'), NEW_YEAR_REDUCED_TIMELINE_MS.celebrateStart);
-    schedule(() => {
-      exiting = true;
-      detachKeyListener();
-      emitStage('exit');
-    }, NEW_YEAR_REDUCED_TIMELINE_MS.exitStart);
-    schedule(finishAndUnmount, NEW_YEAR_REDUCED_TIMELINE_MS.unmountAt);
-  } else {
-    schedule(() => emitStage('sweep'), NEW_YEAR_TIMELINE_MS.sweepStart);
-    schedule(() => emitStage('roll'), NEW_YEAR_TIMELINE_MS.rollStart);
-    schedule(() => emitStage('celebrate'), NEW_YEAR_TIMELINE_MS.celebrateStart);
-    schedule(() => {
-      exiting = true;
-      detachKeyListener();
-      emitStage('exit');
-    }, NEW_YEAR_TIMELINE_MS.exitStart);
-    schedule(finishAndUnmount, NEW_YEAR_TIMELINE_MS.unmountAt);
-  }
+  // Count from the first painted frame. A slow page load would otherwise let
+  // the stage timers run ahead of the CSS animations they are paired with.
+  onNextFrame(() => onNextFrame(startTimeline));
 
   return {
     isActive: true,

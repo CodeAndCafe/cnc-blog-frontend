@@ -1,965 +1,608 @@
 /* =============================================================================
-   Annual January 1st New Year Intro Overlay
-   Midnight-obsidian & champagne-gold glassmorphic 5-stage choreography
-   Stages: enter -> sweep -> roll -> celebrate -> exit (GPU-composited only)
+   Annual January 1st intro overlay: "Eclipse"
+   The zero of the year is a total eclipse and an espresso cup seen from above.
+   Light runs around its rim and bursts once into a diamond flare while the last
+   digit changes like the date window of a watch.
+   Stages: enter -> sweep -> roll -> celebrate -> exit
+
+   Rules that keep it readable and smooth:
+   - Old and new text never share the DOM (see NewYearCelebrationOverlay.tsx),
+     so no fill-mode or slow frame can stack one label on another.
+   - Entrance animations use `backwards`, never `both`: a kept final frame would
+     override the later exit styles.
+   - Text only moves by opacity and translate. Only text-free light scales.
+   - The light is a baked sprite (scripts/new-year-eclipse-art.html). Live
+     conic gradients and masks froze the first frame for over half a second.
+   - Layers that light up later rest at opacity 0.004, not 0, so they are painted
+     while the backdrop fades in and not in the middle of the show.
+   - All motion is scoped to data-ny-reduced-motion='0'.
    ============================================================================= */
 
 .cnc-ny-overlay {
-  --ny-obsidian-core: rgba(6, 7, 13, 0.94);
-  --ny-obsidian-edge: rgba(12, 14, 24, 0.97);
-  --ny-gold-bright: #fff4cf;
-  --ny-gold-mid: #f2c96b;
-  --ny-gold-deep: #b88022;
-  --ny-crimson: #ef4444;
-  --ny-emerald: #10b981;
-  --ny-card-w: clamp(3.4rem, 17vw, 7.6rem);
-  --ny-card-h: clamp(4.85rem, 23vw, 10.6rem);
-  --ny-digit-size: clamp(2.9rem, 14.5vw, 6.75rem);
-  --ny-card-gap: clamp(0.45rem, 1.8vw, 1.15rem);
-  --ny-exit-duration: 650ms;
+  /* Light theme: porcelain and champagne metal */
+  --ny-art: url('/images/new-year/eclipse-light.webp');
+  --ny-bg: #f3f2f0;
+  --ny-ink: #181614;
+  --ny-muted: #625b52;
+  --ny-digit: linear-gradient(168deg, #0f0e0d 22%, #4a443d 82%);
+  --ny-digit-new: linear-gradient(168deg, #6d4d22 18%, #a77c3f 84%);
+  --ny-line: rgba(24, 22, 20, 0.2);
+  --ny-deep: #120b07;
+  --ny-gold: #cda566;
+  --ny-light: #fff6e2;
+  --ny-light-edge: rgba(201, 152, 78, 0.85);
+  --ny-mote: #a98243;
+  --ny-grain: 0.05;
+  --ny-size: min(33vw, 41vh, 26rem);
+  --ny-silk: cubic-bezier(0.16, 1, 0.3, 1);
 
   position: fixed;
   inset: 0;
   z-index: 9999;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
   isolation: isolate;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
   overscroll-behavior: contain;
-  padding:
-    max(1.25rem, env(safe-area-inset-top))
-    max(1rem, env(safe-area-inset-right))
+  padding: max(1rem, env(safe-area-inset-top))
+    max(clamp(1.25rem, 3vw, 2.75rem), env(safe-area-inset-right))
     max(1.25rem, env(safe-area-inset-bottom))
-    max(1rem, env(safe-area-inset-left));
-  color: #f8f5ec;
-  background:
-    radial-gradient(
-      ellipse 78% 62% at 50% 42%,
-      rgba(242, 201, 107, 0.14) 0%,
-      rgba(16, 19, 34, 0.65) 48%,
-      var(--ny-obsidian-edge) 100%
-    ),
-    linear-gradient(155deg, #05060b 0%, #0b0e18 52%, #131120 100%);
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
-  backdrop-filter: blur(22px) saturate(140%);
-  opacity: 1;
-  transform: scale(1);
-  transition:
-    opacity var(--ny-exit-duration) cubic-bezier(0.22, 1, 0.36, 1),
-    transform var(--ny-exit-duration) cubic-bezier(0.22, 1, 0.36, 1);
-  animation: cnc-ny-backdrop-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    max(clamp(1.25rem, 3vw, 2.75rem), env(safe-area-inset-left));
+  color: var(--ny-ink);
+  background: var(--ny-bg);
+  animation: cnc-ny-fade-in 260ms ease-out backwards;
 }
 
-/* Light-mode harmony: frosted twilight-obsidian veil with champagne warmth */
-:root:not(.dark) .cnc-ny-overlay {
-  background:
-    radial-gradient(
-      ellipse 78% 62% at 50% 42%,
-      rgba(248, 214, 132, 0.18) 0%,
-      rgba(18, 22, 38, 0.86) 52%,
-      rgba(8, 10, 18, 0.94) 100%
-    ),
-    linear-gradient(155deg, rgba(10, 12, 22, 0.94) 0%, rgba(20, 18, 34, 0.95) 100%);
-}
-
+/* Dark theme: obsidian, platinum and candle light */
 .dark .cnc-ny-overlay {
-  background:
-    radial-gradient(
-      ellipse 78% 62% at 50% 42%,
-      rgba(242, 201, 107, 0.13) 0%,
-      rgba(11, 13, 24, 0.84) 50%,
-      rgba(4, 5, 10, 0.98) 100%
-    ),
-    linear-gradient(155deg, #04050a 0%, #090c16 54%, #110f1d 100%);
+  --ny-art: url('/images/new-year/eclipse-dark.webp');
+  --ny-bg: #08080a;
+  --ny-ink: #f4f1ea;
+  --ny-muted: #a9a299;
+  --ny-digit: linear-gradient(168deg, #ffffff 16%, #cdbb9d 60%, #8f7a58 94%);
+  --ny-digit-new: linear-gradient(
+    168deg,
+    #fff6df 14%,
+    #e6c07c 56%,
+    #a87a38 94%
+  );
+  --ny-line: rgba(244, 241, 234, 0.2);
+  --ny-deep: #050404;
+  --ny-gold: #c6a268;
+  --ny-light: #ffffff;
+  --ny-light-edge: rgba(240, 200, 130, 0.9);
+  --ny-mote: #e2c48c;
+  --ny-grain: 0.045;
 }
 
-.cnc-ny-overlay[data-ny-manual-exit='1'] {
-  --ny-exit-duration: 260ms;
-}
-
-.cnc-ny-overlay[data-ny-reduced-motion='1'][data-ny-manual-exit='1'] {
-  --ny-exit-duration: 120ms;
+/* The words wait for a solid backdrop on the way in and leave before it on the
+   way out, so they never ghost over the text of the page underneath. */
+.cnc-ny-bar,
+.cnc-ny-stage {
+  animation: cnc-ny-fade-in 200ms ease-out 260ms backwards;
 }
 
 .cnc-ny-overlay[data-ny-stage='exit'] {
+  --ny-out: 220ms;
+
   pointer-events: none;
   opacity: 0;
-  transform: scale(1.035);
+  animation: none;
+  transition: opacity calc(var(--ny-out) * 1.4) ease-out var(--ny-out);
 }
 
-/* Ambient aurora orbs & subtle noise sheen */
-.cnc-ny-ambient {
+.cnc-ny-overlay[data-ny-stage='exit'] :is(.cnc-ny-bar, .cnc-ny-stage) {
+  opacity: 0;
+  animation: none;
+  transition: opacity var(--ny-out) ease-out;
+}
+
+.cnc-ny-overlay[data-ny-stage='exit'][data-ny-reduced-motion='1'] {
+  --ny-out: 140ms;
+}
+
+.cnc-ny-overlay[data-ny-stage='exit'][data-ny-manual-exit='1'] {
+  --ny-out: 100ms;
+}
+
+.cnc-ny-overlay[data-ny-reduced-motion='1'][data-ny-stage='exit'][data-ny-manual-exit='1'] {
+  --ny-out: 46ms;
+}
+
+/* Sprite of 3 x 2 cells: corona, cup, comet / glint, dawn, backdrop.
+   Each drawing fills 496 of the 512 px of its cell. */
+.cnc-ny-backdrop,
+.cnc-ny-dawn,
+.cnc-ny-corona,
+.cnc-ny-cup::before,
+.cnc-ny-orbit,
+.cnc-ny-glint {
+  background-image: var(--ny-art);
+  background-size: 300% 200%;
+}
+
+/* Backdrop: warm light that arrives with the new year, then film grain */
+.cnc-ny-backdrop,
+.cnc-ny-dawn,
+.cnc-ny-grain {
   position: absolute;
-  inset: 0;
+  inset: -1%;
+  z-index: -2;
   pointer-events: none;
-  overflow: hidden;
-  z-index: 0;
 }
 
-.cnc-ny-orb {
-  position: absolute;
-  border-radius: 9999px;
-  filter: blur(64px);
-  opacity: 0.42;
-  will-change: transform, opacity;
+.cnc-ny-backdrop {
+  background-position: 100% 100%;
 }
 
-.cnc-ny-orb--gold {
-  top: 12%;
-  left: 50%;
-  width: clamp(18rem, 48vw, 38rem);
-  height: clamp(12rem, 30vw, 24rem);
-  transform: translate3d(-50%, 0, 0);
-  background: radial-gradient(
-    circle,
-    rgba(245, 202, 105, 0.34) 0%,
-    rgba(184, 128, 34, 0.08) 55%,
-    transparent 75%
-  );
-  transition: opacity 600ms ease, transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+.cnc-ny-dawn {
+  background-position: 50% 100%;
+  opacity: 0.004;
+  transition: opacity 1400ms ease-out;
 }
 
-.cnc-ny-orb--crimson {
-  bottom: -6%;
-  left: 14%;
-  width: clamp(14rem, 34vw, 26rem);
-  height: clamp(14rem, 34vw, 26rem);
-  background: radial-gradient(
-    circle,
-    rgba(239, 68, 68, 0.18) 0%,
-    transparent 70%
-  );
+.cnc-ny-overlay[data-ny-rolled='1'] .cnc-ny-dawn,
+.cnc-ny-overlay[data-ny-celebrated='1'] .cnc-ny-dawn {
+  opacity: 1;
 }
 
-.cnc-ny-orb--emerald {
-  bottom: -8%;
-  right: 12%;
-  width: clamp(14rem, 34vw, 26rem);
-  height: clamp(14rem, 34vw, 26rem);
-  background: radial-gradient(
-    circle,
-    rgba(16, 185, 129, 0.16) 0%,
-    transparent 70%
-  );
+.cnc-ny-grain {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: var(--ny-grain);
 }
 
-.cnc-ny-overlay[data-ny-celebrated='1'] .cnc-ny-orb--gold {
-  opacity: 0.72;
-  transform: translate3d(-50%, -4%, 0) scale(1.16);
-}
-
-/* Corner Skip button (safe-area aware, >= 44px hit target) */
-.cnc-ny-skip-btn {
-  position: fixed;
-  top: max(1rem, env(safe-area-inset-top));
-  right: max(1rem, env(safe-area-inset-right));
-  z-index: 20;
-  display: inline-flex;
+/* Header */
+.cnc-ny-bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.cnc-ny-brand {
+  --color-01: var(--ny-ink);
+
+  display: inline-flex;
+}
+
+.cnc-ny-skip-btn {
+  min-width: 4.75rem;
   min-height: 2.75rem;
-  min-width: 4.5rem;
-  padding: 0.55rem 1.05rem;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid var(--ny-line);
   border-radius: 9999px;
-  border: 1px solid rgba(242, 201, 107, 0.28);
-  background: rgba(15, 18, 30, 0.58);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  color: rgba(255, 245, 214, 0.88);
+  background: transparent;
+  color: var(--ny-ink);
   font-size: 0.8125rem;
-  font-weight: 500;
+  font-weight: 450;
   letter-spacing: 0.02em;
   cursor: pointer;
-  transition:
-    background-color 180ms ease,
-    border-color 180ms ease,
-    color 180ms ease,
-    transform 180ms ease;
+  transition: border-color 200ms ease;
 }
 
 .cnc-ny-skip-btn:hover {
-  background: rgba(242, 201, 107, 0.18);
-  border-color: rgba(242, 201, 107, 0.56);
-  color: #fff9e6;
-}
-
-.cnc-ny-skip-btn:active {
-  transform: scale(0.96);
+  border-color: var(--ny-gold);
 }
 
 .cnc-ny-skip-btn:focus-visible {
-  outline: 2px solid #f7dfa3;
-  outline-offset: 2px;
+  outline: 2px solid var(--ny-gold);
+  outline-offset: 3px;
 }
 
-/* Main centered stage container */
+/* One centered axis with a lot of air */
 .cnc-ny-stage {
-  position: relative;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  max-width: 46rem;
-  gap: clamp(1.25rem, 3.4vw, 2.2rem);
+  place-self: center;
+  display: grid;
+  justify-items: center;
+  max-width: 100%;
+  padding-bottom: 3vh;
   text-align: center;
 }
 
-/* Top farewell / welcome pill */
-.cnc-ny-pill-wrap {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  min-height: 2.25rem;
+/* Fixed height: the line is empty for a moment and nothing may shift */
+.cnc-ny-status {
+  display: flex;
+  align-items: center;
+  height: 1.6em;
+  color: var(--ny-muted);
+  font-size: clamp(0.9375rem, 0.85rem + 0.35vw, 1.125rem);
+  font-weight: 400;
+  letter-spacing: 0.03em;
 }
 
-.cnc-ny-pill {
-  grid-area: 1 / 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.42rem 1.15rem;
-  border-radius: 9999px;
-  font-size: clamp(0.78rem, 2.1vw, 0.94rem);
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.cnc-ny-line {
   white-space: nowrap;
-  transition:
-    opacity 440ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 440ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.cnc-ny-pill--farewell {
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(232, 228, 218, 0.86);
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
-  animation: cnc-ny-pill-enter 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.cnc-ny-pill--welcome {
-  border: 1px solid rgba(242, 201, 107, 0.46);
-  background: linear-gradient(
-    135deg,
-    rgba(242, 201, 107, 0.22),
-    rgba(184, 128, 34, 0.14)
-  );
-  color: #fff2c6;
-  box-shadow: 0 0 28px rgba(242, 201, 107, 0.22);
-  opacity: 0;
-  transform: translate3d(0, 10px, 0) scale(0.94);
-}
-
-.cnc-ny-overlay[data-ny-celebrated='1'] .cnc-ny-pill--farewell {
-  opacity: 0;
-  transform: translate3d(0, -10px, 0) scale(0.94);
-}
-
-.cnc-ny-overlay[data-ny-celebrated='1'] .cnc-ny-pill--welcome {
-  opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
-}
-
-/* Digits showcase area */
-.cnc-ny-year-arena {
-  position: relative;
-  display: inline-flex;
+/* The year */
+.cnc-ny-year {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  padding: clamp(0.45rem, 1.5vw, 0.85rem);
-}
-
-/* Champagne-gold shockwave halos (triggered on odometer lock-in) */
-.cnc-ny-shockwave {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: clamp(12rem, 42vw, 24rem);
-  height: clamp(12rem, 42vw, 24rem);
-  border-radius: 9999px;
-  border: 2px solid rgba(247, 217, 134, 0.72);
-  box-shadow:
-    0 0 42px rgba(242, 201, 107, 0.45),
-    inset 0 0 28px rgba(242, 201, 107, 0.22);
-  opacity: 0;
-  pointer-events: none;
-  transform: translate3d(-50%, -50%, 0) scale(0.28);
-  will-change: transform, opacity;
-}
-
-.cnc-ny-shockwave--secondary {
-  border-width: 1px;
-  border-color: rgba(255, 244, 207, 0.55);
-}
-
-.cnc-ny-overlay[data-ny-rolled='1']:not([data-ny-reduced-motion='1'])
-  .cnc-ny-shockwave--primary {
-  animation: cnc-ny-shockwave-expand 1050ms cubic-bezier(0.16, 1, 0.3, 1) 980ms
-    forwards;
-}
-
-.cnc-ny-overlay[data-ny-rolled='1']:not([data-ny-reduced-motion='1'])
-  .cnc-ny-shockwave--secondary {
-  animation: cnc-ny-shockwave-expand 1250ms cubic-bezier(0.16, 1, 0.3, 1) 1110ms
-    forwards;
-}
-
-/* Confetti & spark burst layer */
-.cnc-ny-confetti-layer {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-  z-index: 8;
-}
-
-.cnc-ny-particle {
-  position: absolute;
-  top: 0;
-  left: 0;
-  opacity: 0;
-  will-change: transform, opacity;
-}
-
-.cnc-ny-particle--ribbon {
-  width: 0.46rem;
-  height: 0.95rem;
-  border-radius: 0.14rem;
-}
-
-.cnc-ny-particle--spark {
-  width: 0.44rem;
-  height: 0.44rem;
-  border-radius: 9999px;
-}
-
-.cnc-ny-particle--gold {
-  background: linear-gradient(180deg, #fff7d6 0%, #f2c96b 100%);
-  box-shadow: 0 0 10px rgba(242, 201, 107, 0.72);
-}
-
-.cnc-ny-particle--amber {
-  background: linear-gradient(180deg, #fde68a 0%, #f59e0b 100%);
-  box-shadow: 0 0 10px rgba(245, 158, 11, 0.65);
-}
-
-.cnc-ny-particle--crimson {
-  background: linear-gradient(180deg, #fca5a5 0%, #ef4444 100%);
-  box-shadow: 0 0 10px rgba(239, 68, 68, 0.62);
-}
-
-.cnc-ny-particle--emerald {
-  background: linear-gradient(180deg, #6ee7b7 0%, #10b981 100%);
-  box-shadow: 0 0 10px rgba(16, 185, 129, 0.62);
-}
-
-.cnc-ny-overlay[data-ny-rolled='1']:not([data-ny-reduced-motion='1'])
-  .cnc-ny-particle {
-  animation: cnc-ny-particle-burst var(--ny-p-dur, 1380ms)
-    cubic-bezier(0.14, 0.86, 0.28, 1) calc(960ms + var(--ny-p-delay, 0ms))
-    forwards;
-}
-
-/* Row of split-flap metallic cards */
-.cnc-ny-digits-row {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--ny-card-gap);
+  font-size: var(--ny-size);
+  font-weight: 200;
   font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1;
-  perspective: 960px;
+  line-height: 1.16;
 }
 
-/* Kinetic golden swipe light-blade ("gat bo nam cu") */
-.cnc-ny-sweep-blade {
-  position: absolute;
-  top: -14%;
-  bottom: -14%;
-  left: calc(
-    (var(--ny-first-changed, 3) / var(--ny-digit-count, 4)) * 100% - 4%
-  );
-  width: calc(
-    (var(--ny-changed-count, 1) / var(--ny-digit-count, 4)) * 100% + 14%
-  );
-  pointer-events: none;
-  z-index: 12;
-  opacity: 0;
-  overflow: visible;
-}
-
-.cnc-ny-sweep-blade::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  width: 34%;
-  border-radius: 9999px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(242, 201, 107, 0.26) 35%,
-    rgba(255, 250, 232, 0.98) 54%,
-    rgba(245, 198, 92, 0.45) 72%,
-    transparent 100%
-  );
-  box-shadow:
-    0 0 28px rgba(255, 238, 178, 0.85),
-    0 0 58px rgba(242, 201, 107, 0.55);
-  transform: translate3d(-85%, 0, 0) skewX(-18deg);
-  will-change: transform, opacity;
-}
-
-.cnc-ny-overlay[data-ny-swept='1']:not([data-ny-reduced-motion='1'])
-  .cnc-ny-sweep-blade {
-  opacity: 1;
-}
-
-.cnc-ny-overlay[data-ny-swept='1']:not([data-ny-reduced-motion='1'])
-  .cnc-ny-sweep-blade::before {
-  animation: cnc-ny-blade-slash 860ms cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
-}
-
-/* Diagonal metallic sheen across entire new year upon lock-in */
-.cnc-ny-sheen-layer {
-  position: absolute;
-  inset: -6%;
-  pointer-events: none;
-  overflow: hidden;
-  border-radius: 1.5rem;
-  z-index: 11;
-}
-
-.cnc-ny-sheen-bar {
-  position: absolute;
-  top: -20%;
-  bottom: -20%;
-  left: -38%;
-  width: 32%;
-  opacity: 0;
-  background: linear-gradient(
-    105deg,
-    transparent 0%,
-    rgba(255, 248, 220, 0.08) 32%,
-    rgba(255, 249, 226, 0.56) 50%,
-    rgba(242, 201, 107, 0.14) 68%,
-    transparent 100%
-  );
-  transform: translate3d(0, 0, 0) skewX(-22deg);
-  will-change: transform, opacity;
-}
-
-.cnc-ny-overlay[data-ny-rolled='1']:not([data-ny-reduced-motion='1'])
-  .cnc-ny-sheen-bar {
-  animation: cnc-ny-sheen-sweep 880ms cubic-bezier(0.22, 1, 0.36, 1) 1040ms
-    forwards;
-}
-
-/* Individual metallic split-flap digit card */
-.cnc-ny-digit-card {
+.cnc-ny-slot {
   position: relative;
-  width: var(--ny-card-w);
-  height: var(--ny-card-h);
-  border-radius: clamp(0.8rem, 2.2vw, 1.35rem);
-  background:
-    linear-gradient(
-      180deg,
-      rgba(36, 40, 62, 0.88) 0%,
-      rgba(17, 20, 34, 0.96) 49%,
-      rgba(11, 13, 24, 0.98) 51%,
-      rgba(22, 24, 40, 0.92) 100%
-    );
-  border: 1px solid rgba(242, 201, 107, 0.24);
-  box-shadow:
-    0 22px 48px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(255, 246, 214, 0.24),
-    inset 0 -1px 0 rgba(184, 128, 34, 0.18);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: visible;
-  transform-style: preserve-3d;
-  animation: cnc-ny-card-enter 640ms cubic-bezier(0.22, 1, 0.36, 1)
-    calc(var(--ny-digit-index, 0) * 65ms) both;
-  transition:
-    border-color 420ms ease,
-    box-shadow 420ms ease;
+  width: 0.62em;
+  height: 1.16em;
+  overflow: hidden;
 }
 
-/* Horizontal mechanical split seam */
-.cnc-ny-digit-card::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    rgba(0, 0, 0, 0.65) 0%,
-    rgba(242, 201, 107, 0.26) 50%,
-    rgba(0, 0, 0, 0.65) 100%
-  );
-  z-index: 6;
-  pointer-events: none;
-}
-
-/* Anchored unchanged prefix digits glow warmly during sweep & celebrate */
-.cnc-ny-overlay[data-ny-swept='1']
-  .cnc-ny-digit-card[data-ny-changed='false'] {
-  border-color: rgba(242, 201, 107, 0.44);
-  box-shadow:
-    0 20px 44px rgba(0, 0, 0, 0.52),
-    0 0 24px rgba(242, 201, 107, 0.18),
-    inset 0 1px 0 rgba(255, 246, 214, 0.32);
-}
-
-.cnc-ny-overlay[data-ny-swept='1']:not([data-ny-reduced-motion='1'])
-  .cnc-ny-digit-card[data-ny-changed='true'] {
-  border-color: rgba(255, 224, 140, 0.68);
-  box-shadow:
-    0 22px 52px rgba(0, 0, 0, 0.56),
-    0 0 34px rgba(242, 201, 107, 0.32),
-    inset 0 1px 0 rgba(255, 248, 220, 0.42);
-}
-
-.cnc-ny-overlay[data-ny-celebrated='1'] .cnc-ny-digit-card {
-  border-color: rgba(247, 217, 134, 0.62);
-  box-shadow:
-    0 24px 56px rgba(0, 0, 0, 0.55),
-    0 0 32px rgba(242, 201, 107, 0.28),
-    inset 0 1px 0 rgba(255, 248, 220, 0.42);
-}
-
-/* Metallic champagne digit glyph */
-.cnc-ny-glyph {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: var(--ny-card-h);
-  font-size: var(--ny-digit-size);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  background: linear-gradient(
-    180deg,
-    #fffdf6 0%,
-    #fbe6ab 42%,
-    #d69e3d 78%,
-    #f6d98a 100%
-  );
+.cnc-ny-digit {
+  display: block;
+  background: var(--ny-digit);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 4px 12px rgba(242, 201, 107, 0.22));
+  text-align: center;
   user-select: none;
 }
 
-/* Old digit layer for changed slots (gets swept & flung away in Stage 2) */
-.cnc-ny-old-layer {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-  z-index: 4;
-  perspective: 720px;
+.cnc-ny-digit--new {
+  background-image: var(--ny-digit-new);
 }
 
-.cnc-ny-old-face {
+/* Feathered edges, like a recessed date window */
+.cnc-ny-slot[data-ny-changed='true'] {
+  -webkit-mask-image: linear-gradient(
+    transparent 4%,
+    #000 20%,
+    #000 80%,
+    transparent 96%
+  );
+  mask-image: linear-gradient(
+    transparent 4%,
+    #000 20%,
+    #000 80%,
+    transparent 96%
+  );
+}
+
+/* The eclipse */
+.cnc-ny-slot--eclipse {
+  display: grid;
+  place-items: center;
+  width: 0.8em;
+  overflow: visible;
+}
+
+.cnc-ny-cup,
+.cnc-ny-orbit,
+.cnc-ny-diamond {
+  grid-area: 1 / 1;
+}
+
+/* A plain disc that the drawing covers: the zero is there even if the image is
+   late or blocked */
+.cnc-ny-cup {
   position: relative;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  will-change: transform, opacity;
+  width: 0.7em;
+  height: 0.7em;
+  border: 1px solid var(--ny-gold);
+  border-radius: 50%;
+  background: var(--ny-deep);
 }
 
-.cnc-ny-old-trail {
+.cnc-ny-cup::before {
+  content: '';
   position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  filter: blur(5px);
+  top: 50%;
+  left: 50%;
+  width: 0.743em;
+  height: 0.743em;
+  margin: -0.3715em 0 0 -0.3715em;
+  background-position: 50% 0;
+}
+
+.cnc-ny-corona {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: 4.13em;
+  height: 4.13em;
+  margin: -2.065em 0 0 -2.065em;
+  background-position: 0 0;
+  opacity: 0.3;
   pointer-events: none;
-  will-change: transform, opacity;
+  transition: opacity 1200ms ease-out;
 }
 
-.cnc-ny-overlay[data-ny-swept='1']:not([data-ny-reduced-motion='1'])
-  .cnc-ny-old-face {
-  animation: cnc-ny-old-fling 840ms cubic-bezier(0.32, 0.04, 0.72, 0.24)
-    calc(var(--ny-change-order, 0) * 75ms) forwards;
-}
-
-.cnc-ny-overlay[data-ny-swept='1']:not([data-ny-reduced-motion='1'])
-  .cnc-ny-old-trail {
-  animation: cnc-ny-old-trail-fade 740ms cubic-bezier(0.28, 0.08, 0.7, 0.3)
-    calc(var(--ny-change-order, 0) * 75ms + 30ms) forwards;
-}
-
-/* 3D mechanical odometer / split-flap reel viewport (Stage 3) */
-.cnc-ny-reel-viewport {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  perspective: 720px;
-  opacity: 0;
-  z-index: 5;
-  pointer-events: none;
-}
-
-.cnc-ny-reel-drum {
-  width: 100%;
-  height: 100%;
-  transform-origin: center center;
-  transform-style: preserve-3d;
-  will-change: transform;
-}
-
-.cnc-ny-reel-track {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  transform: translate3d(0, 0, 0);
-  will-change: transform;
-}
-
-.cnc-ny-overlay[data-ny-rolled='1']:not([data-ny-reduced-motion='1'])
-  .cnc-ny-reel-viewport {
-  animation: cnc-ny-reel-appear 220ms ease-out
-    calc(var(--ny-change-order, 0) * 70ms) forwards;
-}
-
-.cnc-ny-overlay[data-ny-rolled='1']:not([data-ny-reduced-motion='1'])
-  .cnc-ny-reel-drum {
-  animation: cnc-ny-reel-tilt calc(1140ms + var(--ny-change-order, 0) * 110ms)
-    cubic-bezier(0.2, 0.9, 0.28, 1)
-    calc(var(--ny-change-order, 0) * 70ms) forwards;
-}
-
-.cnc-ny-overlay[data-ny-rolled='1']:not([data-ny-reduced-motion='1'])
-  .cnc-ny-reel-track {
-  animation: cnc-ny-reel-spin calc(1140ms + var(--ny-change-order, 0) * 110ms)
-    cubic-bezier(0.16, 1.12, 0.3, 1)
-    calc(var(--ny-change-order, 0) * 70ms) forwards;
-}
-
-/* Reduced-motion gentle crossfade slot inside changed cards */
-.cnc-ny-reduced-new-face {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  z-index: 5;
-  transition: opacity 420ms ease;
-}
-
-.cnc-ny-overlay[data-ny-reduced-motion='1'] .cnc-ny-old-face {
-  transition: opacity 420ms ease;
-}
-
-.cnc-ny-overlay[data-ny-reduced-motion='1'][data-ny-celebrated='1']
-  .cnc-ny-old-face {
-  opacity: 0;
-}
-
-.cnc-ny-overlay[data-ny-reduced-motion='1'][data-ny-celebrated='1']
-  .cnc-ny-reduced-new-face {
+.cnc-ny-overlay[data-ny-rolled='1'] .cnc-ny-corona,
+.cnc-ny-overlay[data-ny-celebrated='1'] .cnc-ny-corona {
   opacity: 1;
 }
 
-/* Stage 4 celebratory greeting block */
-.cnc-ny-greeting-block {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.65rem;
-  max-width: 34rem;
-  padding: 0 0.5rem;
-  opacity: 0;
-  transform: translate3d(0, 18px, 0) scale(0.96);
-  transition:
-    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 540ms cubic-bezier(0.22, 1, 0.36, 1);
+/* A comet of light that travels the rim; only the box rotates */
+.cnc-ny-orbit {
+  width: 0.747em;
+  height: 0.747em;
+  background-position: 100% 0;
+  opacity: 0.004;
 }
 
-.cnc-ny-overlay[data-ny-celebrated='1'] .cnc-ny-greeting-block {
-  opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
+/* Diamond ring at two o'clock */
+.cnc-ny-diamond {
+  position: relative;
+  width: 0.72em;
+  height: 0.72em;
+  pointer-events: none;
 }
 
-.cnc-ny-divider {
-  width: clamp(3.5rem, 14vw, 6.5rem);
-  height: 2px;
-  border-radius: 9999px;
+.cnc-ny-glint,
+.cnc-ny-streak {
+  position: absolute;
+  top: 25.5%;
+  left: 92.4%;
+  opacity: 0.004;
+}
+
+.cnc-ny-glint {
+  width: 0.58em;
+  height: 0.58em;
+  margin: -0.29em 0 0 -0.29em;
+  background-position: 0 100%;
+}
+
+.cnc-ny-streak {
+  width: 7em;
+  height: max(1.5px, 0.008em);
+  margin: max(-0.75px, -0.004em) 0 0 -3.5em;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(247, 217, 134, 0.9) 50%,
+    var(--ny-light-edge) 42%,
+    var(--ny-light) 50%,
+    var(--ny-light-edge) 58%,
     transparent 100%
   );
+}
+
+.cnc-ny-overlay[data-ny-rolled='1'] .cnc-ny-glint,
+.cnc-ny-overlay[data-ny-celebrated='1'] .cnc-ny-glint {
+  opacity: 0.86;
+}
+
+/* Greeting */
+.cnc-ny-greeting-block {
+  margin-top: clamp(0.25rem, 1.6vh, 1rem);
+  visibility: hidden;
+}
+
+.cnc-ny-overlay[data-ny-celebrated='1'] .cnc-ny-greeting-block {
+  visibility: visible;
 }
 
 .cnc-ny-title {
   margin: 0;
-  font-size: clamp(1.38rem, 4.4vw, 2.5rem);
-  font-weight: 800;
-  line-height: 1.18;
+  font-size: clamp(1.5rem, 1rem + 1.9vw, 2.75rem);
+  font-weight: 300;
+  line-height: 1.35;
   letter-spacing: -0.02em;
-  background: linear-gradient(180deg, #fffdf7 0%, #fae3a2 58%, #e4b44e 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  word-break: keep-all;
+  text-wrap: balance;
 }
 
 .cnc-ny-subtitle {
-  margin: 0;
-  font-size: clamp(0.88rem, 2.3vw, 1.06rem);
-  font-weight: 500;
-  line-height: 1.5;
-  color: rgba(235, 232, 224, 0.84);
+  margin: 0.4rem 0 0;
+  color: var(--ny-muted);
+  font-size: clamp(0.9375rem, 0.85rem + 0.35vw, 1.125rem);
+  font-weight: 400;
+  line-height: 1.55;
 }
 
-/* Keyframes (strictly transform & opacity for smooth 60fps compositing) */
-@keyframes cnc-ny-backdrop-in {
+/* Gold dust along the outer frame */
+.cnc-ny-dust {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.cnc-ny-mote {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--ny-mote);
+  opacity: 0;
+}
+
+/* Choreography */
+.cnc-ny-overlay[data-ny-reduced-motion='0'][data-ny-swept='0'] .cnc-ny-digit {
+  animation: cnc-ny-settle 1100ms var(--ny-silk)
+    calc(260ms + var(--ny-digit-index, 0) * 90ms) backwards;
+}
+
+.cnc-ny-overlay[data-ny-reduced-motion='0'] .cnc-ny-cup {
+  animation: cnc-ny-fade-in 900ms ease-out 350ms backwards;
+}
+
+.cnc-ny-overlay[data-ny-reduced-motion='0'] .cnc-ny-line {
+  animation: cnc-ny-settle 800ms var(--ny-silk) backwards;
+}
+
+.cnc-ny-overlay[data-ny-reduced-motion='0'] .cnc-ny-line--farewell {
+  animation-delay: 420ms;
+}
+
+.cnc-ny-overlay[data-ny-swept='1'] .cnc-ny-line--farewell {
+  animation: cnc-ny-fade-out 320ms ease-out forwards;
+}
+
+.cnc-ny-overlay[data-ny-reduced-motion='0'] .cnc-ny-orbit {
+  animation: cnc-ny-orbit 1650ms cubic-bezier(0.5, 0, 0.2, 1) 850ms;
+}
+
+.cnc-ny-overlay[data-ny-reduced-motion='0'] .cnc-ny-corona {
+  animation: cnc-ny-breathe 7s ease-out;
+}
+
+.cnc-ny-overlay[data-ny-swept='1']
+  .cnc-ny-slot[data-ny-changed='true']
+  .cnc-ny-digit {
+  animation: cnc-ny-wheel-out 460ms cubic-bezier(0.6, 0, 0.9, 0.5)
+    calc(var(--ny-change-order, 0) * 50ms) forwards;
+}
+
+.cnc-ny-overlay[data-ny-rolled='1']
+  .cnc-ny-slot[data-ny-changed='true']
+  .cnc-ny-digit {
+  animation: cnc-ny-wheel-in 900ms var(--ny-silk)
+    calc(var(--ny-change-order, 0) * 70ms) backwards;
+}
+
+.cnc-ny-overlay[data-ny-rolled='1'] .cnc-ny-glint {
+  animation: cnc-ny-flash 1500ms ease-out;
+}
+
+.cnc-ny-overlay[data-ny-rolled='1'] .cnc-ny-streak {
+  animation: cnc-ny-streak 1900ms ease-out;
+}
+
+.cnc-ny-overlay[data-ny-rolled='1'] .cnc-ny-mote {
+  animation: cnc-ny-drift var(--ny-dur, 2800ms) ease-out var(--ny-delay, 0ms)
+    backwards;
+}
+
+.cnc-ny-overlay[data-ny-reduced-motion='0'][data-ny-celebrated='1']
+  .cnc-ny-title {
+  animation: cnc-ny-settle 900ms var(--ny-silk) 140ms backwards;
+}
+
+.cnc-ny-overlay[data-ny-reduced-motion='0'][data-ny-celebrated='1']
+  .cnc-ny-subtitle {
+  animation: cnc-ny-settle 900ms var(--ny-silk) 320ms backwards;
+}
+
+/* Reduced motion: the picture changes once, with a plain fade on new content */
+.cnc-ny-overlay[data-ny-reduced-motion='1'][data-ny-celebrated='1']
+  :is(.cnc-ny-line, .cnc-ny-digit--new, .cnc-ny-title, .cnc-ny-subtitle) {
+  animation: cnc-ny-fade-in 280ms ease-out backwards;
+}
+
+@keyframes cnc-ny-fade-in {
   from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
+    opacity: 0.004;
   }
 }
 
-@keyframes cnc-ny-pill-enter {
+@keyframes cnc-ny-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes cnc-ny-settle {
   from {
-    opacity: 0;
-    transform: translate3d(0, -12px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
+    opacity: 0.004;
+    transform: translate3d(0, 14px, 0);
   }
 }
 
-@keyframes cnc-ny-card-enter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 26px, 0) scale(0.92);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes cnc-ny-blade-slash {
+@keyframes cnc-ny-orbit {
   0% {
     opacity: 0;
-    transform: translate3d(-110%, 0, 0) skewX(-18deg) scaleY(0.75);
-  }
-  20% {
-    opacity: 1;
-    transform: translate3d(18%, 0, 0) skewX(-18deg) scaleY(1.06);
-  }
-  65% {
-    opacity: 0.95;
-    transform: translate3d(180%, 0, 0) skewX(-18deg) scaleY(1.02);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(310%, 0, 0) skewX(-18deg) scaleY(0.8);
-  }
-}
-
-@keyframes cnc-ny-old-fling {
-  0% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotateZ(0deg) rotateX(0deg) scale(1);
-  }
-  22% {
-    opacity: 1;
-    transform: translate3d(10%, -8%, 12px) rotateZ(6deg) rotateX(-12deg)
-      scale(1.04);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(44%, 124%, -40px) rotateZ(24deg) rotateX(-44deg)
-      scale(0.72);
-  }
-}
-
-@keyframes cnc-ny-old-trail-fade {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 0, 0) rotateZ(0deg) scale(1);
-  }
-  28% {
-    opacity: 0.56;
-    transform: translate3d(16%, 22%, 0) rotateZ(10deg) scale(0.95);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(52%, 110%, 0) rotateZ(24deg) scale(0.74);
-  }
-}
-
-@keyframes cnc-ny-reel-appear {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes cnc-ny-reel-tilt {
-  0% {
-    transform: rotateX(24deg) scale(0.94);
-  }
-  35% {
-    transform: rotateX(-14deg) scale(1.02);
-  }
-  75% {
-    transform: rotateX(7deg) scale(1.01);
-  }
-  100% {
-    transform: rotateX(0deg) scale(1);
-  }
-}
-
-@keyframes cnc-ny-reel-spin {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  100% {
-    transform: translate3d(0, var(--ny-reel-end, 0%), 0);
-  }
-}
-
-@keyframes cnc-ny-shockwave-expand {
-  0% {
-    opacity: 0;
-    transform: translate3d(-50%, -50%, 0) scale(0.28);
+    transform: rotate(-330deg);
   }
   18% {
-    opacity: 0.92;
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
   }
   100% {
     opacity: 0;
-    transform: translate3d(-50%, -50%, 0) scale(2.45);
+    transform: rotate(60deg);
   }
 }
 
-@keyframes cnc-ny-sheen-sweep {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 0, 0) skewX(-22deg);
-  }
-  22% {
-    opacity: 0.95;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(460%, 0, 0) skewX(-22deg);
+@keyframes cnc-ny-wheel-out {
+  to {
+    transform: translate3d(0, -100%, 0);
   }
 }
 
-@keyframes cnc-ny-particle-burst {
+@keyframes cnc-ny-wheel-in {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
+@keyframes cnc-ny-breathe {
+  from {
+    transform: rotate(-9deg);
+  }
+  to {
+    transform: rotate(7deg);
+  }
+}
+
+@keyframes cnc-ny-flash {
   0% {
     opacity: 0;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.35);
+    transform: scale(0.4);
   }
   14% {
     opacity: 1;
+    transform: scale(1.9);
   }
-  72% {
-    opacity: 0.92;
-    transform: translate3d(var(--ny-p-tx, 0px), var(--ny-p-ty, 0px), 0)
-      rotate(var(--ny-p-rot, 0deg)) scale(var(--ny-p-scale, 1));
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes cnc-ny-streak {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.1);
+  }
+  16% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes cnc-ny-drift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+  30% {
+    opacity: 0.9;
   }
   100% {
     opacity: 0;
-    transform: translate3d(
-        var(--ny-p-tx, 0px),
-        calc(var(--ny-p-ty, 0px) + 56px),
-        0
-      )
-      rotate(calc(var(--ny-p-rot, 0deg) + 85deg))
-      scale(calc(var(--ny-p-scale, 1) * 0.7));
+    transform: translate3d(var(--ny-drift-x), var(--ny-drift-y), 0);
   }
 }
 
-/* Accessibility: prefers-reduced-motion */
-@media (prefers-reduced-motion: reduce) {
+/* Short landscape phones */
+@media (orientation: landscape) and (max-height: 500px) {
   .cnc-ny-overlay {
-    --ny-exit-duration: 350ms;
-    animation: none;
-    transition: opacity var(--ny-exit-duration) ease;
+    --ny-size: min(24vw, 36vh);
   }
 
-  .cnc-ny-overlay[data-ny-stage='exit'] {
-    transform: none;
+  .cnc-ny-stage {
+    padding-bottom: 0;
   }
 
-  .cnc-ny-digit-card,
-  .cnc-ny-pill--farewell {
-    animation: none;
+  .cnc-ny-title {
+    font-size: 1.375rem;
   }
 
-  .cnc-ny-sweep-blade,
-  .cnc-ny-sheen-layer,
-  .cnc-ny-shockwave,
-  .cnc-ny-confetti-layer,
-  .cnc-ny-old-trail,
-  .cnc-ny-reel-viewport {
+  .cnc-ny-subtitle {
+    margin-top: 0;
+  }
+}
+
+/* Safety net if the preference flips on while the overlay is open */
+@media (prefers-reduced-motion: reduce) {
+  .cnc-ny-mote,
+  .cnc-ny-orbit {
     display: none;
   }
-
-  .cnc-ny-greeting-block {
-    transform: none;
-    transition: opacity 380ms ease;
-  }
-}
-
-.cnc-ny-overlay[data-ny-reduced-motion='1'] {
-  --ny-exit-duration: 350ms;
-  animation: none;
-  transition: opacity var(--ny-exit-duration) ease;
-}
-
-.cnc-ny-overlay[data-ny-reduced-motion='1'][data-ny-stage='exit'] {
-  transform: none;
-}
-
-.cnc-ny-overlay[data-ny-reduced-motion='1'] .cnc-ny-digit-card,
-.cnc-ny-overlay[data-ny-reduced-motion='1'] .cnc-ny-pill--farewell {
-  animation: none;
-}
-
-.cnc-ny-overlay[data-ny-reduced-motion='1'] .cnc-ny-sweep-blade,
-.cnc-ny-overlay[data-ny-reduced-motion='1'] .cnc-ny-sheen-layer,
-.cnc-ny-overlay[data-ny-reduced-motion='1'] .cnc-ny-shockwave,
-.cnc-ny-overlay[data-ny-reduced-motion='1'] .cnc-ny-confetti-layer,
-.cnc-ny-overlay[data-ny-reduced-motion='1'] .cnc-ny-old-trail,
-.cnc-ny-overlay[data-ny-reduced-motion='1'] .cnc-ny-reel-viewport {
-  display: none;
-}
-
-.cnc-ny-overlay[data-ny-reduced-motion='1'] .cnc-ny-greeting-block {
-  transform: none;
-  transition: opacity 380ms ease;
 }
