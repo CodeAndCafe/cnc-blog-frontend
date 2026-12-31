@@ -545,6 +545,23 @@ describe('ChatMessageItem memoization, O(1) member lookup, and Messenger windowi
 });
 
 describe('Lazy Dock/Call/Emoji/Lightbox boundaries & runtime perf invariants', () => {
+  it('generates core CSS for every component MainLayout renders without lazy loading', () => {
+    // routes-extra.css is not loaded on `/`, so a component missing here renders unstyled there.
+    const coreConfig = readRepoFile('tailwind.core.config.ts');
+    const eagerFiles = Array.from(
+      readRepoFile('src/layouts/MainLayout.tsx').matchAll(
+        /^import .* from '@\/((?:components|templates)\/[^']+)';$/gm,
+      ),
+      (match) => `./src/${match[1]}.tsx`,
+    );
+    assert.ok(
+      eagerFiles.includes('./src/components/chat/dock/DockCollapsedFab.tsx'),
+    );
+    for (const file of eagerFiles) {
+      assert.ok(coreConfig.includes(`'${file}'`), `${file} missing in core CSS`);
+    }
+  });
+
   it('enforces lazy Dock, Call, Emoji Picker, and Media Lightbox boundaries and zero double-render bridges', () => {
     const mainLayoutSrc = readRepoFile('src/layouts/MainLayout.tsx');
     assert.match(mainLayoutSrc, /DockCollapsedFab/);

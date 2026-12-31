@@ -20,6 +20,7 @@ const config = {
     './src/components/ui/button.tsx',
     './src/components/ui/pagination*.{ts,tsx}',
     './src/components/ui/skeleton.tsx',
+    './src/components/chat/dock/DockCollapsedFab.tsx',
     './src/components/chat/PostShareActions.tsx',
     './src/components/chat/ChatAvatar.tsx',
     './src/components/share/**/*.{ts,tsx}',
