@@ -33,6 +33,7 @@ import {
   useChatPresenceState,
 } from './chat/useChatPresence';
 import { useChatSessionSync } from './chat/useChatSessionSync';
+import { useChatSnapshot } from './chat/useChatSnapshot';
 import { useChatStream } from './chat/useChatStream';
 
 import type {
@@ -417,6 +418,25 @@ export default function ChatRuntime({ store }: ChatRuntimeProps) {
     refreshConversations,
   });
 
+  const isMessengerNow =
+    pathname === '/messenger' || Boolean(pathname?.startsWith('/messenger/'));
+
+  useChatSnapshot({
+    store,
+    token,
+    currentUserId,
+    chatVisible: isMessengerNow || dockOpen,
+    tokenRef,
+    sessionEpochRef,
+    conversationsRef,
+    messagesByConversationRef,
+    loadedConversationsRef,
+    activeConversationIdRef,
+    updateConversations,
+    setMessagesByConversation,
+    loadMessages,
+  });
+
   useChatStream({
     token,
     tokenRef,
@@ -444,9 +464,6 @@ export default function ChatRuntime({ store }: ChatRuntimeProps) {
     claimOptimisticTextForIncoming,
     getPresenceSessionId,
   });
-
-  const isMessengerNow =
-    pathname === '/messenger' || Boolean(pathname?.startsWith('/messenger/'));
 
   useChatPresenceHeartbeat({
     mounted,

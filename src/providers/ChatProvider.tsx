@@ -24,6 +24,7 @@ import {
   type IChatMessagesStateSlice,
   createChatExternalStore,
 } from '@/providers/chat/chatExternalStore';
+import { clearChatSnapshots } from '@/providers/chat/chatSnapshotStorage';
 import type {
   ChatDockView,
   IChatActionsContextValue,
@@ -89,6 +90,13 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const isMessengerRoute =
     pathname === '/messenger' || Boolean(pathname?.startsWith('/messenger/'));
   const shouldActivate = viewer.mounted && (hasToken || isMessengerRoute);
+
+  // Saved chats must not outlive the session, however it ended (logout, expiry, other tab)
+  useEffect(() => {
+    if (viewer.mounted && !hasToken) {
+      clearChatSnapshots();
+    }
+  }, [viewer.mounted, hasToken]);
 
   const [idleReady, setIdleReady] = useState(false);
   const [eagerRequested, setEagerRequested] = useState(false);

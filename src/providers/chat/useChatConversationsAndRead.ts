@@ -8,6 +8,7 @@ import {
 } from '@/requests/chat';
 import { isApiError } from '@/utils/error';
 
+import { dropDisconnectedHistory } from './chatSnapshot';
 import { classifyLoadMessagesError, replaceOptimisticMessage } from './helpers';
 import {
   mergeMessagesDeduped,
@@ -258,6 +259,8 @@ export function useChatConversationsAndRead({
           if (sessionEpochRef.current !== epoch) {
             return { conversation: null, status: 'error' };
           }
+          const isFirstLoad =
+            !loadedConversationsRef.current.has(conversationId);
           loadedConversationsRef.current.add(conversationId);
 
           if (res?.conversation) {
@@ -278,15 +281,17 @@ export function useChatConversationsAndRead({
                 : null;
           setMessagePaginationByConversation((prev) => {
             const existing = prev[conversationId];
+            const keepCursor =
+              existing && existing.nextBeforeId && !opts?.force && !isFirstLoad;
             return {
               ...prev,
               [conversationId]: {
                 hasMore:
-                  existing && existing.nextBeforeId && !opts?.force
+                  keepCursor
                     ? existing.hasMore
                     : hasMore,
                 nextBeforeId:
-                  existing && existing.nextBeforeId && !opts?.force
+                  keepCursor
                     ? existing.nextBeforeId
                     : nextBeforeId,
                 hasNewer: Boolean(res?.hasNewer),
@@ -312,7 +317,11 @@ export function useChatConversationsAndRead({
             }
           }
           setMessagesByConversation((prev) => {
-            let nextList = prev[conversationId] || [];
+            let nextList = dropDisconnectedHistory(
+              prev[conversationId] || [],
+              incomingMessages,
+              isFirstLoad && hasMore,
+            );
             for (const pair of matchedPairs) {
               nextList = replaceOptimisticMessage(
                 nextList,
