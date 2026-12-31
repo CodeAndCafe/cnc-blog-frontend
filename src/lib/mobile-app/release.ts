@@ -34,16 +34,16 @@ export const ANDROID_RELEASE_LATEST_APK_URL = `${ANDROID_RELEASE_BASE_URL}/codea
 export const FALLBACK_MOBILE_RELEASE: IMobileAppRelease = {
   appName: 'Code & Cafe',
   packageId: 'com.codeandcafe.blog',
-  versionName: '1.2.17',
-  versionCode: 23,
+  versionName: '1.2.18',
+  versionCode: 24,
   releaseDate: '2026-12-31',
-  publishedAt: '2026-12-31T03:47:44Z',
-  fileName: 'codeandcafe-v1.2.17-release.apk',
-  downloadUrl: `${ANDROID_RELEASE_BASE_URL}/codeandcafe-v1.2.17-release.apk`,
+  publishedAt: '2026-12-31T09:54:41Z',
+  fileName: 'codeandcafe-v1.2.18-release.apk',
+  downloadUrl: `${ANDROID_RELEASE_BASE_URL}/codeandcafe-v1.2.18-release.apk`,
   latestUrl: ANDROID_RELEASE_LATEST_APK_URL,
   manifestUrl: ANDROID_RELEASE_MANIFEST_URL,
-  sizeBytes: 1_762_102,
-  sha256: 'afb3c025efb377f2d2f686fb2a0fac0695891bb85582cd90ac62365d1682c6cb',
+  sizeBytes: 1_763_280,
+  sha256: 'f681ae73c829c674f91dc4c67ffb665fc32c40a5c2858c7b606c300b321c5310',
   signerSha256:
     '97ec485240d2156ff3c6ae3cbef002cc3cd5f86c9f00868ace04414db22dfa04',
   minSdk: 26,
@@ -52,16 +52,16 @@ export const FALLBACK_MOBILE_RELEASE: IMobileAppRelease = {
   signingSchemes: ['v1', 'v2', 'v3'],
   changelog: {
     vi: [
-      'Tối ưu độ mượt khi mở và đóng bàn phím Android: chỉ áp dụng kích thước WebView 1 lần duy nhất theo mục tiêu, bỏ reflow và gửi JS IPC liên tục trong từng khung hình onProgress.',
-      'Tạm dừng hiệu ứng tuyết rơi và bỏ cấp phát lại GPU canvas khi bàn phím đang mở, đồng thời tự ẩn thanh điều hướng dưới để không nhảy lên giữa màn hình.',
+      'Mở danh sách và nội dung cuộc trò chuyện tức thì từ bản lưu đệm trên máy (snapshot) thay vì chờ tải mạng mới hiển thị, sau đó tự động đồng bộ nền.',
+      'Tự động tải trước 4 cuộc trò chuyện gần nhất ngay khi mở Messenger, loại bỏ dữ liệu cũ nếu có khoảng trống tin nhắn và xóa sạch bản lưu đệm khi đăng xuất.',
     ],
     en: [
-      'Eliminated Android keyboard open/close lag by applying target WebView IME insets once per transition instead of resizing the WebView surface and streaming JS IPC on every onProgress frame.',
-      'Paused winter snowfall rendering without reallocating GPU canvas bitmaps while the keyboard is open, and hid the floating bottom tab bar during text input.',
+      'Open the Messenger conversation list and recent threads immediately from a saved device snapshot instead of waiting for network requests, then refresh in the background.',
+      'Prefetch the 4 most recent threads once the conversation list loads, discard stale cached history when a message gap is detected, and clear snapshots on logout.',
     ],
     ja: [
-      'Androidキーボード開閉時のカクつきを解消：onProgress毎フレームのWebViewリサイズとJS IPC連打を廃止し、遷移ごとに1回のみインセットを反映。',
-      'キーボード表示中は降雪アニメーションを一時停止してGPUキャンバス再確保を防ぎ、下部タブバーを自動で非表示化。',
+      'チャット一覧と直近スレッドを端末に保存されたスナップショットから即時表示し、バックグラウンドで最新データへ自動更新するよう高速化。',
+      '一覧読み込み後に直近4件のスレッドを先読みし、メッセージの欠落が起きないよう古いキャッシュを自動破棄、ログアウト時にはスナップショットを完全に削除。',
     ],
   },
 };
