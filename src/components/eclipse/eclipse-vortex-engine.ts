@@ -373,12 +373,11 @@ function createFlareRays(direction: EclipseVortexDirection): FlareRay[] {
   const rays: FlareRay[] = [];
   for (let i = 0; i < count; i += 1) {
     const baseAngle = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.16;
-    const rightBias = 0.72 + 0.48 * Math.max(0, Math.cos(baseAngle));
     rays.push({
       angle: baseAngle,
-      lengthScale: (0.72 + rand() * 1.05) * rightBias,
-      width: 1.15 + rand() * 1.75,
-      brightness: (0.62 + rand() * 0.38) * rightBias,
+      lengthScale: 0.78 + rand() * 0.88,
+      width: 1.15 + rand() * 1.65,
+      brightness: 0.68 + rand() * 0.32,
       phaseOffset: rand() * 0.14,
     });
   }
@@ -418,18 +417,30 @@ function drawToDarkOrbEffects(
   cx: number,
   cy: number,
   orbRadius: number,
+  vw: number,
+  vh: number,
   p: number,
   rays: ReadonlyArray<FlareRay>,
 ): void {
+  // Clip out the inner eclipsed lunar disc so bright corona/flare layers never
+  // wash out the pitch-black Moon inside the concentric corona ring.
+  ctx.save();
+  if (typeof ctx.rect === 'function' && typeof ctx.clip === 'function') {
+    ctx.beginPath();
+    ctx.rect(0, 0, vw, vh);
+    ctx.arc(cx, cy, orbRadius * 0.96, 0, Math.PI * 2, true);
+    ctx.clip('evenodd');
+  }
+
   // 1. Subtle cosmic dusk atmospheric halo around the eclipse orb
   const veilAlpha =
-    smoothstep(0.0, 0.1, p) * (1 - smoothstep(0.36, 0.78, p)) * 0.26;
+    smoothstep(0.0, 0.1, p) * (1 - smoothstep(0.36, 0.78, p)) * 0.24;
   if (veilAlpha > 0.004) {
     const veilR = orbRadius * (5.5 + easeOutCubic(p) * 24);
     const veil = ctx.createRadialGradient(
       cx,
       cy,
-      orbRadius * 0.9,
+      orbRadius * 0.96,
       cx,
       cy,
       veilR,
@@ -446,46 +457,42 @@ function drawToDarkOrbEffects(
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
 
-  // 2. Diamond-ring solar flare burst as totality locks (0.00 - 0.36)
-  const flareEnv = smoothstep(0.0, 0.06, p) * (1 - smoothstep(0.12, 0.38, p));
+  // 2. Concentric totality corona flare burst synced with Moon arrival (0.06 - 0.42)
+  const flareEnv = smoothstep(0.06, 0.14, p) * (1 - smoothstep(0.2, 0.44, p));
   if (flareEnv > 0.01) {
-    const flashX = cx + orbRadius * 0.85;
-    const flashY = cy - orbRadius * 0.04;
-    const flashR = orbRadius * (3.2 + easeOutCubic(p / 0.38) * 2.8);
+    const flareProgress = clamp((p - 0.05) / 0.39, 0, 1);
+    const flashR = orbRadius * (2.6 + easeOutCubic(flareProgress) * 2.4);
     const flash = ctx.createRadialGradient(
-      flashX,
-      flashY,
-      0,
-      flashX,
-      flashY,
+      cx,
+      cy,
+      orbRadius * 0.94,
+      cx,
+      cy,
       flashR,
     );
-    flash.addColorStop(0, `rgba(255,255,255,${(flareEnv * 0.98).toFixed(3)})`);
+    flash.addColorStop(0, `rgba(255,255,255,${(flareEnv * 0.95).toFixed(3)})`);
     flash.addColorStop(
-      0.24,
-      `rgba(254,240,138,${(flareEnv * 0.84).toFixed(3)})`,
+      0.28,
+      `rgba(254,240,138,${(flareEnv * 0.82).toFixed(3)})`,
     );
-    flash.addColorStop(
-      0.56,
-      `rgba(251,146,60,${(flareEnv * 0.42).toFixed(3)})`,
-    );
+    flash.addColorStop(0.6, `rgba(251,146,60,${(flareEnv * 0.38).toFixed(3)})`);
     flash.addColorStop(1, 'rgba(251,146,60,0)');
     ctx.fillStyle = flash;
     ctx.beginPath();
-    ctx.arc(flashX, flashY, flashR, 0, Math.PI * 2);
+    ctx.arc(cx, cy, flashR, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.lineCap = 'round';
     for (const ray of rays) {
       const rayEnv = clamp(flareEnv * ray.brightness, 0, 1);
       if (rayEnv <= 0.02) continue;
-      const innerR = orbRadius * 0.96;
+      const innerR = orbRadius * 1.0;
       const outerR =
-        orbRadius * (2.2 + ray.lengthScale * 3.4 * easeOutQuart(p / 0.38));
+        orbRadius * (2.0 + ray.lengthScale * 3.1 * easeOutQuart(flareProgress));
       const cos = Math.cos(ray.angle);
       const sin = Math.sin(ray.angle);
 
-      ctx.strokeStyle = `rgba(254,240,138,${(rayEnv * 0.84).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(254,240,138,${(rayEnv * 0.82).toFixed(3)})`;
       ctx.lineWidth = ray.width;
       ctx.beginPath();
       ctx.moveTo(cx + cos * innerR, cy + sin * innerR);
@@ -495,29 +502,29 @@ function drawToDarkOrbEffects(
   }
 
   // 3. Expanding corona glow pulse + razor-sharp silver-cream corona ring
-  const coronaEnv = smoothstep(0.04, 0.16, p) * (1 - smoothstep(0.72, 0.98, p));
+  const coronaEnv = smoothstep(0.05, 0.16, p) * (1 - smoothstep(0.72, 0.98, p));
   if (coronaEnv > 0.008) {
-    const outerCoronaR = orbRadius * (3.4 + easeOutCubic(p) * 2.2);
+    const outerCoronaR = orbRadius * (3.2 + easeOutCubic(p) * 2.1);
     const coronaGrad = ctx.createRadialGradient(
       cx,
       cy,
-      orbRadius * 0.92,
+      orbRadius * 0.94,
       cx,
       cy,
       outerCoronaR,
     );
     coronaGrad.addColorStop(0, 'rgba(255,250,235,0)');
     coronaGrad.addColorStop(
-      0.13,
-      `rgba(255,248,225,${(coronaEnv * 0.82).toFixed(3)})`,
+      0.12,
+      `rgba(255,248,225,${(coronaEnv * 0.85).toFixed(3)})`,
     );
     coronaGrad.addColorStop(
       0.3,
-      `rgba(244,114,182,${(coronaEnv * 0.28).toFixed(3)})`,
+      `rgba(244,114,182,${(coronaEnv * 0.26).toFixed(3)})`,
     );
     coronaGrad.addColorStop(
       0.58,
-      `rgba(167,139,250,${(coronaEnv * 0.18).toFixed(3)})`,
+      `rgba(167,139,250,${(coronaEnv * 0.16).toFixed(3)})`,
     );
     coronaGrad.addColorStop(1, 'rgba(96,165,250,0)');
 
@@ -548,6 +555,7 @@ function drawToDarkOrbEffects(
   }
 
   ctx.restore();
+  ctx.restore();
 }
 
 function drawToLightOrbEffects(
@@ -558,33 +566,32 @@ function drawToLightOrbEffects(
   p: number,
   rays: ReadonlyArray<FlareRay>,
 ): void {
-  // 1. Fiery amber-orange sunrise crescent bloom on early uncover (0.02 - 0.54)
+  // 1. Concentric fiery amber-orange sunrise bloom centered strictly on the Sun orb (0.02 - 0.54)
   const crescentEnv =
     smoothstep(0.02, 0.14, p) * (1 - smoothstep(0.36, 0.62, p));
   if (crescentEnv > 0.01) {
-    const glowX = cx + orbRadius * 0.48;
-    const glowR = orbRadius * (3.0 + easeOutCubic(p) * 2.6);
+    const glowR = orbRadius * (2.6 + easeOutCubic(p) * 2.2);
     const glow = ctx.createRadialGradient(
-      glowX,
+      cx,
       cy,
       orbRadius * 0.2,
-      glowX,
+      cx,
       cy,
       glowR,
     );
-    glow.addColorStop(0, `rgba(253,224,71,${(crescentEnv * 0.72).toFixed(3)})`);
+    glow.addColorStop(0, `rgba(253,224,71,${(crescentEnv * 0.66).toFixed(3)})`);
     glow.addColorStop(
-      0.38,
-      `rgba(251,146,60,${(crescentEnv * 0.54).toFixed(3)})`,
+      0.4,
+      `rgba(251,146,60,${(crescentEnv * 0.48).toFixed(3)})`,
     );
     glow.addColorStop(
-      0.72,
-      `rgba(244,63,94,${(crescentEnv * 0.26).toFixed(3)})`,
+      0.74,
+      `rgba(244,63,94,${(crescentEnv * 0.22).toFixed(3)})`,
     );
     glow.addColorStop(1, 'rgba(234,88,12,0)');
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(glowX, cy, glowR, 0, Math.PI * 2);
+    ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -707,6 +714,13 @@ export function triggerEclipseVortex(opts: EclipseVortexOptions): () => void {
   canvas.style.bottom = '0';
   canvas.style.width = '100%';
   canvas.style.height = '100%';
+  canvas.style.maxWidth = 'none';
+  canvas.style.maxHeight = 'none';
+  canvas.style.margin = '0';
+  canvas.style.padding = '0';
+  canvas.style.border = '0';
+  canvas.style.display = 'block';
+  canvas.style.boxSizing = 'border-box';
   canvas.style.pointerEvents = 'none';
   canvas.style.zIndex = '9999';
   canvas.style.contain = 'layout style paint';
@@ -725,6 +739,9 @@ export function triggerEclipseVortex(opts: EclipseVortexOptions): () => void {
   let vh = window.innerHeight || 800;
   let canvasLeft = 0;
   let canvasTop = 0;
+  let lastDpr = Math.min(window.devicePixelRatio || 1, VORTEX_MAX_DPR);
+  let scaleX = lastDpr;
+  let scaleY = lastDpr;
 
   const readCanvasRect = () =>
     typeof canvas.getBoundingClientRect === 'function'
@@ -742,24 +759,34 @@ export function triggerEclipseVortex(opts: EclipseVortexOptions): () => void {
     vw = Math.max(1, measuredW);
     vh = Math.max(1, measuredH);
     const dpr = Math.min(window.devicePixelRatio || 1, VORTEX_MAX_DPR);
+    lastDpr = dpr;
     const targetW = Math.max(1, Math.round(vw * dpr));
     const targetH = Math.max(1, Math.round(vh * dpr));
     if (canvas.width !== targetW || canvas.height !== targetH) {
       canvas.width = targetW;
       canvas.height = targetH;
     }
-    ctx.setTransform(targetW / vw, 0, 0, targetH / vh, 0, 0);
+    scaleX = targetW / vw;
+    scaleY = targetH / vh;
+    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
   };
 
   const syncOrigin = () => {
     const rect = readCanvasRect();
+    const nextDpr = Math.min(window.devicePixelRatio || 1, VORTEX_MAX_DPR);
     if (rect && rect.width > 0 && rect.height > 0) {
-      if (Math.abs(rect.width - vw) > 0.5 || Math.abs(rect.height - vh) > 0.5) {
+      if (
+        Math.abs(rect.width - vw) > 0.5 ||
+        Math.abs(rect.height - vh) > 0.5 ||
+        Math.abs(nextDpr - lastDpr) > 0.001
+      ) {
         syncCanvasSize();
       } else {
         canvasLeft = Number.isFinite(rect.left) ? rect.left : 0;
         canvasTop = Number.isFinite(rect.top) ? rect.top : 0;
       }
+    } else if (Math.abs(nextDpr - lastDpr) > 0.001) {
+      syncCanvasSize();
     }
 
     if (
@@ -859,6 +886,7 @@ export function triggerEclipseVortex(opts: EclipseVortexOptions): () => void {
     const p = clamp(elapsed / VORTEX_DURATION_MS, 0, 1);
 
     syncOrigin();
+    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
     ctx.clearRect(0, 0, vw, vh);
 
     if (direction === 'to-dark') {
@@ -867,6 +895,8 @@ export function triggerEclipseVortex(opts: EclipseVortexOptions): () => void {
         currentOriginX,
         currentOriginY,
         currentOrbRadius,
+        vw,
+        vh,
         p,
         flareRays,
       );

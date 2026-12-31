@@ -111,7 +111,7 @@ export const EclipseThemeToggle = React.memo(function EclipseThemeToggle({
   const rawId = useId();
   const svgPrefix = `cnc-ec-${sanitizeSvgId(rawId)}`;
   const buttonRef = useRef<HTMLButtonElement | null>(null);
-  const sunOrbRef = useRef<HTMLSpanElement | null>(null);
+  const orbAnchorRef = useRef<HTMLSpanElement | null>(null);
   const phaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [phase, setPhase] = useState<EclipseVortexDirection | undefined>(
     undefined,
@@ -159,7 +159,7 @@ export const EclipseThemeToggle = React.memo(function EclipseThemeToggle({
     const reducedMotion = prefersReducedMotion();
 
     if (!reducedMotion && typeof window !== 'undefined') {
-      const orbEl = sunOrbRef.current ?? buttonRef.current;
+      const orbEl = orbAnchorRef.current ?? buttonRef.current;
       const rect = orbEl?.getBoundingClientRect();
       const originX =
         rect && rect.width > 0
@@ -264,9 +264,15 @@ export const EclipseThemeToggle = React.memo(function EclipseThemeToggle({
         </span>
       </span>
 
+      <span
+        ref={orbAnchorRef}
+        className="cnc-eclipse-anchor"
+        aria-hidden="true"
+      />
+
       <span className="cnc-eclipse-corona" aria-hidden="true" />
 
-      <span ref={sunOrbRef} className="cnc-eclipse-sun" aria-hidden="true">
+      <span className="cnc-eclipse-sun" aria-hidden="true">
         <span className="cnc-eclipse-sun-crescent" />
       </span>
 

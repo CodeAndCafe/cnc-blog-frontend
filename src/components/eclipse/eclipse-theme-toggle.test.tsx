@@ -78,6 +78,8 @@ interface MockCanvasContext2D {
   save: () => void;
   restore: () => void;
   beginPath: () => void;
+  rect: (x: number, y: number, w: number, h: number) => void;
+  clip: (fillRule?: string) => void;
   moveTo: (x: number, y: number) => void;
   lineTo: (x: number, y: number) => void;
   quadraticCurveTo: (cpx: number, cpy: number, x: number, y: number) => void;
@@ -120,6 +122,12 @@ function createMockCanvasContext(): MockCanvasContext2D {
     },
     beginPath: () => {
       calls.push('beginPath');
+    },
+    rect: () => {
+      calls.push('rect');
+    },
+    clip: () => {
+      calls.push('clip');
     },
     moveTo: () => {},
     lineTo: () => {},
@@ -541,7 +549,7 @@ describe('eclipse-vortex-engine palette, particle budgets, and canvas lifecycle'
       assert.equal(canvas.width, 390 * 2);
       assert.equal(canvas.height, 840 * 2);
 
-      // Step into mid-eclipse and verify corona ring draws dead-center on anchor (320, 507)
+      // Verify all orb effects center strictly on anchor (320, 507) with zero off-center flash drift
       const ctx = env.createdContexts[0];
       env.stepRaf(1000);
       ctx.arcCenters.length = 0;
@@ -554,6 +562,10 @@ describe('eclipse-vortex-engine palette, particle budgets, and canvas lifecycle'
             Math.abs(a.r - 15 * 1.03) < 0.5,
         ),
         'Corona ring must center strictly on anchorEl (320, 507)',
+      );
+      assert.ok(
+        ctx.calls.includes('clip'),
+        'Eclipse orb effects must clip out inner dark lunar disc cleanly',
       );
 
       // Simulate scrolling the mobile drawer up by 40px mid-animation
