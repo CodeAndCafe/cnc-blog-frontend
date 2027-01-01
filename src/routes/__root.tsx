@@ -280,7 +280,9 @@ function RootShell({ children }: { children: React.ReactNode }) {
           suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: themeInitScript }}
         />
-        <link rel="stylesheet" href={appCssUrl} />
+        {/* React 19 hoists route stylesheets (they carry a precedence) above plain links.
+            app.css needs one too, so it loads first and defines the Tailwind layer order. */}
+        <link rel="stylesheet" href={appCssUrl} precedence="default" />
         <HeadContent />
         <script
           id="cnc-bootstrap-script"

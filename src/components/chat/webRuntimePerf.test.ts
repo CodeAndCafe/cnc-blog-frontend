@@ -562,6 +562,24 @@ describe('Lazy Dock/Call/Emoji/Lightbox boundaries & runtime perf invariants', (
     }
   });
 
+  it('keeps routes-extra.css a superset of the core utilities', () => {
+    // It loads after app.css: a base class repeated here without its responsive
+    // variant would override that variant on every shared component.
+    const extraCss = readRepoFile('src/styles/routes-extra.css');
+    const excluded = Array.from(
+      extraCss.matchAll(/^@source not (.+);$/gm),
+      (match) => match[1],
+    );
+    assert.match(extraCss, /^@source '\.\.';$/m);
+    assert.deepEqual(excluded, ["'../**/*.test.{ts,tsx}'"]);
+    const coreCssSources = readRepoFile('src/styles/tailwind.css').matchAll(
+      /^@source '(\.\/[^']+\.css)';$/gm,
+    );
+    for (const [, file] of coreCssSources) {
+      assert.ok(extraCss.includes(`@source '${file}';`), `${file} missing`);
+    }
+  });
+
   it('enforces lazy Dock, Call, Emoji Picker, and Media Lightbox boundaries and zero double-render bridges', () => {
     const mainLayoutSrc = readRepoFile('src/layouts/MainLayout.tsx');
     assert.match(mainLayoutSrc, /DockCollapsedFab/);

@@ -3,7 +3,6 @@ import viteReact from '@vitejs/plugin-react';
 import { nitro } from 'nitro/vite';
 import fs from 'node:fs';
 import path from 'node:path';
-import postcss from 'postcss';
 import { type Plugin, defineConfig } from 'vite';
 
 const VIRTUAL_I18N_CORE_VI = 'virtual:i18n-core-vi';
@@ -252,127 +251,6 @@ function cncPerfVirtualModulesPlugin(): Plugin {
   };
 }
 
-function cssRuleSignature(rule: postcss.Rule): string {
-  let ctx = '';
-  let parent = rule.parent;
-  while (parent && parent.type !== 'root') {
-    if (parent.type === 'atrule') {
-      ctx = `@${parent.name} ${parent.params}|${ctx}`;
-    }
-    parent = parent.parent;
-  }
-  const decls: string[] = [];
-  rule.each((node) => {
-    if (node.type === 'decl') {
-      decls.push(`${node.prop}:${node.value}${node.important ? '!' : ''}`);
-    }
-  });
-  return `${ctx}${rule.selector}=>${decls.join(';')}`;
-}
-
-function dedupeRoutesExtraCss(appCss: string, extraCss: string): string {
-  const appRoot = postcss.parse(appCss);
-  const extraRoot = postcss.parse(extraCss);
-
-  const appRules = new Set<string>();
-  appRoot.walkRules((rule) => {
-    appRules.add(cssRuleSignature(rule));
-  });
-
-  const appKeyframes = new Set<string>();
-  appRoot.walkAtRules('keyframes', (atRule) => {
-    appKeyframes.add(`${atRule.params}=>${atRule.toString()}`);
-  });
-
-  // Track CSS properties modified by unique (non-duplicate) top-level rules
-  // in routes-extra.css so we never remove a duplicate @media rule whose
-  // property would otherwise be shadowed by a later top-level rule.
-  const uniqueExtraTopProps = new Set<string>();
-  extraRoot.walkRules((rule) => {
-    if (rule.parent?.type === 'root' && !appRules.has(cssRuleSignature(rule))) {
-      rule.walkDecls((decl) => {
-        uniqueExtraTopProps.add(decl.prop);
-      });
-    }
-  });
-
-  extraRoot.walkAtRules('keyframes', (atRule) => {
-    if (appKeyframes.has(`${atRule.params}=>${atRule.toString()}`)) {
-      atRule.remove();
-    }
-  });
-
-  extraRoot.walkRules((rule) => {
-    const sig = cssRuleSignature(rule);
-    if (!appRules.has(sig)) {
-      return;
-    }
-
-    if (rule.parent?.type === 'atrule' && rule.parent.name === 'media') {
-      let hasPropConflict = false;
-      rule.walkDecls((decl) => {
-        if (uniqueExtraTopProps.has(decl.prop)) {
-          hasPropConflict = true;
-        }
-      });
-      if (hasPropConflict) {
-        return;
-      }
-    }
-
-    rule.remove();
-  });
-
-  // Remove any @media / @supports wrappers emptied by deduplication
-  extraRoot.walkAtRules((atRule) => {
-    if (
-      (atRule.name === 'media' || atRule.name === 'supports') &&
-      (!atRule.nodes || atRule.nodes.length === 0)
-    ) {
-      atRule.remove();
-    }
-  });
-
-  return extraRoot.toString();
-}
-
-function cncDedupeRoutesExtraCssPlugin(): Plugin {
-  return {
-    name: 'cnc-dedupe-routes-extra-css',
-    apply: 'build',
-    enforce: 'post',
-    writeBundle(outputOptions) {
-      if (this.environment?.name && this.environment.name !== 'client') {
-        return;
-      }
-      const outDir = outputOptions.dir;
-      if (!outDir || !fs.existsSync(outDir)) {
-        return;
-      }
-      const assetsDir = path.join(outDir, 'assets');
-      const scanDir = fs.existsSync(assetsDir) ? assetsDir : outDir;
-      const files = fs.readdirSync(scanDir);
-      const appFile = files.find((f) => /^app-[^/\\]+\.css$/.test(f));
-      const extraFiles = files.filter((f) =>
-        /^routes-extra-[^/\\]+\.css$/.test(f),
-      );
-      if (!appFile || extraFiles.length === 0) {
-        return;
-      }
-
-      const appCss = fs.readFileSync(path.join(scanDir, appFile), 'utf8');
-      for (const extraFile of extraFiles) {
-        const extraPath = path.join(scanDir, extraFile);
-        const extraCss = fs.readFileSync(extraPath, 'utf8');
-        const deduped = dedupeRoutesExtraCss(appCss, extraCss);
-        if (deduped.length < extraCss.length) {
-          fs.writeFileSync(extraPath, deduped, 'utf8');
-        }
-      }
-    },
-  };
-}
-
 function cncSsrClientOnlyStubPlugin(): Plugin {
   return {
     name: 'cnc-ssr-client-only-stub',
@@ -497,7 +375,6 @@ export default defineConfig({
   plugins: [
     cncSsrClientOnlyStubPlugin(),
     cncPerfVirtualModulesPlugin(),
-    cncDedupeRoutesExtraCssPlugin(),
     tanstackStart(),
     viteReact(),
     nitro({

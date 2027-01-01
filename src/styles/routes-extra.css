@@ -3,25 +3,13 @@
 @import 'tw-animate-css';
 @import './tailwind-theme.css';
 
+/*
+ * Keep this a superset of the utilities in tailwind.css: it loads after app.css,
+ * so a base class present here (`hidden`) without its variant (`lg:flex`) would
+ * override that variant on shared components such as the header.
+ */
 @source '..';
+@source './common/post-card.css';
+@source './pages/home.css';
+@source './pages/blog-detail.css';
 @source not '../**/*.test.{ts,tsx}';
-@source not '../routes/__root.tsx';
-@source not '../routes/index.tsx';
-@source not '../layouts';
-@source not '../templates/Header.tsx';
-@source not '../templates/HeaderMobileDrawer.tsx';
-@source not '../templates/Footer.tsx';
-@source not '../components/pages/HomeClient.tsx';
-@source not '../components/pages/BlogDetailClient.tsx';
-@source not '../components/pages/BlogDetailPending.tsx';
-@source not '../components/post-blog.tsx';
-@source not '../components/base/BaseTab.tsx';
-@source not '../components/brand';
-@source not '../components/ui/button.tsx';
-@source not '../components/ui/pagination.tsx';
-@source not '../components/ui/pagination-controls.tsx';
-@source not '../components/ui/skeleton.tsx';
-@source not '../components/chat/PostShareActions.tsx';
-@source not '../components/chat/ChatAvatar.tsx';
-@source not '../components/share';
-@source not '../components/WinterSnowfall.tsx';

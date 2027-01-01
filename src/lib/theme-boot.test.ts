@@ -335,6 +335,11 @@ test('__root.tsx preserves strict <head> element ordering to prevent FOUC and hy
   assert.ok(themeInitIdx > criticalBgIdx, 'cnc-theme-init must follow cnc-critical-bg');
   assert.ok(appCssIdx > themeInitIdx, 'appCssUrl link must follow cnc-theme-init');
   assert.ok(headContentIdx > appCssIdx, 'HeadContent must follow appCssUrl link');
+  assert.match(
+    head,
+    /<link rel="stylesheet" href=\{appCssUrl\} precedence="default" \/>/,
+    'app.css needs a precedence or React 19 loads route stylesheets before it',
+  );
   assert.ok(bootstrapIdx > headContentIdx, 'cnc-bootstrap-script must follow HeadContent');
   assert.ok(
     presetsInitIdx > bootstrapIdx,
