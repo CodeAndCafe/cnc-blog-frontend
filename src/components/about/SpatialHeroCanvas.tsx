@@ -21,10 +21,13 @@ import {
   type HeroNodeId,
   type HeroRenderMode,
   type IHeroEngine,
+  startHeroPrograms,
+  whenProgramsReady,
 } from '@/lib/about/webgl2-hero-engine';
 import { cn } from '@/lib/utils';
 
 import { HERO_UI_COPY } from './hero-ui-copy';
+import { createFrameBudget } from './scroll-activity';
 
 export type { HeroRenderMode };
 
@@ -161,18 +164,19 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
     ).matches;
     const initialRect = container.getBoundingClientRect();
     let isVisible =
-      initialRect.bottom > 0 &&
-      initialRect.top < (window.innerHeight || 900);
+      initialRect.bottom > 0 && initialRect.top < (window.innerHeight || 900);
     let disposed = false;
     let bootRafId = 0;
     let bootTimerId: number | null = null;
     let firstDrawRafId = 0;
+    let cancelProgramWait: (() => void) | null = null;
     let frameTimerId: number | null = null;
     let scrollResumeTimerId: number | null = null;
     let rafId = 0;
     let lastTs = performance.now();
     let lastAnchorSyncTs = 0;
     let lastTelemetryTs = 0;
+    const frameBudget = createFrameBudget();
     let currentWidth = 1;
     let currentHeight = 1;
     const isLowPowerHardware =
@@ -180,12 +184,8 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
       typeof navigator.hardwareConcurrency === 'number' &&
       navigator.hardwareConcurrency <= 4;
 
-    const mountEngine = (): IHeroEngine | null => {
+    const mountEngine = (created: IHeroEngine | null): IHeroEngine | null => {
       engineRef.current?.dispose();
-      const created =
-        canvasBackend === 'webgl2'
-          ? createWebGL2HeroEngine(canvas, currentDark)
-          : createCanvas2DHeroFallback(canvas, currentDark);
       if (created) {
         created.setMode(renderModeRef.current);
         created.setSelectedNode(selectedMemberRef.current);
@@ -401,6 +401,7 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
       }
 
       const dt = Math.min(0.06, Math.max(0.001, (now - lastTs) / 1000));
+      frameBudget.sample(now - lastTs);
       lastTs = now;
 
       eng.setScrollProgress(scrollProgressRef.current);
@@ -450,8 +451,22 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
     const bootEngine = () => {
       bootTimerId = null;
       if (disposed) return;
-      const engine = mountEngine();
-      if (!engine) {
+      if (canvasBackend === '2d') {
+        showEngine(createCanvas2DHeroFallback(canvas, currentDark));
+        return;
+      }
+      const programs = startHeroPrograms(canvas);
+      if (!programs) {
+        setCanvasBackend('2d');
+        return;
+      }
+      cancelProgramWait = whenProgramsReady(Object.values(programs), () =>
+        showEngine(createWebGL2HeroEngine(canvas, currentDark, programs)),
+      );
+    };
+
+    const showEngine = (created: IHeroEngine | null) => {
+      if (!mountEngine(created)) {
         if (canvasBackend === 'webgl2') {
           setCanvasBackend('2d');
         }
@@ -535,6 +550,7 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
     };
     const onScrollPause = () => {
       invalidateCanvasRect();
+      if (rafId && frameBudget.hasHeadroom()) return;
       stopLoop();
       if (scrollResumeTimerId !== null) {
         window.clearTimeout(scrollResumeTimerId);
@@ -565,6 +581,7 @@ const SpatialHeroCanvas = React.memo(function SpatialHeroCanvas({
         window.clearTimeout(bootTimerId);
         bootTimerId = null;
       }
+      cancelProgramWait?.();
       if (scrollResumeTimerId !== null) {
         window.clearTimeout(scrollResumeTimerId);
         scrollResumeTimerId = null;

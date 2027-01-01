@@ -37,8 +37,14 @@ import { useTranslation } from '@/lib/i18n/engine';
 import { cn } from '@/lib/utils';
 import { useAuthViewer } from '@/hooks/useAuthViewer';
 
-import { scheduleAfterAboutScrollIdle } from '@/components/about/scroll-activity';
 import { ScrollReveal3D } from '@/components/about/ScrollStage3D';
+import {
+  type DeferredSectionId,
+  loadArchitecture,
+  loadBriefBuilder,
+  loadTechLabs,
+  useSectionWarmup,
+} from '@/components/about/section-warmup';
 import SpatialHeroCanvas from '@/components/about/SpatialHeroCanvas';
 
 import {
@@ -46,13 +52,9 @@ import {
   buildAvatarImageProps,
 } from '@/utils/image-opt';
 
-const TechLabs = lazy(() => import('@/components/about/TechLabs'));
-const ArchitectureExploded3D = lazy(
-  () => import('@/components/about/ArchitectureExploded3D'),
-);
-const OutsourceBriefBuilder = lazy(
-  () => import('@/components/about/OutsourceBriefBuilder'),
-);
+const TechLabs = lazy(loadTechLabs);
+const ArchitectureExploded3D = lazy(loadArchitecture);
+const OutsourceBriefBuilder = lazy(loadBriefBuilder);
 
 interface AboutClientProps {
   initialLocale: AboutLocale;
@@ -144,66 +146,52 @@ const MemberAvatar = React.memo(function MemberAvatar({
   );
 });
 
-const DEFERRED_SCROLL_SETTLE_MS = 260;
-
+/**
+ * Holds the real height of a lower section until it is mounted, either by the
+ * idle warm-up or, if the reader gets close first, straight away.
+ */
 const DeferredSection = React.memo(function DeferredSection({
-  eager,
-  minHeight,
+  id,
+  mounted,
+  onNear,
   children,
 }: {
-  eager?: boolean;
-  minHeight: number;
+  id: DeferredSectionId;
+  mounted: boolean;
+  onNear: (id: DeferredSectionId) => void;
   children: React.ReactNode;
 }) {
   const anchorRef = useRef<HTMLDivElement | null>(null);
-  const [isNearViewport, setIsNearViewport] = useState(false);
-  const shouldRender = Boolean(eager || isNearViewport);
 
   useEffect(() => {
-    if (shouldRender) return;
+    if (mounted) return;
     const el = anchorRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') {
-      setIsNearViewport(true);
+      onNear(id);
       return;
     }
-
-    let cancelIdleWait: (() => void) | null = null;
-
     const observer = new IntersectionObserver(
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
-        cancelIdleWait = scheduleAfterAboutScrollIdle(() => {
-          cancelIdleWait = null;
-          startTransition(() => {
-            setIsNearViewport(true);
-          });
-        }, DEFERRED_SCROLL_SETTLE_MS);
+        onNear(id);
       },
-      { rootMargin: '220px 0px', threshold: 0.01 },
+      { rootMargin: '600px 0px' },
     );
     observer.observe(el);
-    return () => {
-      observer.disconnect();
-      cancelIdleWait?.();
-      cancelIdleWait = null;
-    };
-  }, [shouldRender]);
+    return () => observer.disconnect();
+  }, [id, mounted, onNear]);
 
-  const fallback = (
-    <div
-      aria-hidden="true"
-      className="bg-[var(--about-surface-elevated)]/60 w-full rounded-2xl border border-[var(--about-hairline)]"
-      style={{ minHeight }}
-    />
+  const placeholder = (
+    <div aria-hidden="true" className="about-deferred__placeholder" />
   );
 
   return (
-    <div ref={anchorRef} style={{ contain: 'layout style' }}>
-      {shouldRender ? (
-        <Suspense fallback={fallback}>{children}</Suspense>
+    <div ref={anchorRef} className={`about-deferred about-deferred--${id}`}>
+      {mounted ? (
+        <Suspense fallback={placeholder}>{children}</Suspense>
       ) : (
-        fallback
+        placeholder
       )}
     </div>
   );
@@ -361,7 +349,7 @@ const AboutTeamGrid = React.memo(function AboutTeamGrid({
             : member.skills.slice(0, 6);
 
         return (
-          <ScrollReveal3D key={member.key} depth="subtle" delayIndex={index}>
+          <ScrollReveal3D key={member.key} delayIndex={index}>
             <article
               className={cn(
                 'about-member-card',
@@ -513,11 +501,15 @@ export default function AboutClient({
   const [activeLab, setActiveLab] = useState<TeamMemberKey>('phuoc');
   const [selectedLayerId, setSelectedLayerId] =
     useState<StackLayerId>('clients');
-  const [eagerSections, setEagerSections] = useState<{
-    labs: boolean;
-    architecture: boolean;
-    team: boolean;
-  }>({ labs: false, architecture: false, team: false });
+  const [mountedSections, setMountedSections] = useState<
+    Record<DeferredSectionId, boolean>
+  >({ labs: false, architecture: false, team: false });
+  const mountSection = useCallback((id: DeferredSectionId) => {
+    startTransition(() => {
+      setMountedSections((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+    });
+  }, []);
+  useSectionWarmup(mountSection);
 
   const dockWrapRef = useRef<HTMLDivElement | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
@@ -610,23 +602,22 @@ export default function AboutClient({
     };
   }, []);
 
-  const scrollToSection = useCallback((id: SectionId) => {
-    if (id !== 'stage') {
-      startTransition(() => {
-        setEagerSections((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+  const scrollToSection = useCallback(
+    (id: SectionId) => {
+      if (id !== 'stage') mountSection(id);
+      const target = document.getElementById(id);
+      if (!target) return;
+      const reduced = window.matchMedia(
+        '(prefers-reduced-motion: reduce)',
+      ).matches;
+      target.scrollIntoView({
+        behavior: reduced ? 'auto' : 'smooth',
+        block: 'start',
       });
-    }
-    const target = document.getElementById(id);
-    if (!target) return;
-    const reduced = window.matchMedia(
-      '(prefers-reduced-motion: reduce)',
-    ).matches;
-    target.scrollIntoView({
-      behavior: reduced ? 'auto' : 'smooth',
-      block: 'start',
-    });
-    setActiveSectionRef.current?.(id);
-  }, []);
+      setActiveSectionRef.current?.(id);
+    },
+    [mountSection],
+  );
 
   const handleJumpToLabsSection = useCallback(() => {
     scrollToSection('labs');
@@ -762,7 +753,7 @@ export default function AboutClient({
       {/* Section 2: Equal 3-Member Interactive Tech Labs */}
       <section id="labs" className="about-section about-section--tinted">
         <div className="about-shell">
-          <ScrollReveal3D depth="subtle">
+          <ScrollReveal3D>
             <div className="about-section-head">
               <span className="about-kicker">
                 <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
@@ -773,7 +764,11 @@ export default function AboutClient({
             </div>
           </ScrollReveal3D>
 
-          <DeferredSection eager={eagerSections.labs} minHeight={520}>
+          <DeferredSection
+            id="labs"
+            mounted={mountedSections.labs}
+            onNear={mountSection}
+          >
             <TechLabs
               locale={locale}
               activeLab={activeLab}
@@ -789,7 +784,7 @@ export default function AboutClient({
       {/* Section 3: Code & Cafe 5-Layer Exploded 3D Architecture */}
       <section id="architecture" className="about-section">
         <div className="about-shell">
-          <ScrollReveal3D depth="subtle">
+          <ScrollReveal3D>
             <div className="about-section-head">
               <span className="about-kicker">
                 <Layers className="h-3.5 w-3.5" aria-hidden="true" />
@@ -802,7 +797,11 @@ export default function AboutClient({
             </div>
           </ScrollReveal3D>
 
-          <DeferredSection eager={eagerSections.architecture} minHeight={520}>
+          <DeferredSection
+            id="architecture"
+            mounted={mountedSections.architecture}
+            onNear={mountSection}
+          >
             <ArchitectureExploded3D
               locale={locale}
               layers={copy.architecture.layers}
@@ -821,7 +820,7 @@ export default function AboutClient({
         className="about-section about-section--tinted about-section--team"
       >
         <div className="about-shell">
-          <ScrollReveal3D depth="subtle">
+          <ScrollReveal3D>
             <div className="about-section-head">
               <span className="about-kicker">{copy.team.kicker}</span>
               <h2 className="about-section-title">{copy.team.title}</h2>
@@ -837,8 +836,12 @@ export default function AboutClient({
             onJumpToLab={handleJumpToLab}
           />
 
-          <ScrollReveal3D depth="subtle">
-            <DeferredSection eager={eagerSections.team} minHeight={360}>
+          <ScrollReveal3D>
+            <DeferredSection
+              id="team"
+              mounted={mountedSections.team}
+              onNear={mountSection}
+            >
               <OutsourceBriefBuilder
                 locale={locale}
                 members={copy.team.members}

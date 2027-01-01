@@ -1,4 +1,5 @@
-export { createWebGL2HeroEngine } from './webgl2/engine';
+export { createWebGL2HeroEngine, startHeroPrograms } from './webgl2/engine';
+export { whenProgramsReady } from './webgl2/gl-program';
 export type {
   EngineerOrbitSpec,
   HeroNodeAnchor,

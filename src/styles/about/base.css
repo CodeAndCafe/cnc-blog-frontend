@@ -49,7 +49,6 @@
   );
 
   /* Floating Liquid Glass HUD/Dock ONLY (Light - synced to active theme glass) */
-  --about-glass-bg: var(--surface-glass-popover, rgba(255, 255, 255, 0.92));
   --about-glass-opaque: var(--surface-card, #ffffff);
   --about-glass-border: var(--border-strong, rgba(60, 60, 67, 0.22));
   --about-glass-hover: var(
@@ -122,7 +121,6 @@
   );
 
   /* Floating Liquid Glass HUD/Dock ONLY (Dark - synced to active theme glass) */
-  --about-glass-bg: var(--surface-glass-popover, rgba(24, 25, 32, 0.94));
   --about-glass-opaque: var(--surface-card, #15161c);
   --about-glass-border: var(--border-strong, rgba(255, 255, 255, 0.2));
   --about-glass-hover: var(
@@ -208,19 +206,11 @@
   padding: 0.28rem 0.32rem;
   border-radius: 9999px;
   overflow: hidden;
-  background: var(--about-glass-bg);
-  -webkit-backdrop-filter: blur(12px) saturate(1.3);
-  backdrop-filter: blur(12px) saturate(1.3);
+  /* Near-opaque on purpose: a backdrop blur here froze the first scroll for
+   * about 50 ms and was redrawn on every scrolled frame. */
+  background: color-mix(in srgb, var(--surface-card) 96%, transparent);
   border: 1px solid var(--about-glass-border);
   box-shadow: var(--about-glass-shadow);
-}
-
-@media (max-width: 767px) {
-  .about-glass-dock {
-    background: color-mix(in srgb, var(--surface-card) 96%, transparent);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
 }
 
 .about-glass-dock__progress {
@@ -522,41 +512,69 @@
   height: 100%;
 }
 
-.about-reveal3d {
-  --reveal-p: 1;
-  opacity: 1;
-  transform: perspective(1200px)
-    translate3d(
-      0,
-      calc((1 - var(--reveal-p, 1)) * 22px),
-      calc((1 - var(--reveal-p, 1)) * -28px)
-    )
-    rotateX(calc((1 - var(--reveal-p, 1)) * 4.5deg))
-    scale(calc(0.98 + var(--reveal-p, 1) * 0.02));
-  transform-origin: center top;
-  will-change: transform, opacity;
+/* Driven by the compositor: see ScrollReveal3D */
+.about-reveal3d[data-reveal='pending'] {
+  transform: translate3d(0, 12px, 0);
 }
 
-.about-reveal3d[data-depth='subtle'] {
-  transform: perspective(1200px)
-    translate3d(0, calc((1 - var(--reveal-p, 1)) * 12px), 0);
-}
-
-.about-reveal3d[data-depth='deep'] {
-  transform: perspective(1200px)
-    translate3d(
-      0,
-      calc((1 - var(--reveal-p, 1)) * 32px),
-      calc((1 - var(--reveal-p, 1)) * -40px)
-    )
-    rotateX(calc((1 - var(--reveal-p, 1)) * 6deg))
-    scale(calc(0.975 + var(--reveal-p, 1) * 0.025));
-}
-
-.about-reveal3d[data-settled='true'] {
-  opacity: 1;
+.about-reveal3d[data-reveal='shown'] {
   transform: none;
-  will-change: auto;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)
+    var(--reveal-delay, 0ms);
+}
+
+/* Lower sections keep their measured height until they mount, so the page does
+ * not grow under the reader. Values follow each section's own breakpoints. */
+.about-deferred {
+  contain: layout style;
+}
+
+.about-deferred__placeholder {
+  width: 100%;
+  min-height: var(--deferred-height);
+  border: 1px solid var(--about-hairline);
+  border-radius: 1rem;
+  background: color-mix(
+    in srgb,
+    var(--about-surface-elevated) 60%,
+    transparent
+  );
+}
+
+.about-deferred--labs {
+  --deferred-height: 1776px;
+}
+
+.about-deferred--architecture {
+  --deferred-height: 1278px;
+}
+
+.about-deferred--team {
+  --deferred-height: 2300px;
+}
+
+@media (min-width: 768px) {
+  .about-deferred--labs {
+    --deferred-height: 1405px;
+  }
+  .about-deferred--architecture {
+    --deferred-height: 1220px;
+  }
+  .about-deferred--team {
+    --deferred-height: 1590px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .about-deferred--labs {
+    --deferred-height: 861px;
+  }
+  .about-deferred--architecture {
+    --deferred-height: 647px;
+  }
+  .about-deferred--team {
+    --deferred-height: 1053px;
+  }
 }
 
 .about-tilt3d {

@@ -17,6 +17,7 @@ import type {
   StackLayerId,
   TeamMemberKey,
 } from '@/lib/about/team-data';
+import { whenProgramsReady } from '@/lib/about/webgl2/gl-program';
 import { cn } from '@/lib/utils';
 
 import { ArchInspectorPanel } from './arch3d/ArchInspectorPanel';
@@ -26,8 +27,11 @@ import {
   type CameraPreset,
   LAYER_COLORS,
 } from './arch3d/constants';
+import { startArchProgram } from './arch3d/gl-resources';
 import { mountArch3DViewport } from './arch3d/viewport-controller';
-import { scheduleAfterAboutScrollIdle } from './scroll-activity';
+
+/** Start the 3D scene about one screen before it scrolls into view. */
+const SCENE_START_MARGIN = '900px 0px';
 
 export interface IArchitectureExploded3DProps {
   locale: AboutLocale;
@@ -113,14 +117,12 @@ const ArchitectureExploded3D = React.memo(function ArchitectureExploded3D({
     const canvas = canvasRef.current;
     if (!viewport || !canvas) return;
 
-    let disposed = false;
     let cleanup: (() => void) | null = null;
-    const cancelIdleWait = scheduleAfterAboutScrollIdle(() => {
-      if (disposed) return;
+    const mount = (program: ReturnType<typeof startArchProgram>) => {
       cleanup = mountArch3DViewport({
         viewport,
         canvas,
-        canvasBackend,
+        program,
         explodeRef,
         selectedIdRef,
         hoveredIdRef,
@@ -134,11 +136,36 @@ const ArchitectureExploded3D = React.memo(function ArchitectureExploded3D({
         onRendererLabelChange: setRendererLabel,
         onFallbackTo2D: () => setCanvasBackend('2d'),
       });
-    }, 260);
+    };
+    const start = () => {
+      if (canvasBackend === '2d') {
+        mount(null);
+        return;
+      }
+      const program = startArchProgram(canvas);
+      if (!program) {
+        setCanvasBackend('2d');
+        return;
+      }
+      cleanup = whenProgramsReady([program], () => mount(program));
+    };
+
+    if (typeof IntersectionObserver === 'undefined') {
+      start();
+      return () => cleanup?.();
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        start();
+      },
+      { rootMargin: SCENE_START_MARGIN },
+    );
+    observer.observe(viewport);
 
     return () => {
-      disposed = true;
-      cancelIdleWait();
+      observer.disconnect();
       cleanup?.();
     };
   }, [canvasBackend]);

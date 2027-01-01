@@ -1,70 +1,28 @@
-let lastScrollTs = 0;
-let listenersCount = 0;
+/** Slowest average frame that still counts as smooth (60 Hz plus jitter). */
+const SMOOTH_FRAME_MS = 20;
+const MIN_SAMPLES = 12;
+const MAX_SAMPLE_MS = 100;
 
-function onWindowScroll() {
-  lastScrollTs = performance.now();
-}
-
-function retainScrollTracker(): () => void {
-  if (typeof window === 'undefined') {
-    return () => undefined;
-  }
-  if (listenersCount === 0) {
-    window.addEventListener('scroll', onWindowScroll, { passive: true });
-  }
-  listenersCount += 1;
-  return () => {
-    listenersCount = Math.max(0, listenersCount - 1);
-    if (listenersCount === 0) {
-      window.removeEventListener('scroll', onWindowScroll);
-    }
-  };
+export interface FrameBudget {
+  sample: (frameMs: number) => void;
+  hasHeadroom: () => boolean;
 }
 
 /**
- * Schedule `callback` once window scrolling has been idle for at least
- * `quietMs` milliseconds. Returns a cancel function.
+ * Tracks how fast a canvas loop really runs. Devices that hold about 60 fps keep
+ * animating while the page scrolls, so the scene does not freeze and then jump.
+ * Slower ones pause, which leaves the GPU to scrolling.
  */
-export function scheduleAfterAboutScrollIdle(
-  callback: () => void,
-  quietMs = 260,
-): () => void {
-  if (typeof window === 'undefined') {
-    callback();
-    return () => undefined;
-  }
-
-  let cancelled = false;
-  let timerId: number | null = null;
-  const releaseTracker = retainScrollTracker();
-
-  const checkAndRun = () => {
-    timerId = null;
-    if (cancelled) return;
-    const elapsed = performance.now() - lastScrollTs;
-    if (lastScrollTs > 0 && elapsed < quietMs) {
-      const waitMs = Math.max(32, Math.ceil(quietMs - elapsed));
-      timerId = window.setTimeout(checkAndRun, waitMs);
-      return;
-    }
-    releaseTracker();
-    callback();
-  };
-
-  const initialElapsed =
-    lastScrollTs > 0 ? performance.now() - lastScrollTs : quietMs;
-  const initialDelay =
-    initialElapsed < quietMs
-      ? Math.max(32, Math.ceil(quietMs - initialElapsed))
-      : quietMs;
-  timerId = window.setTimeout(checkAndRun, initialDelay);
-
-  return () => {
-    cancelled = true;
-    if (timerId !== null) {
-      window.clearTimeout(timerId);
-      timerId = null;
-    }
-    releaseTracker();
+export function createFrameBudget(): FrameBudget {
+  let averageMs = 0;
+  let samples = 0;
+  return {
+    sample(frameMs) {
+      const value = Math.min(MAX_SAMPLE_MS, Math.max(0, frameMs));
+      averageMs =
+        samples === 0 ? value : averageMs + (value - averageMs) * 0.15;
+      samples += 1;
+    },
+    hasHeadroom: () => samples >= MIN_SAMPLES && averageMs <= SMOOTH_FRAME_MS,
   };
 }

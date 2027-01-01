@@ -4,6 +4,11 @@ import {
   buildOctahedronGeometry,
   type IGeometryBuffers,
 } from '@/lib/about/math3d';
+import {
+  finishProgram,
+  type PendingProgram,
+  startProgram,
+} from '@/lib/about/webgl2/gl-program';
 
 import { PLATE_D, PLATE_H, PLATE_W } from './constants';
 
@@ -85,22 +90,6 @@ void main() {
 }
 `;
 
-function compileArchShader(
-  gl: WebGL2RenderingContext,
-  type: number,
-  src: string,
-): WebGLShader | null {
-  const s = gl.createShader(type);
-  if (!s) return null;
-  gl.shaderSource(s, src);
-  gl.compileShader(s);
-  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-    gl.deleteShader(s);
-    return null;
-  }
-  return s;
-}
-
 export interface ArchMeshGpu {
   vao: WebGLVertexArrayObject;
   pos: WebGLBuffer;
@@ -170,42 +159,23 @@ function freeArchMesh(gl: WebGL2RenderingContext, m: ArchMeshGpu | null): void {
   gl.deleteBuffer(m.idx);
 }
 
-export function createArchGlState(
+/** Create the context and start linking; build the state once it is ready. */
+export function startArchProgram(
   canvas: HTMLCanvasElement,
-): ArchGlState | null {
-  const candidate = canvas.getContext('webgl2', {
+): PendingProgram | null {
+  const gl = canvas.getContext('webgl2', {
     antialias: true,
     alpha: true,
     depth: true,
     powerPreference: 'high-performance',
   });
-  if (!candidate) return null;
+  return gl ? startProgram(gl, ARCH_VS, ARCH_FS) : null;
+}
 
-  const vs = compileArchShader(candidate, candidate.VERTEX_SHADER, ARCH_VS);
-  const fs = compileArchShader(candidate, candidate.FRAGMENT_SHADER, ARCH_FS);
-  if (!vs || !fs) {
-    if (vs) candidate.deleteShader(vs);
-    if (fs) candidate.deleteShader(fs);
-    return null;
-  }
-
-  const prog = candidate.createProgram();
-  if (!prog) {
-    candidate.deleteShader(vs);
-    candidate.deleteShader(fs);
-    return null;
-  }
-
-  candidate.attachShader(prog, vs);
-  candidate.attachShader(prog, fs);
-  candidate.linkProgram(prog);
-  candidate.deleteShader(vs);
-  candidate.deleteShader(fs);
-
-  if (!candidate.getProgramParameter(prog, candidate.LINK_STATUS)) {
-    candidate.deleteProgram(prog);
-    return null;
-  }
+export function createArchGlState(pending: PendingProgram): ArchGlState | null {
+  const candidate = pending.gl;
+  const prog = finishProgram(pending);
+  if (!prog) return null;
 
   const plateGpu = uploadArchMesh(
     candidate,

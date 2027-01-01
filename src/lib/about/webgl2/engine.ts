@@ -16,6 +16,7 @@ import {
   type Vec3,
 } from '@/lib/about/math3d';
 
+import { finishProgram, type PendingProgram, startProgram } from './gl-program';
 import {
   computeEngineerPositions,
   createPacketSeeds,
@@ -37,7 +38,6 @@ import {
   FLOOR_VERTEX_SHADER,
   INSTANCED_PACKET_FRAGMENT_SHADER,
   INSTANCED_PACKET_VERTEX_SHADER,
-  linkProgram,
   MESH_FRAGMENT_SHADER,
   MESH_VERTEX_SHADER,
   type MeshGpuHandle,
@@ -49,16 +49,26 @@ const DEFAULT_AZIMUTH = 0.42;
 const DEFAULT_ELEVATION = 0.34;
 const DEFAULT_DISTANCE = 6.45;
 
-export function createWebGL2HeroEngine(
-  canvas: HTMLCanvasElement,
-  initialDark: boolean,
-): IHeroEngine | null {
-  const isLowPower =
+export interface HeroPrograms {
+  mesh: PendingProgram;
+  packet: PendingProgram;
+  floor: PendingProgram;
+}
+
+function isLowPowerDevice(): boolean {
+  return (
     (typeof navigator !== 'undefined' &&
       typeof navigator.hardwareConcurrency === 'number' &&
       navigator.hardwareConcurrency <= 4) ||
-    (typeof window !== 'undefined' && window.innerWidth < 768);
+    (typeof window !== 'undefined' && window.innerWidth < 768)
+  );
+}
 
+/** Create the context and start linking; build the engine once they are ready. */
+export function startHeroPrograms(
+  canvas: HTMLCanvasElement,
+): HeroPrograms | null {
+  const isLowPower = isLowPowerDevice();
   const gl = canvas.getContext('webgl2', {
     antialias: !isLowPower,
     alpha: true,
@@ -68,13 +78,26 @@ export function createWebGL2HeroEngine(
   });
   if (!gl) return null;
 
-  const meshProg = linkProgram(gl, MESH_VERTEX_SHADER, MESH_FRAGMENT_SHADER);
-  const packetProg = linkProgram(
+  const mesh = startProgram(gl, MESH_VERTEX_SHADER, MESH_FRAGMENT_SHADER);
+  const packet = startProgram(
     gl,
     INSTANCED_PACKET_VERTEX_SHADER,
     INSTANCED_PACKET_FRAGMENT_SHADER,
   );
-  const floorProg = linkProgram(gl, FLOOR_VERTEX_SHADER, FLOOR_FRAGMENT_SHADER);
+  const floor = startProgram(gl, FLOOR_VERTEX_SHADER, FLOOR_FRAGMENT_SHADER);
+  return mesh && packet && floor ? { mesh, packet, floor } : null;
+}
+
+export function createWebGL2HeroEngine(
+  canvas: HTMLCanvasElement,
+  initialDark: boolean,
+  programs: HeroPrograms,
+): IHeroEngine | null {
+  const isLowPower = isLowPowerDevice();
+  const { gl } = programs.mesh;
+  const meshProg = finishProgram(programs.mesh);
+  const packetProg = finishProgram(programs.packet);
+  const floorProg = finishProgram(programs.floor);
 
   if (!meshProg || !packetProg || !floorProg) {
     if (meshProg) gl.deleteProgram(meshProg);

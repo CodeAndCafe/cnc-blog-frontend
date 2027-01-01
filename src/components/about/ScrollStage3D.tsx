@@ -4,183 +4,65 @@ import React, { useEffect, useRef } from 'react';
 
 import { cn } from '@/lib/utils';
 
-type TrackedEntry = {
-  sentinel: HTMLElement;
-  target: HTMLElement;
-  delayIndex: number;
-  settled: boolean;
-};
-
-// Active (unsettled) scroll reveal entries. Once an element settles, it is
-// removed immediately so scroll events never trigger layout reads on settled DOM.
-const activeEntries = new Set<TrackedEntry>();
-let scrollRaf = 0;
-let listenersBound = false;
-let reducedMotion = false;
-let motionMq: MediaQueryList | null = null;
-
-function clamp01(val: number): number {
-  if (val <= 0) return 0;
-  if (val >= 1) return 1;
-  return val;
-}
-
-function easeOutCubic(t: number): number {
-  const inv = 1 - t;
-  return 1 - inv * inv * inv;
-}
-
-function detachListenersIfIdle() {
-  if (activeEntries.size > 0 || !listenersBound) return;
-  listenersBound = false;
-  motionMq?.removeEventListener?.('change', handleMotionPreferenceChange);
-  motionMq = null;
-  window.removeEventListener('scroll', scheduleRevealUpdate);
-  window.removeEventListener('resize', scheduleRevealUpdate);
-  if (scrollRaf) {
-    window.cancelAnimationFrame(scrollRaf);
-    scrollRaf = 0;
-  }
-}
-
-function settleEntry(entry: TrackedEntry) {
-  entry.settled = true;
-  entry.target.style.setProperty('--reveal-p', '1');
-  entry.target.style.willChange = 'auto';
-  entry.target.setAttribute('data-settled', 'true');
-  activeEntries.delete(entry);
-}
-
-function updateTrackedReveals() {
-  scrollRaf = 0;
-  if (activeEntries.size === 0) {
-    detachListenersIfIdle();
-    return;
-  }
-
-  const vh = window.innerHeight || 800;
-  // Batch reads before writes to avoid layout thrashing
-  const snapshot: Array<{ entry: TrackedEntry; top: number }> = [];
-
-  activeEntries.forEach((entry) => {
-    if (entry.settled) {
-      activeEntries.delete(entry);
-      return;
-    }
-    if (reducedMotion) {
-      settleEntry(entry);
-      return;
-    }
-    snapshot.push({
-      entry,
-      top: entry.sentinel.getBoundingClientRect().top,
-    });
-  });
-
-  for (let i = 0; i < snapshot.length; i += 1) {
-    const { entry, top } = snapshot[i];
-    const staggerShift = Math.min(entry.delayIndex, 3) * 28;
-    const startY = vh * 0.99 - staggerShift;
-    const endY = vh * 0.72 - staggerShift * 0.5;
-    const raw = (startY - top) / Math.max(1, startY - endY);
-    const eased = easeOutCubic(clamp01(raw));
-
-    if (top <= endY || eased >= 0.995) {
-      settleEntry(entry);
-    } else {
-      entry.target.style.willChange = 'transform, opacity';
-      entry.target.style.setProperty('--reveal-p', eased.toFixed(4));
-    }
-  }
-
-  detachListenersIfIdle();
-}
-
-function scheduleRevealUpdate() {
-  if (!scrollRaf && activeEntries.size > 0) {
-    scrollRaf = window.requestAnimationFrame(updateTrackedReveals);
-  }
-}
-
-function handleMotionPreferenceChange(event: MediaQueryListEvent) {
-  reducedMotion = event.matches;
-  scheduleRevealUpdate();
-}
-
-function registerRevealElement(
-  sentinel: HTMLElement,
-  target: HTMLElement,
-  delayIndex: number,
-): () => void {
-  const entry: TrackedEntry = {
-    sentinel,
-    target,
-    delayIndex,
-    settled: false,
-  };
-
-  if (typeof window !== 'undefined') {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    reducedMotion = mq.matches;
-    // On compact mobile viewports (< 768px), settle immediately to avoid
-    // per-scroll-frame getBoundingClientRect reads and 3D layer promotion/demotion
-    // jank on constrained mobile CPUs.
-    if (reducedMotion || window.innerWidth < 768) {
-      settleEntry(entry);
-      return () => undefined;
-    }
-
-    activeEntries.add(entry);
-    if (!listenersBound) {
-      listenersBound = true;
-      motionMq = mq;
-      motionMq.addEventListener?.('change', handleMotionPreferenceChange);
-      window.addEventListener('scroll', scheduleRevealUpdate, {
-        passive: true,
-      });
-      window.addEventListener('resize', scheduleRevealUpdate, {
-        passive: true,
-      });
-    }
-    scheduleRevealUpdate();
-  }
-
-  return () => {
-    activeEntries.delete(entry);
-    entry.target.style.willChange = 'auto';
-    detachListenersIfIdle();
-  };
-}
-
 interface ScrollReveal3DProps {
   children: React.ReactNode;
   className?: string;
-  depth?: 'subtle' | 'medium' | 'deep';
   delayIndex?: number;
 }
 
+/**
+ * Lifts its content into place once, the first time it scrolls into view. The
+ * move is a CSS transition the compositor runs, so scrolling never waits for
+ * script. Content already on screen, phones and reduced motion stay put.
+ */
 export const ScrollReveal3D = React.memo(function ScrollReveal3D({
   children,
   className,
-  depth = 'medium',
   delayIndex = 0,
 }: ScrollReveal3DProps) {
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
   const targetRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const sentinel = sentinelRef.current;
     const target = targetRef.current;
-    if (!sentinel || !target) return;
-    return registerRevealElement(sentinel, target, delayIndex);
-  }, [delayIndex]);
+    if (
+      !target ||
+      typeof IntersectionObserver === 'undefined' ||
+      window.innerWidth < 768 ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) {
+          target.dataset.reveal = 'pending';
+          return;
+        }
+        observer.disconnect();
+        if (target.dataset.reveal) target.dataset.reveal = 'shown';
+      },
+      { rootMargin: '0px 0px -6% 0px' },
+    );
+    observer.observe(target);
+    return () => {
+      observer.disconnect();
+      delete target.dataset.reveal;
+    };
+  }, []);
 
   return (
-    <div ref={sentinelRef} className="about-reveal3d-wrap">
+    <div className="about-reveal3d-wrap">
       <div
         ref={targetRef}
-        data-depth={depth}
         className={cn('about-reveal3d', className)}
+        style={
+          delayIndex
+            ? ({
+                '--reveal-delay': `${Math.min(delayIndex, 3) * 60}ms`,
+              } as React.CSSProperties)
+            : undefined
+        }
       >
         {children}
       </div>

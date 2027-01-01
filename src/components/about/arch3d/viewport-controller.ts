@@ -15,7 +15,9 @@ import {
   type Vec3,
 } from '@/lib/about/math3d';
 import type { IArchitectureLayer, StackLayerId } from '@/lib/about/team-data';
+import type { PendingProgram } from '@/lib/about/webgl2/gl-program';
 
+import { createFrameBudget } from '../scroll-activity';
 import {
   CAMERA_PRESETS,
   CONDUIT_OFFSETS,
@@ -35,7 +37,8 @@ import {
 export interface MountArch3DViewportOptions {
   viewport: HTMLDivElement;
   canvas: HTMLCanvasElement;
-  canvasBackend: 'webgl2' | '2d';
+  /** Linked WebGL2 program, or null to draw with Canvas 2D. */
+  program: PendingProgram | null;
   explodeRef: React.MutableRefObject<number>;
   selectedIdRef: React.MutableRefObject<StackLayerId>;
   hoveredIdRef: React.MutableRefObject<StackLayerId | null>;
@@ -62,7 +65,7 @@ export function mountArch3DViewport(
   const {
     viewport,
     canvas,
-    canvasBackend,
+    program,
     explodeRef,
     selectedIdRef,
     hoveredIdRef,
@@ -95,6 +98,7 @@ export function mountArch3DViewport(
   let dpr = 1;
   let elapsed = 0;
   let lastTs = performance.now();
+  const frameBudget = createFrameBudget();
 
   let az = CAMERA_PRESETS.iso.az;
   let el = CAMERA_PRESETS.iso.el;
@@ -121,17 +125,11 @@ export function mountArch3DViewport(
     glState = null;
   };
 
-  const initRenderer = (tryWebGL2: boolean): boolean => {
-    disposeGl();
-    ctx2d = null;
-    if (tryWebGL2) {
-      const next = createArchGlState(canvas);
-      if (next) {
-        glState = next;
-        onRendererLabelChange('WebGL2');
-        return true;
-      }
-      return false;
+  const initRenderer = (): boolean => {
+    if (program) {
+      glState = createArchGlState(program);
+      if (glState) onRendererLabelChange('WebGL2');
+      return Boolean(glState);
     }
     ctx2d = canvas.getContext('2d');
     onRendererLabelChange('Canvas2D 3D');
@@ -539,13 +537,19 @@ export function mountArch3DViewport(
       return;
     }
     const dt = Math.min(0.06, Math.max(0.001, (now - lastTs) / 1000));
+    frameBudget.sample(now - lastTs);
     lastTs = now;
     drawFrame(dt, !reducedMotion);
     if (!reducedMotion && isVisible && !document.hidden) {
       if (width < 768 || isLowPower) {
         frameTimerId = window.setTimeout(() => {
           frameTimerId = null;
-          if (!reducedMotion && isVisible && !document.hidden && scrollResumeTimerId === null) {
+          if (
+            !reducedMotion &&
+            isVisible &&
+            !document.hidden &&
+            scrollResumeTimerId === null
+          ) {
             rafId = window.requestAnimationFrame(tick);
           }
         }, 36);
@@ -578,9 +582,8 @@ export function mountArch3DViewport(
     }
   };
 
-  const ready = initRenderer(canvasBackend === 'webgl2');
-  if (!ready) {
-    if (canvasBackend === 'webgl2') {
+  if (!initRenderer()) {
+    if (program) {
       onFallbackTo2D();
     }
     return () => {
@@ -596,7 +599,7 @@ export function mountArch3DViewport(
   const onContextLost = (e: Event) => {
     e.preventDefault();
     stopLoop();
-    if (canvasBackend === 'webgl2') {
+    if (program) {
       onFallbackTo2D();
     }
   };
@@ -652,6 +655,7 @@ export function mountArch3DViewport(
   };
   const onScrollPause = () => {
     invalidateCanvasRect();
+    if (rafId && frameBudget.hasHeadroom()) return;
     stopLoop();
     if (scrollResumeTimerId !== null) {
       window.clearTimeout(scrollResumeTimerId);

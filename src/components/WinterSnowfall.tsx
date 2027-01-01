@@ -402,15 +402,6 @@ const WinterSnowfall = React.memo(function WinterSnowfall() {
     return () => mediaQuery.removeListener(syncReducedMotion);
   }, []);
 
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    if (spriteThemeDarkRef.current === isDarkTheme && spritesRef.current) {
-      return;
-    }
-    spritesRef.current = buildThemeSprites(isDarkTheme);
-    spriteThemeDarkRef.current = isDarkTheme;
-  }, [isDarkTheme]);
-
   const isAboutSuppressed = isSnowfallAboutSuppressed(pathname);
   const shouldRender =
     mounted &&
@@ -419,6 +410,17 @@ const WinterSnowfall = React.memo(function WinterSnowfall() {
     !prefersReducedMotion &&
     layerConfig.shouldAnimate &&
     !isAboutSuppressed;
+
+  useEffect(() => {
+    // Drawing the sprites stalls the GPU for up to 80 ms the first time, so
+    // routes without snow must not pay for it.
+    if (!shouldRender) return;
+    if (spriteThemeDarkRef.current === isDarkTheme && spritesRef.current) {
+      return;
+    }
+    spritesRef.current = buildThemeSprites(isDarkTheme);
+    spriteThemeDarkRef.current = isDarkTheme;
+  }, [isDarkTheme, shouldRender]);
 
   useEffect(() => {
     if (!shouldRender || typeof window === 'undefined') {
