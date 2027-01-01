@@ -129,6 +129,20 @@ export interface ChatExternalStore {
   getMessagesSnapshot: () => IChatMessagesStateSlice;
   getActionsSnapshot: () => IChatActionsContextValue;
   getStoreSnapshot: () => IChatStoreContextValue;
+  /**
+   * State at creation, matching the server-rendered HTML. Hydration must read
+   * these: lazy routes hydrate after the client identity is already synced, so
+   * the live snapshots no longer match the markup (React error #418).
+   */
+  readonly serverSnapshots: Readonly<{
+    meta: IChatMetaContextValue;
+    totalUnread: number;
+    dock: IChatDockStateSlice;
+    presence: Record<string, IChatPresenceStatus>;
+    conversations: IChatConversationsStateSlice;
+    messages: IChatMessagesStateSlice;
+    store: IChatStoreContextValue;
+  }>;
   setActions: (actions: IChatActionsContextValue) => void;
   syncAuthIdentity: (next: {
     mounted: boolean;
@@ -270,6 +284,16 @@ export function createChatExternalStore(
     messagePaginationByConversation,
     dockOpen,
     dockView,
+  };
+
+  const serverSnapshots: ChatExternalStore['serverSnapshots'] = {
+    meta: metaSnap,
+    totalUnread,
+    dock: dockSnap,
+    presence: presenceByUserId,
+    conversations: convSnap,
+    messages: messagesSnap,
+    store: storeSnap,
   };
 
   let batchDepth = 0;
@@ -417,6 +441,7 @@ export function createChatExternalStore(
     getMessagesSnapshot: () => messagesSnap,
     getActionsSnapshot: () => actions,
     getStoreSnapshot: () => storeSnap,
+    serverSnapshots,
 
     setActions(nextActions) {
       if (actions === nextActions) return;

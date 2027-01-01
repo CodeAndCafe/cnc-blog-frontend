@@ -406,7 +406,7 @@ export function useChatMeta(): IChatMetaContextValue {
   return useSyncExternalStore(
     subscribe,
     store.getMetaSnapshot,
-    store.getMetaSnapshot,
+    () => store.serverSnapshots.meta,
   );
 }
 
@@ -419,7 +419,7 @@ export function useChatTotalUnread(): number {
   return useSyncExternalStore(
     subscribe,
     store.getTotalUnreadSnapshot,
-    store.getTotalUnreadSnapshot,
+    () => store.serverSnapshots.totalUnread,
   );
 }
 
@@ -432,7 +432,7 @@ export function useChatDockState(): IChatDockStateSlice {
   return useSyncExternalStore(
     subscribe,
     store.getDockSnapshot,
-    store.getDockSnapshot,
+    () => store.serverSnapshots.dock,
   );
 }
 
@@ -445,7 +445,7 @@ export function useChatPresence(): Record<string, IChatPresenceStatus> {
   return useSyncExternalStore(
     subscribe,
     store.getPresenceSnapshot,
-    store.getPresenceSnapshot,
+    () => store.serverSnapshots.presence,
   );
 }
 
@@ -459,7 +459,7 @@ export function useChatConversations(): IChatConversationsStateSlice {
   return useSyncExternalStore(
     subscribe,
     store.getConversationsSnapshot,
-    store.getConversationsSnapshot,
+    () => store.serverSnapshots.conversations,
   );
 }
 
@@ -472,7 +472,7 @@ export function useChatMessagesState(): IChatMessagesStateSlice {
   return useSyncExternalStore(
     subscribe,
     store.getMessagesSnapshot,
-    store.getMessagesSnapshot,
+    () => store.serverSnapshots.messages,
   );
 }
 
@@ -485,7 +485,7 @@ export function useChatStore(): IChatStoreContextValue {
   return useSyncExternalStore(
     subscribe,
     store.getStoreSnapshot,
-    store.getStoreSnapshot,
+    () => store.serverSnapshots.store,
   );
 }
 

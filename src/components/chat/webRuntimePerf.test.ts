@@ -268,6 +268,43 @@ describe('Shared AuthViewerContext single-decode & profile freshness cache', () 
 });
 
 describe('Zero-double-render sliced external stores (Chat, Call, Notification)', () => {
+  it('keeps the chat state used for hydration equal to the server render after the client syncs', () => {
+    const store = createChatExternalStore(createStubChatActions(), {
+      mounted: false,
+      isAuthenticated: true,
+      currentUserId: 'user-1',
+      currentUsername: 'alice',
+      conversationsLoading: true,
+    });
+    const atCreation = { ...store.serverSnapshots };
+    assert.equal(atCreation.conversations, store.getConversationsSnapshot());
+
+    store.syncAuthIdentity({
+      mounted: true,
+      isAuthenticated: true,
+      currentUserId: 'user-1',
+      currentUsername: 'alice',
+    });
+    store.setTotalUnread(3);
+    store.setDockOpen(true);
+
+    assert.equal(store.getConversationsSnapshot().mounted, true);
+    assert.equal(store.getDockSnapshot().dockOpen, true);
+    assert.equal(store.serverSnapshots.conversations.mounted, false);
+    assert.equal(store.serverSnapshots.meta.mounted, false);
+    assert.equal(store.serverSnapshots.totalUnread, 0);
+    assert.equal(store.serverSnapshots.dock.dockOpen, false);
+    assert.deepEqual({ ...store.serverSnapshots }, atCreation);
+
+    // Passing the live getter as the server snapshot is what caused React #418.
+    const providerSrc = readRepoFile('src/providers/ChatProvider.tsx');
+    const reused = Array.from(
+      providerSrc.matchAll(/store\.(get\w+Snapshot),\s+store\.\1,/g),
+      (match) => match[1],
+    );
+    assert.deepEqual(reused, ['getActionsSnapshot']);
+  });
+
   it('isolates Chat presence ticks from messages, dock, meta, and conversations and batches into 1 render pass', () => {
     const store = createChatExternalStore(createStubChatActions(), {
       mounted: true,

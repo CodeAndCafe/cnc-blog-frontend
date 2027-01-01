@@ -37,6 +37,7 @@ export function extractCoreLocaleSlice(
 ): Record<string, unknown> {
   const pages = asRecord(fullLocale.pages);
   const chat = asRecord(fullLocale.chat);
+  const notifications = asRecord(fullLocale.notifications);
   const theme = asRecord(fullLocale.theme);
   const themePresets = asRecord(theme?.presets);
   const compactThemePresets: Record<string, unknown> = {};
@@ -65,6 +66,7 @@ export function extractCoreLocaleSlice(
       : {},
     pages: pickKeys(pages, ['posts', 'deletePost']),
     chat: pickKeys(chat, HOME_CHAT_KEYS),
+    notifications: pickKeys(notifications, ['bellAria', 'bellUnreadAria']),
   };
 }
 

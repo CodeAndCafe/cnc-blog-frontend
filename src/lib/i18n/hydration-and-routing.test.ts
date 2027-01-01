@@ -108,7 +108,9 @@ describe('i18n engine deduplication, /app hydration safety, and slim /messenger 
       string,
       unknown
     >;
-    assert.equal(slice.notifications, undefined);
+    const notifications = slice.notifications as Record<string, unknown>;
+    // Only the two header bell labels, never the full notifications section
+    assert.deepEqual(Object.keys(notifications), ['bellAria', 'bellUnreadAria']);
 
     const chat = slice.chat as Record<string, unknown>;
     assert.ok(chat.loginToOpenTitle);
@@ -127,12 +129,34 @@ describe('i18n engine deduplication, /app hydration safety, and slim /messenger 
 
     // Slim above-the-fold subset stays well under 4 KB (vs 22 KB full seed)
     const serializedBytes = Buffer.byteLength(
-      JSON.stringify({ chat, call }),
+      JSON.stringify({ chat, call, notifications }),
       'utf8',
     );
     assert.ok(
       serializedBytes < 4096,
       `Expected slim /messenger seed < 4 KB, got ${serializedBytes} B`,
+    );
+  });
+
+  it('seeds the notification bell label on every route so signed-in headers hydrate cleanly', () => {
+    for (const lang of ['vi', 'en', 'ja']) {
+      const locale = JSON.parse(
+        fs.readFileSync(
+          path.resolve(process.cwd(), `src/locales/${lang}.json`),
+          'utf8',
+        ),
+      ) as { notifications: Record<string, string> };
+      for (const route of ['/', '/about', '/messenger', '/login']) {
+        assert.deepEqual(extractRouteLocaleSlice(locale, route).notifications, {
+          bellAria: locale.notifications.bellAria,
+          bellUnreadAria: locale.notifications.bellUnreadAria,
+        });
+      }
+    }
+    // The Vite config builds the client bundle from its own copy of this slice.
+    assert.match(
+      fs.readFileSync(path.resolve(process.cwd(), 'vite.config.mts'), 'utf8'),
+      /pickKeys\(notifications, \['bellAria', 'bellUnreadAria'\]\)/,
     );
   });
 
