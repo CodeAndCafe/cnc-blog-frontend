@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 
 import { useTranslation } from '@/lib/i18n/engine';
 
+import BrowserNotificationSetting from '@/components/notifications/BrowserNotificationSetting';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import {
@@ -423,6 +424,8 @@ const NotificationBell = React.memo(function NotificationBell({
                 })
               )}
             </div>
+
+            <BrowserNotificationSetting />
           </div>,
           document.body,
         )}

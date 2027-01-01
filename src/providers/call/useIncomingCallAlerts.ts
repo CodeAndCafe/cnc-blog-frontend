@@ -5,7 +5,16 @@ import {
   useEffect,
 } from 'react';
 
+import {
+  closeBrowserNotifications,
+  getBrowserNotificationState,
+  isSiteInUse,
+  onPageActive,
+  showBrowserNotification,
+} from '@/lib/browser-notifications';
 import { callRingtone } from '@/lib/call-ringtone';
+
+import { resolveMediaUrl } from '@/utils/media-url';
 
 import { type CallTranslateFn, INCOMING_RING_TIMEOUT_MS } from './types';
 
@@ -44,73 +53,47 @@ export function useIncomingCallAlerts({
     };
   }, [incomingCall]);
 
-  // Show desktop Notification for incoming calls arriving while the tab is hidden
+  // Show a browser notification for calls that arrive while the site is not in use
   const incomingCallId = incomingCall?.id ?? null;
 
   useEffect(() => {
-    if (
-      !incomingCallId ||
-      typeof window === 'undefined' ||
-      typeof document === 'undefined' ||
-      typeof Notification === 'undefined'
-    ) {
-      return;
-    }
-
-    if (!document.hidden || Notification.permission !== 'granted') {
-      return;
-    }
+    if (!incomingCallId || getBrowserNotificationState() !== 'on') return;
 
     const call = incomingCallRef.current;
     if (!call || call.id !== incomingCallId) return;
 
-    const isVideo = call.callType === 'video';
     const isGroup = call.conversationKind === 'group';
     const callerName =
       call.initiator.fullName ||
       call.initiator.username ||
       tRef.current('chat.memberFallback');
-    const title = isGroup
-      ? call.conversationTitle || tRef.current('chat.groupChatFallback')
-      : callerName;
-    const callLabel = isVideo
-      ? tRef.current('call.incomingVideoLabel')
-      : tRef.current('call.incomingAudioLabel');
-    const body = isGroup
-      ? `${callLabel} (${tRef.current('call.incomingGroupBy', { name: callerName })})`
-      : callLabel;
+    const callLabel =
+      call.callType === 'video'
+        ? tRef.current('call.incomingVideoLabel')
+        : tRef.current('call.incomingAudioLabel');
+    const tag = `call-${call.id}`;
+    let disposed = false;
 
-    let notification: Notification | null = null;
-    try {
-      notification = new Notification(title, {
-        body,
-        tag: `call-${call.id}`,
+    void isSiteInUse().then((inUse) => {
+      if (disposed || inUse) return;
+      showBrowserNotification({
+        tag,
+        title: isGroup
+          ? call.conversationTitle || tRef.current('chat.groupChatFallback')
+          : callerName,
+        body: isGroup
+          ? `${callLabel} (${tRef.current('call.incomingGroupBy', { name: callerName })})`
+          : callLabel,
+        icon: resolveMediaUrl(call.initiator.avatarUrl),
         requireInteraction: true,
-        ...(call.initiator.avatarUrl ? { icon: call.initiator.avatarUrl } : {}),
       });
-      notification.onclick = () => {
-        window.focus();
-        notification?.close();
-      };
-    } catch {
-      // Some mobile browsers disallow direct Notification construction without a SW
-      return;
-    }
-
-    const handleVisible = () => {
-      if (!document.hidden) {
-        notification?.close();
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisible);
+    });
+    const stopListening = onPageActive(() => closeBrowserNotifications(tag));
 
     return () => {
-      document.removeEventListener('visibilitychange', handleVisible);
-      try {
-        notification?.close();
-      } catch {
-        // Ignore close errors
-      }
+      disposed = true;
+      stopListening();
+      closeBrowserNotifications(tag);
     };
   }, [incomingCallId, incomingCallRef, tRef]);
 

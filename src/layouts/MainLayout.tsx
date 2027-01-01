@@ -7,6 +7,7 @@ import { ensureLocaleLoaded } from '@/lib/i18n/loader';
 import { useAuthViewer } from '@/hooks/useAuthViewer';
 
 import DockCollapsedFab from '@/components/chat/dock/DockCollapsedFab';
+import SiteNoticeGate from '@/components/site-notice/SiteNoticeGate';
 
 import { LIST_NO_HEADER } from '@/constants/layout';
 import { useHasCallOverlay } from '@/providers/CallProvider';
@@ -166,6 +167,12 @@ export default function MainLayout({
           <AuthenticatedForwardModalGate />
           <AuthenticatedCallOverlayGate />
         </>
+      )}
+      {showLayout && (
+        <SiteNoticeGate
+          pathname={pathname}
+          isAuthenticated={viewer.mounted && viewer.isAuthenticated}
+        />
       )}
     </div>
   );

@@ -47,6 +47,7 @@ const NotificationToastStack = React.memo(function NotificationToastStack({
 
   return createPortal(
     <div
+      data-notification-toasts
       aria-live="polite"
       aria-label={t('notifications.title')}
       className="fixed inset-x-4 bottom-20 z-50 flex flex-col gap-2.5 sm:bottom-5 sm:left-5 sm:right-auto sm:w-[360px]"

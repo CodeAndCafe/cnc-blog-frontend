@@ -26,6 +26,7 @@ import {
 import MessengerCreateGroupForm, {
   type MessengerCreateGroupFormProps,
 } from '@/components/chat/messenger/MessengerCreateGroupForm';
+import BrowserNotificationSetting from '@/components/notifications/BrowserNotificationSetting';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import { useChatPresence } from '@/providers/ChatProvider';
@@ -184,6 +185,8 @@ const MessengerSidebar = React.memo(function MessengerSidebar({
           </button>
         ))}
       </div>
+
+      <BrowserNotificationSetting onlyWhenUndecided />
 
       {conversationsError && conversations.length > 0 && (
         <div

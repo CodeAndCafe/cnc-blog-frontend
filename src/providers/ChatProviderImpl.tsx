@@ -35,6 +35,7 @@ import {
 import { useChatSessionSync } from './chat/useChatSessionSync';
 import { useChatSnapshot } from './chat/useChatSnapshot';
 import { useChatStream } from './chat/useChatStream';
+import { useIncomingMessageAlerts } from './chat/useIncomingMessageAlerts';
 
 import type {
   IChatConversation,
@@ -437,6 +438,19 @@ export default function ChatRuntime({ store }: ChatRuntimeProps) {
     loadMessages,
   });
 
+  const openConversationRef = useRef<(conversationId: string) => void>(
+    () => {},
+  );
+  const announceIncomingMessage = useIncomingMessageAlerts({
+    tRef,
+    activeLangRef,
+    currentUserIdRef,
+    conversationsRef,
+    openConversationRef,
+  });
+  const announceIncomingMessageRef = useRef(announceIncomingMessage);
+  announceIncomingMessageRef.current = announceIncomingMessage;
+
   useChatStream({
     token,
     tokenRef,
@@ -463,6 +477,7 @@ export default function ChatRuntime({ store }: ChatRuntimeProps) {
     claimOptimisticStickerForIncoming,
     claimOptimisticTextForIncoming,
     getPresenceSessionId,
+    announceIncomingMessageRef,
   });
 
   useChatPresenceHeartbeat({
@@ -522,6 +537,17 @@ export default function ChatRuntime({ store }: ChatRuntimeProps) {
       store,
     ],
   );
+
+  openConversationRef.current = (conversationId) => {
+    if (isOnMessengerPage()) {
+      void navigateRef.current({
+        to: '/messenger',
+        search: { c: conversationId },
+      });
+      return;
+    }
+    openDock(conversationId);
+  };
 
   const closeDock = useCallback(() => {
     store.setDockOpen(false);

@@ -187,7 +187,7 @@ export const ABOUT_COPY_VI: IAboutCopy = {
         lynxAndroid: {
           label: 'Android ReactLynx',
           summary:
-            'App Android APK v1.2.20 (ReactLynx + Kotlin) gọi thẳng Go 1.27 API và tải tệp media từ SeaweedFS S3.',
+            'App Android APK v1.2.21 (ReactLynx + Kotlin) gọi thẳng Go 1.27 API và tải tệp media từ SeaweedFS S3.',
           hops: [
             'Android APK',
             'ReactLynx + Kotlin',
@@ -221,7 +221,7 @@ export const ABOUT_COPY_VI: IAboutCopy = {
     kicker: 'Sản phẩm chung',
     title: 'Kiến trúc 5 tầng của Code & Cafe',
     subtitle:
-      'Blog kỹ thuật, Messenger SSE kèm gọi Video LiveKit, mục phỏng vấn, CV Studio và App Android APK v1.2.20 chạy chung trên năm tầng hệ thống.',
+      'Blog kỹ thuật, Messenger SSE kèm gọi Video LiveKit, mục phỏng vấn, CV Studio và App Android APK v1.2.21 chạy chung trên năm tầng hệ thống.',
     explodeLabel: 'Độ tách tầng',
     interactionHint: 'Kéo để xoay mô hình, bấm từng tấm để xem thông số',
     presets: {
@@ -245,7 +245,7 @@ export const ABOUT_COPY_VI: IAboutCopy = {
         code: 'L1',
         title: 'Giao diện web & Android',
         subtitle:
-          'TanStack Start SSR và App Android APK v1.2.20 (ReactLynx + Kotlin) đồng bộ 14 theme sáng/tối và 3 ngôn ngữ.',
+          'TanStack Start SSR và App Android APK v1.2.21 (ReactLynx + Kotlin) đồng bộ 14 theme sáng/tối và 3 ngôn ngữ.',
         protocol: 'HTTPS · SSR · ReactLynx',
         stackTags: [
           'TanStack Start',

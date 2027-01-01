@@ -1,0 +1,186 @@
+/* One small card for site news: a new app version, or the browser notification offer.
+   Loaded with the lazy SiteNotice component, never part of the first paint. */
+
+.cnc-site-notice {
+  position: fixed;
+  z-index: 28;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: 12px;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
+  padding: 14px 16px 14px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: var(--surface-elevated);
+  box-shadow: var(--shadow-popover);
+  color: var(--ink-primary);
+  animation: cnc-site-notice-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* Clear of the round chat button on phones */
+.cnc-site-notice[data-raised='true'] {
+  bottom: calc(76px + env(safe-area-inset-bottom));
+}
+
+.cnc-site-notice__icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--surface-accent-soft);
+  color: var(--ink-accent);
+}
+
+.cnc-site-notice__icon img {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+}
+
+.cnc-site-notice__title {
+  margin: 0;
+  padding-right: 24px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.cnc-site-notice__meta {
+  margin: 1px 0 0;
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+
+.cnc-site-notice__text {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 6px 0 0;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  line-height: 19px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.cnc-site-notice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.cnc-site-notice__button {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 18px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.cnc-site-notice__button:hover {
+  filter: brightness(1.08);
+}
+
+.cnc-site-notice__button--quiet {
+  border-color: var(--border-strong);
+  background: transparent;
+  color: var(--ink-primary);
+}
+
+.cnc-site-notice__button--quiet:hover {
+  background: var(--surface-media-placeholder);
+  filter: none;
+}
+
+.cnc-site-notice__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.cnc-site-notice__close:hover {
+  background: var(--surface-media-placeholder);
+  color: var(--ink-primary);
+}
+
+.cnc-site-notice__button:focus-visible,
+.cnc-site-notice__close:focus-visible {
+  outline: 2px solid var(--ink-accent);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .cnc-site-notice__button {
+    min-height: 44px;
+  }
+
+  .cnc-site-notice__close {
+    top: 2px;
+    right: 2px;
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (min-width: 640px) {
+  .cnc-site-notice,
+  .cnc-site-notice[data-raised='true'] {
+    right: auto;
+    bottom: 20px;
+    left: 20px;
+    width: 360px;
+  }
+}
+
+/* The About page has its own bar at the bottom */
+body:has(.about-glass-dock-wrap[data-visible='true']) .cnc-site-notice {
+  bottom: calc(84px + env(safe-area-inset-bottom));
+}
+
+/* Comment toasts use the same corner for a few seconds */
+body:has([data-notification-toasts]) .cnc-site-notice {
+  visibility: hidden;
+}
+
+@keyframes cnc-site-notice-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cnc-site-notice {
+    animation: none;
+  }
+}
+
+@media print {
+  .cnc-site-notice {
+    display: none;
+  }
+}

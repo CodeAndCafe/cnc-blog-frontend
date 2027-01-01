@@ -20,6 +20,7 @@
 @source '../components/ui/pagination-controls.tsx';
 @source '../components/ui/skeleton.tsx';
 @source '../components/chat/dock/DockCollapsedFab.tsx';
+@source '../components/site-notice/SiteNoticeGate.tsx';
 @source '../components/chat/PostShareActions.tsx';
 @source '../components/chat/ChatAvatar.tsx';
 @source '../components/share';

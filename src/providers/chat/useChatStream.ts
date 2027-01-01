@@ -22,6 +22,7 @@ import {
   SSE_MAX_BACKOFF_MS,
   SSE_RESYNC_THROTTLE_MS,
 } from './types';
+import type { AnnounceIncomingMessage } from './useIncomingMessageAlerts';
 
 import type {
   IChatConversation,
@@ -76,6 +77,7 @@ interface UseChatStreamParams {
     opts?: { requireRecentTimestamp?: boolean },
   ) => string | null;
   getPresenceSessionId: () => string;
+  announceIncomingMessageRef: MutableRefObject<AnnounceIncomingMessage>;
 }
 
 export function useChatStream({
@@ -104,6 +106,7 @@ export function useChatStream({
   claimOptimisticStickerForIncoming,
   claimOptimisticTextForIncoming,
   getPresenceSessionId,
+  announceIncomingMessageRef,
 }: UseChatStreamParams) {
   // Single app-wide SSE connection to /api/chat/stream?token=...
   // Stays alive in background tabs so incoming calls and call-ended events arrive
@@ -255,6 +258,13 @@ export function useChatStream({
                   incomingMsg.conversationId,
                   incomingMsg,
                 );
+
+              if (!matchedOptimisticId) {
+                announceIncomingMessageRef.current(
+                  incomingMsg,
+                  payload.conversation as IChatConversation | undefined,
+                );
+              }
 
               setMessagesByConversation((prev) => ({
                 ...prev,
@@ -496,5 +506,6 @@ export function useChatStream({
     claimOptimisticStickerForIncoming,
     claimOptimisticTextForIncoming,
     getPresenceSessionId,
+    announceIncomingMessageRef,
   ]);
 }

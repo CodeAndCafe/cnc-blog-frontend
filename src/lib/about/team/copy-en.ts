@@ -187,7 +187,7 @@ export const ABOUT_COPY_EN: IAboutCopy = {
         lynxAndroid: {
           label: 'Lynx Android APK',
           summary:
-            'Android APK v1.2.20 (ReactLynx + Kotlin) connects directly to the shared Go 1.27 API and SeaweedFS S3.',
+            'Android APK v1.2.21 (ReactLynx + Kotlin) connects directly to the shared Go 1.27 API and SeaweedFS S3.',
           hops: [
             'Android APK',
             'ReactLynx + Kotlin',
@@ -222,7 +222,7 @@ export const ABOUT_COPY_EN: IAboutCopy = {
     kicker: 'Shared Product',
     title: 'Code & Cafe 5-layer architecture',
     subtitle:
-      'Technical blog, SSE Messenger with LiveKit HD calls, interview archive, CV Studio, and Android APK v1.2.20 run on one five-layer stack.',
+      'Technical blog, SSE Messenger with LiveKit HD calls, interview archive, CV Studio, and Android APK v1.2.21 run on one five-layer stack.',
     explodeLabel: 'Explode depth',
     interactionHint: 'Drag to orbit, click any plate to isolate layer specs',
     presets: {
@@ -246,7 +246,7 @@ export const ABOUT_COPY_EN: IAboutCopy = {
         code: 'L1',
         title: 'Web & Android Clients',
         subtitle:
-          'TanStack Start SSR web app and Android APK v1.2.20 (ReactLynx + Kotlin) sharing 14 themes and 3 languages.',
+          'TanStack Start SSR web app and Android APK v1.2.21 (ReactLynx + Kotlin) sharing 14 themes and 3 languages.',
         protocol: 'HTTPS · SSR · ReactLynx',
         stackTags: [
           'TanStack Start',
