@@ -10,18 +10,18 @@ import React, {
 
 import { useTranslation } from '@/lib/i18n/engine';
 import {
+  getNewYearFallbackCopy,
+  NEW_YEAR_PARTICLES,
   type NewYearCelebrationSession,
   type NewYearCopy,
   type NewYearLifecycleController,
   type NewYearLocale,
   type NewYearStage,
   type NewYearVisualStage,
-  type YearDigitTransition,
-  type YearTransition,
-  getNewYearFallbackCopy,
-  NEW_YEAR_PARTICLES,
   normalizeNewYearLocale,
   startNewYearCelebrationLifecycle,
+  type YearDigitTransition,
+  type YearTransition,
 } from '@/lib/new-year-celebration';
 
 import BrandLogo from '@/components/brand/BrandLogo';

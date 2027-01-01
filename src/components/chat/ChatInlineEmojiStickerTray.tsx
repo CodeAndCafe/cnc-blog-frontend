@@ -6,8 +6,8 @@ import { resolveInlineTrayHeightPx } from '@/lib/chat/pickerGridNav';
 import { useTranslation } from '@/lib/i18n/engine';
 
 import {
-  type ChatPickerTab,
   ChatEmojiStickerPanel,
+  type ChatPickerTab,
 } from '@/components/chat/picker/ChatEmojiStickerPanel';
 import { STICKER_COOLDOWN_MS } from '@/components/chat/shared/stickerLite';
 

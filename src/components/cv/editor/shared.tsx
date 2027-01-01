@@ -12,7 +12,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { uploadImageRequest } from '@/requests/common/uploadImg';
 import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
 
-const ReactQuillLazy = lazy(() => import('react-quill'));
+const ReactQuillLazy = lazy(() => import('react-quill-new'));
 
 export interface BlockEditorSectionProps {
   data: Record<string, unknown>;

@@ -19,10 +19,10 @@ import { useAuthViewer, useInitialAuth } from '@/hooks/useAuthViewer';
 
 import {
   type ChatExternalStore,
+  createChatExternalStore,
   type IChatConversationsStateSlice,
   type IChatDockStateSlice,
   type IChatMessagesStateSlice,
-  createChatExternalStore,
 } from '@/providers/chat/chatExternalStore';
 import { clearChatSnapshots } from '@/providers/chat/chatSnapshotStorage';
 import type {

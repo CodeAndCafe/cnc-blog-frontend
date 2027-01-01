@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 
-import { type UpdateCvFn, AVATAR_QUICK_SEEDS } from './types';
+import { AVATAR_QUICK_SEEDS,type UpdateCvFn } from './types';
 
 import { type ICvProfile, uid } from '@/types/model/cv';
 

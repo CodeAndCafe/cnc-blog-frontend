@@ -1,5 +1,5 @@
 import { getRuntimeApiUrl, getRuntimeAppUrl } from '@/lib/runtime-config';
-import { type SeoLocale, getSiteUrl, normalizeSeoLocale } from '@/lib/seo/site';
+import { getSiteUrl, normalizeSeoLocale,type SeoLocale } from '@/lib/seo/site';
 import { invalidateSsrPostBodyHtml } from '@/lib/ssr-post-body';
 
 import type { IBlogDetailLoaderData, IHomeLoaderData } from '@/server/loaders';

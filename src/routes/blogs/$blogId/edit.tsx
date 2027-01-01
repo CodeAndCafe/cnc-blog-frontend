@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import quillSnowCss from 'react-quill/dist/quill.snow.css?url';
+import quillSnowCss from 'react-quill-new/dist/quill.snow.css?url';
 
 import { requireAuthGuard } from '@/lib/auth-guard';
 

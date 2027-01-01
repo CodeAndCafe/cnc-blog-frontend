@@ -22,7 +22,7 @@ export const ABOUT_COPY_JA: IAboutCopy = {
     kicker: 'Code & Cafe · エンジニア3名',
     title: 'Code\u00A0&\u00A0Cafe を開発する3名のエンジニア',
     subtitle:
-      'Ho Thanh Phuoc が UI/UX とフロントエンド、Nguyen Dac Khoi Nguyen が Go 1.26 コアとデータ層、Luong Minh Hieu がフルスタック連携と CI/CD を担当します。3Dモデルを操作するか、各ラボで実装を試せます。',
+      'Ho Thanh Phuoc が UI/UX とフロントエンド、Nguyen Dac Khoi Nguyen が Go 1.27 コアとデータ層、Luong Minh Hieu がフルスタック連携と CI/CD を担当します。3Dモデルを操作するか、各ラボで実装を試せます。',
     primaryCta: '技術ラボを開く',
     secondaryCta: '5層アーキテクチャを見る',
     interactionHint:
@@ -106,7 +106,7 @@ export const ABOUT_COPY_JA: IAboutCopy = {
       },
     },
     nguyen: {
-      title: 'Go 1.26 & Valkey 9 パイプライン検証',
+      title: 'Go 1.27 & Valkey 9 パイプライン検証',
       subtitle:
         '負荷 req/s、Go ワーカー数、pgx/v5 プール、Valkey 9 キャッシュ命中率を変えて p95/p99 遅延とバックプレッシャーを観察します。',
       loadLabel: '入力負荷 (req/s)',
@@ -150,7 +150,7 @@ export const ABOUT_COPY_JA: IAboutCopy = {
     hieu: {
       title: 'Code & Cafe 実稼働スタック計測プローブ',
       subtitle:
-        '稼働中の TanStack Start と Go 1.26 API へ実測リクエストを送り、Valkey 9 から PostgreSQL 18 までの処理経路を確認します。',
+        '稼働中の TanStack Start と Go 1.27 API へ実測リクエストを送り、Valkey 9 から PostgreSQL 18 までの処理経路を確認します。',
       pingButtonLabel: '実稼働を計測',
       pingingLabel: '計測中...',
       autoPollLabel: '5秒ごとに自動計測',
@@ -192,18 +192,18 @@ export const ABOUT_COPY_JA: IAboutCopy = {
         lynxAndroid: {
           label: 'Android ReactLynx',
           summary:
-            'Android APK v1.2.19（ReactLynx + Kotlin）が Web と共通の Go 1.26 API と SeaweedFS S3 へ接続します。',
+            'Android APK v1.2.20（ReactLynx + Kotlin）が Web と共通の Go 1.27 API と SeaweedFS S3 へ接続します。',
           hops: [
             'Android APK',
             'ReactLynx + Kotlin',
-            'Go 1.26 API',
+            'Go 1.27 API',
             'PostgreSQL 18 / S3',
           ],
         },
       },
       endpoints: {
         webHealthLabel: 'TanStack Start Web /api/health',
-        apiHealthLabel: 'Go 1.26 API /health',
+        apiHealthLabel: 'Go 1.27 API /health',
       },
       statusLabels: {
         idle: '未計測',
@@ -227,7 +227,7 @@ export const ABOUT_COPY_JA: IAboutCopy = {
     kicker: '共通プロダクト',
     title: 'Code & Cafe の5層アーキテクチャ',
     subtitle:
-      '技術ブログ、SSEメッセンジャーとLiveKit通話、面接体験記、CV Studio、Android APK v1.2.19 を共通の5層構成で運用しています。',
+      '技術ブログ、SSEメッセンジャーとLiveKit通話、面接体験記、CV Studio、Android APK v1.2.20 を共通の5層構成で運用しています。',
     explodeLabel: '層の展開度',
     interactionHint: 'ドラッグで回転、各プレートをクリックして詳細を表示',
     presets: {
@@ -251,13 +251,13 @@ export const ABOUT_COPY_JA: IAboutCopy = {
         code: 'L1',
         title: 'Web・Android クライアント',
         subtitle:
-          'TanStack Start SSR と Android APK v1.2.19（ReactLynx + Kotlin）が14テーマ・3言語で動作します。',
+          'TanStack Start SSR と Android APK v1.2.20（ReactLynx + Kotlin）が14テーマ・3言語で動作します。',
         protocol: 'HTTPS · SSR · ReactLynx',
         stackTags: [
           'TanStack Start',
-          'React 18',
+          'React 19',
           'Vite 8',
-          'Tailwind CSS 3',
+          'Tailwind CSS 4',
           'ReactLynx',
           'Kotlin',
         ],
@@ -291,12 +291,12 @@ export const ABOUT_COPY_JA: IAboutCopy = {
         id: 'rust-core',
         index: 3,
         code: 'L3',
-        title: 'Go 1.26 コアAPI',
+        title: 'Go 1.27 コアAPI',
         subtitle:
-          'CGO 無効（CGO_ENABLED=0）の単一 Go 1.26 バイナリで 6 つの ServeMux ルートグループと 10 ハンドラを統括します。',
-        protocol: 'REST JSON · Go 1.26 · CGO_ENABLED=0',
+          'CGO 無効（CGO_ENABLED=0）の単一 Go 1.27 バイナリで 6 つの ServeMux ルートグループと 10 ハンドラを統括します。',
+        protocol: 'REST JSON · Go 1.27 · CGO_ENABLED=0',
         stackTags: [
-          'Go 1.26',
+          'Go 1.27',
           'net/http ServeMux',
           '6 Route Groups',
           'Lua Rate Limit',
@@ -376,12 +376,12 @@ export const ABOUT_COPY_JA: IAboutCopy = {
         summary:
           'Code & Cafe の Web と Android 全体でデザインシステム、モーション、レスポンシブ設計を担当。可読性、コントラスト、モバイル操作性を重視します。',
         codeAndCafeFocus:
-          'TanStack Start（Tailwind CSS 3）と ReactLynx における 14 テーマ、ブログ、CV Studio、チャット画面の設計。',
+          'TanStack Start（Tailwind CSS 4）と ReactLynx における 14 テーマ、ブログ、CV Studio、チャット画面の設計。',
         skills: [
           'UI/UX',
           'Design System',
           'TanStack Start',
-          'React 18',
+          'React 19',
           'TypeScript',
           'Tailwind CSS',
           'ReactLynx',
@@ -400,9 +400,9 @@ export const ABOUT_COPY_JA: IAboutCopy = {
         roleBadge: 'コア・システム',
         roleTitle: 'コア・バックエンドシステムエンジニア',
         summary:
-          'Go 1.26 バックエンド、PostgreSQL 18（UUID v7）、Valkey 9 キャッシュ、SSE リアルタイム基盤を担当。低遅延、fail-open 設計、認証保護に注力します。',
+          'Go 1.27 バックエンド、PostgreSQL 18（UUID v7）、Valkey 9 キャッシュ、SSE リアルタイム基盤を担当。低遅延、fail-open 設計、認証保護に注力します。',
         codeAndCafeFocus:
-          'Go 1.26 API、pgx/v5 プール、Valkey 9 キャッシュ設計、SSE メッセンジャー配信、Rauthy OIDC PKCE 実装。',
+          'Go 1.27 API、pgx/v5 プール、Valkey 9 キャッシュ設計、SSE メッセンジャー配信、Rauthy OIDC PKCE 実装。',
         skills: [
           'Go',
           'PostgreSQL 18',
@@ -425,7 +425,7 @@ export const ABOUT_COPY_JA: IAboutCopy = {
         roleBadge: 'フルスタック・テックリード',
         roleTitle: 'フルスタックエンジニア・テックリード',
         summary:
-          'TanStack Start、ReactLynx/Kotlin Android、Go 1.26 API の結合と LiveKit・SeaweedFS S3・Coolify CI/CD・進行管理を担当します。',
+          'TanStack Start、ReactLynx/Kotlin Android、Go 1.27 API の結合と LiveKit・SeaweedFS S3・Coolify CI/CD・進行管理を担当します。',
         codeAndCafeFocus:
           '面接体験記や CV Studio の統合、LiveKit HD 通話、SeaweedFS S3、Coolify 運用、Web/Android リリース整備。',
         skills: [
@@ -459,7 +459,7 @@ export const ABOUT_COPY_JA: IAboutCopy = {
       },
       realtime_platform: {
         label: 'リアルタイム・コアAPI',
-        hint: 'Go 1.26、Valkey Pub/Sub + SSE、LiveKit WebRTC、PostgreSQL',
+        hint: 'Go 1.27、Valkey Pub/Sub + SSE、LiveKit WebRTC、PostgreSQL',
       },
       mobile_app: {
         label: 'モバイルアプリ',

@@ -2,12 +2,12 @@ import coreVi from 'virtual:i18n-core-vi';
 import ssrResources from 'virtual:i18n-ssr-resources';
 
 import {
-  type I18nSeedPayload,
   extractRouteLocaleSlice,
+  type I18nSeedPayload,
 } from '@/lib/i18n/core-extract';
 import {
-  type I18nInstance,
   createI18nInstance,
+  type I18nInstance,
   sharedI18nInstance,
 } from '@/lib/i18n/engine';
 

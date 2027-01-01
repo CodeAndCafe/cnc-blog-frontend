@@ -49,29 +49,29 @@ export interface IHttpResponse<T = unknown> {
 interface IHttpClient {
   <T = unknown>(config: IHttpRequestConfig): Promise<IHttpResponse<T>>;
   request<T = unknown>(config: IHttpRequestConfig): Promise<IHttpResponse<T>>;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+   
   get<T = any>(
     url: string,
     config?: IHttpRequestConfig,
   ): Promise<IHttpResponse<T>>;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+   
   delete<T = any>(
     url: string,
     config?: IHttpRequestConfig,
   ): Promise<IHttpResponse<T>>;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+   
   post<T = any>(
     url: string,
     data?: unknown,
     config?: IHttpRequestConfig,
   ): Promise<IHttpResponse<T>>;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+   
   put<T = any>(
     url: string,
     data?: unknown,
     config?: IHttpRequestConfig,
   ): Promise<IHttpResponse<T>>;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+   
   patch<T = any>(
     url: string,
     data?: unknown,

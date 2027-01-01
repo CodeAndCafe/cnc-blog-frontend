@@ -2,10 +2,10 @@ import { Check, Palette, Pin, RefreshCw } from 'lucide-react';
 
 import { useTranslation } from '@/lib/i18n/engine';
 import {
+  getThemePresetMeta,
   type ThemePresetCategory,
   type ThemePresetId,
   type ThemePresetMeta,
-  getThemePresetMeta,
 } from '@/lib/theme-presets';
 
 import { CvThemeWireframePreview } from './CvThemeWireframePreview';

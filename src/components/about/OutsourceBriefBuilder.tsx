@@ -17,12 +17,12 @@ import {
   type BriefSquadId,
   type BriefTimelineId,
   type BriefTrackId,
-  type IAboutCopy,
-  type ITeamMemberProfile,
-  type TeamMemberKey,
   generateProjectBrief,
   getAboutCopy,
+  type IAboutCopy,
+  type ITeamMemberProfile,
   TEAM_USERNAMES,
+  type TeamMemberKey,
 } from '@/lib/about/team-data';
 import { cn } from '@/lib/utils';
 

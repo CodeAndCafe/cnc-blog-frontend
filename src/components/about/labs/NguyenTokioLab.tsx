@@ -7,17 +7,17 @@ import type { IAboutCopy } from '@/lib/about/team-data';
 import { cn } from '@/lib/utils';
 
 import {
-  type BackpressurePolicy,
-  type LatencyPoint,
-  type TokioMetricsSnapshot,
-  type TokioPresetKey,
-  type TokioSimConfig,
   advanceTokioSim,
+  type BackpressurePolicy,
   buildLatencyChartPaths,
   createInitialTokioSimState,
   drawTokioPipeline,
+  type LatencyPoint,
   seedInitialPackets,
   TOKIO_PRESETS,
+  type TokioMetricsSnapshot,
+  type TokioPresetKey,
+  type TokioSimConfig,
   WORKER_CHOICES,
 } from './tokio-sim';
 

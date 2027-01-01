@@ -15,7 +15,7 @@ import {
 import PublicCvClient from '@/components/pages/PublicCvClient';
 import { JsonLd } from '@/components/seo/JsonLd';
 
-import { type IPublicCvLoaderData, getPublicCvDataFn } from '@/server/loaders';
+import { getPublicCvDataFn,type IPublicCvLoaderData } from '@/server/loaders';
 import cvCss from '@/styles/cv.css?url';
 import routesExtraCss from '@/styles/routes-extra.css?url';
 import tokensPresetsCss from '@/styles/tokens-presets.css?url';

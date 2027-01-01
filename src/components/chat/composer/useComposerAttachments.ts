@@ -7,9 +7,9 @@ import { useTranslation } from '@/lib/i18n/engine';
 
 import {
   type IPendingChatAttachment,
-  type PendingAttachmentStatus,
   isPreviewableImageFile,
   isPreviewableVideoFile,
+  type PendingAttachmentStatus,
   validateIncomingChatFiles,
 } from '@/components/chat/ChatAttachmentComposerStrip';
 import {
@@ -31,8 +31,8 @@ export interface UseComposerAttachmentsParams {
 }
 
 export interface UseComposerAttachmentsResult {
-  mediaInputRef: React.RefObject<HTMLInputElement>;
-  fileInputRef: React.RefObject<HTMLInputElement>;
+  mediaInputRef: React.RefObject<HTMLInputElement | null>;
+  fileInputRef: React.RefObject<HTMLInputElement | null>;
   pendingFiles: IPendingChatAttachment[];
   pendingFilesRef: React.MutableRefObject<
     Record<string, IPendingChatAttachment[]>

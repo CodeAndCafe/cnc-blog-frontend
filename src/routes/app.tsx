@@ -11,8 +11,8 @@ import MobileAppClient from '@/components/pages/MobileAppClient';
 import { JsonLd } from '@/components/seo/JsonLd';
 
 import {
-  type IMobileAppLoaderData,
   getMobileAppDataFn,
+  type IMobileAppLoaderData,
 } from '@/server/loaders';
 import appPageCss from '@/styles/app-page.css?url';
 import routesExtraCss from '@/styles/routes-extra.css?url';

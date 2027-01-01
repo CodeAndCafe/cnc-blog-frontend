@@ -4,9 +4,9 @@ import * as PopoverPrimitive from '@radix-ui/react-popover';
 import React, { useState } from 'react';
 
 import {
+  ChatEmojiStickerPanel,
   type ChatEmojiStickerPanelProps,
   type ChatPickerTab,
-  ChatEmojiStickerPanel,
 } from '@/components/chat/picker/ChatEmojiStickerPanel';
 import { STICKER_COOLDOWN_MS } from '@/components/chat/shared/stickerLite';
 

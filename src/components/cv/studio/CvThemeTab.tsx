@@ -13,11 +13,11 @@ import { CvThemePresetSection } from './CvThemePresetSection';
 import type { UpdateCvFn } from './types';
 
 import {
+  CV_ACCENT_PRESETS,
   type CvCoverStyle,
   type CvLayoutPreset,
   type CvVisitorPolarity,
   type ICvProfile,
-  CV_ACCENT_PRESETS,
   resolveCvAccentMode,
 } from '@/types/model/cv';
 

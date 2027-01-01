@@ -8,12 +8,12 @@ import { useTranslation } from '@/lib/i18n/engine';
 import { useAccessibleDialog } from '@/hooks/useAccessibleDialog';
 
 import {
-  type ExternalShareOption,
-  type ExternalSharePlatformId,
   buildAbsoluteShareUrl,
   buildExternalShareOptions,
   canUseNativeWebShare,
   copyShareUrlToClipboard,
+  type ExternalShareOption,
+  type ExternalSharePlatformId,
   openExternalShareTarget,
   triggerNativeWebShare,
 } from '@/utils/social-share';

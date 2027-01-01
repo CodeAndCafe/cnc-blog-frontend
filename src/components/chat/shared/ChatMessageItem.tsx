@@ -16,9 +16,9 @@ import {
   ChatQuotedMessageBlock,
 } from '@/components/chat/ChatMessageQuote';
 import {
-  type UseMessageReactionLongPressResult,
   ChatMessageReactionPills,
   ChatMessageReactionTriggerButton,
+  type UseMessageReactionLongPressResult,
 } from '@/components/chat/ChatMessageReactions';
 import ChatStickerMessage from '@/components/chat/ChatStickerMessage';
 import { isOptimisticChatMessageId } from '@/components/chat/shared/stickerLite';

@@ -1,9 +1,9 @@
 'use client';
 
 import {
-  type LucideIcon,
   BookOpen,
   KeyRound,
+  type LucideIcon,
   QrCode,
   ShieldCheck,
   Smartphone,
@@ -23,10 +23,10 @@ function SpriteIcon({ id, className }: { id: string; className: string }) {
 import { useTranslation } from '@/lib/i18n/engine';
 import { registerRouteResourceBundle } from '@/lib/i18n/loader';
 import {
-  type IMobileAppRelease,
-  type MobileAppLocale,
   FALLBACK_MOBILE_RELEASE,
   formatApkSize,
+  type IMobileAppRelease,
+  type MobileAppLocale,
 } from '@/lib/mobile-app/release';
 import { normalizeSeoLocale } from '@/lib/seo/site';
 

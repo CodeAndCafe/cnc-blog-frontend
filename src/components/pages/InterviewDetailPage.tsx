@@ -42,11 +42,11 @@ import { isApiError } from '@/utils/error';
 import { resolveMediaUrl, sanitizeCvHtml } from '@/utils/sanitizeCvHtml';
 
 import {
-  type IInterviewItem,
   getDifficultyBadgeClasses,
   getDifficultyLabel,
   getOutcomeBadgeClasses,
   getOutcomeLabel,
+  type IInterviewItem,
   isAuthFailureMessage,
 } from '@/types/model/interview';
 

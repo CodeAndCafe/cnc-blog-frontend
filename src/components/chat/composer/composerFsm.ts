@@ -1,6 +1,6 @@
 import {
-  type IComposerSelectionRange,
   clampSelectionRange,
+  type IComposerSelectionRange,
 } from '@/components/chat/composer/graphemeCaret';
 
 export type ComposerTrayTab = 'emoji' | 'sticker';

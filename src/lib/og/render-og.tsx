@@ -1,7 +1,7 @@
-import latin400Asset from '@fontsource/inter/files/inter-latin-400-normal.woff?inline';
-import latin700Asset from '@fontsource/inter/files/inter-latin-700-normal.woff?inline';
-import vi400Asset from '@fontsource/inter/files/inter-vietnamese-400-normal.woff?inline';
-import vi700Asset from '@fontsource/inter/files/inter-vietnamese-700-normal.woff?inline';
+import latin400Asset from '@fontsource/inter/files/inter-latin-400-normal.woff2?inline';
+import latin700Asset from '@fontsource/inter/files/inter-latin-700-normal.woff2?inline';
+import vi400Asset from '@fontsource/inter/files/inter-vietnamese-400-normal.woff2?inline';
+import vi700Asset from '@fontsource/inter/files/inter-vietnamese-700-normal.woff2?inline';
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -89,19 +89,19 @@ async function getOgFonts(): Promise<Font[]> {
         readFile(wasmPath),
         loadOgAssetBytes(
           latin400Asset,
-          '@fontsource/inter/files/inter-latin-400-normal.woff',
+          '@fontsource/inter/files/inter-latin-400-normal.woff2',
         ),
         loadOgAssetBytes(
           latin700Asset,
-          '@fontsource/inter/files/inter-latin-700-normal.woff',
+          '@fontsource/inter/files/inter-latin-700-normal.woff2',
         ),
         loadOgAssetBytes(
           vi400Asset,
-          '@fontsource/inter/files/inter-vietnamese-400-normal.woff',
+          '@fontsource/inter/files/inter-vietnamese-400-normal.woff2',
         ),
         loadOgAssetBytes(
           vi700Asset,
-          '@fontsource/inter/files/inter-vietnamese-700-normal.woff',
+          '@fontsource/inter/files/inter-vietnamese-700-normal.woff2',
         ),
       ]);
 

@@ -1,8 +1,8 @@
 import {
-  type IGeometryBuffers,
   buildBeveledPlateGeometry,
   buildCylinderGeometry,
   buildOctahedronGeometry,
+  type IGeometryBuffers,
 } from '@/lib/about/math3d';
 
 import { PLATE_D, PLATE_H, PLATE_W } from './constants';

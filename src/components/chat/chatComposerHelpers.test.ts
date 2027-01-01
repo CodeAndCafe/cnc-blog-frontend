@@ -4,9 +4,9 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import {
-  type IApplyTextareaCaretTarget,
   applyTextareaCaret,
   clampSelectionRange,
+  type IApplyTextareaCaretTarget,
   insertTextAtSelection,
   resolveActiveSelectionRange,
   resolveComposerInputMode,

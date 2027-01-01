@@ -10,7 +10,7 @@ import { DEFAULT_SITE_URL, SITE_NAME } from '@/lib/seo/site';
 import AboutClient from '@/components/pages/AboutClient';
 import { JsonLd } from '@/components/seo/JsonLd';
 
-import { type IAboutLoaderData, getAboutDataFn } from '@/server/loaders';
+import { getAboutDataFn,type IAboutLoaderData } from '@/server/loaders';
 import aboutCss from '@/styles/about.css?url';
 import routesExtraCss from '@/styles/routes-extra.css?url';
 

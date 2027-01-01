@@ -22,7 +22,7 @@ export const ABOUT_COPY_VI: IAboutCopy = {
     kicker: 'Code & Cafe · 3 kỹ sư',
     title: 'Ba kỹ sư trực tiếp xây dựng Code\u00A0&\u00A0Cafe',
     subtitle:
-      'Hồ Thanh Phước phụ trách UI/UX và Frontend, Nguyễn Đắc Khôi Nguyên lo tầng lõi Go 1.26 cùng dữ liệu, Lương Minh Hiếu nối full-stack và quy trình phát hành. Xoay mô hình 3D bên dưới hoặc mở thẳng phòng thử để xem cách nhóm viết code thật.',
+      'Hồ Thanh Phước phụ trách UI/UX và Frontend, Nguyễn Đắc Khôi Nguyên lo tầng lõi Go 1.27 cùng dữ liệu, Lương Minh Hiếu nối full-stack và quy trình phát hành. Xoay mô hình 3D bên dưới hoặc mở thẳng phòng thử để xem cách nhóm viết code thật.',
     primaryCta: 'Mở phòng thử kỹ thuật',
     secondaryCta: 'Xem kiến trúc 5 tầng',
     interactionHint:
@@ -106,7 +106,7 @@ export const ABOUT_COPY_VI: IAboutCopy = {
       },
     },
     nguyen: {
-      title: 'Mô phỏng luồng xử lý Go 1.26 & Valkey 9',
+      title: 'Mô phỏng luồng xử lý Go 1.27 & Valkey 9',
       subtitle:
         'Tăng tải req/s, đổi số Go worker goroutine, kích thước pgx/v5 pool PostgreSQL và tỉ lệ trúng cache Valkey 9 để quan sát p95, p99 và hàng đợi.',
       loadLabel: 'Tải vào (req/s)',
@@ -150,7 +150,7 @@ export const ABOUT_COPY_VI: IAboutCopy = {
     hieu: {
       title: 'Kiểm tra trạng thái thực tế Code & Cafe',
       subtitle:
-        'Gửi yêu cầu đo độ trễ thật tới TanStack Start và Go 1.26 API đang chạy, đồng thời lần theo đường đi yêu cầu qua Valkey 9 xuống PostgreSQL 18.',
+        'Gửi yêu cầu đo độ trễ thật tới TanStack Start và Go 1.27 API đang chạy, đồng thời lần theo đường đi yêu cầu qua Valkey 9 xuống PostgreSQL 18.',
       pingButtonLabel: 'Đo stack đang chạy',
       pingingLabel: 'Đang đo...',
       autoPollLabel: 'Tự đo mỗi 5s',
@@ -187,18 +187,18 @@ export const ABOUT_COPY_VI: IAboutCopy = {
         lynxAndroid: {
           label: 'Android ReactLynx',
           summary:
-            'App Android APK v1.2.19 (ReactLynx + Kotlin) gọi thẳng Go 1.26 API và tải tệp media từ SeaweedFS S3.',
+            'App Android APK v1.2.20 (ReactLynx + Kotlin) gọi thẳng Go 1.27 API và tải tệp media từ SeaweedFS S3.',
           hops: [
             'Android APK',
             'ReactLynx + Kotlin',
-            'Go 1.26 API',
+            'Go 1.27 API',
             'PostgreSQL 18 / S3',
           ],
         },
       },
       endpoints: {
         webHealthLabel: 'TanStack Start Web /api/health',
-        apiHealthLabel: 'Go 1.26 API /health',
+        apiHealthLabel: 'Go 1.27 API /health',
       },
       statusLabels: {
         idle: 'Chưa đo',
@@ -221,7 +221,7 @@ export const ABOUT_COPY_VI: IAboutCopy = {
     kicker: 'Sản phẩm chung',
     title: 'Kiến trúc 5 tầng của Code & Cafe',
     subtitle:
-      'Blog kỹ thuật, Messenger SSE kèm gọi Video LiveKit, mục phỏng vấn, CV Studio và App Android APK v1.2.19 chạy chung trên năm tầng hệ thống.',
+      'Blog kỹ thuật, Messenger SSE kèm gọi Video LiveKit, mục phỏng vấn, CV Studio và App Android APK v1.2.20 chạy chung trên năm tầng hệ thống.',
     explodeLabel: 'Độ tách tầng',
     interactionHint: 'Kéo để xoay mô hình, bấm từng tấm để xem thông số',
     presets: {
@@ -245,13 +245,13 @@ export const ABOUT_COPY_VI: IAboutCopy = {
         code: 'L1',
         title: 'Giao diện web & Android',
         subtitle:
-          'TanStack Start SSR và App Android APK v1.2.19 (ReactLynx + Kotlin) đồng bộ 14 theme sáng/tối và 3 ngôn ngữ.',
+          'TanStack Start SSR và App Android APK v1.2.20 (ReactLynx + Kotlin) đồng bộ 14 theme sáng/tối và 3 ngôn ngữ.',
         protocol: 'HTTPS · SSR · ReactLynx',
         stackTags: [
           'TanStack Start',
-          'React 18',
+          'React 19',
           'Vite 8',
-          'Tailwind CSS 3',
+          'Tailwind CSS 4',
           'ReactLynx',
           'Kotlin',
         ],
@@ -285,12 +285,12 @@ export const ABOUT_COPY_VI: IAboutCopy = {
         id: 'rust-core',
         index: 3,
         code: 'L3',
-        title: 'API lõi Go 1.26',
+        title: 'API lõi Go 1.27',
         subtitle:
-          'Binary Go 1.26 biên dịch tĩnh (CGO_ENABLED=0) gánh 6 nhóm route ServeMux và 10 package nghiệp vụ.',
-        protocol: 'REST JSON · Go 1.26 · CGO_ENABLED=0',
+          'Binary Go 1.27 biên dịch tĩnh (CGO_ENABLED=0) gánh 6 nhóm route ServeMux và 10 package nghiệp vụ.',
+        protocol: 'REST JSON · Go 1.27 · CGO_ENABLED=0',
         stackTags: [
-          'Go 1.26',
+          'Go 1.27',
           'net/http ServeMux',
           '6 Route Groups',
           'Lua Rate Limit',
@@ -370,12 +370,12 @@ export const ABOUT_COPY_VI: IAboutCopy = {
         summary:
           'Phụ trách hệ thống giao diện, chuyển động và bố cục đáp ứng trên web lẫn app Android Code & Cafe. Tập trung vào khả năng đọc rõ, độ tương phản và thao tác gọn trên màn hình nhỏ.',
         codeAndCafeFocus:
-          'Thiết kế hệ thống component 14 theme sáng/tối cho blog, CV Studio và Messenger trên TanStack Start (Tailwind CSS 3) lẫn ReactLynx.',
+          'Thiết kế hệ thống component 14 theme sáng/tối cho blog, CV Studio và Messenger trên TanStack Start (Tailwind CSS 4) lẫn ReactLynx.',
         skills: [
           'UI/UX',
           'Design System',
           'TanStack Start',
-          'React 18',
+          'React 19',
           'TypeScript',
           'Tailwind CSS',
           'ReactLynx',
@@ -394,9 +394,9 @@ export const ABOUT_COPY_VI: IAboutCopy = {
         roleBadge: 'Core & Systems',
         roleTitle: 'Hệ thống lõi & Backend',
         summary:
-          'Xây dựng tầng lõi Go 1.26, PostgreSQL 18 (UUID v7), Valkey 9 và kênh đẩy tin realtime SSE cho Code & Cafe. Chú trọng độ trễ thấp, fail-open và an toàn phiên đăng nhập.',
+          'Xây dựng tầng lõi Go 1.27, PostgreSQL 18 (UUID v7), Valkey 9 và kênh đẩy tin realtime SSE cho Code & Cafe. Chú trọng độ trễ thấp, fail-open và an toàn phiên đăng nhập.',
         codeAndCafeFocus:
-          'Phát triển API Go 1.26, pool pgx/v5, chiến lược cache Valkey 9, Pub/Sub SSE Messenger và luồng Rauthy OIDC PKCE.',
+          'Phát triển API Go 1.27, pool pgx/v5, chiến lược cache Valkey 9, Pub/Sub SSE Messenger và luồng Rauthy OIDC PKCE.',
         skills: [
           'Go',
           'PostgreSQL 18',
@@ -419,7 +419,7 @@ export const ABOUT_COPY_VI: IAboutCopy = {
         roleBadge: 'Full-Stack & Tech Lead',
         roleTitle: 'Full-Stack & điều phối kỹ thuật',
         summary:
-          'Nối mảng web TanStack Start, app Android ReactLynx/Kotlin và Go 1.26 API thành luồng chạy thống nhất, phụ trách LiveKit, SeaweedFS S3, Coolify CI/CD và tiến độ bàn giao.',
+          'Nối mảng web TanStack Start, app Android ReactLynx/Kotlin và Go 1.27 API thành luồng chạy thống nhất, phụ trách LiveKit, SeaweedFS S3, Coolify CI/CD và tiến độ bàn giao.',
         codeAndCafeFocus:
           'Kết nối full-stack cho mục phỏng vấn, CV Studio, gọi video LiveKit, SeaweedFS S3, Coolify và phát hành web lẫn APK Android.',
         skills: [
@@ -453,7 +453,7 @@ export const ABOUT_COPY_VI: IAboutCopy = {
       },
       realtime_platform: {
         label: 'Hệ thống realtime & API',
-        hint: 'Go 1.26, Valkey Pub/Sub + SSE, LiveKit WebRTC và PostgreSQL',
+        hint: 'Go 1.27, Valkey Pub/Sub + SSE, LiveKit WebRTC và PostgreSQL',
       },
       mobile_app: {
         label: 'Ứng dụng di động',

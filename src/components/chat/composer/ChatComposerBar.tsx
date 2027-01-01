@@ -31,7 +31,7 @@ export interface ChatComposerBarProps {
   draft: string;
   activeReply: IChatReplyPreview | null;
   composerInputMode: 'none' | undefined;
-  composerRef: React.RefObject<HTMLTextAreaElement>;
+  composerRef: React.RefObject<HTMLTextAreaElement | null>;
   onOpenMediaPicker: () => void;
   onOpenFilePicker: () => void;
   onToggleLeftActions: (expanded: boolean) => void;

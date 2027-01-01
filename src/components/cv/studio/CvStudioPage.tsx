@@ -5,11 +5,11 @@ import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useCookies } from '@/lib/cookies';
 import { useTranslation } from '@/lib/i18n/engine';
 import {
-  type ThemePresetCategory,
-  type ThemePresetId,
   getThemePresetMeta,
   isValidThemePreset,
   THEME_PRESETS,
+  type ThemePresetCategory,
+  type ThemePresetId,
 } from '@/lib/theme-presets';
 
 import { Button } from '@/components/ui/button';
@@ -29,14 +29,14 @@ import { CvThemeTab } from './CvThemeTab';
 import type { StatusBannerState, StudioTab, ViewMode } from './types';
 
 import {
+  createDefaultBlock,
+  CV_TEMPLATES,
   type CvBlockType,
   type CvPreviewPolarity,
   type CvVisitorPolarity,
   type ICvBlock,
   type ICvProfile,
   type IPublicUserSummary,
-  createDefaultBlock,
-  CV_TEMPLATES,
   uid,
 } from '@/types/model/cv';
 import type { IPostItem } from '@/types/model/posts';

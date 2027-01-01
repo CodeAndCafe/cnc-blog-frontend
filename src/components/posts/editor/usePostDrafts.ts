@@ -32,9 +32,9 @@ import {
   type DraftCompletionStatus,
   type EditorMode,
   type LocaleDraftsMap,
+  MAX_JSON_IMPORT_BYTES,
   type SharedPostMeta,
   type ValidatedPostPayload,
-  MAX_JSON_IMPORT_BYTES,
 } from './types';
 
 import type {

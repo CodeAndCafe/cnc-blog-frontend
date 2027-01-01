@@ -1,6 +1,6 @@
 import {
-  type SeoLocale,
   DEFAULT_SITE_URL,
+  type SeoLocale,
   SITE_METADATA_BY_LOCALE,
   SITE_NAME,
 } from '@/lib/seo/site';

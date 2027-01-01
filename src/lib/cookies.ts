@@ -234,7 +234,7 @@ export function CookiesProvider({
   );
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+ 
 export type CookieValues = Record<string, any>;
 
 export function useCookies(

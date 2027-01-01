@@ -1,6 +1,6 @@
 import {
-  type EmojiCategoryId,
   EMOJI_CATEGORIES,
+  type EmojiCategoryId,
 } from '@/lib/chat/emojiCatalog';
 
 export type PersistedPickerTab = 'emoji' | 'sticker';

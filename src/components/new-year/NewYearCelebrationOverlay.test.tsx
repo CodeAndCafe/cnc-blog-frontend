@@ -6,14 +6,14 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import {
-  type NewYearCelebrationSession,
-  type NewYearStage,
-  type NewYearTimerHost,
-  type NewYearVisualStage,
   computeYearTransition,
   getNewYearFallbackCopy,
   NEW_YEAR_REDUCED_TIMELINE_MS,
   NEW_YEAR_TIMELINE_MS,
+  type NewYearCelebrationSession,
+  type NewYearStage,
+  type NewYearTimerHost,
+  type NewYearVisualStage,
   resetInMemoryNewYearSeenForTests,
   startNewYearCelebrationLifecycle,
 } from '@/lib/new-year-celebration';

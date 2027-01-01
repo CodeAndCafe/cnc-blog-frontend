@@ -12,9 +12,9 @@ import {
   resolveUserPresence,
 } from '@/components/chat/chatCoreHelpers';
 import {
-  type UseMessageReactionLongPressResult,
   ChatMessageReactionBar,
   ChatMessageReactionScrim,
+  type UseMessageReactionLongPressResult,
 } from '@/components/chat/ChatMessageReactions';
 import {
   getMessageVirtualKey,

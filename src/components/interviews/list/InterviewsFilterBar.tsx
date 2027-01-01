@@ -5,11 +5,11 @@ import { useTranslation } from '@/lib/i18n/engine';
 import { Input } from '@/components/ui/input';
 
 import {
-  type InterviewSortMode,
   getDifficultyLabel,
   getOutcomeLabel,
   INTERVIEW_DIFFICULTIES,
   INTERVIEW_OUTCOMES,
+  type InterviewSortMode,
 } from '@/types/model/interview';
 
 export interface InterviewsFilterBarProps {

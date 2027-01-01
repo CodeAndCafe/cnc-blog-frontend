@@ -15,15 +15,15 @@ import {
 import React, { useRef } from 'react';
 
 import {
-  type EmojiCategoryId,
   EMOJI_CATEGORIES,
+  type EmojiCategoryId,
 } from '@/lib/chat/emojiCatalog';
 import { computeTablistNextIndex } from '@/lib/chat/pickerGridNav';
 import { useTranslation } from '@/lib/i18n/engine';
 
 import {
-  type EmojiGridItem,
   EmojiGrid,
+  type EmojiGridItem,
 } from '@/components/chat/picker/EmojiGrid';
 
 const CATEGORY_ICONS: Record<
@@ -50,7 +50,7 @@ export interface PickerEmojiTabPanelProps {
   activeCategory: EmojiCategoryId;
   recentEmojisCount: number;
   visibleEmojis: readonly EmojiGridItem[];
-  scrollContainerRef: React.RefObject<HTMLDivElement>;
+  scrollContainerRef: React.RefObject<HTMLDivElement | null>;
   firstResultBtnRef: React.MutableRefObject<HTMLButtonElement | null>;
   onScroll: () => void;
   onSelectCategory: (category: EmojiCategoryId) => void;

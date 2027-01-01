@@ -15,7 +15,7 @@ export interface UseComposerViewportParams {
   draft: string;
   isLeftActionsExpanded: boolean;
   isComposing: boolean;
-  composerRef: React.RefObject<HTMLTextAreaElement>;
+  composerRef: React.RefObject<HTMLTextAreaElement | null>;
 }
 
 export interface UseComposerViewportResult {

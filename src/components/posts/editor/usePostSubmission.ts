@@ -43,7 +43,7 @@ interface UsePostSubmissionParams {
   disabledPublish: boolean;
   sharedMeta: SharedPostMeta;
   deletePostTitle: string;
-  errorBannerRef: React.RefObject<HTMLDivElement>;
+  errorBannerRef: React.RefObject<HTMLDivElement | null>;
   setActiveLang: (loc: PostLocale) => void;
   setFormError: (msg: string) => void;
   showToast: (kind: 'error' | 'info', message: string) => void;

@@ -9,7 +9,7 @@ import { normalizeAppLocale } from '@/hooks/useLocale';
 import { useTheme } from '@/providers/theme-provider';
 import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
 
-import { type CvChromeLocale,CV_CHROME_COPY } from './renderer/chrome';
+import { CV_CHROME_COPY,type CvChromeLocale } from './renderer/chrome';
 import {
   CvAppleHero,
   CvClassicHero,
@@ -25,9 +25,9 @@ import {
 import {
   type CvPreviewPolarity,
   type CvVisitorPolarity,
+  getContrastingAccentFg,
   type ICvProfile,
   type IPublicUserSummary,
-  getContrastingAccentFg,
   resolveCvAccentMode,
 } from '@/types/model/cv';
 import type { IPostItem } from '@/types/model/posts';

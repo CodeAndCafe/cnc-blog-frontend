@@ -1,7 +1,32 @@
-@config '../../tailwind.core.config.ts';
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss' source(none);
+@import './tailwind-theme.css';
+
+/* Core route sources (inlined in SSR <head> for zero render-blocking on / and /blogs/:slug) */
+@source '../routes/__root.tsx';
+@source '../routes/index.tsx';
+@source '../layouts';
+@source '../templates/Header.tsx';
+@source '../templates/HeaderMoreMenu.tsx';
+@source '../templates/HeaderMobileDrawer.tsx';
+@source '../templates/Footer.tsx';
+@source '../components/pages/HomeClient.tsx';
+@source '../components/pages/BlogDetailClient.tsx';
+@source '../components/pages/BlogDetailPending.tsx';
+@source '../components/post-blog.tsx';
+@source '../components/base/BaseTab.tsx';
+@source '../components/brand';
+@source '../components/ui/button.tsx';
+@source '../components/ui/pagination.tsx';
+@source '../components/ui/pagination-controls.tsx';
+@source '../components/ui/skeleton.tsx';
+@source '../components/chat/dock/DockCollapsedFab.tsx';
+@source '../components/chat/PostShareActions.tsx';
+@source '../components/chat/ChatAvatar.tsx';
+@source '../components/share';
+@source '../components/WinterSnowfall.tsx';
+@source './common/post-card.css';
+@source './pages/home.css';
+@source './pages/blog-detail.css';
 
 @layer base {
   :root {

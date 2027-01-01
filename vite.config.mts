@@ -22,7 +22,7 @@ const VIRTUAL_THEME_PRESET_BOOT_MAP = 'virtual:theme-preset-boot-map';
 const RESOLVED_THEME_PRESET_BOOT_MAP = `\0${VIRTUAL_THEME_PRESET_BOOT_MAP}`;
 
 const RESOLVED_SSR_CLIENT_ONLY_STUB = '\0cnc-ssr-client-only-stub';
-const SSR_CLIENT_ONLY_PACKAGES = new Set(['livekit-client', 'react-quill']);
+const SSR_CLIENT_ONLY_PACKAGES = new Set(['livekit-client', 'react-quill-new']);
 
 // 6 paint-critical first-frame tokens cover canvas, ink, Tailwind bg/fg, and card
 // surfaces across all 13 non-default presets; returning visitors apply all 31

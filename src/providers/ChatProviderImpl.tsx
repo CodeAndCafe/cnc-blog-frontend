@@ -2,8 +2,8 @@
 
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import React, {
-  type SetStateAction,
   lazy,
+  type SetStateAction,
   Suspense,
   useCallback,
   useEffect,
@@ -21,11 +21,11 @@ import type {
   ChatOptimisticClaimers,
 } from './chat/ChatInteractiveActionsRuntime';
 import {
+  CHAT_NOTICE_AUTO_DISMISS_MS,
   type ChatRuntimeProps,
   type IChatActionsContextValue,
   type IChatMessagePagination,
   type ILoadMessagesResult,
-  CHAT_NOTICE_AUTO_DISMISS_MS,
 } from './chat/types';
 import { useChatConversationsAndRead } from './chat/useChatConversationsAndRead';
 import {

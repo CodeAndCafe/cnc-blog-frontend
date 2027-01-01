@@ -22,8 +22,8 @@ import { buildRoomSnapshot } from './room-snapshot';
 import {
   type CallRetryTarget,
   type CallTranslateFn,
-  type LiveKitModule,
   EMPTY_DEVICES,
+  type LiveKitModule,
 } from './types';
 
 import type {

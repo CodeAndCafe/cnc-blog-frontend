@@ -12,11 +12,11 @@ import { createPortal } from 'react-dom';
 
 import { useTranslation } from '@/lib/i18n/engine';
 import {
+  getThemePresetMeta,
+  THEME_PRESETS,
   type ThemePresetCategory,
   type ThemePresetId,
   type ThemePresetMeta,
-  getThemePresetMeta,
-  THEME_PRESETS,
 } from '@/lib/theme-presets';
 
 import { type Theme, useTheme } from '@/providers/theme-provider';

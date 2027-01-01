@@ -12,8 +12,8 @@ import React, {
 } from 'react';
 
 import {
-  type EmojiCategoryId,
   clearRecentEmojis,
+  type EmojiCategoryId,
   getEmojiLabel,
   getEmojisByCategory,
   loadRecentEmojis,

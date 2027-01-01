@@ -17,11 +17,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 import {
+  CV_BLOCK_CATALOG,
   type CvBlockSpan,
   type CvBlockStyleVariant,
   type CvBlockType,
   type ICvBlock,
-  CV_BLOCK_CATALOG,
 } from '@/types/model/cv';
 
 export interface CvBlocksTabProps {

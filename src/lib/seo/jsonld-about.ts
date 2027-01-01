@@ -1,9 +1,9 @@
 import {
+  ABOUT_METADATA,
   type AboutLocale,
   type IAboutTeamPayload,
-  type TeamMemberKey,
-  ABOUT_METADATA,
   TEAM_USERNAMES,
+  type TeamMemberKey,
 } from '@/lib/about/meta';
 import { type JsonLdNode, normalizeSiteOrigin } from '@/lib/seo/jsonld';
 import { resolveAbsoluteMediaUrl, SITE_NAME } from '@/lib/seo/site';

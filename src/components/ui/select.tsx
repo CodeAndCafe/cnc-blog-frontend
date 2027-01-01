@@ -13,7 +13,7 @@ interface ISelectContextValue {
   setSelectedLabel: (label: React.ReactNode) => void;
   onValueChange?: (value: string) => void;
   disabled?: boolean;
-  triggerRef: React.RefObject<HTMLButtonElement>;
+  triggerRef: React.RefObject<HTMLButtonElement | null>;
 }
 
 const SelectContext = React.createContext<ISelectContextValue | null>(null);

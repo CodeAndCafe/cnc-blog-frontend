@@ -5,10 +5,10 @@ import {
   extractPostKeywords,
 } from '@/lib/seo/keywords';
 import {
-  type SeoLocale,
   DEFAULT_SITE_URL,
   isReservedUsername,
   resolveAbsoluteMediaUrl,
+  type SeoLocale,
   SITE_DESCRIPTION,
   SITE_METADATA_BY_LOCALE,
   SITE_NAME,

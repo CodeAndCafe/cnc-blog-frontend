@@ -27,16 +27,16 @@ import {
 import { isApiError } from '@/utils/error';
 
 import {
+  getDifficultyLabel,
+  getOutcomeLabel,
   type ICreateInterviewPayload,
   type IInterviewItem,
   type IInterviewQuestion,
-  type InterviewDifficulty,
-  type InterviewOutcome,
-  getDifficultyLabel,
-  getOutcomeLabel,
   INTERVIEW_DIFFICULTIES,
   INTERVIEW_LEVELS,
   INTERVIEW_OUTCOMES,
+  type InterviewDifficulty,
+  type InterviewOutcome,
 } from '@/types/model/interview';
 
 interface InterviewComposerModalProps {

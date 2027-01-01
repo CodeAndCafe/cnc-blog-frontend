@@ -20,8 +20,8 @@ import { store } from '@/store/auth.store';
 import type { IInitialAuthState } from '@/server/loaders';
 import { isValidUuid } from '@/utils/auth';
 import {
-  type IDecodedJwtUser,
   decodeJwtUser,
+  type IDecodedJwtUser,
 } from '@/utils/post-ownership';
 
 export interface IAuthViewer {

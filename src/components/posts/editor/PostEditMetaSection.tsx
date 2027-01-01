@@ -37,7 +37,7 @@ export interface PostEditMetaSectionProps {
   isSubmitting: boolean;
   isDeleting: boolean;
   formError: string;
-  errorBannerRef: React.RefObject<HTMLDivElement>;
+  errorBannerRef: React.RefObject<HTMLDivElement | null>;
   sharedMeta: SharedPostMeta;
   category: string;
   categoryMenu: string[];

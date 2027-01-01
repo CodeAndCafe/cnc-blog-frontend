@@ -1,11 +1,10 @@
 import type React from 'react';
 
 import {
-  type Mat4,
-  type Vec3,
   buildScreenRay,
   createMat4,
   intersectRayOBB,
+  type Mat4,
   mat4ComposeTRS,
   mat4Invert,
   mat4LookAt,
@@ -13,6 +12,7 @@ import {
   mat4Perspective,
   projectWorldToScreen,
   transformPointMat4,
+  type Vec3,
 } from '@/lib/about/math3d';
 import type { IArchitectureLayer, StackLayerId } from '@/lib/about/team-data';
 

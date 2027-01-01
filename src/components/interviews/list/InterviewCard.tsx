@@ -23,11 +23,11 @@ import { resolveMediaUrl } from '@/utils/sanitizeCvHtml';
 import { stripHtmlForPreview, toDateTimeAttr } from './helpers';
 
 import {
-  type IInterviewItem,
   getDifficultyBadgeClasses,
   getDifficultyLabel,
   getOutcomeBadgeClasses,
   getOutcomeLabel,
+  type IInterviewItem,
 } from '@/types/model/interview';
 
 export interface InterviewCardProps {

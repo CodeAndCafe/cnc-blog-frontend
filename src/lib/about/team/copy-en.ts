@@ -22,7 +22,7 @@ export const ABOUT_COPY_EN: IAboutCopy = {
     kicker: 'Code & Cafe · 3 Engineers',
     title: 'Three engineers building Code\u00A0&\u00A0Cafe together',
     subtitle:
-      'Ho Thanh Phuoc owns UI/UX and Frontend, Nguyen Dac Khoi Nguyen runs the Go 1.26 core and data layer, and Luong Minh Hieu ties together full-stack delivery and CI/CD. Drag the 3D model or open each lab to test how we build.',
+      'Ho Thanh Phuoc owns UI/UX and Frontend, Nguyen Dac Khoi Nguyen runs the Go 1.27 core and data layer, and Luong Minh Hieu ties together full-stack delivery and CI/CD. Drag the 3D model or open each lab to test how we build.',
     primaryCta: 'Open tech labs',
     secondaryCta: 'Inspect 5-layer stack',
     interactionHint:
@@ -106,7 +106,7 @@ export const ABOUT_COPY_EN: IAboutCopy = {
       },
     },
     nguyen: {
-      title: 'Go 1.26 & Valkey 9 pipeline simulator',
+      title: 'Go 1.27 & Valkey 9 pipeline simulator',
       subtitle:
         'Sweep request rate, Go worker goroutines, pgx/v5 pool connections, and Valkey 9 cache hit rate to inspect p95/p99 latency and backpressure.',
       loadLabel: 'Incoming load (req/s)',
@@ -150,7 +150,7 @@ export const ABOUT_COPY_EN: IAboutCopy = {
     hieu: {
       title: 'Code & Cafe live stack health probe',
       subtitle:
-        'Fire real uncached health probes against TanStack Start and Go 1.26 API, and trace production request paths through Valkey 9 down to PostgreSQL 18.',
+        'Fire real uncached health probes against TanStack Start and Go 1.27 API, and trace production request paths through Valkey 9 down to PostgreSQL 18.',
       pingButtonLabel: 'Ping live stack',
       pingingLabel: 'Probing...',
       autoPollLabel: 'Auto-poll (5s)',
@@ -187,18 +187,18 @@ export const ABOUT_COPY_EN: IAboutCopy = {
         lynxAndroid: {
           label: 'Lynx Android APK',
           summary:
-            'Android APK v1.2.19 (ReactLynx + Kotlin) connects directly to the shared Go 1.26 API and SeaweedFS S3.',
+            'Android APK v1.2.20 (ReactLynx + Kotlin) connects directly to the shared Go 1.27 API and SeaweedFS S3.',
           hops: [
             'Android APK',
             'ReactLynx + Kotlin',
-            'Go 1.26 API',
+            'Go 1.27 API',
             'PostgreSQL 18 / S3',
           ],
         },
       },
       endpoints: {
         webHealthLabel: 'TanStack Start Web /api/health',
-        apiHealthLabel: 'Go 1.26 API /health',
+        apiHealthLabel: 'Go 1.27 API /health',
       },
       statusLabels: {
         idle: 'Idle',
@@ -222,7 +222,7 @@ export const ABOUT_COPY_EN: IAboutCopy = {
     kicker: 'Shared Product',
     title: 'Code & Cafe 5-layer architecture',
     subtitle:
-      'Technical blog, SSE Messenger with LiveKit HD calls, interview archive, CV Studio, and Android APK v1.2.19 run on one five-layer stack.',
+      'Technical blog, SSE Messenger with LiveKit HD calls, interview archive, CV Studio, and Android APK v1.2.20 run on one five-layer stack.',
     explodeLabel: 'Explode depth',
     interactionHint: 'Drag to orbit, click any plate to isolate layer specs',
     presets: {
@@ -246,13 +246,13 @@ export const ABOUT_COPY_EN: IAboutCopy = {
         code: 'L1',
         title: 'Web & Android Clients',
         subtitle:
-          'TanStack Start SSR web app and Android APK v1.2.19 (ReactLynx + Kotlin) sharing 14 themes and 3 languages.',
+          'TanStack Start SSR web app and Android APK v1.2.20 (ReactLynx + Kotlin) sharing 14 themes and 3 languages.',
         protocol: 'HTTPS · SSR · ReactLynx',
         stackTags: [
           'TanStack Start',
-          'React 18',
+          'React 19',
           'Vite 8',
-          'Tailwind CSS 3',
+          'Tailwind CSS 4',
           'ReactLynx',
           'Kotlin',
         ],
@@ -286,12 +286,12 @@ export const ABOUT_COPY_EN: IAboutCopy = {
         id: 'rust-core',
         index: 3,
         code: 'L3',
-        title: 'Go 1.26 API Core',
+        title: 'Go 1.27 API Core',
         subtitle:
-          'Single statically compiled pure-Go 1.26 binary (CGO_ENABLED=0) organizing 6 ServeMux route groups and 10 handlers.',
-        protocol: 'REST JSON · Go 1.26 · CGO_ENABLED=0',
+          'Single statically compiled pure-Go 1.27 binary (CGO_ENABLED=0) organizing 6 ServeMux route groups and 10 handlers.',
+        protocol: 'REST JSON · Go 1.27 · CGO_ENABLED=0',
         stackTags: [
-          'Go 1.26',
+          'Go 1.27',
           'net/http ServeMux',
           '6 Route Groups',
           'Lua Rate Limit',
@@ -371,12 +371,12 @@ export const ABOUT_COPY_EN: IAboutCopy = {
         summary:
           'Owns the design system, motion language, and responsive layouts across Code & Cafe web and Android screens. Focuses on typography, contrast, and clean mobile ergonomics.',
         codeAndCafeFocus:
-          '14 light/dark theme system and components for the blog, CV Studio, and Messenger on TanStack Start (Tailwind CSS 3) and ReactLynx.',
+          '14 light/dark theme system and components for the blog, CV Studio, and Messenger on TanStack Start (Tailwind CSS 4) and ReactLynx.',
         skills: [
           'UI/UX',
           'Design System',
           'TanStack Start',
-          'React 18',
+          'React 19',
           'TypeScript',
           'Tailwind CSS',
           'ReactLynx',
@@ -395,9 +395,9 @@ export const ABOUT_COPY_EN: IAboutCopy = {
         roleBadge: 'Core & Systems',
         roleTitle: 'Core & Backend Systems Engineer',
         summary:
-          'Builds the Go 1.26 backend, PostgreSQL 18 (UUID v7), Valkey 9 caching, and SSE realtime hub powering Code & Cafe. Focuses on low latency, fail-open reliability, and session security.',
+          'Builds the Go 1.27 backend, PostgreSQL 18 (UUID v7), Valkey 9 caching, and SSE realtime hub powering Code & Cafe. Focuses on low latency, fail-open reliability, and session security.',
         codeAndCafeFocus:
-          'Go 1.26 APIs, pgx/v5 pooling, Valkey 9 caching strategies, Messenger SSE fan-out, and Rauthy OIDC PKCE security.',
+          'Go 1.27 APIs, pgx/v5 pooling, Valkey 9 caching strategies, Messenger SSE fan-out, and Rauthy OIDC PKCE security.',
         skills: [
           'Go',
           'PostgreSQL 18',
@@ -420,7 +420,7 @@ export const ABOUT_COPY_EN: IAboutCopy = {
         roleBadge: 'Full-Stack & Tech Lead',
         roleTitle: 'Full-Stack Engineer & Tech Lead',
         summary:
-          'Connects TanStack Start web, ReactLynx/Kotlin Android, and Go 1.26 APIs into one shipping pipeline while handling LiveKit, SeaweedFS S3, and Coolify CI/CD.',
+          'Connects TanStack Start web, ReactLynx/Kotlin Android, and Go 1.27 APIs into one shipping pipeline while handling LiveKit, SeaweedFS S3, and Coolify CI/CD.',
         codeAndCafeFocus:
           'Full-stack integration for Interviews, CV Studio, LiveKit HD video calls, SeaweedFS S3 storage, Coolify, and web/Android releases.',
         skills: [
@@ -455,7 +455,7 @@ export const ABOUT_COPY_EN: IAboutCopy = {
       },
       realtime_platform: {
         label: 'Realtime & Core API',
-        hint: 'Go 1.26, Valkey Pub/Sub + SSE, LiveKit WebRTC, and PostgreSQL',
+        hint: 'Go 1.27, Valkey Pub/Sub + SSE, LiveKit WebRTC, and PostgreSQL',
       },
       mobile_app: {
         label: 'Mobile App',

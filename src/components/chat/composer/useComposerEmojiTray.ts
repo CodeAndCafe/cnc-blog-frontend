@@ -4,17 +4,17 @@ import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
-  type IComposerSelectionRange,
   deleteGraphemeBeforeSelection,
+  type IComposerSelectionRange,
   insertTextAtSelection,
 } from '@/components/chat/chatComposerHelpers';
 import {
   type ComposerFsmEvent,
   type ComposerTrayTab,
   type ComposerUiMode,
-  type IComposerFsmState,
   computeComposerInputMode,
   createInitialComposerFsmState,
+  type IComposerFsmState,
   isTrayOpenMode,
   isTraySearchMode,
   shouldGuardCompositionEnter,
@@ -29,7 +29,7 @@ export interface UseComposerEmojiTrayParams {
   hasAttachments: boolean;
   isKeyboardOverlay: boolean;
   shouldSuppressSoftKeyboard: boolean;
-  composerRef: React.RefObject<HTMLTextAreaElement>;
+  composerRef: React.RefObject<HTMLTextAreaElement | null>;
   draftRef: React.MutableRefObject<string>;
   onFocus: () => void;
   onTrayOpen: () => void;

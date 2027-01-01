@@ -1,6 +1,4 @@
 import {
-  type Mat4,
-  type Vec3,
   buildFloorQuadGeometry,
   buildGeodesicSphereGeometry,
   buildOctahedronGeometry,
@@ -8,19 +6,17 @@ import {
   buildTorusGeometry,
   createMat4,
   intersectRaySphere,
+  type Mat4,
   mat4ComposeTRS,
   mat4Invert,
   mat4LookAt,
   mat4Multiply,
   mat4Perspective,
   projectWorldToScreen,
+  type Vec3,
 } from '@/lib/about/math3d';
 
 import {
-  type HeroNodeAnchor,
-  type HeroNodeId,
-  type HeroRenderMode,
-  type IHeroEngine,
   computeEngineerPositions,
   createPacketSeeds,
   evaluateBusPacketPosition,
@@ -30,9 +26,12 @@ import {
   HERO_ENGINEERS,
   HERO_FLOOR_Y,
   HERO_STACK_RINGS,
+  type HeroNodeAnchor,
+  type HeroNodeId,
+  type HeroRenderMode,
+  type IHeroEngine,
 } from './scene-spec';
 import {
-  type MeshGpuHandle,
   deleteMesh,
   FLOOR_FRAGMENT_SHADER,
   FLOOR_VERTEX_SHADER,
@@ -41,6 +40,7 @@ import {
   linkProgram,
   MESH_FRAGMENT_SHADER,
   MESH_VERTEX_SHADER,
+  type MeshGpuHandle,
   readThemeBgRgb,
   uploadMesh,
 } from './shaders-gpu';

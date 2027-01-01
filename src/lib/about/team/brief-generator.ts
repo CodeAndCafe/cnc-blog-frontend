@@ -1,8 +1,8 @@
 import {
   type AboutLocale,
-  type TeamMemberKey,
   TEAM_MEMBER_ORDER,
   TEAM_USERNAMES,
+  type TeamMemberKey,
 } from '@/lib/about/meta';
 import { DEFAULT_SITE_URL } from '@/lib/seo/site';
 
@@ -37,14 +37,14 @@ export function getAboutCopy(locale: AboutLocale): IAboutCopy {
 const TRACK_STACKS: Record<BriefTrackId, string[]> = {
   web_product: [
     'TanStack Start',
-    'React 18',
+    'React 19',
     'TypeScript',
-    'Tailwind CSS 3',
-    'Go 1.26',
+    'Tailwind CSS 4',
+    'Go 1.27',
     'PostgreSQL 18',
   ],
   realtime_platform: [
-    'Go 1.26',
+    'Go 1.27',
     'net/http ServeMux',
     'Valkey 9 Pub/Sub',
     'LiveKit SFU',
@@ -56,11 +56,11 @@ const TRACK_STACKS: Record<BriefTrackId, string[]> = {
     'Rspeedy',
     'Kotlin',
     'Android APK',
-    'Go 1.26 API',
+    'Go 1.27 API',
     'SeaweedFS S3',
   ],
   arch_review: [
-    'Go 1.26',
+    'Go 1.27',
     'TanStack Start',
     'Valkey 9',
     'PostgreSQL 18',
@@ -84,7 +84,7 @@ const MEMBER_ALLOCATION_FOCUS: Record<
     },
     nguyen: {
       web_product:
-        'Xây API Go 1.26, schema PostgreSQL 18 (UUID v7) và bảo mật phiên.',
+        'Xây API Go 1.27, schema PostgreSQL 18 (UUID v7) và bảo mật phiên.',
       realtime_platform:
         'Thiết kế Valkey Pub/Sub + SSE, kiểm soát tải Lua và pool pgx/v5.',
       mobile_app: 'Phát triển REST API dùng chung và xác thực OIDC PKCE.',
@@ -111,7 +111,7 @@ const MEMBER_ALLOCATION_FOCUS: Record<
     },
     nguyen: {
       web_product:
-        'Go 1.26 APIs, PostgreSQL 18 (UUID v7) schema, and session security.',
+        'Go 1.27 APIs, PostgreSQL 18 (UUID v7) schema, and session security.',
       realtime_platform:
         'Valkey Pub/Sub + SSE hub, Lua rate limits, and pgx/v5 pooling.',
       mobile_app: 'Shared REST endpoints and Rauthy OIDC PKCE authentication.',
@@ -138,7 +138,7 @@ const MEMBER_ALLOCATION_FOCUS: Record<
     },
     nguyen: {
       web_product:
-        'Go 1.26 API、PostgreSQL 18 (UUID v7) 設計、セッション保護を担当。',
+        'Go 1.27 API、PostgreSQL 18 (UUID v7) 設計、セッション保護を担当。',
       realtime_platform:
         'Valkey Pub/Sub + SSE、Luaレート制限、pgx/v5プールを担当。',
       mobile_app: 'Web共通 REST API と Rauthy OIDC PKCE 認証を担当。',
@@ -168,7 +168,7 @@ const TIMELINE_PHASES: Record<
     ],
     mvp_4_6w: [
       'Tuần 1: Chốt luồng người dùng, schema PostgreSQL và cấu trúc repo.',
-      'Tuần 2-4: Phát triển song song giao diện, Go 1.26 API và tích hợp.',
+      'Tuần 2-4: Phát triển song song giao diện, Go 1.27 API và tích hợp.',
       'Tuần 5-6: Kiểm thử thực tế, tối ưu độ trễ và triển khai Coolify.',
     ],
     ongoing: [
@@ -183,7 +183,7 @@ const TIMELINE_PHASES: Record<
     ],
     mvp_4_6w: [
       'Week 1: Finalize user flows, PostgreSQL schema, and repo setup.',
-      'Weeks 2-4: Build UI, Go 1.26 APIs, and integrations in parallel.',
+      'Weeks 2-4: Build UI, Go 1.27 APIs, and integrations in parallel.',
       'Weeks 5-6: Real-device QA, latency tuning, and Coolify deployment.',
     ],
     ongoing: [
@@ -198,7 +198,7 @@ const TIMELINE_PHASES: Record<
     ],
     mvp_4_6w: [
       '1週目：画面フロー、PostgreSQL スキーマ、リポジトリ構成を確定。',
-      '2-4週目：UI、Go 1.26 API、結合実装を並行して進行。',
+      '2-4週目：UI、Go 1.27 API、結合実装を並行して進行。',
       '5-6週目：実機確認、遅延チューニング、Coolify デプロイ。',
     ],
     ongoing: [

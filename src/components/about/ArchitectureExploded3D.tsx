@@ -21,9 +21,9 @@ import { cn } from '@/lib/utils';
 
 import { ArchInspectorPanel } from './arch3d/ArchInspectorPanel';
 import {
-  type CameraPreset,
   ARCH_UI_FALLBACK,
   CAMERA_PRESETS,
+  type CameraPreset,
   LAYER_COLORS,
 } from './arch3d/constants';
 import { mountArch3DViewport } from './arch3d/viewport-controller';

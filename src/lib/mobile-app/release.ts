@@ -34,16 +34,16 @@ export const ANDROID_RELEASE_LATEST_APK_URL = `${ANDROID_RELEASE_BASE_URL}/codea
 export const FALLBACK_MOBILE_RELEASE: IMobileAppRelease = {
   appName: 'Code & Cafe',
   packageId: 'com.codeandcafe.blog',
-  versionName: '1.2.19',
-  versionCode: 25,
-  releaseDate: '2026-12-31',
-  publishedAt: '2026-12-31T18:41:49Z',
-  fileName: 'codeandcafe-v1.2.19-release.apk',
-  downloadUrl: `${ANDROID_RELEASE_BASE_URL}/codeandcafe-v1.2.19-release.apk`,
+  versionName: '1.2.20',
+  versionCode: 26,
+  releaseDate: '2027-01-01',
+  publishedAt: '2027-01-01T11:02:00Z',
+  fileName: 'codeandcafe-v1.2.20-release.apk',
+  downloadUrl: `${ANDROID_RELEASE_BASE_URL}/codeandcafe-v1.2.20-release.apk`,
   latestUrl: ANDROID_RELEASE_LATEST_APK_URL,
   manifestUrl: ANDROID_RELEASE_MANIFEST_URL,
-  sizeBytes: 2_148_631,
-  sha256: '9bdb1cbeda6ef306a5c1be46c56c48662ae27eb85468afb661563e3df1dafa5d',
+  sizeBytes: 2_168_469,
+  sha256: '61669febd82bcafff52ae8f270e29b5106799b708642732e9d7f0f99ee39da07',
   signerSha256:
     '97ec485240d2156ff3c6ae3cbef002cc3cd5f86c9f00868ace04414db22dfa04',
   minSdk: 26,
@@ -52,16 +52,16 @@ export const FALLBACK_MOBILE_RELEASE: IMobileAppRelease = {
   signingSchemes: ['v1', 'v2', 'v3'],
   changelog: {
     vi: [
-      'Làm mới màn chào năm mới: số 0 là nhật thực, có bản sáng và tối riêng, đồng bộ với web.',
-      'Dòng tạm biệt và lời chào hiện lần lượt, không còn đè nhau. Vẫn bỏ qua được bất cứ lúc nào.',
+      'Nâng cấp toàn bộ framework và thư viện lõi lên bản mới nhất: ReactLynx 0.130, Rsbuild 2.4, TypeScript 6.0, AGP 8.9.3, Kotlin 2.1.21 và AndroidX mới nhất.',
+      'Đồng bộ ổn định kết nối với nền tảng web React 19 + Tailwind CSS 4 và API Go 1.27.',
     ],
     en: [
-      'Redesigned New Year intro: the zero is a total eclipse, with its own light and dark looks, matching the web.',
-      'The farewell and welcome lines now appear one after the other and never overlap. You can still skip at any time.',
+      'Upgraded core mobile frameworks and libraries to the latest releases: ReactLynx 0.130, Rsbuild 2.4, TypeScript 6.0, AGP 8.9.3, Kotlin 2.1.21, and latest AndroidX.',
+      'Aligned cleanly with the React 19 + Tailwind CSS 4 web app and Go 1.27 backend.',
     ],
     ja: [
-      '新年のイントロを刷新。0が皆既日食になり、ライトとダークそれぞれのデザインでWeb版と統一しました。',
-      'お別れと歓迎のメッセージが順番に表示され、重ならなくなりました。いつでもスキップできます。',
+      'ReactLynx 0.130、Rsbuild 2.4、TypeScript 6.0、AGP 8.9.3、Kotlin 2.1.21 および最新の AndroidX へフレームワーク・ライブラリを全面アップグレード。',
+      'React 19 + Tailwind CSS 4 の Web 版および Go 1.27 API と完全同期しました。',
     ],
   },
 };

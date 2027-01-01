@@ -1,11 +1,11 @@
 import {
-  type IComposerSelectionRange,
-  type IDeleteGraphemeResult,
-  type IInsertTextResult,
   clampSelectionRange,
   deleteGraphemeBeforeSelection,
   getGraphemeBoundaries,
   hasBrokenSurrogatePair,
+  type IComposerSelectionRange,
+  type IDeleteGraphemeResult,
+  type IInsertTextResult,
   insertTextAtSelection,
   snapOffsetToGraphemeBoundary,
 } from '@/components/chat/composer/graphemeCaret';

@@ -4,8 +4,8 @@ import type React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 import {
-  type IComposerSelectionRange,
   applyTextareaCaret,
+  type IComposerSelectionRange,
   resolveActiveSelectionRange,
 } from '@/components/chat/chatComposerHelpers';
 import type { ComposerDomAction } from '@/components/chat/composer/composerFsm';
@@ -16,7 +16,7 @@ const useIsomorphicLayoutEffect =
 export interface UseComposerCaretParams {
   conversationId: string | null;
   draft: string;
-  composerRef: React.RefObject<HTMLTextAreaElement>;
+  composerRef: React.RefObject<HTMLTextAreaElement | null>;
   draftRef: React.MutableRefObject<string>;
   domAction: ComposerDomAction;
   domActionSeq: number;

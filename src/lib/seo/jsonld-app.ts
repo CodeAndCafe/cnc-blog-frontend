@@ -1,6 +1,6 @@
 import {
-  type IMobileAppRelease,
   formatApkSize,
+  type IMobileAppRelease,
   MOBILE_APP_SEO_META,
 } from '@/lib/mobile-app/release';
 import { type JsonLdNode, normalizeSiteOrigin } from '@/lib/seo/jsonld';

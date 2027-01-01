@@ -16,7 +16,7 @@ import type { EditorMode, LocaleDraft, MobilePane } from './types';
 
 import type { PostLocale } from '@/types/model/posts';
 
-const ReactQuillLazy = React.lazy(() => import('react-quill'));
+const ReactQuillLazy = React.lazy(() => import('react-quill-new'));
 
 export interface PostEditorContentPaneProps {
   mobilePane: MobilePane;

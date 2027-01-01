@@ -16,11 +16,11 @@ import type {
   TeamMemberKey,
 } from '@/lib/about/team-data';
 import {
+  createWebGL2HeroEngine,
+  HERO_ENGINEERS,
   type HeroNodeId,
   type HeroRenderMode,
   type IHeroEngine,
-  createWebGL2HeroEngine,
-  HERO_ENGINEERS,
 } from '@/lib/about/webgl2-hero-engine';
 import { cn } from '@/lib/utils';
 

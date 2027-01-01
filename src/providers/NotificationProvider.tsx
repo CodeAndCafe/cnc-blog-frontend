@@ -16,8 +16,8 @@ import React, {
 import { useAuthViewer, useInitialAuth } from '@/hooks/useAuthViewer';
 
 import {
-  type NotificationExternalStore,
   createNotificationExternalStore,
+  type NotificationExternalStore,
 } from '@/providers/notificationExternalStore';
 
 import type { INotificationItem } from '@/types/model/notification';

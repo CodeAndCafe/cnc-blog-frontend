@@ -6,7 +6,7 @@ import { useImeCompositionGuard } from '@/hooks/useImeCompositionGuard';
 import { getCategoriesRequest } from '@/requests/common/categories';
 
 import { normalizeCategories } from './helpers';
-import { type SharedPostMeta, MAX_POST_CATEGORIES } from './types';
+import { MAX_POST_CATEGORIES,type SharedPostMeta } from './types';
 
 export function usePostCategoryPicker(
   sharedMeta: SharedPostMeta,

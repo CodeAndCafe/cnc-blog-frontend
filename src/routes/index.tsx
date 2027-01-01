@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect } from 'react';
 
-import { type SeoLinkTag, buildSeoHead } from '@/lib/seo/head';
+import { buildSeoHead,type SeoLinkTag } from '@/lib/seo/head';
 import { buildHomeCollectionJsonLd } from '@/lib/seo/jsonld-root';
 import {
   DEFAULT_SITE_URL,
@@ -12,7 +12,7 @@ import {
 import HomeClient from '@/components/pages/HomeClient';
 import { JsonLd } from '@/components/seo/JsonLd';
 
-import { type IHomeLoaderData, getHomeDataFn } from '@/server/loaders';
+import { getHomeDataFn,type IHomeLoaderData } from '@/server/loaders';
 
 interface HomeSearch {
   page?: number;

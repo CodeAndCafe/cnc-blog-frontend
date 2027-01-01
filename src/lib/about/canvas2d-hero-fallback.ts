@@ -1,10 +1,9 @@
 import {
-  type Mat4,
-  type Vec3,
   buildGeodesicSphereGeometry,
   buildScreenRay,
   createMat4,
   intersectRaySphere,
+  type Mat4,
   mat4ComposeTRS,
   mat4Invert,
   mat4LookAt,
@@ -12,17 +11,13 @@ import {
   mat4Perspective,
   projectWorldToScreen,
   transformPointMat4,
+  type Vec3,
   vec3Cross,
   vec3Dot,
   vec3Normalize,
   vec3Sub,
 } from '@/lib/about/math3d';
 import {
-  type HeroNodeAnchor,
-  type HeroNodeId,
-  type HeroRenderMode,
-  type HeroTelemetrySnapshot,
-  type IHeroEngine,
   computeEngineerPositions,
   createPacketSeeds,
   evaluateBusPacketPosition,
@@ -31,6 +26,11 @@ import {
   HERO_ENGINEERS,
   HERO_FLOOR_Y,
   HERO_STACK_RINGS,
+  type HeroNodeAnchor,
+  type HeroNodeId,
+  type HeroRenderMode,
+  type HeroTelemetrySnapshot,
+  type IHeroEngine,
 } from '@/lib/about/webgl2-hero-engine';
 
 const DEFAULT_AZIMUTH = 0.42;

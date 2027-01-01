@@ -8,9 +8,9 @@ import { getLocalizedStickerLabel } from '@/lib/chat-stickers';
 import { useTranslation } from '@/lib/i18n/engine';
 
 import {
-  type StickerPreviewSource,
   StickerGrid,
   StickerPackIcon,
+  type StickerPreviewSource,
 } from '@/components/chat/picker/StickerGrid';
 
 import type { IChatSticker, IChatStickerPack } from '@/types/model/chat';
@@ -38,7 +38,7 @@ export interface PickerStickerTabPanelProps {
   cooldownTotalMs: number;
   cooldownBarCollapsed: boolean;
   stickerPreview: ActiveStickerPreview | null;
-  scrollContainerRef: React.RefObject<HTMLDivElement>;
+  scrollContainerRef: React.RefObject<HTMLDivElement | null>;
   firstResultBtnRef: React.MutableRefObject<HTMLButtonElement | null>;
   onScroll: () => void;
   onSelectStickerPack: (packId: string) => void;

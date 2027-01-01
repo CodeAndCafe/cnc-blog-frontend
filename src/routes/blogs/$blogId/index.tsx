@@ -21,8 +21,8 @@ import BlogDetailClient from '@/components/pages/BlogDetailClient';
 import { JsonLd } from '@/components/seo/JsonLd';
 
 import {
-  type IBlogDetailLoaderData,
   getBlogDetailDataFn,
+  type IBlogDetailLoaderData,
 } from '@/server/loaders';
 import { POST_LOCALE_META, resolveLocalizedPost } from '@/utils/post-i18n';
 
